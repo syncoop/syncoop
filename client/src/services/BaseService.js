@@ -1,0 +1,55 @@
+import axios from 'axios'
+import store from '../store'
+
+class BaseService {
+  constructor (apiUrl) {
+    this.api = axios.create({
+      baseURL: apiUrl,
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json'
+      }
+    })
+
+    this.api.interceptors.request.use(
+      config => {
+        const user = JSON.parse(localStorage.getItem('user'))
+        if (user && user.accessToken) {
+          config.headers.common.Authorization = 'Bearer ' + user.accessToken
+        }
+        return config
+      },
+      error => {
+        return Promise.reject(error)
+      }
+    )
+
+    this.api.interceptors.response.use(
+      response => {
+        if (response.status === 200 || response.status === 201) {
+          return Promise.resolve(response)
+        } else {
+          return Promise.reject(response)
+        }
+      }, error => {
+        if (error.response.status) {
+          switch (error.response.status) {
+            case 401:
+            case 403:
+              /* router.replace({
+                path: "/login",
+                query: { redirect: router.currentRoute.fullPath }
+              }); */
+              if (error.response.config && !error.response.config.__isRetryRequest) {
+                store.dispatch('auth/logout')
+              }
+              break
+          }
+          return Promise.reject(error.response)
+        }
+      }
+    )
+  }
+}
+
+export default BaseService

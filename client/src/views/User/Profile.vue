@@ -61,7 +61,7 @@
 </template>
 
 <script>
-import Address from '../../components/Address.vue'
+import Address from '../../components/form/Address.vue'
 import UserService from '../../services/UserService'
 
 export default {

@@ -1,45 +1,56 @@
-import axios from 'axios'
 import config from '@/config.js'
-import authHeader from './auth-header'
+import BaseService from './BaseService'
 
 const API_URL = config.API_BASE + '/hoa/'
 
-class HOAService {
+class HOAService extends BaseService {
+  constructor () {
+    super(API_URL)
+  }
+
   getHOAs () {
-    return axios
-      .get(API_URL + 'list', { headers: authHeader() })
+    return this.api
+      .get(API_URL + 'list')
       .then(response => {
         return response.data
       })
   }
 
   getHOA (hoaid) {
-    return axios
-      .get(API_URL + hoaid + '/properties', { headers: authHeader() })
+    return this.api
+      .get(API_URL + hoaid + '/properties')
       .then(response => {
         return response.data
       })
   }
 
   updateHOA (hoaid, hoa) {
-    return axios
-      .post(API_URL + hoaid + '/properties', hoa, { headers: authHeader() })
+    return this.api
+      .post(API_URL + hoaid + '/properties', hoa)
       .then(response => {
         return response.data
       })
   }
 
   createHOA (hoa) {
-    return axios
-      .post(API_URL + 'create', hoa, { headers: authHeader() })
+    return this.api
+      .post(API_URL + 'create', hoa)
       .then(response => {
         return response.data
       })
   }
 
-  getEstates (hoaid) {
-    return axios
-      .get(API_URL + hoaid + '/estates', { headers: authHeader() })
+  createCondo (hoaid, condo) {
+    return this.api
+      .post(API_URL + hoaid + '/condominiums/create', condo)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getCondos (hoaid) {
+    return this.api
+      .get(API_URL + hoaid + '/condominiums')
       .then(response => {
         return response.data
       })

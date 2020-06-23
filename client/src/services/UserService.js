@@ -1,29 +1,32 @@
-import axios from 'axios'
 import config from '@/config.js'
-import authHeader from './auth-header'
+import BaseService from './BaseService'
 
 const API_URL = config.API_BASE + '/user/'
 
-class UserService {
-  getProfile (profile) {
-    return axios
-      .get(API_URL + 'profile', { headers: authHeader() })
+class UserService extends BaseService {
+  constructor () {
+    super(API_URL)
+  }
+
+  getProfile () {
+    return this.api
+      .get(API_URL + 'profile')
       .then(response => {
         return response.data
       })
   }
 
   updateProfile (profile) {
-    return axios
-      .post(API_URL + 'profile', profile, { headers: authHeader() })
+    return this.api
+      .post(API_URL + 'profile', profile)
       .then(response => {
         return response.data
       })
   }
 
   updatePassword (passwords) {
-    return axios
-      .post(API_URL + 'password', passwords, { headers: authHeader() })
+    return this.api
+      .post(API_URL + 'password', passwords)
       .then(response => {
         return response.data
       })

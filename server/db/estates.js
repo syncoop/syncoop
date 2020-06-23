@@ -2,7 +2,7 @@ const Joi = require('@hapi/joi').extend(require('@hapi/joi-date')).extend(requir
 const db = require('./connection');
 
 const schema = Joi.object().keys({
-  hoa: Joi.objectId().mongoid().required(),
+  condo: Joi.objectId().mongoid().required(),
   estateset: Joi.objectId().mongoid(),
   type: Joi.string().valid('appartment', 'cellar', 'parking_space', 'attic', 'garden'),
   num: Joi.number().required(),
@@ -18,22 +18,22 @@ const schema = Joi.object().keys({
 
 const estates = db.get('estates');
 
-function getAllByHOA(hoaid) {
-  return estates.find({ hoa: hoaid }).then((estates));
+function getAllByCondo(condoid) {
+  return estates.find({ condo: condoid }).then((estates));
 }
 
-function getAllByEstateSet(estatesetid) {
-  return estates.find({ estateset: estatesetid });
+function getAllByEstateset(condoid, estatesetid) {
+  return estates.find({ condo: condoid, estateset: estatesetid });
 }
 
-function getFractionTotal(hoaid) {
-  return estates.aggregate({ $group: { hoa: hoaid, total: { $sum: 'fraction' } } }).then((res) => {
+function getFractionTotal(condoid) {
+  return estates.aggregate({ $group: { condo: condoid, total: { $sum: 'fraction' } } }).then((res) => {
     return res.total;
   });
 }
 
-function getById(estateid) {
-  return estates.findOne({ _id: estateid });
+function getById(condoid, estateid) {
+  return estates.findOne({ condo: condoid, _id: estateid });
 }
 
 function create(estate) {
@@ -45,7 +45,20 @@ function create(estate) {
   }
 }
 
-function getCurrentlyOwnedEstates(userid, hoaid) {
+function update(condoid, estateid, estate) {
+  delete estate._id;
+  estate.condo = condoid;
+  const result = schema.validate(estate);
+  if (result.error == null) {
+    return estates.update({ condo: condoid, _id: estateid }, { $set: estate }).then((newestate) => {
+      return newestate;
+    });
+  } else {
+      return Promise.reject(result.error);
+  }
+}
+
+function getCurrentlyOwnedEstates(userid, condoid) {
   let criterias = {
     $and: [
       {
@@ -66,8 +79,8 @@ function getCurrentlyOwnedEstates(userid, hoaid) {
       }
     ]
   };
-  if (hoaid) {
-    criterias.$and.push({'hoa': hoaid});
+  if (condoid) {
+    criterias.$and.push({'condo': condoid});
   }
   return estates.find(criterias);
 }
@@ -83,9 +96,10 @@ function getDefaultEstateType(estatesettype) {
 module.exports = {
   schema,
   create,
-  getAllByHOA,
-  getAllByEstateSet,
+  getAllByCondo,
+  getAllByEstateset,
   getById,
+  update,
   getCurrentlyOwnedEstates,
   getDefaultEstateType
 };

@@ -7,17 +7,18 @@
         <md-table-cell :md-label="$t('accounting.balance')" md-sort-by="balance" md-numeric>{{ item.refs.balance }}</md-table-cell>
         <md-table-cell :md-label="$t('user.email')" md-sort-by="email">{{ item.refs.owner.contact.email }}</md-table-cell>
         <md-table-cell :md-label="$t('user.mobile')" md-sort-by="mobile">{{ item.refs.owner.contact.mobile }}</md-table-cell>
+        <md-table-cell :md-label="$t('form.actions')"><md-button class="md-icon-button md-primary" :href="getEstateLink(item._id)"><md-icon>visibility</md-icon></md-button></md-table-cell>
       </md-table-row>
     </md-table>
   </div>
 </template>
 
 <script>
-import HOAService from '../services/HOAService'
+import CondominiumService from '../services/CondominiumService'
 
 export default {
-  name: 'HOAProperties',
-  props: ['hoaid'],
+  name: 'Estates',
+  props: ['condoid', 'estatesetid'],
   data: () => ({
     estates: [],
     showSuccess: false,
@@ -26,7 +27,7 @@ export default {
     sending: false
   }),
   mounted: function () {
-    HOAService.getEstates(this.hoaid).then(
+    CondominiumService.getEstates(this.condoid, this.estatesetid).then(
       (estates) => {
         this.estates = estates
       },
@@ -35,6 +36,11 @@ export default {
         this.latestError = error
       }
     )
+  },
+  methods: {
+    getEstateLink (estateid) {
+      return '/condominium/' + this.condoid + '/estate/' + estateid
+    }
   }
 }
 </script>

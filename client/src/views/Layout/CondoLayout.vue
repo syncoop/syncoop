@@ -19,7 +19,7 @@
 </template>
 
 <script>
-import Sidebar from './HOASidebar.vue'
+import Sidebar from './CondoSidebar.vue'
 import TopLogo from './TopLogo.vue'
 import TopNavbar from './UserTopNavbar.vue'
 import ContentFooter from './ContentFooter.vue'

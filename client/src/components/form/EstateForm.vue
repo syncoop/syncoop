@@ -1,23 +1,14 @@
 <template>
-  <div class="HOAProperties">
+  <div>
     <ValidationObserver v-slot="{ handleSubmit }">
       <form class="md-layout" @submit.prevent="handleSubmit(onSubmit)">
         <md-card class="md-layout-item md-size-50 md-small-size-100">
           <md-card-header>
-            <div class="md-title">{{ $t('hoa.title') }}</div>
+            <div class="md-title">{{ $t('estate.title') }}</div>
           </md-card-header>
 
           <md-card-content>
-            <ValidationProvider :name="$t('hoa.name')" rules="required" v-slot="{ errors }">
-              <md-field :class="{ 'md-invalid': errors[0] }">
-                <label for="name">{{ $t('hoa.name') }}</label>
-                <md-input name="name" id="name" v-model="form.name" :disabled="sending" />
-                <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-              </md-field>
-            </ValidationProvider>
-
-            <div class="md-subheader">{{ $t("hoa.address") }}</div>
-            <Address :address="form.address" />
+            <Estate :estate="form" />
           </md-card-content>
 
           <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
@@ -35,20 +26,19 @@
 </template>
 
 <script>
-import Address from './Address.vue'
-import HOAService from '../services/HOAService'
+import Estate from './Estate.vue'
+import CondominiumService from '../../services/CondominiumService'
 
 export default {
-  name: 'HOAProperties',
+  name: 'EstateProperties',
   components: {
-    Address
+    Estate
   },
-  props: ['hoaid'],
+  props: ['condoid', 'estateid'],
   data: () => ({
     form: {
-      name: null,
-      address: {},
-      users: []
+      type: null,
+      address: {}
     },
     showSuccess: false,
     showError: false,
@@ -56,9 +46,9 @@ export default {
     sending: false
   }),
   mounted: function () {
-    HOAService.getHOA(this.hoaid).then(
-      (hoa) => {
-        this.form = hoa
+    CondominiumService.getEstate(this.condoid, this.estateid).then(
+      (estate) => {
+        this.form = estate
       },
       error => {
         this.showError = true
@@ -72,7 +62,7 @@ export default {
       this.showError = false
       this.sending = true
 
-      HOAService.updateHOA(this.hoaid, this.form).then(
+      CondominiumService.updateEstate(this.condoid, this.estateid, this.form).then(
         () => {
           this.showSuccess = true
           this.sending = false

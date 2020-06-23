@@ -11,7 +11,7 @@ const messages = {
       home: 'Home',
       about: 'About',
       dashboard: 'Dashboard',
-      hoadetails: 'HOA Details',
+      condodetails: 'Condominium Details',
       tasks: 'Tasks',
       documents: 'Documents',
       accounting: 'Accounting',
@@ -35,7 +35,9 @@ const messages = {
       done: 'Done',
       finish: 'Finish',
       add: 'Add',
-      remove: 'Remove'
+      remove: 'Remove',
+      properties: 'Properties',
+      actions: 'Actions'
     },
     user: {
       title: 'User',
@@ -69,16 +71,22 @@ const messages = {
     hoa: {
       title: 'HomeOwner Association',
       name: 'HOA Name',
-      properties: 'Properties',
+      address: 'HOA address',
+      address_useprofile: 'Use address from my user profile',
+      new: {
+        title: 'New HOA',
+        description: 'Create a new HomeOwner Association and start to manage condominiums.'
+      }
+    },
+    condo: {
+      title: 'Condominium',
+      name: 'Condominium Name',
       estatelist: 'Estates / Co-owners',
       estatesetlist: 'Estates Sets',
       nbestates: 'Number of real estates',
-      address: 'HOA address',
-      address_useprofile: 'Use address from my user profile',
-      address_unique: 'Real estates address is the same than HOA address',
       new: {
-        title: 'New HOA',
-        description: 'Create a new HomeOwner Association and start to manage the condominium.'
+        title: 'New Condominium',
+        description: 'Create and manage a new condominium.'
       }
     },
     estateset: {
@@ -87,14 +95,45 @@ const messages = {
       type: 'Type',
       type_house: 'House',
       type_building: 'Building',
-      type_parking: 'Parking'
+      type_parking: 'Parking',
+      new: {
+        title: 'New real estate set',
+        description: 'Create a new real estate set inside the condominium.'
+      }
     },
     estate: {
       title: 'Real Estate',
       num: 'Num',
+      summary: 'Summary',
+      owners: 'Owners',
       currentowner: 'Owner',
       area: 'Area',
-      fraction: 'Fraction'
+      fraction: 'Fraction',
+      type_appartment: 'Appartment',
+      type_cellar: 'Cellar',
+      type_parking_space: 'Parking space',
+      type_attic: 'Attic',
+      type_garden: 'Garden'
+    },
+    docs: {
+      title: 'Documents',
+      upload: 'Upload',
+      upload_title: 'Upload a new document',
+      name: 'Document name',
+      file: 'Document file',
+      category: 'Category',
+      date: 'Date',
+      categories: {
+        my: 'My Documents',
+        contracts: 'Contracts',
+        condominium_rules: 'Condominium Rules',
+        sketches: 'Sketches',
+        immatriculation: 'Immatriculation',
+        diagnostics: 'Diagnostics',
+        general_assemblies: 'General Assemblies',
+        misc: 'Misc',
+        undefined: ''
+      }
     },
     address: {
       title: 'Address',
@@ -126,7 +165,7 @@ const messages = {
       home: 'Accueil',
       about: 'A Propos',
       dashboard: 'Tableau de bord',
-      hoadetails: 'Détails Copropriété',
+      condodetails: 'Détails Copropriété',
       tasks: 'Tâches',
       documents: 'Documents',
       accounting: 'Comptabilité',
@@ -150,7 +189,9 @@ const messages = {
       done: 'Terminer',
       finish: 'Terminer',
       add: 'Ajouter',
-      remove: 'Supprimer'
+      remove: 'Supprimer',
+      properties: 'Propriétés',
+      actions: 'Actions'
     },
     user: {
       title: 'Utilisateur',
@@ -164,6 +205,7 @@ const messages = {
       gender_m: 'H',
       gender_f: 'F',
       email: 'Courriel',
+      mobile: 'Mobile',
       login: 'Authentification',
       register: 'Inscription',
       create: 'Créer le compte',
@@ -183,16 +225,22 @@ const messages = {
     hoa: {
       title: 'Syndic',
       name: 'Nom',
-      properties: 'Propriétés',
-      estatelist: 'Lots / Copropriétaires',
-      estatesetlist: 'Ensembles immobiliers',
-      nbestates: 'Nombre de lots',
       address: 'Adresse du syndic',
       address_useprofile: 'Utiliser l\'adresse de mon profil utilisateur',
-      address_unique: 'L\'adresse du syndic et des biens de copropriété sont identiques',
       new: {
         title: 'Nouveau Syndic',
         description: 'Créer un nouveau syndic de copropriétés et démarrer sa gestion.'
+      }
+    },
+    condo: {
+      title: 'Copropriété',
+      name: 'Nom de la copropriété',
+      estatelist: 'Lots / Copropriétaires',
+      estatesetlist: 'Ensembles immobiliers',
+      nbestates: 'Nombre de lots',
+      new: {
+        title: 'Nouvelle copropriété',
+        description: 'Créer et gérer une nouvelle copropriété.'
       }
     },
     estateset: {
@@ -201,14 +249,26 @@ const messages = {
       type: 'Type',
       type_house: 'Maison',
       type_building: 'Immeuble',
-      type_parking: 'Parking'
+      type_parking: 'Parking',
+      new: {
+        title: 'Nouvel ensemble immobilier',
+        description: 'Définir un nouvel ensemble immobilier au sein de la copropriété.'
+      }
     },
     estate: {
       title: 'Lot',
       num: 'Num',
+      summary: 'Résumé',
+      owners: 'Propriétaires',
       currentowner: 'Propriétaire',
       area: 'Surface',
-      fraction: 'Fraction'
+      fraction: 'Fraction',
+      type: 'Type',
+      type_appartment: 'Appartement',
+      type_cellar: 'Cave',
+      type_parking_space: 'Place de parking',
+      type_attic: 'Grenier',
+      type_garden: 'Jardin'
     },
     address: {
       title: 'Adresse',

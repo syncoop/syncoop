@@ -1,8 +1,10 @@
 <template>
   <div>
-    <h1>User Dashboard</h1>
+    <h1>{{ $t('user.title') }} {{ $t('menu.dashboard') }}</h1>
 
-    <hoas />
+    <div>
+        <hoas />
+    </div>
 
     <div>
       <h2>{{ $t('user.account') }}</h2>

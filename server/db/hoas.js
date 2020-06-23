@@ -5,10 +5,8 @@ const models = require('./models');
 const schema = Joi.object().keys({
   name: Joi.string().required(),
   address: models.address,
-  users: Joi.array().items(Joi.object().keys({
-    user: Joi.objectId().mongoid().required(),
-    role: Joi.string().required().valid('manager', 'viewer')
-  }))
+  owner: Joi.objectId().mongoid().required(),
+  users: Joi.array().items(Joi.objectId().mongoid())
 });
 
 const hoas = db.get('hoas');
@@ -18,14 +16,12 @@ function getById(hoaid) {
 }
 
 function create(userid, hoa) {
+  hoa.owner = userid;
+  if (!hoa.users) {
+    hoa.users = [];
+  }
   const result = schema.validate(hoa);
   if (result.error == null) {
-      hoa.users = [
-        {
-          user: userid,
-          role: 'manager'
-        }
-      ];
       hoa.created = new Date();
       return hoas.insert(hoa);
   } else {
@@ -47,7 +43,7 @@ function update(hoaid, hoa) {
 }
 
 function getAllByUser(userid) {
-  return hoas.find({ 'users.user': userid });
+  return hoas.find({ $or: [ { 'owner': userid }, { 'users': userid } ] });
 }
 
 module.exports = {

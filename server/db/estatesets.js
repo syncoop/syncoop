@@ -3,19 +3,19 @@ const db = require('./connection');
 const models = require('./models');
 
 const schema = Joi.object().keys({
-  hoa: Joi.objectId().mongoid().required(),
+  condo: Joi.objectId().mongoid().required(),
   address: models.address,
   type: Joi.string().valid('house', 'building', 'parking')
 });
 
 const estatesets = db.get('estatesets');
 
-function getAllByHOA(hoaid) {
-  return estatesets.find({ hoa: hoaid });
+function getAllByCondo(condoid) {
+  return estatesets.find({ condo: condoid });
 }
 
-function getById(estatesetid) {
-  return estatesets.findOne({ _id: estatesetid });
+function getById(condoid, estatesetid) {
+  return estatesets.findOne({ condo: condoid, _id: estatesetid });
 }
 
 function create(estateset) {
@@ -27,9 +27,23 @@ function create(estateset) {
   }
 }
 
+function update(condoid, estatesetid, estateset) {
+  delete estateset._id;
+  estateset.condo = condoid;
+  const result = schema.validate(estateset);
+  if (result.error == null) {
+    return estatesets.update({ condo: condoid, _id: estatesetid }, { $set: estateset }).then((newestateset) => {
+      return newestateset;
+    });
+  } else {
+      return Promise.reject(result.error);
+  }
+}
+
 module.exports = {
   schema,
   create,
-  getAllByHOA,
+  update,
+  getAllByCondo,
   getById
 };
