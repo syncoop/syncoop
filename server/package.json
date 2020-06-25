@@ -4,7 +4,8 @@
   "description": "Homeowners associations management",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nodemon --exec babel-node index.js"
   },
   "repository": {
     "type": "git",
@@ -33,6 +34,13 @@
     "monk": "^7.3.0",
     "morgan": "^1.10.0",
     "multer": "^1.4.2",
-    "passport-local": "^1.0.0"
+    "nodemon": "^2.0.4",
+    "passport-local": "^1.0.0",
+    "typedi": "^0.8.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.10.3",
+    "@babel/node": "^7.10.3",
+    "@babel/preset-env": "^7.10.3"
   }
 }

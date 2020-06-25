@@ -46,13 +46,9 @@ function create(estate) {
 }
 
 function update(condoid, estateid, estate) {
-  delete estate._id;
-  estate.condo = condoid;
   const result = schema.validate(estate);
   if (result.error == null) {
-    return estates.update({ condo: condoid, _id: estateid }, { $set: estate }).then((newestate) => {
-      return newestate;
-    });
+    return estates.update({ condo: condoid, _id: estateid }, { $set: estate });
   } else {
       return Promise.reject(result.error);
   }
@@ -85,12 +81,17 @@ function getCurrentlyOwnedEstates(userid, condoid) {
   return estates.find(criterias);
 }
 
-function getDefaultEstateType(estatesettype) {
-  if (estatesettype === 'parking') {
-    return 'parking_space';
+async function getEstateExtendedInfo (estate) {
+  // TODO: use MongoDb aggregate/lookup instead...
+  estate.refs = {};
+  estate.refs.balance = 0; // TODO: query accounting here
+  if (estate.owners && estate.owners.length > 0) {
+    estate.refs.owner = await users.getById(estate.owners[estate.owners.length - 1]).user;
+  } else {
+    estate.refs.owner = {
+      contact: {}
+    };
   }
-
-  return 'appartment';
 }
 
 module.exports = {
@@ -101,5 +102,5 @@ module.exports = {
   getById,
   update,
   getCurrentlyOwnedEstates,
-  getDefaultEstateType
+  getEstateExtendedInfo
 };

@@ -28,15 +28,11 @@ function create(estateset) {
 }
 
 function update(condoid, estatesetid, estateset) {
-  delete estateset._id;
-  estateset.condo = condoid;
   const result = schema.validate(estateset);
   if (result.error == null) {
-    return estatesets.update({ condo: condoid, _id: estatesetid }, { $set: estateset }).then((newestateset) => {
-      return newestateset;
-    });
+    return estatesets.update({ condo: condoid, _id: estatesetid }, { $set: estateset });
   } else {
-      return Promise.reject(result.error);
+    return Promise.reject(result.error);
   }
 }
 

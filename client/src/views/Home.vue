@@ -2,7 +2,7 @@
   <div class="home">
     <div class="md-layout md-gutter md-alignment-top-center sc-banner">
       <div class="md-layout-item md-layout md-size-25 md-alignment-center-right">
-        <img src="../assets/img/logo.svg" alt="Syncoop" class="" />
+        <md-icon class="md-size-5x">room_preferences</md-icon>
       </div>
       <div class="md-layout-item md-size-25">
         <div class="md-title">Syncoop</div>

@@ -1,0 +1,79 @@
+const Container = require("typedi").Container;
+const bcrypt = require('bcrypt');
+const users = require('../db/users');
+
+export default class UserService {
+  constructor(container) {
+    this.container = container;
+  }
+
+  create(user) {
+    user.username = user.username.toLowerCase();
+    user.contact.email = user.contact.email.toLowerCase();
+    user.contact.address = {};
+    user.salt = bcrypt.genSaltSync(10);
+    user.password = this.hashPassword(user.password, user.salt);
+    user.state = 'unconfirmed';
+    user.created = new Date();
+
+    return users.create(user).then((user) => {
+      this.sanitizeOutput(user);
+      this.container.get('confirmation').sendConfirmation(user);
+      return user;
+    });
+  }
+
+  getByUsernameOrEmail(username) {
+    return users.getByUsernameOrEmail(username);
+  }
+
+  sanitizeInput(user) {
+    delete user._id;
+    delete user.state;
+    delete user.created;
+    delete user.salt;
+  }
+
+  sanitizeOutput(user) {
+    delete user.password;
+    delete user.salt;
+  }
+
+  update(username, user) {
+    if (username !== user.username) {
+      return Promise.reject("Unauthorized.");
+    }
+    this.sanitizeInput(user);
+
+    return users.update(username, user).then((newuser) => {
+      confirmEmail(newuser);
+      this.sanitizeOutput(newuser);
+      return newuser;
+    });
+  }
+
+  hashPassword(password, salt) {
+    return bcrypt.hashSync(password, salt);
+  }
+
+  authenticate(username, password) {
+    return users.getByUsernameOrEmail(username, true).then((user) => {
+      if (!user || user.state !== 'active' || user.password !== this.hashPassword(password, user.salt)) return undefined;
+      return user;
+    });
+  }
+
+  changePassword(username, password, newpassword) {
+    const result = pwdschema.validate(newpassword);
+    if (result.error == null) {
+      return users.getByUsernameOrEmail(username, true).then((user) => {
+        if (!user || user.state !== 'active' || user.password !== this.hashPassword(password, user.salt)) return false;
+          return users.updatePassword(username, this.hashPassword(newpassword, user.salt)).then(() => {
+            return true;
+          });
+      });
+    } else {
+      return Promise.reject(result.error);
+    }
+  }
+}

@@ -30,8 +30,6 @@ function create(userid, hoa) {
 }
 
 function update(hoaid, hoa) {
-  delete hoa._id;
-  delete hoa.created;
   const result = schema.validate(hoa);
   if (result.error == null) {
     return hoas.update({ _id: hoaid }, { $set: hoa }).then((newhoa) => {

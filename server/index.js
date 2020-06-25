@@ -10,7 +10,7 @@ app.use(morgan('tiny'));
 app.use(cors({ origin: true }));
 app.use(bodyParser.json());
 
-require('./router')(app);
+require('./routes')(app);
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => {
