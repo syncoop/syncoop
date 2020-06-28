@@ -4,7 +4,6 @@ const db = require('./connection');
 const schema = Joi.object().keys({
   title: Joi.string().required(),
   description: Joi.string().required(),
-  nameorigin: Joi.string(),
   user: Joi.objectId().mongoid().required(),
   condo: Joi.objectId().mongoid(),
   created: Joi.date().format('YYYY-MM-DD').utc().required(),

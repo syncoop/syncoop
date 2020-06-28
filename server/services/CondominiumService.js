@@ -69,7 +69,7 @@ export default class CondominiumService {
       estates.forEach((estate) => {
         if (estate.owners) {
           estate.owners.forEach((owner) => {
-            if (owner.user && !users.includes(owner.user.toString())) {
+            if (owner.user && !users.includes(owner.user.toString()) && !owner.toDate) {
               users.push(owner.user.toString());
             }
           });

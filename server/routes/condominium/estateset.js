@@ -13,7 +13,7 @@ module.exports = function(app, container) {
     });
   });
 
-  app.post('/condominium/:condoid/estateset/create', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+  app.post('/condominium/:condoid/estateset', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     estatesets.create(req.params.condoid, req.body).then((estateset) => {
       res.json(estateset);
     }).catch((error) => {

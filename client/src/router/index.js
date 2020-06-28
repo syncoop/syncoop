@@ -22,9 +22,12 @@ import Estate from '../views/Condominium/Estate.vue'
 import CreateEstate from '../views/Condominium/CreateEstate.vue'
 import ChangeEstateOwner from '../views/Condominium/ChangeEstateOwner.vue'
 import CondoDocuments from '../views/Condominium/Documents.vue'
+import CondoDocument from '../views/Condominium/Document.vue'
 import UserNotifications from '../views/User/Notifications.vue'
 import CondoNotifications from '../views/Condominium/Notifications.vue'
 import EstateOwner from '../views/Condominium/Owner.vue'
+import CondoMessages from '../views/Condominium/Messages.vue'
+import MessageThread from '../views/Condominium/MessageThread.vue'
 import store from '../store'
 
 Vue.use(VueRouter)
@@ -161,12 +164,17 @@ const routes = [
         component: ChangeEstateOwner
       },
       {
-        path: 'documents',
+        path: 'document',
         name: 'Condo Documents',
         component: CondoDocuments
       },
       {
-        path: 'notifications',
+        path: 'document/:docid',
+        name: 'Condo Document',
+        component: CondoDocument
+      },
+      {
+        path: 'notification',
         name: 'Condo Notifications',
         component: CondoNotifications
       },
@@ -179,6 +187,16 @@ const routes = [
         path: 'owner/guest/:guestid',
         name: 'Guest Estate Owner',
         component: EstateOwner
+      },
+      {
+        path: 'message/:thread',
+        name: 'Condo Message Thread',
+        component: MessageThread
+      },
+      {
+        path: 'message',
+        name: 'Condo Message',
+        component: CondoMessages
       }
     ],
     meta: {

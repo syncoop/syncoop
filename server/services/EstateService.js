@@ -51,6 +51,8 @@ export default class EstateService {
   update(condoid, estateid, estate) {
     condoid = monk.id(condoid.toString());
     delete estate._id;
+    delete estate.owners;
+    delete estate.refs;
     estate.condo = condoid;
     if (estate.estateset) {
       estate.estateset = monk.id(estate.estateset.toString());

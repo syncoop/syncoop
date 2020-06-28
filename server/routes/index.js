@@ -1,15 +1,15 @@
 import AuthenticationService from '../services/AuthenticationService'
 import UserService from '../services/UserService';
 import GuestService from '../services/GuestService';
-import AutoConfirmationService from '../services/AutoConfirmationService';
-import EmailConfirmationService from '../services/EmailConfirmationService';
-import EmailService from '../services/EmailService';
+import AutoExternalContactService from '../services/AutoExternalContactService';
+import EmailExternalContactService from '../services/EmailExternalContactService';
 import HOAService from '../services/HOAService'
 import CondominiumService from '../services/CondominiumService'
 import EstatesetService from '../services/EstatesetService'
 import EstateService from '../services/EstateService'
 import DocumentService from '../services/DocumentService'
 import NotificationService from '../services/NotificationService'
+import MessageService from '../services/MessageService'
 
 const config = require('../config.js');
 const Container = require("typedi").Container;
@@ -23,11 +23,11 @@ Container.set('estateset', new EstatesetService(Container));
 Container.set('estate', new EstateService(Container));
 Container.set('document', new DocumentService(Container));
 Container.set('notification', new NotificationService(Container));
+Container.set('message', new MessageService(Container));
 if (config.email.enabled) {
-  Container.set('email', new EmailService(Container));
-  Container.set('confirmation', new EmailConfirmationService(Container));
+  Container.set('externalcontact', new EmailExternalContactService(Container));
 } else {
-  Container.set('confirmation', new AutoConfirmationService(Container));
+  Container.set('externalcontact', new AutoExternalContactService(Container));
 }
 
 module.exports = function(app) {

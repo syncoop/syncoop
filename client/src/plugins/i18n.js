@@ -41,6 +41,8 @@ const messages = {
       actions: 'Actions',
       yes: 'Yes',
       no: 'No',
+      close: 'Close',
+      nodata: 'No data available yet, try again later.',
       delete: {
         title: 'Removal confirmation',
         button: 'Delete',
@@ -171,7 +173,17 @@ const messages = {
     },
     notif: {
       newdoc: 'New document available',
-      newdoc_descr: 'A new document is available on your folder.'
+      newdoc_descr: 'A new document is available on your folder.',
+      newmsg: 'New message',
+      newmsg_descr: 'You received a new message.'
+    },
+    message: {
+      send: 'Send',
+      sent: 'Message sent.',
+      sendnew: 'Send a message',
+      sendcondo: 'Send a message to all co-owners',
+      subject: 'Subject',
+      text: 'Message'
     },
     error: {
       user: {
@@ -222,6 +234,8 @@ const messages = {
       actions: 'Actions',
       yes: 'Oui',
       no: 'Non',
+      close: 'Fermer',
+      nodata: 'Pas de données disponibles, merci de réessayer plus tard.',
       delete: {
         title: 'Confirmation de suppression',
         button: 'Supprimer',
@@ -333,7 +347,17 @@ const messages = {
     },
     notif: {
       newdoc: 'Nouveau document disponible',
-      newdoc_descr: 'Un nouveau document est disponible dans votre dossier.'
+      newdoc_descr: 'Un nouveau document est disponible dans votre dossier.',
+      newmsg: 'Nouveau message',
+      newmsg_descr: 'Vous avez reçu un nouveau message.'
+    },
+    message: {
+      send: 'Envoyer',
+      sent: 'Message envoyé.',
+      sendnew: 'Envoyer un message',
+      sendcondo: 'Envoyer un message à tous les copropriétaires',
+      subject: 'Sujet',
+      text: 'Message'
     },
     error: {
       user: {

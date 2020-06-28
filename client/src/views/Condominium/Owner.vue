@@ -2,7 +2,7 @@
   <div>
     <md-list class="md-double-line">
       <md-subheader>{{ $t('estate.owner') }}</md-subheader>
-      <ContactSheet :contact="owner.contact" />
+      <ContactSheet :contact="owner.contact" :username="owner.username" :ownerid="owner._id" />
       <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
     </md-list>
   </div>

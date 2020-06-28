@@ -4,3 +4,8 @@
   right: 0;
   left: 0;
 }
+
+.reverse-icon {
+  -webkit-transform: scaleX(-1);
+  transform: scaleX(-1);
+}

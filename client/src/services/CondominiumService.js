@@ -58,7 +58,7 @@ class CondominiumService extends BaseService {
 
   createEstateset (condoid, estateset) {
     return this.api
-      .post(API_URL + condoid + '/estateset/create', estateset)
+      .post(API_URL + condoid + '/estateset', estateset)
       .then(response => {
         return response.data
       })
@@ -98,7 +98,7 @@ class CondominiumService extends BaseService {
 
   createEstate (condoid, estate) {
     return this.api
-      .post(API_URL + condoid + '/estate/create', estate)
+      .post(API_URL + condoid + '/estate', estate)
       .then(response => {
         return response.data
       })
@@ -130,7 +130,7 @@ class CondominiumService extends BaseService {
 
   getDocuments (condoid) {
     return this.api
-      .get(API_URL + condoid + '/documents')
+      .get(API_URL + condoid + '/document')
       .then(response => {
         return response.data
       })
@@ -138,7 +138,7 @@ class CondominiumService extends BaseService {
 
   uploadDocument (condoid, formData) {
     return this.api
-      .post(API_URL + condoid + '/documents/upload', formData, {
+      .post(API_URL + condoid + '/document/upload', formData, {
         headers: {
           'Content-Type': 'multipart/form-data'
         }
@@ -150,7 +150,15 @@ class CondominiumService extends BaseService {
 
   getDocument (condoid, docid) {
     return this.api
-      .get(API_URL + condoid + '/documents/' + docid, {
+      .get(API_URL + condoid + '/document/' + docid)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  downloadDocument (condoid, docid) {
+    return this.api
+      .get(API_URL + condoid + '/document/' + docid + '/download', {
         responseType: 'arraybuffer'
       })
       .then(response => {
@@ -160,7 +168,7 @@ class CondominiumService extends BaseService {
 
   deleteDocument (condoid, docid) {
     return this.api
-      .delete(API_URL + condoid + '/documents/' + docid)
+      .delete(API_URL + condoid + '/document/' + docid)
       .then(response => {
         return response.data
       })
@@ -168,7 +176,7 @@ class CondominiumService extends BaseService {
 
   getDocumentsCategories (condoid) {
     return this.api
-      .get(API_URL + condoid + '/documents/categories')
+      .get(API_URL + condoid + '/document/categories')
       .then(response => {
         return response.data
       })
@@ -188,6 +196,46 @@ class CondominiumService extends BaseService {
           return response.data
         })
     }
+  }
+
+  getMessages (condoid, thread = undefined, limit = 50) {
+    if (thread) {
+      return this.api
+        .get(API_URL + condoid + '/message/' + thread + '?limit=' + limit)
+        .then(response => {
+          return response.data
+        })
+    } else {
+      return this.api
+        .get(API_URL + condoid + '/message?limit=' + limit)
+        .then(response => {
+          return response.data
+        })
+    }
+  }
+
+  sendMessage (condoid, message, foruser = undefined) {
+    if (foruser) {
+      return this.api
+        .post(API_URL + condoid + '/message/' + foruser, message)
+        .then(response => {
+          return response.data
+        })
+    } else {
+      return this.api
+        .post(API_URL + condoid + '/message', message)
+        .then(response => {
+          return response.data
+        })
+    }
+  }
+
+  deleteMessage (condoid, msgid) {
+    return this.api
+      .delete(API_URL + condoid + '/message/' + msgid)
+      .then(response => {
+        return response.data
+      })
   }
 }
 

@@ -62,6 +62,10 @@ export default class DocumentService {
   }
 
   getById(condoid, docid) {
+    return documents.getById(monk.id(condoid.toString()), monk.id(docid.toString()));
+  }
+
+  downloadById(condoid, docid) {
     return documents.getById(monk.id(condoid.toString()), monk.id(docid.toString())).then(async (doc) => {
       if (doc == null) return null;
       return fs.readFileSync(path.join(config.upload.directory, doc.condo.toString(), doc._id.toString() + '.' + doc.filetype), 'binary');

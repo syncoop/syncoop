@@ -1,10 +1,18 @@
 import LangService from '../services/LangService.js'
 
+const initialState = { language: 'en' }
 const storedlang = localStorage.getItem('lang')
-const browserlang = navigator.language || navigator.userLanguage
-const initialState = storedlang ? { language: storedlang } : (browserlang
-  ? { language: browserlang }
-  : { language: 'en' })
+if (storedlang) {
+  initialState.language = storedlang
+} else {
+  let browserlang = navigator.language || navigator.userLanguage
+  if (browserlang) {
+    browserlang = browserlang.split('-')[0]
+    if (LangService.getLanguages().includes(browserlang)) {
+      initialState.language = browserlang
+    }
+  }
+}
 
 export const lang = {
   namespaced: true,

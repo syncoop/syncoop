@@ -32,4 +32,5 @@ module.exports = function(app, container) {
   require('./estate')(app, container);
   require('./document')(app, container);
   require('./user')(app, container);
+  require('./message')(app, container);
 }

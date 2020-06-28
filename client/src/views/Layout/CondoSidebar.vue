@@ -15,12 +15,12 @@
         <span class="md-list-item-text">{{ $t('menu.condodetails') }}</span>
       </md-list-item>
 
-      <md-list-item :to="getCondoLink('tasks')">
+      <md-list-item :to="getCondoLink('task')">
         <md-icon>content_paste</md-icon>
         <span class="md-list-item-text">{{ $t('menu.tasks') }}</span>
       </md-list-item>
 
-      <md-list-item :to="getCondoLink('documents')">
+      <md-list-item :to="getCondoLink('document')">
         <md-icon>library_books</md-icon>
         <span class="md-list-item-text">{{ $t('menu.documents') }}</span>
       </md-list-item>
@@ -30,17 +30,12 @@
         <span class="md-list-item-text">{{ $t('menu.accounting') }}</span>
       </md-list-item>
 
-      <md-list-item :to="getCondoLink('messages')">
+      <md-list-item :to="getCondoLink('message')">
         <md-icon>message</md-icon>
         <span class="md-list-item-text">{{ $t('menu.messages') }}</span>
       </md-list-item>
 
-      <md-list-item :to="getCondoLink('contacts')">
-        <md-icon>contacts</md-icon>
-        <span class="md-list-item-text">{{ $t('menu.contacts') }}</span>
-      </md-list-item>
-
-      <md-list-item :to="getCondoLink('notifications')">
+      <md-list-item :to="getCondoLink('notification')">
         <md-icon>notifications</md-icon>
         <span class="md-list-item-text">{{ $t('menu.notifications') }}</span>
       </md-list-item>

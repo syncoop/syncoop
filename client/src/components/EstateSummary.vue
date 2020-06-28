@@ -17,7 +17,7 @@
       <md-subheader>{{ $t('estate.contact') }}</md-subheader>
 
       <div v-if="estate.refs.owner !== undefined">
-        <ContactSheet :contact="estate.refs.owner.contact" />
+        <ContactSheet :contact="estate.refs.owner.contact" :username="estate.refs.owner.username" :ownerid="estate.refs.owner._id" />
 
         <md-divider></md-divider>
       </div>

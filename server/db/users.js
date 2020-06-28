@@ -6,14 +6,17 @@ const config = require('../config');
 const users = db.get('users');
 
 const pwdschema = Joi.string().required().min(4);
+const stateschema = Joi.string().valid('active', 'unconfirmed', 'blocked').required();
 const pubschema = Joi.object().keys({
   username: Joi.string().alphanum().min(3).max(30).required(),
-  contact: models.contact.fork(['email'], (s) => s.required())
+  contact: models.contact.fork(['email'], (s) => s.required()),
+  language: Joi.string()
 });
 const schema = pubschema.keys({
   password: pwdschema,
   created: Joi.date().required(),
-  state: Joi.string().valid('active', 'unconfirmed', 'blocked').required()
+  state: stateschema,
+  salt: Joi.string()
 });
 
 users.createIndex('username', { unique: true });
@@ -33,8 +36,9 @@ function getById(userid, secrets = false) {
 }
 
 function create(user) {
-  const result = pubnewschema.validate(user);
+  const result = schema.validate(user);
   if (result.error == null) {
+    user.contact.address = {};
     return users.insert(user);
   } else {
     return Promise.reject(result.error);
@@ -59,6 +63,15 @@ function updatePassword(username, newpassword) {
   }
 }
 
+function updateState (username, state) {
+  const result = stateschema.validate(state);
+  if (result.error == null) {
+    return users.update({ username: username }, { $set: { state: state } });
+  } else {
+    return Promise.reject(result.error);
+  }
+}
+
 module.exports = {
   schema,
   create,
@@ -66,5 +79,6 @@ module.exports = {
   getAll,
   getByUsernameOrEmail,
   getById,
-  updatePassword
+  updatePassword,
+  updateState
 };

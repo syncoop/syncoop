@@ -18,27 +18,15 @@ import CondominiumService from '../services/CondominiumService'
 
 export default {
   name: 'Documents',
-  props: ['condoid', 'userid'],
+  props: ['documents'],
   data: () => ({
-    documents: [],
     showError: false,
     latestError: null,
     sending: false
   }),
-  mounted: function () {
-    CondominiumService.getDocuments(this.condoid).then(
-      (documents) => {
-        this.documents = documents
-      },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
-    )
-  },
   methods: {
     downloadDocument (docid, filename) {
-      CondominiumService.getDocument(this.condoid, docid).then(
+      CondominiumService.downloadDocument(this.$route.params.condoid, docid).then(
         (data) => {
           const fileURL = window.URL.createObjectURL(new Blob([data]))
           const fileLink = document.createElement('a')
@@ -52,7 +40,7 @@ export default {
           this.latestError = error
         }
       )
-      return '/condominium/' + this.condoid + '/documents/' + docid
+      return '/condominium/' + this.$route.params.condoid + '/documents/' + docid
     }
   }
 }

@@ -8,9 +8,12 @@
         <span>{{ $t('user.name') }}</span>
       </div>
 
-      <md-button class="md-icon-button md-list-action">
-        <md-icon>sms</md-icon>
-      </md-button>
+      <div v-if="username">
+        <md-button class="md-icon-button md-list-action" @click="$refs.sendDialog.showDialog()">
+          <md-icon>message</md-icon>
+        </md-button>
+        <SendMessageDialog ref="sendDialog" :condoid="$route.params.condoid" :userid="ownerid" />
+      </div>
     </md-list-item>
 
     <md-list-item>
@@ -43,12 +46,14 @@
 </template>
 <script>
 import Address from './Address.vue'
+import SendMessageDialog from '@/components/form/SendMessageDialog.vue'
 
 export default {
   name: 'ContactSheet',
-  props: ['contact'],
+  props: ['contact', 'username', 'userid'],
   components: {
-    Address
+    Address,
+    SendMessageDialog
   }
 }
 </script>

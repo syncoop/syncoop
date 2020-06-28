@@ -9,12 +9,14 @@ module.exports = function(app, container) {
         res.status(401);
         res.json({ error: 'Authentication failed.' });
       } else {
-          res.json({
-            accessToken: authService.generateAccessToken({
+        res.json({
+          accessToken: authService.generateAccessToken({
             _id: user._id.toString(),
             username: user.username,
             language: user.language
-          }) });
+          }),
+          _id: user._id.toString()
+        });
       }
     }).catch((error) => {
       console.log(error);

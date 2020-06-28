@@ -34,7 +34,7 @@ class HOAService extends BaseService {
 
   createHOA (hoa) {
     return this.api
-      .post(API_URL + 'create', hoa)
+      .post(API_URL, hoa)
       .then(response => {
         return response.data
       })
@@ -50,7 +50,7 @@ class HOAService extends BaseService {
 
   createCondo (hoaid, condo) {
     return this.api
-      .post(API_URL + hoaid + '/condominiums/create', condo)
+      .post(API_URL + hoaid + '/condominium', condo)
       .then(response => {
         return response.data
       })
@@ -58,7 +58,7 @@ class HOAService extends BaseService {
 
   getCondos (hoaid) {
     return this.api
-      .get(API_URL + hoaid + '/condominiums')
+      .get(API_URL + hoaid + '/condominium')
       .then(response => {
         return response.data
       })

@@ -10,7 +10,6 @@ export default class UserService {
   create(user) {
     user.username = user.username.toLowerCase();
     user.contact.email = user.contact.email.toLowerCase();
-    user.contact.address = {};
     user.salt = bcrypt.genSaltSync(10);
     user.password = this.hashPassword(user.password, user.salt);
     user.state = 'unconfirmed';
@@ -18,7 +17,7 @@ export default class UserService {
 
     return users.create(user).then((user) => {
       this.sanitizeOutput(user);
-      this.container.get('confirmation').sendConfirmation(user);
+      this.container.get('externalcontact').sendRegisterConfirmation(user);
       return user;
     });
   }
@@ -50,7 +49,7 @@ export default class UserService {
     this.sanitizeInput(user);
 
     return users.update(username, user).then((newuser) => {
-      this.container.get('confirmation').sendConfirmation(user);
+      this.container.get('externalcontact').sendRegisterConfirmation(user);
       this.sanitizeOutput(newuser);
       return newuser;
     });
@@ -68,16 +67,17 @@ export default class UserService {
   }
 
   changePassword(username, password, newpassword) {
-    const result = pwdschema.validate(newpassword);
-    if (result.error == null) {
-      return users.getByUsernameOrEmail(username, true).then((user) => {
-        if (!user || user.state !== 'active' || user.password !== this.hashPassword(password, user.salt)) return false;
-          return users.updatePassword(username, this.hashPassword(newpassword, user.salt)).then(() => {
-            return true;
-          });
-      });
-    } else {
-      return Promise.reject(result.error);
-    }
+    return users.getByUsernameOrEmail(username, true).then((user) => {
+      if (!user || user.state !== 'active' || user.password !== this.hashPassword(password, user.salt)) return false;
+        return users.updatePassword(username, this.hashPassword(newpassword, user.salt)).then(() => {
+          return true;
+        });
+    });
+  }
+
+  changeState(username, state) {
+    return users.updateState(username, state).then(() => {
+      return true;
+    })
   }
 }
