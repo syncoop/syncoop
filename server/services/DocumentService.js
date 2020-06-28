@@ -47,7 +47,18 @@ export default class DocumentService {
   }
 
   create(condoid, docid, doc) {
-    return documents.create(monk.id(condoid.toString()), req.doc._id, doc);
+    doc.condo = monk.id(condoid.toString());
+    return documents.create(docid, doc).then((ndoc) => {
+      this.container.get('notification').pushNotificationToAllUsers({
+        title: 'notif.newdoc',
+        description: 'notif.newdoc_descr',
+        condo: condoid,
+        icon: 'library_books',
+        label: doc.name,
+        route: '/condominium/' + condoid + '/document/' + ndoc._id // TODO: change this to something more generic to work on all clients
+      });
+      return ndoc;
+    });
   }
 
   getById(condoid, docid) {
@@ -55,5 +66,9 @@ export default class DocumentService {
       if (doc == null) return null;
       return fs.readFileSync(path.join(config.upload.directory, doc.condo.toString(), doc._id.toString() + '.' + doc.filetype), 'binary');
     });
+  }
+
+  remove(condoid, docid) {
+    return documents.removeById(monk.id(condoid.toString()), monk.id(docid.toString()));
   }
 }

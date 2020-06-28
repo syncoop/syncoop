@@ -40,6 +40,14 @@ class HOAService extends BaseService {
       })
   }
 
+  deleteHOA (hoaid) {
+    return this.api
+      .delete(API_URL + hoaid)
+      .then(response => {
+        return response.data
+      })
+  }
+
   createCondo (hoaid, condo) {
     return this.api
       .post(API_URL + hoaid + '/condominiums/create', condo)

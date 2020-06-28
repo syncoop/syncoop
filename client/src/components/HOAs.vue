@@ -10,7 +10,7 @@
           </md-card-header-text>
         </md-card-header>
         <md-card-actions>
-          <md-button :href="getHOALink(hoa._id)">{{ $t('form.view') }}</md-button>
+          <md-button @click="$router.push('/hoa/' + hoa._id + '/dashboard')">{{ $t('form.view') }}</md-button>
         </md-card-actions>
       </md-card>
 
@@ -22,7 +22,7 @@
           {{ $t('hoa.new.description') }}
         </md-card-content>
         <md-card-actions>
-          <md-button href="/user/create/hoa">{{ $t('form.create') }}</md-button>
+          <md-button @click="$router.push('/user/create/hoa')">{{ $t('form.create') }}</md-button>
         </md-card-actions>
       </md-card>
     </div>
@@ -51,11 +51,6 @@ export default {
         this.latestError = error
       }
     )
-  },
-  methods: {
-    getHOALink (hoaid) {
-      return '/hoa/' + hoaid + '/dashboard'
-    }
   }
 }
 </script>

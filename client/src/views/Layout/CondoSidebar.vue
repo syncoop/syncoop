@@ -11,7 +11,7 @@
       </md-list-item>
 
       <md-list-item :to="getCondoLink('details')">
-        <md-icon>edit_location</md-icon>
+        <md-icon>details</md-icon>
         <span class="md-list-item-text">{{ $t('menu.condodetails') }}</span>
       </md-list-item>
 

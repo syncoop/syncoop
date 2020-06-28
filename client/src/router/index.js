@@ -3,6 +3,7 @@ import VueRouter from 'vue-router'
 import HomeLayout from '../views/Layout/HomeLayout.vue'
 import UserLayout from '../views/Layout/UserLayout.vue'
 import CondoLayout from '../views/Layout/CondoLayout.vue'
+import HOALayout from '../views/Layout/HOALayout.vue'
 import Home from '../views/Home.vue'
 import Register from '../views/User/Register.vue'
 import Login from '../views/User/Login.vue'
@@ -11,12 +12,19 @@ import UserProfile from '../views/User/Profile.vue'
 import UserSecurity from '../views/User/Security.vue'
 import HOACreate from '../views/HOA/Create.vue'
 import HOADashboard from '../views/HOA/Dashboard.vue'
+import HOASettings from '../views/HOA/Settings.vue'
 import CondoCreate from '../views/Condominium/Create.vue'
 import CondoDashboard from '../views/Condominium/Dashboard.vue'
 import CondoDetails from '../views/Condominium/Details.vue'
 import Estateset from '../views/Condominium/Estateset.vue'
+import CreateEstateset from '../views/Condominium/CreateEstateset.vue'
 import Estate from '../views/Condominium/Estate.vue'
+import CreateEstate from '../views/Condominium/CreateEstate.vue'
+import ChangeEstateOwner from '../views/Condominium/ChangeEstateOwner.vue'
 import CondoDocuments from '../views/Condominium/Documents.vue'
+import UserNotifications from '../views/User/Notifications.vue'
+import CondoNotifications from '../views/Condominium/Notifications.vue'
+import EstateOwner from '../views/Condominium/Owner.vue'
 import store from '../store'
 
 Vue.use(VueRouter)
@@ -76,6 +84,11 @@ const routes = [
         path: 'create/hoa',
         name: 'HOA Create',
         component: HOACreate
+      },
+      {
+        path: 'notifications',
+        name: 'User Notifications',
+        component: UserNotifications
       }
     ],
     meta: {
@@ -84,7 +97,7 @@ const routes = [
   },
   {
     path: '/hoa/:hoaid',
-    component: UserLayout,
+    component: HOALayout,
     redirect: '/hoa/:hoaid/dashboard',
     children: [
       {
@@ -96,6 +109,11 @@ const routes = [
         path: 'create',
         name: 'Condominium Create',
         component: CondoCreate
+      },
+      {
+        path: 'settings',
+        name: 'HOA Settings',
+        component: HOASettings
       }
     ],
     meta: {
@@ -118,9 +136,19 @@ const routes = [
         component: CondoDetails
       },
       {
+        path: 'estateset/create',
+        name: 'Create Estate Set',
+        component: CreateEstateset
+      },
+      {
         path: 'estateset/:estatesetid',
         name: 'Estate Set',
         component: Estateset
+      },
+      {
+        path: 'estate/create',
+        name: 'Create Estate',
+        component: CreateEstate
       },
       {
         path: 'estate/:estateid',
@@ -128,9 +156,29 @@ const routes = [
         component: Estate
       },
       {
+        path: 'estate/:estateid/owner',
+        name: 'Change Estate Owner',
+        component: ChangeEstateOwner
+      },
+      {
         path: 'documents',
         name: 'Condo Documents',
         component: CondoDocuments
+      },
+      {
+        path: 'notifications',
+        name: 'Condo Notifications',
+        component: CondoNotifications
+      },
+      {
+        path: 'owner/user/:userid',
+        name: 'User Estate Owner',
+        component: EstateOwner
+      },
+      {
+        path: 'owner/guest/:guestid',
+        name: 'Guest Estate Owner',
+        component: EstateOwner
       }
     ],
     meta: {

@@ -8,13 +8,15 @@
           </md-card-header>
 
           <md-card-content>
-            <Estate :estate="form" />
+            <Estate :condoid="condoid" :estate="estate" />
           </md-card-content>
 
           <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
 
           <md-card-actions>
-            <md-button type="submit" class="md-primary" :disabled="sending">{{ $t('form.update') }}</md-button>
+            <md-button :disabled="sending" v-if="update" @click="$router.push('/condominium/' + condoid + '/estate/' + estate._id + '/owner')">{{ $t('estate.changeowner') }}</md-button>
+            <md-button type="submit" class="md-primary md-raised" :disabled="sending" v-if="!update">{{ $t('form.create') }}</md-button>
+            <md-button type="submit" class="md-primary md-raised" :disabled="sending" v-if="update">{{ $t('form.update.button') }}</md-button>
           </md-card-actions>
         </md-card>
 
@@ -22,39 +24,44 @@
         <md-snackbar :md-active.sync="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</md-snackbar>
       </form>
     </ValidationObserver>
+    <div v-if="update">
+      <md-button class="md-accent" @click="deldiag = true">{{ $t('form.delete.button') }}</md-button>
+      <md-dialog-confirm
+        :md-active.sync="deldiag"
+        :md-title="$t('form.delete.title')"
+        :md-content="$t('form.delete.description')"
+        :md-confirm-text="$t('form.yes')"
+        :md-cancel-text="$t('form.no')"
+        @md-confirm="onDelete" />
+    </div>
   </div>
 </template>
 
 <script>
 import Estate from './Estate.vue'
-import CondominiumService from '../../services/CondominiumService'
+import CondominiumService from '@/services/CondominiumService'
 
 export default {
   name: 'EstateProperties',
   components: {
     Estate
   },
-  props: ['condoid', 'estateid'],
+  props: ['condoid', 'estate'],
   data: () => ({
-    form: {
-      type: null,
-      address: {}
-    },
     showSuccess: false,
     showError: false,
     latestError: null,
-    sending: false
+    sending: false,
+    update: true,
+    deldiag: false
   }),
   mounted: function () {
-    CondominiumService.getEstate(this.condoid, this.estateid).then(
-      (estate) => {
-        this.form = estate
-      },
-      error => {
-        this.showError = true
-        this.latestError = error
+    if (!this.estate) {
+      this.estate = {
+        type: null
       }
-    )
+      this.update = false
+    }
   },
   methods: {
     onSubmit () {
@@ -62,10 +69,39 @@ export default {
       this.showError = false
       this.sending = true
 
-      CondominiumService.updateEstate(this.condoid, this.estateid, this.form).then(
+      if (this.update) {
+        CondominiumService.updateEstate(this.condoid, this.estate._id, this.estate).then(
+          () => {
+            this.showSuccess = true
+            this.sending = false
+          },
+          error => {
+            this.showError = true
+            this.latestError = error
+            this.sending = false
+          }
+        )
+      } else {
+        CondominiumService.createEstate(this.condoid, this.estate).then(
+          (estate) => {
+            this.$router.push('/condominium/' + this.condoid + '/estate/' + this.estate._id)
+          },
+          error => {
+            this.showError = true
+            this.latestError = error
+            this.sending = false
+          }
+        )
+      }
+    },
+    onDelete () {
+      this.showSuccess = false
+      this.showError = false
+      this.sending = true
+
+      CondominiumService.deleteEstate(this.condoid, this.estate._id).then(
         () => {
-          this.showSuccess = true
-          this.sending = false
+          this.$router.push('/condominium/' + this.condoid + '/dashboard')
         },
         error => {
           this.showError = true

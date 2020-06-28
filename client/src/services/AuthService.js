@@ -1,5 +1,6 @@
 import axios from 'axios'
 import config from '@/config.js'
+import store from '../store'
 
 const API_URL = config.API_BASE + '/auth/'
 
@@ -25,6 +26,7 @@ class AuthService {
   }
 
   register (user) {
+    user.language = store.state.language
     return axios.post(API_URL + 'register', user)
   }
 }

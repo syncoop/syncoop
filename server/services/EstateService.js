@@ -6,16 +6,84 @@ export default class EstateService {
     this.container = container;
   }
 
-  getById(condoid, estateid) {
-    return estates.getById(monk.id(condoid.toString()), monk.id(estateid.toString()));
+  getById(condoid, estateid, withRefs = false) {
+    return estates.getById(monk.id(condoid.toString()), monk.id(estateid.toString())).then(async (estate) => {
+      if (estate && withRefs) {
+        await this.getEstateExtendedInfo(estate);
+      }
+      return estate;
+    });
+  }
+
+  async getEstateExtendedInfo (estate) {
+    // TODO: use MongoDb aggregate/lookup instead...
+    estate.refs = {};
+    estate.refs.balance = 0; // TODO: query accounting here
+    if (estate.owners && estate.owners.length > 0) {
+      for (let i = 0; i < estate.owners.length; ++i) {
+        let owner = estate.owners[i];
+        owner.refs = {};
+        if (owner.user) {
+          owner.refs.user = await this.container.get('user').getById(owner.user);
+          if (i === (estate.owners.length - 1)) {
+            estate.refs.owner = owner.refs.user;
+          }
+        } else {
+          owner.refs.guest = await this.container.get('guest').getById(owner.guest);
+          if (i === (estate.owners.length - 1)) {
+            estate.refs.owner = owner.refs.guest;
+          }
+        }
+      }
+    } else {
+      estate.refs.owner = undefined;
+    }
+  }
+
+  create(condoid, estate) {
+    estate.condo = monk.id(condoid.toString());
+    if (estate.estateset) {
+      estate.estateset = monk.id(estate.estateset.toString());
+    }
+    return estates.create(estate);
   }
 
   update(condoid, estateid, estate) {
     condoid = monk.id(condoid.toString());
     delete estate._id;
     estate.condo = condoid;
+    if (estate.estateset) {
+      estate.estateset = monk.id(estate.estateset.toString());
+    }
 
     return estates.update(condoid, monk.id(estateid), estate);
+  }
+
+  changeOwner(condoid, estateid, owner) {
+    const userService = this.container.get('user');
+    const guestService = this.container.get('guest');
+    const newowner = {
+      fromDate: new Date()
+    };
+    condoid = monk.id(condoid.toString());
+    estateid = monk.id(estateid.toString());
+
+    if (owner.type === 'user') {
+      return userService.getByUsernameOrEmail(owner.user.email).then((user) => {
+        if (!user) throw new Error("Unknown user/email address.");
+        newowner.user = user._id;
+        return estates.changeOwner(condoid, estateid, newowner);
+      });
+    } else {
+      return guestService.create(owner.guest).then((guest) => {
+        newowner.guest = guest._id;
+        return estates.changeOwner(condoid, estateid, newowner);
+      });
+    }
+  }
+
+  remove(condoid, estateid) {
+    return estates.removeById(monk.id(condoid.toString()), monk.id(estateid.toString()));
   }
 
   getDefaultEstateType(estatesettype) {

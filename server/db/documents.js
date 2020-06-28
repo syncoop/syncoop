@@ -1,12 +1,10 @@
 const Joi = require('@hapi/joi').extend(require('@hapi/joi-date')).extend(require('./joi-objectid'));
 const db = require('./connection');
-const models = require('./models');
 
 const schema = Joi.object().keys({
   name: Joi.string().required(),
   filetype: Joi.string().valid('pdf').required(),
   category: Joi.string(),
-  date: Joi.date().format('YYYY-MM-DD').utc().required(),
   condo: Joi.objectId().mongoid().required(),
   foruser: Joi.objectId().mongoid()
 });
@@ -17,14 +15,11 @@ function getById(condoid, docid) {
   return documents.findOne({ condo: condoid, _id: docid});
 }
 
-function create(condoid, docid, doc) {
-  doc.condo = condoid;
-  if (!doc.date) {
-    doc.date = new Date();
-  }
+function create(docid, doc) {
   const result = schema.validate(doc);
   if (result.error == null) {
       doc._id = docid;
+      doc.created = new Date();
       return documents.insert(doc);
   } else {
       return Promise.reject(result.error);
@@ -36,9 +31,14 @@ function getAll(condoid, userid) {
   return documents.find({ $or: [ { 'condo': condoid, 'foruser': undefined }, { 'condo': condoid, 'foruser': userid } ] });
 }
 
+function removeById(condoid, docid) {
+  return documents.remove({ condo: condoid, _id: docid });
+}
+
 module.exports = {
   schema,
   create,
   getById,
-  getAll
+  getAll,
+  removeById
 };

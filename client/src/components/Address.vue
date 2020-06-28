@@ -1,11 +1,12 @@
 <template>
   <span>
-    {{ address.street }},
-    {{ address.city }}
+    <span>
+    {{ address.street }}, {{ address.city }}<label v-if="full">, {{ address.country }}</label>
+    </span>
   </span>
 </template>
 <script>
 export default {
-  props: ['address']
+  props: ['address', 'full']
 }
 </script>

@@ -27,7 +27,7 @@
           <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
 
           <md-card-actions>
-            <md-button type="submit" class="md-primary" :disabled="sending">{{ $t('form.update') }}</md-button>
+            <md-button type="submit" class="md-primary" :disabled="sending">{{ $t('form.update.button') }}</md-button>
           </md-card-actions>
         </md-card>
 

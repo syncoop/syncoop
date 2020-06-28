@@ -1,4 +1,4 @@
-const Container = require("typedi").Container;
+const monk = require('monk');
 const bcrypt = require('bcrypt');
 const users = require('../db/users');
 
@@ -21,6 +21,10 @@ export default class UserService {
       this.container.get('confirmation').sendConfirmation(user);
       return user;
     });
+  }
+
+  getById(userid) {
+    return users.getById(monk.id(userid.toString()));
   }
 
   getByUsernameOrEmail(username) {
@@ -46,7 +50,7 @@ export default class UserService {
     this.sanitizeInput(user);
 
     return users.update(username, user).then((newuser) => {
-      confirmEmail(newuser);
+      this.container.get('confirmation').sendConfirmation(user);
       this.sanitizeOutput(newuser);
       return newuser;
     });

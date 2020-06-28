@@ -36,10 +36,15 @@ function update(condoid, estatesetid, estateset) {
   }
 }
 
+function removeById(condoid, estatesetid) {
+  return estatesets.remove({ condo: condoid, _id: estatesetid });
+}
+
 module.exports = {
   schema,
   create,
   update,
   getAllByCondo,
-  getById
+  getById,
+  removeById
 };

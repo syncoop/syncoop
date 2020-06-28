@@ -38,6 +38,10 @@ function update(condoid, condo) {
   }
 }
 
+function removeById(condoid) {
+  return condominiums.remove({ _id: condoid });
+}
+
 function getAllByHOA(hoaid) {
   return condominiums.find({ hoa: hoaid});
 }
@@ -47,5 +51,6 @@ module.exports = {
   create,
   getById,
   getAllByHOA,
-  update
+  update,
+  removeById
 };

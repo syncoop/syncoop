@@ -12,7 +12,8 @@ module.exports = function(app, container) {
           res.json({
             accessToken: authService.generateAccessToken({
             _id: user._id.toString(),
-            username: user.username
+            username: user.username,
+            language: user.language
           }) });
       }
     }).catch((error) => {

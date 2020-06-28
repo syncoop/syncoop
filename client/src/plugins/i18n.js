@@ -19,14 +19,15 @@ const messages = {
       contacts: 'Contacts',
       notifications: 'Notifications',
       help: 'Help',
-      sourcecode: 'Source Code'
+      sourcecode: 'Source Code',
+      condominiums: 'Condominiums',
+      settings: 'Settings'
     },
     form: {
       required: 'This field is required',
       invalid: 'Invalid field data',
       create: 'Create',
       edit: 'Edit',
-      update: 'Update',
       setup: 'Setup',
       updated: 'Update completed',
       view: 'View',
@@ -37,7 +38,19 @@ const messages = {
       add: 'Add',
       remove: 'Remove',
       properties: 'Properties',
-      actions: 'Actions'
+      actions: 'Actions',
+      yes: 'Yes',
+      no: 'No',
+      delete: {
+        title: 'Removal confirmation',
+        button: 'Delete',
+        description: 'Are you sure you want to remove this entity?<br />You will not be able to recover it once confirmed.'
+      },
+      update: {
+        title: 'Update confirmation',
+        button: 'Update',
+        description: 'Are you sure you want to update this entity?<br />You will not be able to rollback once confirmed.'
+      }
     },
     user: {
       title: 'User',
@@ -66,7 +79,8 @@ const messages = {
         changepassword: 'Change password',
         currentpassword: 'Current password',
         newpassword: 'New password'
-      }
+      },
+      notifications: 'User notifications'
     },
     hoa: {
       title: 'HomeOwner Association',
@@ -87,7 +101,8 @@ const messages = {
       new: {
         title: 'New Condominium',
         description: 'Create and manage a new condominium.'
-      }
+      },
+      notifications: 'Condominium notifications'
     },
     estateset: {
       title: 'Real estate set',
@@ -105,6 +120,7 @@ const messages = {
       title: 'Real Estate',
       num: 'Num',
       summary: 'Summary',
+      owner: 'Owner',
       owners: 'Owners',
       currentowner: 'Owner',
       area: 'Area',
@@ -113,7 +129,14 @@ const messages = {
       type_cellar: 'Cellar',
       type_parking_space: 'Parking space',
       type_attic: 'Attic',
-      type_garden: 'Garden'
+      type_garden: 'Garden',
+      history: 'History',
+      contact: 'Contact',
+      changeowner: 'Change the real estate owner',
+      registereduser: 'Registered user',
+      guest: 'Guest',
+      owner_from: 'From',
+      owner_to: 'To'
     },
     docs: {
       title: 'Documents',
@@ -146,6 +169,10 @@ const messages = {
     accounting: {
       balance: 'Balance'
     },
+    notif: {
+      newdoc: 'New document available',
+      newdoc_descr: 'A new document is available on your folder.'
+    },
     error: {
       user: {
         authentication: 'User authentication failed.',
@@ -173,14 +200,15 @@ const messages = {
       contacts: 'Contacts',
       notifications: 'Notifications',
       help: 'Aide',
-      sourcecode: 'Code Source'
+      sourcecode: 'Code Source',
+      condominiums: 'Copropriétés',
+      settings: 'Paramètres'
     },
     form: {
       required: 'Ce champ est obligatoire',
       invalid: 'Données invalides pour ce champ',
       create: 'Créer',
       edit: 'Modifier',
-      update: 'Mettre à jour',
       setup: 'Configurer',
       updated: 'Mise à jour effectuée',
       view: 'Afficher',
@@ -191,7 +219,19 @@ const messages = {
       add: 'Ajouter',
       remove: 'Supprimer',
       properties: 'Propriétés',
-      actions: 'Actions'
+      actions: 'Actions',
+      yes: 'Oui',
+      no: 'Non',
+      delete: {
+        title: 'Confirmation de suppression',
+        button: 'Supprimer',
+        description: 'Êtes-vous certain de vouloir supprimer cette entité ?<br />Vous ne serez pas en mesure de procéder à sa restauration après confirmation.'
+      },
+      update: {
+        title: 'Confirmation de mise à jour',
+        button: 'Mettre à jour',
+        description: 'Êtes-vous certain de vouloir mettre à jour cette entité ?<br />Vous ne serez pas en mesure de revenir en arrière après confirmation.'
+      }
     },
     user: {
       title: 'Utilisateur',
@@ -220,7 +260,8 @@ const messages = {
         changepassword: 'Changer de mot de passe',
         currentpassword: 'Mot de passe actuel',
         newpassword: 'Nouveau mot de passe'
-      }
+      },
+      notifications: 'Notifications de l\'utilisateur'
     },
     hoa: {
       title: 'Syndic',
@@ -241,7 +282,8 @@ const messages = {
       new: {
         title: 'Nouvelle copropriété',
         description: 'Créer et gérer une nouvelle copropriété.'
-      }
+      },
+      notifications: 'Notifications de la copropriété'
     },
     estateset: {
       title: 'Ensemble de biens de copropriété',
@@ -259,6 +301,7 @@ const messages = {
       title: 'Lot',
       num: 'Num',
       summary: 'Résumé',
+      owner: 'Propriétaire',
       owners: 'Propriétaires',
       currentowner: 'Propriétaire',
       area: 'Surface',
@@ -268,7 +311,14 @@ const messages = {
       type_cellar: 'Cave',
       type_parking_space: 'Place de parking',
       type_attic: 'Grenier',
-      type_garden: 'Jardin'
+      type_garden: 'Jardin',
+      history: 'Historique',
+      contact: 'Contact',
+      changeowner: 'Changer le propriétaire du bien',
+      registereduser: 'Utilisateur enregistré',
+      guest: 'Invité',
+      owner_from: 'Depuis',
+      owner_to: 'Jusqu\'à'
     },
     address: {
       title: 'Adresse',
@@ -280,6 +330,10 @@ const messages = {
     },
     accounting: {
       balance: 'Solde'
+    },
+    notif: {
+      newdoc: 'Nouveau document disponible',
+      newdoc_descr: 'Un nouveau document est disponible dans votre dossier.'
     },
     error: {
       user: {
@@ -297,7 +351,7 @@ const messages = {
 
 const i18n = new VueI18n({
   locale: 'en',
-  fallbackLocale: 'fr',
+  fallbackLocale: 'en',
   messages
 })
 

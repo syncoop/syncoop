@@ -20,7 +20,7 @@
           <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
 
           <md-card-actions>
-            <md-button type="submit" class="md-primary" :disabled="sending">{{ $t('form.update') }}</md-button>
+            <md-button type="submit" class="md-primary md-raised" :disabled="sending">{{ $t('form.update.button') }}</md-button>
           </md-card-actions>
         </md-card>
 
@@ -28,6 +28,14 @@
         <md-snackbar :md-active.sync="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</md-snackbar>
       </form>
     </ValidationObserver>
+    <md-button class="md-accent" @click="deldiag = true">{{ $t('form.delete.button') }}</md-button>
+    <md-dialog-confirm
+      :md-active.sync="deldiag"
+      :md-title="$t('form.delete.title')"
+      :md-content="$t('form.delete.description')"
+      :md-confirm-text="$t('form.yes')"
+      :md-cancel-text="$t('form.no')"
+      @md-confirm="onDelete" />
   </div>
 </template>
 
@@ -45,7 +53,8 @@ export default {
     showSuccess: false,
     showError: false,
     latestError: null,
-    sending: false
+    sending: false,
+    deldiag: false
   }),
   mounted: function () {
     CondominiumService.getCondo(this.condoid).then(
@@ -68,6 +77,22 @@ export default {
         () => {
           this.showSuccess = true
           this.sending = false
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+          this.sending = false
+        }
+      )
+    },
+    onDelete () {
+      this.showSuccess = false
+      this.showError = false
+      this.sending = true
+
+      CondominiumService.deleteCondo(this.condoid).then(
+        () => {
+          this.$router.push('/user/dashboard')
         },
         error => {
           this.showError = true

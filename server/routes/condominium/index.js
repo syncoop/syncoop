@@ -18,7 +18,18 @@ module.exports = function(app, container) {
     });
   });
 
+  app.delete('/condominium/:condoid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    condominiums.remove(req.params.condoid).then((removal) => {
+      res.json(removal);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
   require('./estateset')(app, container);
   require('./estate')(app, container);
   require('./document')(app, container);
+  require('./user')(app, container);
 }

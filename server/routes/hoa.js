@@ -47,7 +47,7 @@ module.exports = function(app, container) {
   });
 
   app.post('/hoa/:hoaid/condominiums/create', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
-    hoas.createCondominium(req.params.hoaid, req.body.condo).then(async (condo) => {
+    hoas.createCondominium(req.params.hoaid, req.body).then(async (condo) => {
       res.json(condo);
     }).catch((error) => {
       console.log(error);

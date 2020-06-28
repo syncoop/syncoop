@@ -34,12 +34,18 @@
         <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
       </md-field>
     </ValidationProvider>
+    <EstatesetSelection :condoid="condoid" :estate="estate" />
   </div>
 </template>
 
 <script>
+import EstatesetSelection from './EstatesetSelection.vue'
+
 export default {
   name: 'Estate',
-  props: ['estate']
+  props: ['condoid', 'estate'],
+  components: {
+    EstatesetSelection
+  }
 }
 </script>

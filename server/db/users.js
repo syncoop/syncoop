@@ -25,7 +25,7 @@ function getAll() {
 
 function getByUsernameOrEmail(username, secrets = false) {
   // This is safe because @ character is not allowed on username
-  return users.findOne({ $or: [ { username: username }, { contact: { email: username } } ] }, (!secrets) ? '-password' : undefined);
+  return users.findOne({ $or: [ { username: username }, { 'contact.email': username } ] }, (!secrets) ? '-password' : undefined);
 }
 
 function getById(userid, secrets = false) {
@@ -58,8 +58,6 @@ function updatePassword(username, newpassword) {
     return Promise.reject(result.error);
   }
 }
-
-
 
 module.exports = {
   schema,

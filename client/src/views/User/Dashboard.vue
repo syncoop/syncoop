@@ -20,7 +20,7 @@
             </md-card-media>
           </md-card-header>
           <md-card-actions>
-            <md-button href="/user/profile">{{ $t('form.edit') }}</md-button>
+            <md-button @click="$router.push('/user/profile')">{{ $t('form.edit') }}</md-button>
           </md-card-actions>
         </md-card>
 
@@ -35,7 +35,7 @@
             </md-card-media>
           </md-card-header>
           <md-card-actions>
-            <md-button href="/user/security">{{ $t('form.setup') }}</md-button>
+            <md-button @click="$router.push('/user/security')">{{ $t('form.setup') }}</md-button>
           </md-card-actions>
         </md-card>
       </div>

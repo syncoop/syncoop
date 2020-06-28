@@ -12,7 +12,7 @@
         </md-card-media>
       </md-card-header>
       <md-card-actions>
-        <md-button :href="getEstatesetLink(estateset._id)">{{ $t('form.view') }}</md-button>
+        <md-button @click="$router.push('/condominium/' + condoid + '/estateset/' + estateset._id)">{{ $t('form.view') }}</md-button>
       </md-card-actions>
     </md-card>
 
@@ -24,7 +24,7 @@
         {{ $t('estateset.new.description') }}
       </md-card-content>
       <md-card-actions>
-        <md-button href="/user/create/hoa">{{ $t('form.create') }}</md-button>
+        <md-button @click="$router.push('/condominium/' + condoid + '/estateset/create')">{{ $t('form.create') }}</md-button>
       </md-card-actions>
     </md-card>
   </div>
@@ -57,11 +57,6 @@ export default {
         this.latestError = error
       }
     )
-  },
-  methods: {
-    getEstatesetLink (estatesetid) {
-      return '/condominium/' + this.condoid + '/estateset/' + estatesetid
-    }
   }
 }
 </script>

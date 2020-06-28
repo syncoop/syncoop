@@ -9,7 +9,7 @@
           </md-card-header-text>
         </md-card-header>
         <md-card-actions>
-          <md-button :href="getCondoLink(condo._id)">{{ $t('form.view') }}</md-button>
+          <md-button @click="$router.push('/condominium/' + condo._id)">{{ $t('form.view') }}</md-button>
         </md-card-actions>
       </md-card>
 
@@ -21,7 +21,7 @@
           {{ $t('condo.new.description') }}
         </md-card-content>
         <md-card-actions>
-          <md-button :href="getNewCondoLink()">{{ $t('form.create') }}</md-button>
+          <md-button @click="$router.push('/hoa/' + hoaid + '/create')">{{ $t('form.create') }}</md-button>
         </md-card-actions>
       </md-card>
     </div>
@@ -51,14 +51,6 @@ export default {
         this.latestError = error
       }
     )
-  },
-  methods: {
-    getNewCondoLink () {
-      return '/hoa/' + this.hoaid + '/create'
-    },
-    getCondoLink (condoid) {
-      return '/condominium/' + condoid + '/dashboard'
-    }
   }
 }
 </script>

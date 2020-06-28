@@ -13,8 +13,18 @@ module.exports = function(app, container) {
     });
   });
 
+  app.post('/condominium/:condoid/estateset/create', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    estatesets.create(req.params.condoid, req.body).then((estateset) => {
+      res.json(estateset);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
   app.get('/condominium/:condoid/estateset/:estatesetid/estates', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    estatesets.getAllEstates(req.params.condoid, req.params.estatesetid).then(async (estates) => {
+    estatesets.getAllEstates(req.params.condoid, req.params.estatesetid).then((estates) => {
       res.json(estates);
     }).catch((error) => {
       console.log(error);
@@ -24,7 +34,7 @@ module.exports = function(app, container) {
   });
 
   app.get('/condominium/:condoid/estateset/:estatesetid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    estatesets.getById(req.params.condoid, req.params.estatesetid).then(async (estateset) => {
+    estatesets.getById(req.params.condoid, req.params.estatesetid).then((estateset) => {
       if (estateset == null) return res.sendStatus(404);
       res.json(estateset);
     }).catch((error) => {
@@ -37,6 +47,16 @@ module.exports = function(app, container) {
   app.post('/condominium/:condoid/estateset/:estatesetid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     estatesets.update(req.params.condoid, req.params.estatesetid, req.body).then((estateset) => {
       res.json(estateset);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.delete('/condominium/:condoid/estateset/:estatesetid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    estatesets.remove(req.params.condoid, req.params.estatesetid).then((removal) => {
+      res.json(removal);
     }).catch((error) => {
       console.log(error);
       res.status(500);

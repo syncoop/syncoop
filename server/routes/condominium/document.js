@@ -43,4 +43,14 @@ module.exports = function(app, container) {
       res.json(error);
     });
   });
+
+  app.delete('/condominium/:condoid/documents/:docid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    documents.remove(req.params.condoid, req.params.docid).then((removal) => {
+      res.json(removal);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
 }

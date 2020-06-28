@@ -1,0 +1,64 @@
+const Joi = require('@hapi/joi').extend(require('@hapi/joi-date')).extend(require('./joi-objectid'));
+const db = require('./connection');
+
+const schema = Joi.object().keys({
+  title: Joi.string().required(),
+  description: Joi.string().required(),
+  nameorigin: Joi.string(),
+  user: Joi.objectId().mongoid().required(),
+  condo: Joi.objectId().mongoid(),
+  created: Joi.date().format('YYYY-MM-DD').utc().required(),
+  read: Joi.boolean(),
+  icon: Joi.string(),
+  label: Joi.string(),
+  route: Joi.string()
+});
+
+const notifications = db.get('notifications');
+
+function getById(userid, notifid) {
+  return notifications.findOne({ _id: notifid, user: userid});
+}
+
+function create(notif) {
+  let result;
+  if (Array.isArray(notif)) {
+    result = Joi.array().items(schema).validate(notif);
+  } else {
+    result = schema.validate(notif);
+  }
+  if (result.error == null) {
+    return notifications.insert(notif);
+  } else {
+    return Promise.reject(result.error);
+  }
+}
+
+function getAll(userid, condoid, readIncluded, limit) {
+  const filter = { user: userid };
+  if (condoid) {
+    filter.condo = condoid;
+  }
+  if (!readIncluded) {
+    filter.read = false;
+  }
+
+  return notifications.find(filter, { limit: limit, sort: { created: -1 } });
+}
+
+function removeById(userid, notifid) {
+  return notifications.remove({ user: userid, _id: notifid });
+}
+
+function markAsRead(userid, notifid) {
+  return notifications.update({ user: userid, _id: notifid }, { '$set': { read: true } });
+}
+
+module.exports = {
+  schema,
+  create,
+  getById,
+  getAll,
+  removeById,
+  markAsRead
+};

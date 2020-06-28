@@ -40,6 +40,10 @@ function update(hoaid, hoa) {
   }
 }
 
+function removeById(hoaid) {
+  return hoas.remove({ _id: hoaid });
+}
+
 function getAllByUser(userid) {
   return hoas.find({ $or: [ { 'owner': userid }, { 'users': userid } ] });
 }
@@ -49,5 +53,6 @@ module.exports = {
   create,
   getById,
   getAllByUser,
-  update
+  update,
+  removeById
 };

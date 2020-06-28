@@ -49,11 +49,12 @@ export default class HOAService {
   update(hoaid, hoa) {
     delete hoa._id;
     delete hoa.created;
+    delete hoa.owner;
 
     return hoas.update(monk.id(hoaid.toString()), hoa);
   }
 
-  getByIdPublic(hoaid) {
+  getById(hoaid) {
     return hoas.getById(monk.id(hoaid.toString()));
   }
 
@@ -65,8 +66,12 @@ export default class HOAService {
     })
   }
 
+  remove(hoaid) {
+    return hoas.removeById(monk.id(hoaid.toString()));
+  }
+
   createCondominium(hoaid, create) {
-    return condominiums.create(monk.id(hoaid), create.condominium).then(async (condo) => {
+    return condominiums.create(monk.id(hoaid), create.condo).then(async (condo) => {
       // Following data creation shouldn't fail but could be silently ignored in case of failure
       if (create.estatesets && create.estatesets.length > 0) {
         if (create.nbestates === undefined) {
@@ -77,20 +82,18 @@ export default class HOAService {
         const laststep = nbestates % create.estatesets.length
         let countestates = 0;
         for (let i = 0; i < create.estatesets.length; ++i) {
-          create.estatesets[i].condo = condo._id;
-          const estateset = await this.container.get('estateset').create(create.estatesets[i]);
+          const estateset = await this.container.get('estateset').create(condo._id, create.estatesets[i]);
           if (nbestates > 0) {
             let cstep = (i === create.estatesets.length - 1 && laststep > 0) ? laststep : step;
             for (let j = 0; j < cstep; ++j) {
-              this.container.get('estate').create({
-                condo: condo._id,
-                estateset: estateset._id,
-                type: estate.getDefaultEstateType(estateset.type),
+              const estateService = this.container.get('estate');
+              estateService.create(condo._id, {
+                type: estateService.getDefaultEstateType(estateset.type),
                 num: ++countestates,
                 area: 0,
                 fraction: 0,
                 owners: []
-              });
+              }, estateset._id);
             }
           }
         }

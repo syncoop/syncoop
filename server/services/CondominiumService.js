@@ -53,7 +53,7 @@ export default class CondominiumService {
   getAllEstates(condoid) {
     return estates.getAllByCondo(monk.id(condoid.toString())).then(async (estateslist) => {
       for (let i = 0; i < estateslist.length; ++i) {
-        await estates.getEstateExtendedInfo(estateslist[i]);
+        await this.container.get('estate').getEstateExtendedInfo(estateslist[i]);
       }
       return estateslist;
     });
@@ -61,5 +61,26 @@ export default class CondominiumService {
 
   getAllEstatesets(condoid) {
     return estatesets.getAllByCondo(monk.id(condoid.toString()));
+  }
+
+  getCurrentUsers(condoid) {
+    return this.getAllEstates(condoid).then((estates) => {
+      const users = [];
+      estates.forEach((estate) => {
+        if (estate.owners) {
+          estate.owners.forEach((owner) => {
+            if (owner.user && !users.includes(owner.user.toString())) {
+              users.push(owner.user.toString());
+            }
+          });
+        }
+      });
+
+      return users;
+    });
+  }
+
+  remove(condoid) {
+    return condominiums.removeById(monk.id(condoid.toString()));
   }
 }

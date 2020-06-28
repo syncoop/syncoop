@@ -3,7 +3,7 @@
     <md-table v-model="documents" md-sort="name" md-sort-order="asc" md-card :disabled="sending">
       <md-table-row slot="md-table-row" slot-scope="{ item }">
         <md-table-cell :md-label="$t('docs.name')" md-sort-by="name">{{ item.name }}</md-table-cell>
-        <md-table-cell :md-label="$t('docs.date')" md-sort-by="date">{{ new Date(item.date).toLocaleString() }}</md-table-cell>
+        <md-table-cell :md-label="$t('docs.date')" md-sort-by="date">{{ new Date(item.created).toLocaleString() }}</md-table-cell>
         <md-table-cell :md-label="$t('docs.category')" md-sort-by="category">{{ $t('docs.categories.' + item.category) }}</md-table-cell>
         <md-table-cell :md-label="$t('form.actions')"><md-button class="md-icon-button md-primary" @click="downloadDocument(item._id, item.name + '.' + item.filetype)"><md-icon>visibility</md-icon></md-button></md-table-cell>
       </md-table-row>

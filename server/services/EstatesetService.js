@@ -12,12 +12,17 @@ export default class EstatesetService {
   }
 
   getAllEstates(condoid, estatesetid) {
-    return estates.getAllByEstateset(monk.id(condoid), monk.id(estatesetid)).then(async (estateslist) => {
+    return estates.getAllByEstateset(monk.id(condoid.toString()), monk.id(estatesetid.toString())).then(async (estateslist) => {
       for (let i = 0; i < estateslist.length; ++i) {
-        await estates.getEstateExtendedInfo(estateslist[i]);
+        await this.container.get('estate').getEstateExtendedInfo(estateslist[i]);
       }
       return estateslist;
     })
+  }
+
+  create(condoid, estateset) {
+    estateset.condo = monk.id(condoid.toString());
+    return estatesets.create(estateset);
   }
 
   update(condoid, estatesetid, estateset) {
@@ -26,5 +31,9 @@ export default class EstatesetService {
     estateset.condo = condoid;
 
     return estatesets.update(condoid, monk.id(estatesetid.toString()), estateset);
+  }
+
+  remove(condoid, estatesetid) {
+    return estatesets.removeById(monk.id(condoid.toString()), monk.id(estatesetid.toString()));
   }
 }

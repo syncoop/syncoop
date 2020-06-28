@@ -16,9 +16,9 @@
                   <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
                 </md-field>
               </ValidationProvider>
-              <ValidationProvider :name="$t('hoa.nbestates')" rules="numeric" v-slot="{ errors }">
+              <ValidationProvider :name="$t('condo.nbestates')" rules="numeric" v-slot="{ errors }">
                 <md-field :class="{ 'md-invalid': errors[0] }">
-                  <label for="nbestates">{{ $t("hoa.nbestates") }}</label>
+                  <label for="nbestates">{{ $t("condo.nbestates") }}</label>
                   <md-input name="nbestates" id="nbestates" v-model="form.nbestates" type="number" min="0" :disabled="sending" />
                   <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
                 </md-field>
@@ -106,15 +106,6 @@ export default {
           this.showSuccess = false
           this.showError = false
           this.sending = true
-
-          if (this.address_unique) {
-            this.form.estatesets = [
-              {
-                type: 'building',
-                address: this.form.hoa.address
-              }
-            ]
-          }
 
           HOAService.createCondo(this.$route.params.hoaid, this.form).then(
             (condo) => {

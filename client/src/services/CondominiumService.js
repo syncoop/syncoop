@@ -24,6 +24,14 @@ class CondominiumService extends BaseService {
       })
   }
 
+  deleteCondo (condoid) {
+    return this.api
+      .delete(API_URL + condoid)
+      .then(response => {
+        return response.data
+      })
+  }
+
   getEstates (condoid, estatesetid) {
     if (estatesetid) {
       return this.api
@@ -48,6 +56,14 @@ class CondominiumService extends BaseService {
       })
   }
 
+  createEstateset (condoid, estateset) {
+    return this.api
+      .post(API_URL + condoid + '/estateset/create', estateset)
+      .then(response => {
+        return response.data
+      })
+  }
+
   getEstateset (condoid, estatesetid) {
     return this.api
       .get(API_URL + condoid + '/estateset/' + estatesetid)
@@ -64,9 +80,25 @@ class CondominiumService extends BaseService {
       })
   }
 
-  getEstate (condoid, estateid) {
+  deleteEstateset (condoid, estatesetid) {
     return this.api
-      .get(API_URL + condoid + '/estate/' + estateid)
+      .delete(API_URL + condoid + '/estateset/' + estatesetid)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getEstate (condoid, estateid, withRefs = false) {
+    return this.api
+      .get(API_URL + condoid + '/estate/' + estateid + '?withRefs=' + withRefs.toString())
+      .then(response => {
+        return response.data
+      })
+  }
+
+  createEstate (condoid, estate) {
+    return this.api
+      .post(API_URL + condoid + '/estate/create', estate)
       .then(response => {
         return response.data
       })
@@ -75,6 +107,22 @@ class CondominiumService extends BaseService {
   updateEstate (condoid, estateid, estate) {
     return this.api
       .post(API_URL + condoid + '/estate/' + estateid, estate)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  changeEstateOwner (condoid, estateid, estate) {
+    return this.api
+      .post(API_URL + condoid + '/estate/' + estateid + '/owner', estate)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  deleteEstate (condoid, estateid) {
+    return this.api
+      .delete(API_URL + condoid + '/estate/' + estateid)
       .then(response => {
         return response.data
       })
@@ -110,12 +158,36 @@ class CondominiumService extends BaseService {
       })
   }
 
+  deleteDocument (condoid, docid) {
+    return this.api
+      .delete(API_URL + condoid + '/documents/' + docid)
+      .then(response => {
+        return response.data
+      })
+  }
+
   getDocumentsCategories (condoid) {
     return this.api
       .get(API_URL + condoid + '/documents/categories')
       .then(response => {
         return response.data
       })
+  }
+
+  getOwnerDetails (condoid, userid, guestid) {
+    if (userid) {
+      return this.api
+        .get(API_URL + condoid + '/owner/user/' + userid)
+        .then(response => {
+          return response.data
+        })
+    } else {
+      return this.api
+        .get(API_URL + condoid + '/owner/guest/' + guestid)
+        .then(response => {
+          return response.data
+        })
+    }
   }
 }
 

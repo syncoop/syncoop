@@ -13,7 +13,7 @@ const schema = Joi.object().keys({
     toDate: Joi.date().format('YYYY-MM-DD').utc(),
     guest: Joi.objectId().mongoid(),
     user: Joi.objectId().mongoid()
-  }).xor('guest', 'username'))
+  }).xor('guest', 'user'))
 });
 
 const estates = db.get('estates');
@@ -22,7 +22,7 @@ function getAllByCondo(condoid) {
   return estates.find({ condo: condoid }).then((estates));
 }
 
-function getAllByEstateset(condoid, estatesetid) {
+function getAllByEstateset(condoid, estatesetid) {console.log(estatesetid);
   return estates.find({ condo: condoid, estateset: estatesetid });
 }
 
@@ -54,6 +54,10 @@ function update(condoid, estateid, estate) {
   }
 }
 
+function removeById(condoid, estateid) {
+  return estates.remove({ condo: condoid, _id: estateid });
+}
+
 function getCurrentlyOwnedEstates(userid, condoid) {
   let criterias = {
     $and: [
@@ -81,17 +85,19 @@ function getCurrentlyOwnedEstates(userid, condoid) {
   return estates.find(criterias);
 }
 
-async function getEstateExtendedInfo (estate) {
-  // TODO: use MongoDb aggregate/lookup instead...
-  estate.refs = {};
-  estate.refs.balance = 0; // TODO: query accounting here
-  if (estate.owners && estate.owners.length > 0) {
-    estate.refs.owner = await users.getById(estate.owners[estate.owners.length - 1]).user;
-  } else {
-    estate.refs.owner = {
-      contact: {}
-    };
-  }
+function changeOwner(condoid, estateid, owner) {
+  return estates.update({ condo: condoid, _id: estateid, 'owners.toDate': null }, {
+    '$set': {
+      'owners.$.toDate': new Date()
+    }
+  }).then(
+    estates.update({ condo: condoid, _id: estateid }, {
+        '$push': {
+          owners: owner
+        }
+      }
+    )
+  );
 }
 
 module.exports = {
@@ -101,6 +107,7 @@ module.exports = {
   getAllByEstateset,
   getById,
   update,
+  removeById,
   getCurrentlyOwnedEstates,
-  getEstateExtendedInfo
+  changeOwner
 };

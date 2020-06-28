@@ -12,44 +12,13 @@
               <label for="username">{{ $t('user.username') }}</label>
               <md-input name="username" id="username" v-model="form.username" :disabled="sending" readonly />
             </md-field>
-            <div class="md-layout md-gutter">
-              <div class="md-layout-item md-small-size-100">
-                <ValidationProvider :name="$t('user.firstname')" rules="required|min:2" v-slot="{ errors }">
-                  <md-field :class="{ 'md-invalid': errors[0] }">
-                    <label for="first-name">{{ $t('user.firstname') }}</label>
-                    <md-input name="first-name" id="first-name" autocomplete="given-name" v-model="form.contact.firstname" :disabled="sending" />
-                    <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-                  </md-field>
-                </ValidationProvider>
-              </div>
-
-              <div class="md-layout-item md-small-size-100">
-                <ValidationProvider :name="$t('user.lastname')" rules="required|min:2" v-slot="{ errors }">
-                  <md-field :class="{ 'md-invalid': errors[0] }">
-                    <label for="last-name">{{ $t('user.lastname') }}</label>
-                    <md-input name="last-name" id="last-name" autocomplete="family-name" v-model="form.contact.lastname" :disabled="sending" />
-                    <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-                  </md-field>
-                </ValidationProvider>
-              </div>
-            </div>
-
-            <ValidationProvider :name="$t('user.email')" rules="required|email" v-slot="{ errors }">
-              <md-field :class="{ 'md-invalid': errors[0] }">
-                <label for="email">{{ $t('user.email') }}</label>
-                <md-input type="email" name="email" id="email" autocomplete="email" v-model="form.contact.email" :disabled="sending" />
-                <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-              </md-field>
-            </ValidationProvider>
-
-            <div class="md-subheader">{{ $t("address.title") }}</div>
-            <Address :address="form.contact.address" />
+            <Contact :contact="form.contact" />
           </md-card-content>
 
           <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
 
           <md-card-actions>
-            <md-button type="submit" class="md-primary" :disabled="sending">{{ $t('form.update') }}</md-button>
+            <md-button type="submit" class="md-primary" :disabled="sending">{{ $t('form.update.button') }}</md-button>
           </md-card-actions>
         </md-card>
 
@@ -61,13 +30,14 @@
 </template>
 
 <script>
-import Address from '../../components/form/Address.vue'
+import Contact from '../../components/form/Contact.vue'
 import UserService from '../../services/UserService'
+import config from '@/config'
 
 export default {
   name: 'UserProfile',
   components: {
-    Address
+    Contact
   },
   data: () => ({
     form: {
@@ -75,7 +45,9 @@ export default {
         firstname: null,
         lastname: null,
         email: null,
-        address: {}
+        address: {
+          country: config.DEFAULT_COUNTRY
+        }
       }
     },
     showSuccess: false,
