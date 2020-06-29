@@ -8,8 +8,11 @@
         <span>{{ $t('user.name') }}</span>
       </div>
 
-      <div v-if="username">
-        <md-button class="md-icon-button md-list-action" @click="$refs.sendDialog.showDialog()">
+      <div v-if="username" class="md-list-action">
+        <md-avatar class="md-avatar-icon">
+          <md-ripple>{{ contact.firstname[0] }}{{ contact.lastname[0] }}</md-ripple>
+        </md-avatar>
+        <md-button class="md-icon-button" @click="$refs.sendDialog.showDialog()">
           <md-icon>message</md-icon>
         </md-button>
         <SendMessageDialog ref="sendDialog" :condoid="$route.params.condoid" :userid="ownerid" />

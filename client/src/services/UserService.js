@@ -1,7 +1,6 @@
-import config from '@/config.js'
 import BaseService from './BaseService'
 
-const API_URL = config.API_BASE + '/user/'
+const API_URL = process.env.VUE_APP_API_BASE + '/user/'
 
 class UserService extends BaseService {
   constructor () {

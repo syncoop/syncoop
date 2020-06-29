@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="md-layout-item md-size-60 md-small-size-100">
     <div class="md-title">{{ $t('user.notifications') }}</div>
 
     <Notifications :notifications="notifications" />

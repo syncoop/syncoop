@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="md-layout-item md-size-60">
     <h1>{{ $t('user.title') }} {{ $t('menu.dashboard') }}</h1>
 
     <div>
@@ -9,7 +9,7 @@
     <div>
       <h2>{{ $t('user.account') }}</h2>
       <div class="md-layout">
-        <md-card class="md-layout-item md-size-20 md-small-size-50">
+        <md-card class="md-layout-item md-size-33 md-small-size-66">
           <md-card-header>
             <md-card-header-text>
               <div class="md-title">{{ $t('user.profile.title') }}</div>
@@ -24,7 +24,7 @@
           </md-card-actions>
         </md-card>
 
-        <md-card class="md-layout-item md-size-20 md-small-size-50">
+        <md-card class="md-layout-item md-size-33 md-small-size-66">
           <md-card-header>
             <md-card-header-text>
               <div class="md-title">{{ $t('user.security.title') }}</div>

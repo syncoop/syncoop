@@ -15,13 +15,18 @@ const messages = {
       tasks: 'Tasks',
       documents: 'Documents',
       accounting: 'Accounting',
+      meetings: 'Co-owners meetings',
       messages: 'Messages',
       contacts: 'Contacts',
       notifications: 'Notifications',
       help: 'Help',
       sourcecode: 'Source Code',
       condominiums: 'Condominiums',
-      settings: 'Settings'
+      settings: 'Settings',
+      terms: 'Terms of Use',
+      privacy: 'Privacy Policy',
+      trademark: 'Trademark',
+      license: 'License'
     },
     form: {
       required: 'This field is required',
@@ -171,6 +176,23 @@ const messages = {
     accounting: {
       balance: 'Balance'
     },
+    meeting: {
+      label: 'Label',
+      date: 'Date',
+      state: 'State',
+      type: 'Type',
+      assembly: {
+        createordinary: 'Define an ordinary general assembly',
+        createextraordinary: 'Define an extraordinary general assembly',
+        start: 'Start assembly',
+        votefor: 'For',
+        voteagainst: 'Against',
+        voteabsent: 'Abstention',
+        participants: 'Participants',
+        mention: 'Mention',
+        addmention: 'Add a mention'
+      }
+    },
     notif: {
       newdoc: 'New document available',
       newdoc_descr: 'A new document is available on your folder.',
@@ -183,7 +205,10 @@ const messages = {
       sendnew: 'Send a message',
       sendcondo: 'Send a message to all co-owners',
       subject: 'Subject',
-      text: 'Message'
+      text: 'Message',
+      from: 'from',
+      to: 'to',
+      me: 'Me'
     },
     error: {
       user: {
@@ -195,7 +220,26 @@ const messages = {
       },
       dataloading: 'Cannot retrieve data.'
     },
-    catchMsg: 'Cooperative or volunteer homeowners association, professionnals or amators: manage your condominium without making a syncop!'
+    home: {
+      catchMsg: 'Cooperative or volunteer homeowners association, professionnals or amators: manage your condominium without making a syncop!',
+      action_title: 'Time to grow',
+      action_text: 'Free your condominium, valorize your estate.',
+      action_button: 'Take control',
+      freedom_title: 'Free as freedom',
+      freedom_text: 'No obligation: join and leave when you want. Syncoop is free and open source (AGPL license). No need to use our servers, you can export your data and host your own instance!',
+      tools_title: 'Tools that do your work',
+      tools_text: 'Don\'t waste your time on paperwork and calculations. Let Syncoop worry about what should be done next and deal with all this boring stuff. Sleep well.',
+      transparency_title: 'Real time transparency',
+      transparency_text: 'Be notified and aware in real-time about any change on your condominium. Dedicated digital space shared by all co-owners.',
+      freebeer_title: 'Free as in beer',
+      freebeer_text: 'All features without fees (except third-party features that we have to pay at use like Postal office). If you don\'t make a business and just help yourself and other co-owners, we believe you pay enough with your time.',
+      accounting_title: 'Accounting with stats',
+      accounting_text: 'View budgets and track expenses. Generate useful statistics to better understand the condominium accountancy evolution.',
+      community_title: 'Community driven',
+      community_text: 'You can contribute to the project in severals ways. Enhance the code, send feedback, get involved.',
+      pro_title: 'For professional as well',
+      pro_text: 'Amateurs and professionals have the same legal requirements, then software. Syncoop is best suited to help ethical professionals on their work.'
+    }
   },
   fr: {
     menu: {
@@ -208,13 +252,18 @@ const messages = {
       tasks: 'Tâches',
       documents: 'Documents',
       accounting: 'Comptabilité',
+      meetings: 'Réunions des copropriétaires',
       messages: 'Messages',
       contacts: 'Contacts',
       notifications: 'Notifications',
       help: 'Aide',
       sourcecode: 'Code Source',
       condominiums: 'Copropriétés',
-      settings: 'Paramètres'
+      settings: 'Paramètres',
+      terms: 'Conditions d\'utilisation',
+      privacy: 'Politique de confidentialité',
+      trademark: 'Marque',
+      license: 'Licence'
     },
     form: {
       required: 'Ce champ est obligatoire',
@@ -357,7 +406,10 @@ const messages = {
       sendnew: 'Envoyer un message',
       sendcondo: 'Envoyer un message à tous les copropriétaires',
       subject: 'Sujet',
-      text: 'Message'
+      text: 'Message',
+      from: 'de',
+      to: 'pour',
+      me: 'Moi'
     },
     error: {
       user: {
@@ -369,7 +421,26 @@ const messages = {
       },
       dataloading: 'Impossible de récupérer les données.'
     },
-    catchMsg: 'Syndic coopératif ou bénévole, professionnels ou amateurs : gérez votre copropriété sans en faire une syncope !'
+    home: {
+      catchMsg: 'Conçu pour la gestion de votre syndic coopératif de façon bénévole, Syncoop correspond aussi bien aux propriétaires amateurs qu\'aux professionnels soucieux de transparence avec leurs clients.',
+      action_title: 'Il est temps de grandir',
+      action_text: 'Libérez votre copropriété, valorisez votre bien.',
+      action_button: 'Prendre le contrôle',
+      freedom_title: 'Libre',
+      freedom_text: 'Pas d\'obligations : rejoignez et quittez quand vous le voulez. Syncoop est libre et open source (licence AGPL). N\'utilisez pas forcément nos serveurs, vous pouvez exporter vos données et héberger votre propre instance !',
+      tools_title: 'Des outils qui font votre travail',
+      tools_text: 'Ne perdez pas dans la paperasserie et les calculs. Laissez Syncoop s\'occuper pour vous de ce qui doit être fait prochainement et de toutes les choses ennuieuses. Dormez bien.',
+      transparency_title: 'Transparence en temps réel',
+      transparency_text: 'Soyez notifié et informé en temps réel à propos des changements de la copropriété. Profitez d\'un espace digital dédié partagé entre tous les copropriétaires.',
+      freebeer_title: 'Gratuit',
+      freebeer_text: 'Toutes les fonctionnalités sans frais (sauf pour les fonctionnalités tierces que nous devons payer, comme le courrier postal). Si vous n\'en faites pas une affaire et souhaiter juste vous aider vous et les autres copropriétaires, nous pensons que vous ne devez pas donner plus que votre temps.',
+      accounting_title: 'Comptabilité avec statistiques',
+      accounting_text: 'Visualisez les budgets et suivez les dépenses. Générez des statistiques utiles pour comprendre l\'évolution comptable de la compropriété.',
+      community_title: 'Piloté par la communauté',
+      community_text: 'Vous pouvez contribuer au projet de différentes façons. Améliorez le code, envoyez vos retours, impliquez-vous.',
+      pro_title: 'Egalement pour les professionnels',
+      pro_text: 'Amateurs et professionnels ont les mêmes contraintes légales, et donc les mêmes besoins logiciels. Syncoop convient parfaitement au professionnels de l\'immobilier ayant à coeur l\'éthique au travail.'
+    }
   }
 }
 

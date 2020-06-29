@@ -2,7 +2,7 @@
   <div>
     <h2>{{ $t('hoa.title') }}</h2>
     <div class="md-layout">
-      <md-card v-for="hoa in hoas" class="md-layout-item md-size-20 md-small-size-50" :key="hoa._id">
+      <md-card v-for="hoa in hoas" class="md-layout-item md-size-33 md-small-size-66" :key="hoa._id">
         <md-card-header>
           <md-card-header-text>
             <div class="md-title">{{ hoa.name }}</div>
@@ -14,7 +14,7 @@
         </md-card-actions>
       </md-card>
 
-      <md-card class="md-layout-item md-size-20 md-small-size-50 md-primary">
+      <md-card class="md-layout-item md-size-33 md-small-size-66 md-primary">
         <md-card-header>
           <div class="md-title">{{ $t('hoa.new.title') }}</div>
         </md-card-header>

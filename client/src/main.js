@@ -9,6 +9,7 @@ import VueMaterial from 'vue-material' // import all as we endup to use almost a
 import 'vue-material/dist/vue-material.min.css'
 import 'vue-material/dist/theme/default.css'
 import './assets/scss/syncoop.scss'
+import './assets/scss/brick.scss'
 
 import { ValidationProvider, ValidationObserver, extend } from 'vee-validate'
 import { required, email, min, max, numeric, alpha } from 'vee-validate/dist/rules'
@@ -28,6 +29,24 @@ Vue.component('ValidationProvider', ValidationProvider)
 Vue.component('ValidationObserver', ValidationObserver)
 
 Vue.config.productionTip = false
+if (!process.env.VUE_APP_TITLE) {
+  process.env.VUE_APP_TITLE = 'Syncoop'
+}
+if (!process.env.VUE_APP_API_BASE) {
+  process.env.VUE_APP_API_BASE = 'http://localhost:4000'
+}
+if (!process.env.VUE_APP_DEFAULT_COUNTRY) {
+  process.env.VUE_APP_DEFAULT_COUNTRY = 'FR'
+}
+Vue.mixin({
+  data: function () {
+    return {
+      get envconfig () {
+        return process.env
+      }
+    }
+  }
+})
 
 new Vue({
   router,

@@ -39,7 +39,6 @@
 <script>
 import Estateset from './Estateset.vue'
 import CondominiumService from '../../services/CondominiumService'
-import config from '@/config'
 
 export default {
   name: 'EstatesetProperties',
@@ -51,7 +50,7 @@ export default {
     form: {
       type: null,
       address: {
-        country: config.DEFAULT_COUNTRY
+        country: process.env.VUE_APP_DEFAULT_COUNTRY
       }
     },
     showSuccess: false,

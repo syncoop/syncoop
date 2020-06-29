@@ -6,13 +6,33 @@
           <li>
             <a href="https://www.syncoop.org">Syncoop</a>
           </li>
-          <li>
-            <a href="/about">
-              {{ $t('menu.about') }}
-            </a>
+          <li v-if="envconfig.VUE_APP_LEGAL_SERVICE">
+            <router-link to="/terms">
+              {{ $t('menu.terms') }}
+            </router-link>
+          </li>
+          <li v-if="envconfig.VUE_APP_LEGAL_SERVICE">
+            <router-link to="/privacy">
+              {{ $t('menu.privacy') }}
+            </router-link>
           </li>
           <li>
-            <a href="https://github.com/syncoop/syncoop">
+            <router-link to="/trademark">
+              {{ $t('menu.trademark') }}
+            </router-link>
+          </li>
+          <li>
+            <router-link to="/license">
+              {{ $t('menu.license') }}
+            </router-link>
+          </li>
+          <li>
+            <router-link to="/about">
+              {{ $t('menu.about') }}
+            </router-link>
+          </li>
+          <li>
+            <a href="https://github.com/syncoop">
               {{ $t('menu.sourcecode') }}
             </a>
           </li>

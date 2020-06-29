@@ -1,8 +1,8 @@
 <template>
-  <div class="Register">
+  <div class="md-layout-item md-size-50">
     <ValidationObserver v-slot="{ handleSubmit }">
-      <form class="md-layout" @submit.prevent="handleSubmit(onSubmit)">
-        <md-card class="md-layout-item md-size-50 md-small-size-100">
+      <form @submit.prevent="handleSubmit(onSubmit)">
+        <md-card>
           <md-card-header>
             <div class="md-title">{{ $t('user.profile.title') }}</div>
           </md-card-header>
@@ -32,7 +32,6 @@
 <script>
 import Contact from '../../components/form/Contact.vue'
 import UserService from '../../services/UserService'
-import config from '@/config'
 
 export default {
   name: 'UserProfile',
@@ -46,7 +45,7 @@ export default {
         lastname: null,
         email: null,
         address: {
-          country: config.DEFAULT_COUNTRY
+          country: process.env.VUE_APP_DEFAULT_COUNTRY
         }
       }
     },

@@ -20,14 +20,19 @@
         <span class="md-list-item-text">{{ $t('menu.tasks') }}</span>
       </md-list-item>
 
-      <md-list-item :to="getCondoLink('document')">
-        <md-icon>library_books</md-icon>
-        <span class="md-list-item-text">{{ $t('menu.documents') }}</span>
-      </md-list-item>
-
       <md-list-item :to="getCondoLink('accounting')">
         <md-icon>account_balance</md-icon>
         <span class="md-list-item-text">{{ $t('menu.accounting') }}</span>
+      </md-list-item>
+
+      <md-list-item :to="getCondoLink('meetings')">
+        <md-icon>history_edu</md-icon>
+        <span class="md-list-item-text">{{ $t('menu.meetings') }}</span>
+      </md-list-item>
+
+      <md-list-item :to="getCondoLink('document')">
+        <md-icon>library_books</md-icon>
+        <span class="md-list-item-text">{{ $t('menu.documents') }}</span>
       </md-list-item>
 
       <md-list-item :to="getCondoLink('message')">

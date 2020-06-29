@@ -1,10 +1,24 @@
 <template>
   <md-list-item>
-    <md-icon :class="getIconClass()">message</md-icon>
+    <md-avatar class="md-avatar-icon" v-if="message.refs">
+      <md-ripple>{{ message.refs.fromuser.contact.firstname[0] }}{{ message.refs.fromuser.contact.lastname[0] }}</md-ripple>
+    </md-avatar>
 
+    <md-button class="md-icon-button" @click="messageFocus()">
+      <md-icon :class="getIconClass()">message</md-icon>
+    </md-button>
     <div class="md-list-item-text" @click="messageFocus()">
       <span><strong>{{ message.subject }}</strong></span>
-      <span>{{ message.fromuser }}</span>
+      <span v-if="message.refs">
+        {{ $t('message.from') }} {{ message.refs.fromuser.contact.firstname }} {{ $t('message.to') }}
+        <label v-if="message.foruser">{{ message.refs.foruser.contact.firstname }}</label>
+        <label v-if="!message.foruser">{{ $t('condo.title') }}</label>
+      </span>
+      <span v-if="!message.refs">
+        {{ $t('message.to') }}
+        <label v-if="message.foruser">{{ $t('message.me') }}</label>
+        <label v-if="!message.foruser">{{ $t('condo.title') }}</label>
+      </span>
       <p>{{ new Date(message.created).toLocaleString() }}</p>
       <div v-if="showText">{{ message.text }}</div>
     </div>

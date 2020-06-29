@@ -1,5 +1,5 @@
 <template>
-  <div class="register">
+  <div class="md-layout-item md-size-50 md-small-size-100">
     <LoginForm />
   </div>
 </template>

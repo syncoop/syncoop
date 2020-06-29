@@ -1,15 +1,15 @@
 <template>
   <div>
     <ValidationObserver v-slot="{ handleSubmit }">
-      <form class="md-layout" @submit.prevent="handleSubmit(onSubmit)">
-        <md-card class="md-layout-item md-size-50 md-small-size-100">
+      <form @submit.prevent="handleSubmit(onSubmit)">
+        <md-card>
           <md-card-header>
             <div class="md-title">{{ $t('user.login') }}</div>
           </md-card-header>
 
           <md-card-content>
             <div class="md-layout md-gutter">
-              <div class="md-layout-item md-small-size-100">
+              <div class="md-layout-item md-size-100">
                 <ValidationProvider :name="$t('user.username')" rules="required|alpha" v-slot="{ errors }">
                   <md-field :class="{ 'md-invalid': errors[0] }">
                     <label for="username">{{ $t('user.username') }}</label>
@@ -19,7 +19,7 @@
                 </ValidationProvider>
               </div>
 
-              <div class="md-layout-item md-small-size-100">
+              <div class="md-layout-item md-size-100">
                 <ValidationProvider :name="$t('user.password')" rules="required" v-slot="{ errors }">
                   <md-field :class="{ 'md-invalid': errors[0] }">
                     <label for="password">{{ $t('user.password') }}</label>

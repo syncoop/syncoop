@@ -48,7 +48,6 @@
 <script>
 import Contact from '../../components/form/Contact.vue'
 import CondominiumService from '@/services/CondominiumService'
-import config from '@/config'
 
 export default {
   name: 'ChangeEstateOwner',
@@ -67,7 +66,7 @@ export default {
           lastname: null,
           email: null,
           address: {
-            country: config.DEFAULT_COUNTRY
+            country: process.env.VUE_APP_DEFAULT_COUNTRY
           }
         }
       }

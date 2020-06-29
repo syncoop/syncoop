@@ -1,8 +1,7 @@
 import axios from 'axios'
-import config from '@/config.js'
 import store from '../store'
 
-const API_URL = config.API_BASE + '/auth/'
+const API_URL = process.env.VUE_APP_API_BASE + '/auth/'
 
 class AuthService {
   login (username, password) {

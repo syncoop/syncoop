@@ -45,7 +45,6 @@
 <script>
 import Address from './Address.vue'
 import HOAService from '../../services/HOAService'
-import config from '@/config'
 
 export default {
   name: 'HOAProperties',
@@ -57,7 +56,7 @@ export default {
     form: {
       name: null,
       address: {
-        country: config.DEFAULT_COUNTRY
+        country: process.env.VUE_APP_DEFAULT_COUNTRY
       },
       users: []
     },

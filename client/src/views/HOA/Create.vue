@@ -1,6 +1,6 @@
 <template>
-  <div class="md-layout">
-    <ValidationObserver tag="form" ref="obs_first" @submit.prevent="onSubmit" class="md-layout-item md-size-50 md-small-size-100">
+  <div class="md-layout-item md-size-50">
+    <ValidationObserver tag="form" ref="obs_first" @submit.prevent="onSubmit">
       <md-card>
         <md-card-header>
           <div class="md-title">{{ $t('hoa.new.title') }}</div>
@@ -15,7 +15,7 @@
             </md-field>
           </ValidationProvider>
           <div class="md-layout md-gutter md-alignment-top-right">
-            <md-button class="md-layout-item md-size-33 md-small-size-100 md-raised" @click="loadAddressFromProfile">{{ $t("hoa.address_useprofile") }}</md-button>
+            <md-button class="md-layout-item md-size-50 md-small-size-100 md-raised" @click="loadAddressFromProfile">{{ $t("hoa.address_useprofile") }}</md-button>
           </div>
           <div class="md-subheader">{{ $t("hoa.address") }}</div>
           <Address :address="form.address" />

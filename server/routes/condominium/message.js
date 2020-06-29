@@ -5,7 +5,7 @@ module.exports = function(app, container) {
 
   app.get('/condominium/:condoid/message', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     // TODO: add filters support like req.query.year, pagination, etc...
-    messages.getAll(req.params.condoid, req.user._id).then(async (msgs) => {
+    messages.getAll(req.params.condoid, req.user._id, req.query.withRefs).then(async (msgs) => {
       res.json(msgs);
     }).catch((error) => {
       console.log(error);
@@ -16,7 +16,7 @@ module.exports = function(app, container) {
 
   app.get('/condominium/:condoid/message/:thread', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     // TODO: add filters support like req.query.year, pagination, etc...
-    messages.getAll(req.params.condoid, req.user._id, req.params.thread).then(async (msgs) => {
+    messages.getAll(req.params.condoid, req.user._id, req.query.withRefs, req.params.thread).then(async (msgs) => {
       res.json(msgs);
     }).catch((error) => {
       console.log(error);

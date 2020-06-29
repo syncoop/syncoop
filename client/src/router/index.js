@@ -1,7 +1,6 @@
 import Vue from 'vue'
 import VueRouter from 'vue-router'
-import HomeLayout from '../views/Layout/HomeLayout.vue'
-import UserLayout from '../views/Layout/UserLayout.vue'
+import MainLayout from '../views/Layout/MainLayout.vue'
 import CondoLayout from '../views/Layout/CondoLayout.vue'
 import HOALayout from '../views/Layout/HOALayout.vue'
 import Home from '../views/Home.vue'
@@ -35,7 +34,7 @@ Vue.use(VueRouter)
 const routes = [
   {
     path: '/',
-    component: HomeLayout,
+    component: MainLayout,
     redirect: '/home',
     children: [
       {
@@ -59,13 +58,33 @@ const routes = [
         // route level code-splitting
         // this generates a separate chunk (about.[hash].js) for this route
         // which is lazy-loaded when the route is visited.
-        component: () => import(/* webpackChunkName: "about" */ '../views/About.vue')
+        component: () => import(/* webpackChunkName: "legal" */ '../views/About.vue')
+      },
+      {
+        path: 'privacy',
+        name: 'Privacy',
+        component: () => import(/* webpackChunkName: "legal" */ '../views/Privacy.vue')
+      },
+      {
+        path: 'terms',
+        name: 'Terms',
+        component: () => import(/* webpackChunkName: "legal" */ '../views/Terms.vue')
+      },
+      {
+        path: 'trademark',
+        name: 'Trademark',
+        component: () => import(/* webpackChunkName: "legal" */ '../views/Trademark.vue')
+      },
+      {
+        path: 'license',
+        name: 'License',
+        component: () => import(/* webpackChunkName: "legal" */ '../views/License.vue')
       }
     ]
   },
   {
     path: '/user',
-    component: UserLayout,
+    component: MainLayout,
     redirect: '/user/dashboard',
     children: [
       {

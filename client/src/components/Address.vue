@@ -1,7 +1,7 @@
 <template>
   <span>
     <span>
-    {{ address.street }}, {{ address.city }}<label v-if="full">, {{ address.country }}</label>
+    {{ address.street }}<label v-if="address.city">, {{ address.city }}</label><label v-if="full && address.country">, {{ address.country }}</label>
     </span>
   </span>
 </template>

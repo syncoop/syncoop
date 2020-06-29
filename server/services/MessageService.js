@@ -6,8 +6,22 @@ export default class MessageService {
     this.container = container;
   }
 
-  getAll(condoid, userid, thread = undefined, limit = 50) {
-    return messages.getAll(monk.id(condoid.toString()), monk.id(userid.toString()), thread, limit);
+  getAll(condoid, userid, withRefs = false, thread = undefined, limit = 50) {
+    return messages.getAll(monk.id(condoid.toString()), monk.id(userid.toString()), thread, limit).then(async (msgs) => {
+      if (withRefs) {
+        const userService = this.container.get('user');
+        for (let i = 0; i < msgs.length; ++i) {
+          msgs[i].refs = {};
+          if (msgs[i].fromuser) {
+            msgs[i].refs.fromuser = await userService.getById(msgs[i].fromuser)
+          }
+          if (msgs[i].foruser) {
+            msgs[i].refs.foruser = await userService.getById(msgs[i].foruser)
+          }
+        }
+      }
+      return msgs;
+    });
   }
 
   sendMessage(condoid, fromuser, message, foruser) {

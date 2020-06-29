@@ -35,7 +35,7 @@ export default {
     latestError: null
   }),
   mounted: function () {
-    CondominiumService.getMessages(this.$route.params.condoid, this.$route.params.thread).then(
+    CondominiumService.getMessages(this.$route.params.condoid, true, this.$route.params.thread).then(
       (messages) => {
         if (messages && messages.length > 0) {
           this.$refs.sendDialog.setSubject('RE: ' + messages[0].subject)

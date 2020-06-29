@@ -1,7 +1,6 @@
-import config from '@/config.js'
 import BaseService from './BaseService'
 
-const API_URL = config.API_BASE + '/condominium/'
+const API_URL = process.env.VUE_APP_API_BASE + '/condominium/'
 
 class CondominiumService extends BaseService {
   constructor () {
@@ -198,16 +197,16 @@ class CondominiumService extends BaseService {
     }
   }
 
-  getMessages (condoid, thread = undefined, limit = 50) {
+  getMessages (condoid, withRefs = false, thread = undefined, limit = 50) {
     if (thread) {
       return this.api
-        .get(API_URL + condoid + '/message/' + thread + '?limit=' + limit)
+        .get(API_URL + condoid + '/message/' + thread + '?withRefs=' + withRefs + '&limit=' + limit)
         .then(response => {
           return response.data
         })
     } else {
       return this.api
-        .get(API_URL + condoid + '/message?limit=' + limit)
+        .get(API_URL + condoid + '/message?withRefs=' + withRefs + '&limit=' + limit)
         .then(response => {
           return response.data
         })

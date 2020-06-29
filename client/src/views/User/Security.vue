@@ -1,8 +1,8 @@
 <template>
-  <div class="Register">
+  <div class="md-layout-item md-size-50">
     <ValidationObserver v-slot="{ handleSubmit }">
-      <form class="md-layout" @submit.prevent="handleSubmit(onSubmit)">
-        <md-card class="md-layout-item md-size-50 md-small-size-100">
+      <form @submit.prevent="handleSubmit(onSubmit)">
+        <md-card>
           <md-card-header>
             <div class="md-title">{{ $t('user.security.changepassword') }}</div>
           </md-card-header>

@@ -34,7 +34,7 @@ export default {
     latestError: null
   }),
   mounted: function () {
-    CondominiumService.getMessages(this.$route.params.condoid).then(
+    CondominiumService.getMessages(this.$route.params.condoid, true).then(
       (messages) => {
         this.messages = messages
       },
