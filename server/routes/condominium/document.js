@@ -3,6 +3,16 @@ module.exports = function(app, container) {
   const condominiums = container.get('condominium');
   const documents = container.get('document');
 
+  const track = function (req, doc, action) {
+    container.get('track').create({
+      user: req.user._id,
+      condo: req.params.condoid,
+      action: action,
+      objecttype: 'document',
+      objectid: doc
+    });
+  }
+
   app.get('/condominium/:condoid/document', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     // TODO: add filters support like req.query.year, req.query.category etc...
     documents.getAll(req.params.condoid, req.user._id).then(async (docs) => {
@@ -25,6 +35,7 @@ module.exports = function(app, container) {
     req.body.filetype = req.doc.filetype;
     documents.create(req.params.condoid, req.doc._id, req.body).then((doc) => {
       res.json(doc);
+      track(req, doc._id, 'created');
     }).catch((error) => {
       console.log(error);
       res.status(500);
@@ -58,6 +69,7 @@ module.exports = function(app, container) {
   app.delete('/condominium/:condoid/document/:docid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     documents.remove(req.params.condoid, req.params.docid).then((removal) => {
       res.json(removal);
+      track(req, req.params.docid, 'deleted');
     }).catch((error) => {
       console.log(error);
       res.status(500);

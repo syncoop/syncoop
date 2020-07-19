@@ -53,7 +53,7 @@ import SendMessageDialog from '@/components/form/SendMessageDialog.vue'
 
 export default {
   name: 'ContactSheet',
-  props: ['contact', 'username', 'userid'],
+  props: ['contact', 'username', 'ownerid'],
   components: {
     Address,
     SendMessageDialog

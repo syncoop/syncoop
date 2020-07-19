@@ -2,15 +2,26 @@ module.exports = function(app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
 
+  const track = function (req, action) {
+    container.get('track').create({
+      user: req.user._id,
+      condo: req.params.condoid,
+      action: action,
+      objecttype: 'condominium',
+      objectid: req.params.condoid
+    });
+  }
+
   app.get('/condominium/:condoid/properties', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     res.json(req.condo);
   });
 
   app.post('/condominium/:condoid/properties', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     // TODO: allow permissions change
-    req.body.users = req.hoa.users;
+    // req.body.users = req.condo.users;
     condominiums.update(req.params.condoid, req.body).then((condo) => {
       res.json(condo);
+      track(req, 'updated');
     }).catch((error) => {
       console.log(error);
       res.status(500);
@@ -21,6 +32,7 @@ module.exports = function(app, container) {
   app.delete('/condominium/:condoid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     condominiums.remove(req.params.condoid).then((removal) => {
       res.json(removal);
+      track(req, 'removed');
     }).catch((error) => {
       console.log(error);
       res.status(500);
@@ -33,4 +45,5 @@ module.exports = function(app, container) {
   require('./document')(app, container);
   require('./user')(app, container);
   require('./message')(app, container);
+  require('./meeting')(app, container);
 }

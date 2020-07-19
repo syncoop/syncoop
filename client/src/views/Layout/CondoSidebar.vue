@@ -25,7 +25,7 @@
         <span class="md-list-item-text">{{ $t('menu.accounting') }}</span>
       </md-list-item>
 
-      <md-list-item :to="getCondoLink('meetings')">
+      <md-list-item :to="getCondoLink('meeting')">
         <md-icon>history_edu</md-icon>
         <span class="md-list-item-text">{{ $t('menu.meetings') }}</span>
       </md-list-item>

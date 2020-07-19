@@ -47,6 +47,7 @@ export default class CondominiumService {
   }
 
   update(condoid, condo) {
+    delete condo.hoa;
     return condominiums.update(monk.id(condoid.toString()), condo);
   }
 
@@ -63,20 +64,23 @@ export default class CondominiumService {
     return estatesets.getAllByCondo(monk.id(condoid.toString()));
   }
 
-  getCurrentUsers(condoid) {
+  getCurrentOwners(condoid, includeUsers = true, includeGuests = true) {
     return this.getAllEstates(condoid).then((estates) => {
-      const users = [];
+      const owners = [];
       estates.forEach((estate) => {
         if (estate.owners) {
           estate.owners.forEach((owner) => {
-            if (owner.user && !users.includes(owner.user.toString()) && !owner.toDate) {
-              users.push(owner.user.toString());
+            if (includeUsers && owner.user && !owners.includes(owner.user.toString()) && !owner.toDate) {
+              owners.push(owner.user.toString());
+            }
+            if (includeGuests && owner.guest && !owners.includes(owner.guest.toString()) && !owner.toDate) {
+              owners.push(owner.guest.toString());
             }
           });
         }
       });
 
-      return users;
+      return owners;
     });
   }
 

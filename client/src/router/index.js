@@ -27,6 +27,9 @@ import CondoNotifications from '../views/Condominium/Notifications.vue'
 import EstateOwner from '../views/Condominium/Owner.vue'
 import CondoMessages from '../views/Condominium/Messages.vue'
 import MessageThread from '../views/Condominium/MessageThread.vue'
+import CondoMeetings from '../views/Condominium/Meetings.vue'
+import CreateAssembly from '../views/Condominium/CreateAssembly.vue'
+import Assembly from '../views/Condominium/Assembly.vue'
 import store from '../store'
 
 Vue.use(VueRouter)
@@ -216,6 +219,21 @@ const routes = [
         path: 'message',
         name: 'Condo Message',
         component: CondoMessages
+      },
+      {
+        path: 'meeting',
+        name: 'Condo Meeting',
+        component: CondoMeetings
+      },
+      {
+        path: 'meeting/create/:type',
+        name: 'Create Assembly',
+        component: CreateAssembly
+      },
+      {
+        path: 'meeting/:assemblyid',
+        name: 'Assembly',
+        component: Assembly
       }
     ],
     meta: {

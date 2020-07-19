@@ -6,8 +6,8 @@ export default class MessageService {
     this.container = container;
   }
 
-  getAll(condoid, userid, withRefs = false, thread = undefined, limit = 50) {
-    return messages.getAll(monk.id(condoid.toString()), monk.id(userid.toString()), thread, limit).then(async (msgs) => {
+  getAll(condoid, userid, withRefs = false, thread = undefined, limit = 50, privatemsg = true, globalmsg = true) {
+    return messages.getAll(monk.id(condoid.toString()), monk.id(userid.toString()), thread, limit, privatemsg, globalmsg).then(async (msgs) => {
       if (withRefs) {
         const userService = this.container.get('user');
         for (let i = 0; i < msgs.length; ++i) {

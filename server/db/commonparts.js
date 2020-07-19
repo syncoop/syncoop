@@ -2,11 +2,14 @@ const Joi = require('@hapi/joi');
 const db = require('./connection');
 const addresses = require('./addresses');
 
+// TMP TODO: utiliser ceci pour calculer les charges qui ne s'appliquent pas à tous les Copropriétaires
+// pas certain de l'utilité car cela peut se résoudre via des entrées "charges" avec une possibilité de choisir les copropriétaires et fractions, dans la comptabilité
 const schema = Joi.object().keys({
-  hoa: Joi.string().required(), // ObjectID
+  condo: Joi.string().required(), // ObjectID
   estateset: Joi.string(), // ObjectID
   label: Joi.string().required(),
   description: Joi.string(),
+  customfractions: Joi.boolean(),
   fractions: Joi.array.items(Joi.object.keys({
     lot: Joi.string().required(),
     fraction: Joi.number().required()
@@ -15,12 +18,12 @@ const schema = Joi.object().keys({
 
 const commonparts = db.get('commonparts');
 
-function getAllByHOA(hoaid) {
-  return commonparts.find({ hoa: hoaid });
+function getAllByCondo(condoid) {
+  return commonparts.find({ condo: condoid });
 }
 
-function getAllByEstateSet(estatesetid) {
-  return commonparts.find({ estateset: estatesetid });
+function getAllByEstateSet(condoid, estatesetid) {
+  return commonparts.find({ condo: condoid, estateset: estatesetid });
 }
 
 function getById(cpid) {
@@ -39,7 +42,7 @@ function create(commonpart) {
 module.exports = {
   schema,
   create,
-  getAllByHOA,
+  getAllByCondo,
   getAllByEstateSet,
   getById
 };

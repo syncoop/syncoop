@@ -10,6 +10,8 @@ import EstateService from '../services/EstateService'
 import DocumentService from '../services/DocumentService'
 import NotificationService from '../services/NotificationService'
 import MessageService from '../services/MessageService'
+import AssemblyService from '../services/AssemblyService'
+import TrackService from '../services/TrackService'
 
 const config = require('../config.js');
 const Container = require("typedi").Container;
@@ -24,6 +26,8 @@ Container.set('estate', new EstateService(Container));
 Container.set('document', new DocumentService(Container));
 Container.set('notification', new NotificationService(Container));
 Container.set('message', new MessageService(Container));
+Container.set('assembly', new AssemblyService(Container));
+Container.set('track', new TrackService(Container));
 if (config.email.enabled) {
   Container.set('externalcontact', new EmailExternalContactService(Container));
 } else {

@@ -13,24 +13,32 @@ const schema = Joi.object().keys({
 
 const messages = db.get('messages');
 
-function getFindFilter(condoid, userid, thread) {
+function getFindFilter(condoid, userid, thread, privatemsg = true, globalmsg = true) {
   const filter = {
-    $or:
-    [
-      {
-        'condo': condoid,
-        'foruser': undefined
-      },
-      {
-        'condo': condoid,
-        'foruser': userid
-      },
-      {
-        'condo': condoid,
-        'fromuser': userid
-      }
-    ]
+    $or: []
   };
+  if (privatemsg) {
+    filter.$or.push({
+      'condo': condoid,
+      'foruser': userid
+    });
+    filter.$or.push({
+      'condo': condoid,
+      'fromuser': userid,
+      'foruser': { $ne: undefined }
+    });
+  }
+  if (globalmsg) {
+    filter.$or.push({
+      'condo': condoid,
+      'foruser': undefined
+    });
+    filter.$or.push({
+      'condo': condoid,
+      'fromuser': userid,
+      'foruser': undefined
+    });
+  }
   if (thread) {
     filter.thread = thread;
   }
@@ -52,8 +60,8 @@ function create(message) {
   }
 }
 
-function getAll(condoid, userid, thread, limit) {
-  return messages.find(getFindFilter(condoid, userid, thread), { limit: limit, sort: { created: (thread ? 1 : -1) } });
+function getAll(condoid, userid, thread, limit, privatemsg, globalmsg) {
+  return messages.find(getFindFilter(condoid, userid, thread, privatemsg, globalmsg), { limit: limit, sort: { created: (thread ? 1 : -1) } });
 }
 
 function removeById(userid, msgid) {

@@ -58,7 +58,7 @@
       <md-toolbar>
         <h3 class="md-title">Benefits</h3>
       </md-toolbar>
-      <div class="md-layout-item md-size-30 md-small-size-100">
+      <div class="md-layout-item md-size-33 md-small-size-100">
         <md-card>
           <md-card-header>
             <md-card-header-text>
@@ -71,7 +71,7 @@
           </md-card-header>
         </md-card>
       </div>
-      <div class="md-layout-item md-size-30 md-small-size-100">
+      <div class="md-layout-item md-size-33 md-small-size-100">
       <md-card>
         <md-card-header>
           <md-card-header-text>
@@ -84,7 +84,7 @@
         </md-card-header>
       </md-card>
       </div>
-      <div class="md-layout-item md-size-30 md-small-size-100">
+      <div class="md-layout-item md-size-33 md-small-size-100">
         <md-card>
           <md-card-header>
             <md-card-header-text>
@@ -97,7 +97,7 @@
           </md-card-header>
         </md-card>
       </div>
-      <div class="md-layout-item md-size-30 md-small-size-100">
+      <div class="md-layout-item md-size-33 md-small-size-100">
         <md-card>
           <md-card-header>
             <md-card-header-text>
@@ -110,7 +110,7 @@
           </md-card-header>
         </md-card>
       </div>
-      <div class="md-layout-item md-size-30 md-small-size-100">
+      <div class="md-layout-item md-size-33 md-small-size-100">
         <md-card>
           <md-card-header>
             <md-card-header-text>
@@ -123,7 +123,7 @@
           </md-card-header>
         </md-card>
       </div>
-      <div class="md-layout-item md-size-30 md-small-size-100">
+      <div class="md-layout-item md-size-33 md-small-size-100">
         <md-card>
           <md-card-header>
             <md-card-header-text>
@@ -136,7 +136,7 @@
           </md-card-header>
         </md-card>
       </div>
-      <div class="md-layout-item md-size-30 md-small-size-100">
+      <div class="md-layout-item md-size-33 md-small-size-100">
         <md-card>
           <md-card-header>
             <md-card-header-text>

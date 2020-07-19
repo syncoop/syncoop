@@ -3,9 +3,19 @@ module.exports = function(app, container) {
   const condominiums = container.get('condominium');
   const messages = container.get('message');
 
+  const track = function (req, message, action) {
+    container.get('track').create({
+      user: req.user._id,
+      condo: req.params.condoid,
+      action: action,
+      objecttype: 'message',
+      objectid: message
+    });
+  }
+
   app.get('/condominium/:condoid/message', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     // TODO: add filters support like req.query.year, pagination, etc...
-    messages.getAll(req.params.condoid, req.user._id, req.query.withRefs).then(async (msgs) => {
+    messages.getAll(req.params.condoid, req.user._id, req.query.withRefs, undefined, req.query.limit ? parseInt(req.query.limit) : 50, req.query.private === undefined || req.query.private === 'true', req.query.global === undefined || req.query.global === 'true').then(async (msgs) => {
       res.json(msgs);
     }).catch((error) => {
       console.log(error);
@@ -16,7 +26,7 @@ module.exports = function(app, container) {
 
   app.get('/condominium/:condoid/message/:thread', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     // TODO: add filters support like req.query.year, pagination, etc...
-    messages.getAll(req.params.condoid, req.user._id, req.query.withRefs, req.params.thread).then(async (msgs) => {
+    messages.getAll(req.params.condoid, req.user._id, req.query.withRefs, req.params.thread, req.query.limit ? parseInt(req.query.limit) : 50).then(async (msgs) => {
       res.json(msgs);
     }).catch((error) => {
       console.log(error);
@@ -28,6 +38,7 @@ module.exports = function(app, container) {
   app.post('/condominium/:condoid/message/:userid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     messages.sendMessage(req.params.condoid, req.user._id, req.body, req.params.userid).then((message) => {
       res.json(message);
+      track(req, message._id, 'created');
     }).catch((error) => {
       console.log(error);
       res.status(500);
@@ -38,6 +49,7 @@ module.exports = function(app, container) {
   app.post('/condominium/:condoid/message', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     messages.sendMessage(req.params.condoid, req.user._id, req.body).then((message) => {
       res.json(message);
+      track(req, message._id, 'created');
     }).catch((error) => {
       console.log(error);
       res.status(500);
@@ -48,6 +60,7 @@ module.exports = function(app, container) {
   app.delete('/condominium/:condoid/message/:msgid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     messages.remove(req.user._id, req.params.msgid).then((removal) => {
       res.json(removal);
+      track(req, req.params.msgid, 'deleted');
     }).catch((error) => {
       console.log(error);
       res.status(500);

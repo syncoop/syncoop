@@ -25,7 +25,7 @@ export default class NotificationService {
     if (notif.condo) {
       notif.condo = monk.id(notif.condo.toString());
     }
-    return this.container.get('condominium').getCurrentUsers(notif.condo).then(async (users) => {
+    return this.container.get('condominium').getCurrentOwners(notif.condo, true, false).then(async (users) => {
       let notifs = [];
       users.forEach((user) => {
         const copy = { user: monk.id(user) };

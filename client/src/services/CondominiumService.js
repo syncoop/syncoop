@@ -197,16 +197,24 @@ class CondominiumService extends BaseService {
     }
   }
 
-  getMessages (condoid, withRefs = false, thread = undefined, limit = 50) {
+  getPrivateMessages (condoid, withRefs = false, limit = 50) {
+    return this.getMessages(condoid, withRefs, undefined, limit, true, false)
+  }
+
+  getGlobalMessages (condoid, withRefs = false, limit = 50) {
+    return this.getMessages(condoid, withRefs, undefined, limit, false, true)
+  }
+
+  getMessages (condoid, withRefs = false, thread = undefined, limit = 50, privatemsg = true, globalmsg = true) {
     if (thread) {
       return this.api
-        .get(API_URL + condoid + '/message/' + thread + '?withRefs=' + withRefs + '&limit=' + limit)
+        .get(API_URL + condoid + '/message/' + thread + '?withRefs=' + withRefs + '&limit=' + limit + '&private=' + privatemsg + '&global=' + globalmsg)
         .then(response => {
           return response.data
         })
     } else {
       return this.api
-        .get(API_URL + condoid + '/message?withRefs=' + withRefs + '&limit=' + limit)
+        .get(API_URL + condoid + '/message?withRefs=' + withRefs + '&limit=' + limit + '&private=' + privatemsg + '&global=' + globalmsg)
         .then(response => {
           return response.data
         })
@@ -232,6 +240,46 @@ class CondominiumService extends BaseService {
   deleteMessage (condoid, msgid) {
     return this.api
       .delete(API_URL + condoid + '/message/' + msgid)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  createAssembly (condoid, assembly) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly', assembly)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getAssemblies (condoid) {
+    return this.api
+      .get(API_URL + condoid + '/meeting/assemblies')
+      .then(response => {
+        return response.data
+      })
+  }
+
+  updateAssembly (condoid, assemblyid, assembly) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid, assembly)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getAssembly (condoid, assemblyid, withRefs = false) {
+    return this.api
+      .get(API_URL + condoid + '/meeting/assembly/' + assemblyid + '?withRefs=' + withRefs)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  deleteAssembly (condoid, assemblyid) {
+    return this.api
+      .delete(API_URL + condoid + '/meeting/assembly/' + assemblyid)
       .then(response => {
         return response.data
       })
