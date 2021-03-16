@@ -1,4 +1,4 @@
-const Joi = require('@hapi/joi').extend(require('@hapi/joi-date')).extend(require('./joi-objectid'));
+const Joi = require('joi').extend(require('./joi-objectid'));
 const db = require('./connection');
 
 const schema = Joi.object().keys({
@@ -9,8 +9,8 @@ const schema = Joi.object().keys({
   area: Joi.number().required(),
   fraction: Joi.number().required(),
   owners: Joi.array().items(Joi.object().keys({
-    fromDate: Joi.date().format('YYYY-MM-DD').utc().required(),
-    toDate: Joi.date().format('YYYY-MM-DD').utc(),
+    fromDate: Joi.date().required(),
+    toDate: Joi.date(),
     guest: Joi.objectId().mongoid(),
     user: Joi.objectId().mongoid()
   }).xor('guest', 'user'))

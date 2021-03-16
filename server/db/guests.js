@@ -1,4 +1,4 @@
-const Joi = require('@hapi/joi');
+const Joi = require('joi');
 const db = require('./connection');
 const models = require('./models');
 

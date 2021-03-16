@@ -1,4 +1,4 @@
-const Joi = require('@hapi/joi').extend(require('@hapi/joi-date')).extend(require('./joi-objectid'));
+const Joi = require('joi').extend(require('./joi-objectid'));
 const db = require('./connection');
 
 const schema = Joi.object().keys({
@@ -8,7 +8,7 @@ const schema = Joi.object().keys({
   fromuser: Joi.objectId().mongoid().required(),
   thread: Joi.string(),
   foruser: Joi.objectId().mongoid(),
-  created: Joi.date().format('YYYY-MM-DD').utc().required()
+  created: Joi.date().required()
 });
 
 const messages = db.get('messages');

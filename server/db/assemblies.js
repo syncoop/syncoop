@@ -1,4 +1,4 @@
-const Joi = require('@hapi/joi').extend(require('@hapi/joi-date')).extend(require('./joi-objectid'));
+const Joi = require('joi').extend(require('./joi-objectid'));
 const db = require('./connection');
 
 const stateschema = Joi.string().required().valid('draft', 'published', 'open', 'failed', 'closed');
@@ -7,8 +7,8 @@ const schema = Joi.object().keys({
   exercice: Joi.number().required(),
   label: Joi.string().required(),
   type: Joi.string().required().valid('ordinary', 'extraordinary'),
-  created: Joi.date().format('YYYY-MM-DD').utc().required(),
-  date: Joi.date().format('YYYY-MM-DD').utc().required(),
+  created: Joi.date().required(),
+  date: Joi.date().required(),
   state: stateschema,
   participants: Joi.array().items(Joi.object().keys({
     owner: Joi.objectId().mongoid().required(),

@@ -1,4 +1,4 @@
-const Joi = require('@hapi/joi').extend(require('@hapi/joi-date')).extend(require('./joi-objectid'));
+const Joi = require('joi').extend(require('./joi-objectid'));
 const db = require('./connection');
 
 const schema = Joi.object().keys({

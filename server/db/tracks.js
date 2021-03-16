@@ -1,11 +1,11 @@
-const Joi = require('@hapi/joi').extend(require('@hapi/joi-date')).extend(require('./joi-objectid'));
+const Joi = require('joi').extend(require('./joi-objectid'));
 const db = require('./connection');
 
 const schema = Joi.object().keys({
   user: Joi.objectId().mongoid().required(),
   condo: Joi.objectId().mongoid(),
   hoa: Joi.objectId().mongoid(),
-  created: Joi.date().format('YYYY-MM-DD').utc().required(),
+  created: Joi.date().required(),
   action: Joi.string().required(),
   objecttype: Joi.string().required(),
   objectid: Joi.objectId().mongoid().required()

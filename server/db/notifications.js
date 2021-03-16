@@ -1,4 +1,4 @@
-const Joi = require('@hapi/joi').extend(require('@hapi/joi-date')).extend(require('./joi-objectid'));
+const Joi = require('joi').extend(require('./joi-objectid'));
 const db = require('./connection');
 
 const schema = Joi.object().keys({
@@ -6,7 +6,7 @@ const schema = Joi.object().keys({
   description: Joi.string().required(),
   user: Joi.objectId().mongoid().required(),
   condo: Joi.objectId().mongoid(),
-  created: Joi.date().format('YYYY-MM-DD').utc().required(),
+  created: Joi.date().required(),
   read: Joi.boolean(),
   icon: Joi.string(),
   label: Joi.string(),

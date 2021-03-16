@@ -1,4 +1,4 @@
-const Joi = require('@hapi/joi').extend(require('joi-phone-number'));
+const Joi = require('joi').extend(require('joi-phone-number'));
 
 const address = Joi.object().keys({
   street: Joi.string().required(),
