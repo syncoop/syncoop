@@ -30,6 +30,7 @@ import MessageThread from '../views/Condominium/MessageThread.vue'
 import CondoMeetings from '../views/Condominium/Meetings.vue'
 import CreateAssembly from '../views/Condominium/CreateAssembly.vue'
 import Assembly from '../views/Condominium/Assembly.vue'
+import AssemblyVote from '../views/Condominium/AssemblyVote.vue'
 import store from '../store'
 
 Vue.use(VueRouter)
@@ -234,6 +235,11 @@ const routes = [
         path: 'meeting/:assemblyid',
         name: 'Assembly',
         component: Assembly
+      },
+      {
+        path: 'meeting/:assemblyid/participant/:code/vote',
+        name: 'Assembly Vote',
+        component: AssemblyVote
       }
     ],
     meta: {

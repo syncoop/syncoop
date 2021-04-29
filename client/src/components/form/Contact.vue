@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <md-content>
     <div class="md-layout md-gutter">
       <div class="md-layout-item md-small-size-100">
         <ValidationProvider :name="$t('user.firstname')" rules="required|min:2" v-slot="{ errors }">
@@ -32,14 +32,14 @@
 
     <div class="md-subheader">{{ $t("address.title") }}</div>
     <Address :address="contact.address" />
-  </div>
+  </md-content>
 </template>
 <script>
 import Address from '../../components/form/Address.vue'
 
 export default {
   name: 'Contact',
-  props: ['contact'],
+  props: ['contact', 'sending'],
   components: {
     Address
   }

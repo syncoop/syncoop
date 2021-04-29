@@ -6,9 +6,9 @@
           <div class="md-title"><Address :address="estateset.address" /></div>
         </md-card-header-text>
         <md-card-media>
-          <md-icon class="md-size-5x" v-if="estateset.type === 'house'">house</md-icon>
-          <md-icon class="md-size-5x" v-else-if="estateset.type === 'parking'">direction_car</md-icon>
-          <md-icon class="md-size-5x" v-else>business</md-icon>
+          <md-icon class="md-size-4x" v-if="estateset.type === 'house'">house</md-icon>
+          <md-icon class="md-size-4x" v-else-if="estateset.type === 'parking'">direction_car</md-icon>
+          <md-icon class="md-size-4x" v-else>business</md-icon>
         </md-card-media>
       </md-card-header>
       <md-card-actions>

@@ -284,6 +284,46 @@ class CondominiumService extends BaseService {
         return response.data
       })
   }
+
+  getAssemblyByParticipant (condoid, assemblyid, code, withRefs = false) {
+    return this.api
+      .get(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '?withRefs=' + withRefs)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  setAssemblyParticipantVote (condoid, assemblyid, code, vote, agendaindex = undefined) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/vote' + ((agendaindex !== undefined) ? '/' + agendaindex : ''), vote)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  setAssemblyParticipantAttendance (condoid, assemblyid, code, attendance) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/attendance', attendance)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  createAssemblyAgendaItem (condoid, assemblyid, agendaitem) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/agenda/create', agendaitem)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  removeAssemblyAgendaItem (condoid, assemblyid, agendaindex) {
+    return this.api
+      .delete(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/agenda/' + agendaindex)
+      .then(response => {
+        return response.data
+      })
+  }
 }
 
 export default new CondominiumService()

@@ -39,7 +39,7 @@
         </ul>
       </nav>
       <div class="copyright text-center">
-        &copy; 2020
+        &copy; 2021
         <a href="https://www.syncoop.org" target="_blank">Syncoop</a>
       </div>
     </div>

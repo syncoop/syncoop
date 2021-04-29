@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="md-title">{{ $t('meeting.assembly.' + assembly.type) }}</div>
+    <div class="md-title">{{ $t('meeting.assembly.' + assembly.type) }}: {{ assembly.label }}</div>
     <div class="md-subhead">{{ $t('meeting.assembly.' + assembly.type + '_descr') }}</div>
     <md-tabs>
       <md-tab id="tab-agenda" :md-label="$t('meeting.assembly.agenda')">

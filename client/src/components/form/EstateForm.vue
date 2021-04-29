@@ -84,7 +84,7 @@ export default {
       } else {
         CondominiumService.createEstate(this.condoid, this.estate).then(
           (estate) => {
-            this.$router.push('/condominium/' + this.condoid + '/estate/' + this.estate._id)
+            this.$router.push('/condominium/' + this.condoid + '/estate/' + estate._id)
           },
           error => {
             this.showError = true

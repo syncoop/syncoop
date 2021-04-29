@@ -1,7 +1,4 @@
-import Vue from 'vue'
-import VueI18n from 'vue-i18n'
-
-Vue.use(VueI18n)
+import { createI18n } from 'vue-i18n'
 
 const messages = {
   en: {
@@ -43,11 +40,14 @@ const messages = {
       add: 'Add',
       remove: 'Remove',
       properties: 'Properties',
+      general: 'General',
       actions: 'Actions',
       yes: 'Yes',
       no: 'No',
       close: 'Close',
+      save: 'Save',
       nodata: 'No data available yet, try again later.',
+      cancel: 'Cancel',
       delete: {
         title: 'Removal confirmation',
         button: 'Delete',
@@ -190,20 +190,33 @@ const messages = {
         createordinary: 'Define an ordinary general assembly',
         createextraordinary: 'Define an extraordinary general assembly',
         start: 'Start assembly',
+        vote: 'Vote',
         votefor: 'For',
         voteagainst: 'Against',
         voteabsent: 'Abstention',
         agenda: 'Agenda',
+        agenda_item: 'Agenda Item',
         participants: 'Participants',
         mention: 'Mention',
         addmention: 'Add a mention',
         label: 'Label',
+        description: 'Description',
         date: 'Date',
         type: 'Type',
         state: 'State',
         createfrom: 'Create from',
         createfrom_blank: 'Blank',
-        createfrom_previous: 'Previous Assembly'
+        createfrom_previous: 'Previous Assembly',
+        majority: 'Majority',
+        majority_none: 'No Majority',
+        majority_simple: 'Simple Majority',
+        majority_absolute: 'Absolute Majority',
+        procuration: 'Procuration',
+        procuration_define: 'Set a procuration',
+        attend: 'Attend',
+        attendance: 'Attendance',
+        selfparticipate: 'I will participate',
+        stats: 'Statistics'
       }
     },
     notif: {
@@ -461,7 +474,7 @@ const messages = {
   }
 }
 
-const i18n = new VueI18n({
+const i18n = createI18n({
   locale: 'en',
   fallbackLocale: 'en',
   messages

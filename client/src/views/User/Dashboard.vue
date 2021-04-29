@@ -16,7 +16,7 @@
               <div class="md-subhead">{{ $t('user.profile.description') }}</div>
             </md-card-header-text>
             <md-card-media>
-              <md-icon class="md-size-5x">person</md-icon>
+              <md-icon class="md-size-4x">person</md-icon>
             </md-card-media>
           </md-card-header>
           <md-card-actions>
@@ -31,7 +31,7 @@
               <div class="md-subhead">{{ $t('user.security.description') }}</div>
             </md-card-header-text>
             <md-card-media>
-              <md-icon class="md-size-5x">security</md-icon>
+              <md-icon class="md-size-4x">security</md-icon>
             </md-card-media>
           </md-card-header>
           <md-card-actions>

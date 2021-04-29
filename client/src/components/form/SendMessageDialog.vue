@@ -17,7 +17,7 @@
             <div class="md-layout-item md-size-100">
               <ValidationProvider :name="$t('message.text')" rules="required" v-slot="{ errors }">
                 <md-field :class="{ 'md-invalid': errors[0] }">
-                  <label for="subject">{{ $t('message.text') }}</label>
+                  <label for="text">{{ $t('message.text') }}</label>
                   <md-textarea name="text" id="text" v-model="form.text" :disabled="sending" />
                   <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
                 </md-field>

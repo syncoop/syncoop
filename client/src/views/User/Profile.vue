@@ -12,7 +12,7 @@
               <label for="username">{{ $t('user.username') }}</label>
               <md-input name="username" id="username" v-model="form.username" :disabled="sending" readonly />
             </md-field>
-            <Contact :contact="form.contact" />
+            <Contact :contact="form.contact" :sending="sending" />
           </md-card-content>
 
           <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
