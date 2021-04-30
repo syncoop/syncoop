@@ -1,62 +1,72 @@
 <template>
-  <div class="md-layout">
-    <md-card class="md-layout-item md-size-50 md-small-size-100">
-      <md-card-header>
-        <div class="md-title">{{ $t('condo.new.title') }}</div>
-      </md-card-header>
+  <v-flex xs12>
+    <v-card>
+      <v-card-title>{{ $t('condo.new.title') }}</v-card-title>
 
-      <md-card-content>
-        <md-steppers :md-active-step.sync="steppers.active" md-linear>
-          <md-step id="first" :md-label="$t('form.properties')" :md-editable="false" :md-done.sync="steppers.first">
-            <ValidationObserver tag="form" ref="obs_first" @submit.prevent="setDone('first', 'second')">
-              <ValidationProvider :name="$t('condo.name')" rules="required" v-slot="{ errors }">
-                <md-field :class="{ 'md-invalid': errors[0] }">
-                  <label for="name">{{ $t('condo.name') }}</label>
-                  <md-input name="name" id="name" v-model="form.condo.name" :disabled="sending" />
-                  <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-                </md-field>
-              </ValidationProvider>
-              <ValidationProvider :name="$t('condo.nbestates')" rules="numeric" v-slot="{ errors }">
-                <md-field :class="{ 'md-invalid': errors[0] }">
-                  <label for="nbestates">{{ $t("condo.nbestates") }}</label>
-                  <md-input name="nbestates" id="nbestates" v-model="form.nbestates" type="number" min="0" :disabled="sending" />
-                  <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-                </md-field>
-              </ValidationProvider>
-              <md-button type="submit" class="md-raised md-primary">Continue</md-button>
-            </ValidationObserver>
-          </md-step>
-          <md-step id="second" :md-label="$t('address.title')" :md-editable="false" :md-done.sync="steppers.second">
-            <ValidationObserver tag="form" ref="obs_second" @submit.prevent="setDone('second', 'last')">
-              <div>
-                <div class="md-title">{{ $t("estateset.title") }}</div>
-                <div v-for="(item, index) in form.estatesets" :key="index" class="md-elevation-2 md-layout">
-                  <Estateset :estateset="item" class="md-layout-item" />
-                  <div class="md-layout md-layout-item md-size-33 md-alignment-top-right">
-                    <md-button class="md-accent" @click="removeEstateset(index)">{{ $t("form.remove") }}</md-button>
-                    <md-button class="md-raised" @click="loadAddressFromProfile(index)">{{ $t("hoa.address_useprofile") }}</md-button>
+      <v-card-text>
+        <v-stepper v-model="steppos">
+          <v-stepper-header>
+            <v-stepper-step :complete="steppos > 1" step="1">
+              {{ $t('form.properties') }}
+            </v-stepper-step>
+            <v-divider></v-divider>
+            <v-stepper-step :complete="steppos > 2" step="2">
+              {{ $t('estateset.title') }}
+            </v-stepper-step>
+            <v-divider></v-divider>
+            <v-stepper-step step="3">
+              {{ $t('form.finish') }}
+            </v-stepper-step>
+          </v-stepper-header>
+
+          <v-stepper-items>
+            <v-stepper-content step="1">
+              <validation-observer tag="form" ref="obs_1" @submit.prevent="setDone">
+                <validation-provider :name="$t('condo.name')" rules="required" v-slot="{ errors }">
+                  <v-text-field v-model="form.condo.name" :disabled="sending" :label="$t('condo.name')"
+                  :error-messages="errors" required></v-text-field>
+                </validation-provider>
+                <validation-provider :name="$t('condo.nbestates')" rules="numeric" v-slot="{ errors }">
+                  <v-text-field v-model="form.nbestates" :disabled="sending" :label="$t('condo.nbestates')"
+                  type="number" min="0" :error-messages="errors"></v-text-field>
+                </validation-provider>
+                <v-btn type="submit" color="primary">Continue</v-btn>
+              </validation-observer>
+            </v-stepper-content>
+
+            <v-stepper-content step="2">
+              <validation-observer tag="form" ref="obs_2" @submit.prevent="setDone">
+                <div>
+                  <div class="md-title">{{ $t("estateset.title") }}</div>
+                  <div v-for="(item, index) in form.estatesets" :key="index" class="d-flex flex-wrap justify-space-between">
+                    <Estateset :estateset="item" />
+                    <div>
+                      <v-btn color="error" @click="removeEstateset(index)">{{ $t("form.remove") }}</v-btn>
+                      <v-btn @click="loadAddressFromProfile(index)">{{ $t("hoa.address_useprofile") }}</v-btn>
+                    </div>
+                  </div>
+                  <div>
+                    <v-btn color="primary" @click="createEstateset">{{ $t("form.add") }}</v-btn>
                   </div>
                 </div>
-                <div class="md-layout md-alignment-bottom-right">
-                  <md-button class="md-primary" @click="createEstateset">{{ $t("form.add") }}</md-button>
-                </div>
-              </div>
-              <md-button type="submit" class="md-raised md-primary">Continue</md-button>
-            </ValidationObserver>
-          </md-step>
-          <md-step id="last" :md-label="$t('form.finish')" :md-editable="false" :md-done.sync="steppers.last">
-            <ValidationObserver tag="form" ref="obs_last" @submit.prevent="setDone('last')">
-              <md-button type="submit" class="md-raised md-primary" :disabled="sending">{{ $t("form.done") }}</md-button>
-            </ValidationObserver>
-          </md-step>
-        </md-steppers>
-      </md-card-content>
+                <v-btn type="submit" color="primary">Continue</v-btn>
+              </validation-observer>
+            </v-stepper-content>
 
-      <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
-    </md-card>
+            <v-stepper-content step="3">
+              <validation-observer tag="form" ref="obs_3" @submit.prevent="setDone">
+                <v-btn type="submit" color="primary" :disabled="sending">{{ $t("form.done") }}</v-btn>
+              </validation-observer>
+            </v-stepper-content>
+          </v-stepper-items>
+        </v-stepper>
+      </v-card-text>
 
-    <md-snackbar :md-active.sync="showError">{{ $t('error.creation') }}<br />{{ latestError }}</md-snackbar>
-  </div>
+      <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
+    </v-card>
+
+    <v-snackbar v-model="showError">{{ $t('error.creation') }}<br />{{ latestError }}</v-snackbar>
+  </v-flex>
 </template>
 
 <script>
@@ -82,27 +92,17 @@ export default {
       ],
       nbestates: null
     },
-    steppers: {
-      active: 'first',
-      first: false,
-      second: false,
-      last: false
-    },
+    steppos: 1,
     showError: false,
     latestError: null,
     sending: false
   }),
   methods: {
-    async setDone (id, index) {
-      const obs = this.$refs['obs_' + id]
+    async setDone () {
+      const obs = this.$refs['obs_' + this.steppos]
 
       if (await obs.validate()) {
-        this.steppers[id] = true
-        if (index) {
-          this.steppers.active = index
-        }
-
-        if (id === 'last') {
+        if (this.steppos === 3) {
           this.showSuccess = false
           this.showError = false
           this.sending = true
@@ -118,6 +118,8 @@ export default {
               this.sending = false
             }
           )
+        } else {
+          this.steppos++
         }
       }
     },

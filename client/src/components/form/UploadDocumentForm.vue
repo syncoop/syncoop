@@ -1,53 +1,38 @@
 <template>
-  <div>
-    <ValidationObserver v-slot="{ handleSubmit }">
-      <form class="md-layout" @submit.prevent="handleSubmit(onSubmit)" enctype="multipart/form-data">
-        <md-card class="md-layout-item md-size-50 md-small-size-100">
-          <md-card-header>
-            <div class="md-title">{{ $t('docs.upload_title') }}</div>
-          </md-card-header>
+  <validation-observer v-slot="{ handleSubmit }">
+    <form @submit.prevent="handleSubmit(onSubmit)" enctype="multipart/form-data">
+      <v-card>
+        <v-card-title>{{ $t('docs.upload_title') }}</v-card-title>
 
-          <md-card-content>
-            <ValidationProvider :name="$t('docs.name')" rules="required" v-slot="{ errors }">
-              <md-field :class="{ 'md-invalid': errors[0] }">
-                <label for="name">{{ $t('docs.name') }}</label>
-                <md-input name="name" id="name" v-model="form.name" :disabled="sending" />
-                <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-              </md-field>
-            </ValidationProvider>
+        <v-card-text>
+          <validation-provider :name="$t('docs.name')" rules="required" v-slot="{ errors }">
+            <v-text-field v-model="form.name" :disabled="sending" :label="$t('docs.name')"
+              :error-messages="errors" required></v-text-field>
+          </validation-provider>
 
-            <ValidationProvider :name="$t('docs.file')" rules="required" v-slot="{ errors }">
-              <md-field :class="{ 'md-invalid': errors[0] }">
-                <label for="file">{{ $t('docs.file') }}</label>
-                <md-file name="file" id="file" accept=".pdf" v-model="form.file" @md-change="handleFileSelection" :disabled="sending" />
-                <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-              </md-field>
-            </ValidationProvider>
+          <validation-provider :name="$t('docs.file')" rules="required" v-slot="{ errors }">
+            <v-file-input  v-model="form.file" accept=".pdf" :label="$t('docs.file')" :disabled="sending"
+              :error-messages="errors" required @md-change="handleFileSelection"></v-file-input>
+          </validation-provider>
 
-            <ValidationProvider :name="$t('docs.category')" rules="required" v-slot="{ errors }">
-              <md-field :class="{ 'md-invalid': errors[0] }">
-                <label for="type">{{ $t('docs.category') }}</label>
-                <md-select name="type" id="type" v-model="form.category">
-                  <md-option v-for="category in categories" :key="category" :value="category">{{ $t('docs.categories.' + category) }}</md-option>
-                  <md-option value="misc">{{ $t('docs.categories.misc') }}</md-option>
-                </md-select>
-                <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-              </md-field>
-            </ValidationProvider>
-          </md-card-content>
+          <validation-provider :name="$t('docs.category')" rules="required" v-slot="{ errors }">
+            <v-select v-model="form.category" :label="$t('docs.category')"
+              :items="categoryOptions" item-text="label" item-value="value" :error-messages="errors"></v-select>
+              <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
+          </validation-provider>
+        </v-card-text>
 
-          <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
+        <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
 
-          <md-card-actions>
-            <md-button type="submit" class="md-primary" :disabled="sending">{{ $t('docs.upload') }}</md-button>
-          </md-card-actions>
-        </md-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('docs.upload') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <md-snackbar :md-active.sync="showSuccess">{{ $t('form.updated') }}</md-snackbar>
-        <md-snackbar :md-active.sync="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</md-snackbar>
-      </form>
-    </ValidationObserver>
-  </div>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+      <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
+    </form>
+  </validation-observer>
 </template>
 
 <script>
@@ -60,7 +45,8 @@ export default {
     form: {
       name: null,
       file: null,
-      category: 'misc'
+      category: 'misc',
+      categoryOptions: []
     },
     categories: [],
     file: null,
@@ -73,6 +59,11 @@ export default {
     CondominiumService.getDocumentsCategories(this.condoid).then(
       (categories) => {
         this.categories = categories
+        categories.forEach((category) => {
+          this.categoryOptions.push({ value: category, label: this.$t('docs.categories.' + category) })
+        })
+        // TODO: move server side?
+        this.categoryOptions.push({ value: 'misc', label: this.$t('docs.categories.misc') })
       },
       error => {
         this.showError = true

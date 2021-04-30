@@ -1,15 +1,8 @@
 <template>
-  <div class="md-layout-item md-small-size-100">
-    <ValidationProvider :name="$t('estateset.title')" v-slot="{ errors }">
-      <md-field :class="{ 'md-invalid': errors[0] }">
-        <label for="estateset">{{ $t('estateset.title') }}</label>
-        <md-select name="estateset" id="estateset" v-model="estate.estateset">
-          <md-option v-for="estateset in estatesets" :key="estateset._id" :value="estateset._id">{{ estateset.address.street }}, {{ estateset.address.city }}</md-option>
-        </md-select>
-        <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-      </md-field>
-    </ValidationProvider>
-  </div>
+    <validation-provider :name="$t('estateset.title')" v-slot="{ errors }">
+      <v-select v-model="estate.estateset" :label="$t('estateset.title')"
+        :items="estatesets" item-text="address.street + ', ' + address.city" item-value="_id" :error-messages="errors"></v-select>
+    </validation-provider>
 </template>
 <script>
 import CondominiumService from '../../services/CondominiumService'

@@ -1,16 +1,9 @@
 <template>
   <div>
-    <ValidationProvider :name="$t('estateset.type')" rules="required" v-slot="{ errors }">
-      <md-field :class="{ 'md-invalid': errors[0] }">
-        <label for="type">{{ $t('estateset.type') }}</label>
-        <md-select name="type" id="type" v-model="estateset.type">
-          <md-option value="house">{{ $t('estateset.type_house') }}</md-option>
-          <md-option value="building">{{ $t('estateset.type_building') }}</md-option>
-          <md-option value="parking">{{ $t('estateset.type_parking') }}</md-option>
-        </md-select>
-        <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-      </md-field>
-    </ValidationProvider>
+    <validation-provider :name="$t('estateset.type')" rules="required" v-slot="{ errors }">
+      <v-select v-model="estateset.type" :label="$t('estateset.type')"
+        :items="estatesetTypes" item-text="label" item-value="value" :error-messages="errors"></v-select>
+    </validation-provider>
 
     <Address :address="estateset.address" />
   </div>
@@ -24,6 +17,13 @@ export default {
   components: {
     Address
   },
-  props: ['estateset']
+  props: ['estateset'],
+  data: () => ({
+    estatesetTypes: [
+      { label: this.$t('estateset.type_house'), value: 'house' },
+      { label: this.$t('estateset.type_building'), value: 'building' },
+      { label: this.$t('estateset.type_parking'), value: 'parking' }
+    ]
+  })
 }
 </script>

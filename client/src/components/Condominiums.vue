@@ -1,33 +1,31 @@
 <template>
-  <div>
-    <div class="md-layout">
-      <md-card v-for="condo in condos" class="md-layout-item md-size-20 md-small-size-50" :key="condo._id">
-        <md-card-header>
-          <md-card-header-text>
-            <div class="md-title">{{ condo.name }}</div>
-            <div class="md-subhead">{{ condo.name }}</div>
-          </md-card-header-text>
-        </md-card-header>
-        <md-card-actions>
-          <md-button @click="$router.push('/condominium/' + condo._id)">{{ $t('form.view') }}</md-button>
-        </md-card-actions>
-      </md-card>
+  <v-flex xs12>
+    <v-layout row wrap child-flex justify-space-between>
+      <v-flex xs12 sm5 v-for="condo in condos" :key="condo._id">
+        <v-card>
+          <v-card-title>{{ condo.name }}</v-card-title>
+          <v-card-subtitle>{{ condo.name }}</v-card-subtitle>
+          <v-card-actions>
+            <v-btn @click="$router.push('/condominium/' + condo._id)" text>{{ $t('form.view') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-flex>
 
-      <md-card class="md-layout-item md-size-20 md-small-size-50 md-primary">
-        <md-card-header>
-          <div class="md-title">{{ $t('condo.new.title') }}</div>
-        </md-card-header>
-        <md-card-content>
-          {{ $t('condo.new.description') }}
-        </md-card-content>
-        <md-card-actions>
-          <md-button @click="$router.push('/hoa/' + hoaid + '/create')">{{ $t('form.create') }}</md-button>
-        </md-card-actions>
-      </md-card>
-    </div>
+      <v-flex xs12 sm5>
+        <v-card class="md-layout-item md-size-20 md-small-size-50 md-primary">
+          <v-card-title>{{ $t('condo.new.title') }}</v-card-title>
+          <v-card-text>
+            {{ $t('condo.new.description') }}
+          </v-card-text>
+          <v-card-actions>
+            <v-btn @click="$router.push('/hoa/' + hoaid + '/create')">{{ $t('form.create') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-flex>
+    </v-layout>
 
-    <md-snackbar :md-active.sync="showError">{{ $t('error.dataloading') }}<br />{{ latestError }}</md-snackbar>
-  </div>
+    <v-snackbar v-model="showError">{{ $t('error.dataloading') }}<br />{{ latestError }}</v-snackbar>
+  </v-flex>
 </template>
 
 <script>

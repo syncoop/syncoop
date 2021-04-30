@@ -1,42 +1,51 @@
 <template>
-  <div>
-    <ValidationObserver v-slot="{ handleSubmit }">
-      <form class="md-layout" @submit.prevent="handleSubmit(onSubmit)">
-        <md-card class="md-layout-item md-size-50 md-small-size-100">
-          <md-card-header>
-            <div class="md-title">{{ $t('condo.title') }}</div>
-          </md-card-header>
+  <v-flex xs12>
+    <validation-observer v-slot="{ handleSubmit }">
+      <form @submit.prevent="handleSubmit(onSubmit)">
+        <v-card>
+          <v-card-title>{{ $t('condo.title') }}</v-card-title>
 
-          <md-card-content>
-            <ValidationProvider :name="$t('condo.name')" rules="required" v-slot="{ errors }">
-              <md-field :class="{ 'md-invalid': errors[0] }">
-                <label for="name">{{ $t('condo.name') }}</label>
-                <md-input name="name" id="name" v-model="form.name" :disabled="sending" />
-                <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-              </md-field>
-            </ValidationProvider>
-          </md-card-content>
+          <v-card-text>
+            <validation-provider :name="$t('condo.name')" rules="required" v-slot="{ errors }">
+              <v-text-field v-model="form.name" :disabled="sending" :label="$t('condo.name')"
+                :error-messages="errors" required></v-text-field>
+            </validation-provider>
+          </v-card-text>
 
-          <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
+          <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
 
-          <md-card-actions>
-            <md-button type="submit" class="md-primary md-raised" :disabled="sending">{{ $t('form.update.button') }}</md-button>
-          </md-card-actions>
-        </md-card>
+          <v-card-actions>
+            <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.update.button') }}</v-btn>
+          </v-card-actions>
+        </v-card>
 
-        <md-snackbar :md-active.sync="showSuccess">{{ $t('form.updated') }}</md-snackbar>
-        <md-snackbar :md-active.sync="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</md-snackbar>
+        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
-    </ValidationObserver>
-    <md-button class="md-accent" @click="deldiag = true">{{ $t('form.delete.button') }}</md-button>
-    <md-dialog-confirm
-      :md-active.sync="deldiag"
-      :md-title="$t('form.delete.title')"
-      :md-content="$t('form.delete.description')"
-      :md-confirm-text="$t('form.yes')"
-      :md-cancel-text="$t('form.no')"
-      @md-confirm="onDelete" />
-  </div>
+    </validation-observer>
+    <div class="d-flex justify-end ma-5">
+      <v-btn right="true" color="error" @click="deldiag = true">{{ $t('form.delete.button') }}</v-btn>
+    </div>
+    <v-dialog v-model="deldiag" width="80vh">
+      <v-card>
+        <v-card-title>
+          <span class="headline">{{ $t('form.delete.title') }}</span>
+        </v-card-title>
+        <v-card-text>
+          <p v-html="$t('form.delete.description')"></p>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn color="darken-1" text @click="deldiag = false">
+            {{ $t('form.no') }}
+          </v-btn>
+          <v-btn color="red" text @click="onDelete">
+            {{ $t('form.yes') }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+  </v-flex>
 </template>
 
 <script>
@@ -86,6 +95,7 @@ export default {
       )
     },
     onDelete () {
+      this.deldiag = false
       this.showSuccess = false
       this.showError = false
       this.sending = true

@@ -1,46 +1,55 @@
 <template>
-  <md-content>
-    <ValidationObserver v-slot="{ handleSubmit }">
-      <form class="md-layout" @submit.prevent="handleSubmit(onSubmit)">
-        <md-card class="md-layout-item md-size-100">
-          <md-card-header>
-            <div class="md-title">{{ title }}</div>
-          </md-card-header>
+  <v-flex xs12>
+    <validation-observer v-slot="{ handleSubmit }">
+      <form @submit.prevent="handleSubmit(onSubmit)">
+        <v-card>
+          <v-card-title>{{ title }}</v-card-title>
 
-          <md-card-content>
+          <v-card-text>
             <div>
-              <md-radio v-model="form.type" v-if="selfchoice" value="self">{{ selfchoice }}</md-radio>
-              <md-radio v-model="form.type" value="user">{{ $t('estate.registereduser') }}</md-radio>
-              <md-radio v-model="form.type" value="guest">{{ $t('estate.guest') }}</md-radio>
+              <v-radio-group v-model="form.type">
+                <v-radio :label="selfchoice" :value="self" v-if="selfchoice"></v-radio>
+                <v-radio :label="selfchoice" :value="$t('estate.registereduser')"></v-radio>
+                <v-radio :label="selfchoice" :value="$t('estate.guest')"></v-radio>
+              </v-radio-group>
             </div>
             <div v-if="form.type === 'user'">
-              <ValidationProvider :name="$t('user.email')" rules="required|email" v-slot="{ errors }">
-                <md-field :class="{ 'md-invalid': errors[0] }">
-                  <label for="email">{{ $t('user.email') }}</label>
-                  <md-input type="email" name="email" id="email" autocomplete="email" v-model="form.user.email" :disabled="sending" />
-                  <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-                </md-field>
-              </ValidationProvider>
+              <validation-provider :name="$t('user.email')" rules="required|email" v-slot="{ errors }">
+                <v-text-field v-model="form.user.email" :disabled="sending" :label="$t('user.email')"
+                :error-messages="errors" required></v-text-field>
+              </validation-provider>
             </div>
             <Contact v-if="form.type === 'guest'" :contact="form.guest.contact" />
-          </md-card-content>
+          </v-card-text>
 
-          <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
+          <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
 
-          <md-card-actions>
-            <md-button type="submit" class="md-primary md-raised" :disabled="sending">{{ btn_update }}</md-button>
-          </md-card-actions>
-        </md-card>
+          <v-card-actions>
+            <v-btn type="submit" :disabled="sending" color="primary" v-if="update" text>v</v-btn>
+          </v-card-actions>
+        </v-card>
       </form>
-    </ValidationObserver>
-    <md-dialog-confirm
-      :md-active.sync="confirmdiag"
-      :md-title="$t('form.update.title')"
-      :md-content="$t('form.update.description')"
-      :md-confirm-text="$t('form.yes')"
-      :md-cancel-text="$t('form.no')"
-      @md-confirm="$emit('onSubmitConfirmed', form)" />
-  </md-content>
+    </validation-observer>
+    <v-dialog v-model="confirmdiag" width="80vh">
+      <v-card>
+        <v-card-title>
+          <span class="headline">{{ $t('form.update.title') }}</span>
+        </v-card-title>
+        <v-card-text>
+          <p v-html="$t('form.update.description')"></p>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn color="darken-1" text @click="confirmdiag = false">
+            {{ $t('form.no') }}
+          </v-btn>
+          <v-btn color="blue" text @click="onSubmitConfirmed">
+            {{ $t('form.yes') }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+  </v-flex>
 </template>
 <script>
 import Contact from '../../components/form/Contact.vue'
@@ -75,8 +84,12 @@ export default {
       if (this.confirmation) {
         this.confirmdiag = true
       } else {
-        this.$emit('onSubmitConfirmed', this.form)
+        this.onSubmitConfirmed()
       }
+    },
+    onSubmitConfirmed () {
+      this.confirmdiag = false
+      this.$emit('onSubmitConfirmed', this.form)
     }
   }
 }

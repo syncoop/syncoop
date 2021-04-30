@@ -96,6 +96,7 @@ const messages = {
       name: 'HOA Name',
       address: 'HOA address',
       address_useprofile: 'Use address from my user profile',
+      users: 'Users',
       new: {
         title: 'New HOA',
         description: 'Create a new HomeOwner Association and start to manage condominiums.'
@@ -361,6 +362,7 @@ const messages = {
       name: 'Nom',
       address: 'Adresse du syndic',
       address_useprofile: 'Utiliser l\'adresse de mon profil utilisateur',
+      users: 'Utilisateurs',
       new: {
         title: 'Nouveau Syndic',
         description: 'Créer un nouveau syndic de copropriétés et démarrer sa gestion.'
