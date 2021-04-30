@@ -70,11 +70,14 @@ export default class CondominiumService {
       estates.forEach((estate) => {
         if (estate.owners) {
           estate.owners.forEach((owner) => {
+            let estateowner = { estate: estate._id.toString() };
             if (includeUsers && owner.user && !owners.includes(owner.user.toString()) && !owner.toDate) {
-              owners.push(owner.user.toString());
+              estateowner.owner = owner.user.toString();
+              owners.push(estateowner);
             }
             if (includeGuests && owner.guest && !owners.includes(owner.guest.toString()) && !owner.toDate) {
-              owners.push(owner.guest.toString());
+              estateowner.owner = owner.guest.toString();
+              owners.push(estateowner);
             }
           });
         }

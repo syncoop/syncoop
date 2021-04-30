@@ -1,6 +1,7 @@
 module.exports = function(app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
+  const estates = container.get('estate');
   const assemblies = container.get('assembly');
 
   const track = function (req, assembly, action) {
@@ -60,6 +61,39 @@ module.exports = function(app, container) {
     assemblies.remove(req.params.condoid, req.params.assemblyid).then((removal) => {
       res.json(removal);
       track(req, req.params.assemblyid, 'deleted');
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.get('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    assemblies.getByParticipant(req.params.condoid, req.params.assemblyid, req.params.code, req.query.withRefs).then(async (assembly) => {
+      if (assembly == null) return res.sendStatus(404);
+      res.json(assembly);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/agenda/create', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    assemblies.createAgendaItem(req.params.condoid, req.params.assemblyid, req.body).then((agendaitem) => {
+      res.json(agendaitem);
+      track(req, req.params.assemblyid, 'updated');
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.delete('/condominium/:condoid/meeting/assembly/:assemblyid/agenda/:agendaindex', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    assemblies.removeAgendaItem(req.params.condoid, req.params.assemblyid, req.body).then((removal) => {
+      res.json(removal);
+      track(req, req.params.assemblyid, 'updated');
     }).catch((error) => {
       console.log(error);
       res.status(500);

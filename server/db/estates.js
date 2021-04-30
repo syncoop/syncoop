@@ -22,7 +22,7 @@ function getAllByCondo(condoid) {
   return estates.find({ condo: condoid });
 }
 
-function getAllByEstateset(condoid, estatesetid) {console.log(estatesetid);
+function getAllByEstateset(condoid, estatesetid) {
   return estates.find({ condo: condoid, estateset: estatesetid });
 }
 

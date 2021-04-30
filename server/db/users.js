@@ -23,16 +23,16 @@ users.createIndex('username', { unique: true });
 users.createIndex('contact.email', { unique: true });
 
 function getAll() {
-  return users.find({}, '-password');
+  return users.find({}, { projection: { 'password': 0 } });
 }
 
 function getByUsernameOrEmail(username, secrets = false) {
   // This is safe because @ character is not allowed on username
-  return users.findOne({ $or: [ { username: username }, { 'contact.email': username } ] }, (!secrets) ? '-password' : undefined);
+  return users.findOne({ $or: [ { username: username }, { 'contact.email': username } ] }, (!secrets) ? { projection: { 'password': 0 } } : undefined);
 }
 
 function getById(userid, secrets = false) {
-  return users.findOne({ _id: userid }, (!secrets) ? '-password' : undefined);
+  return users.findOne({ _id: userid }, (!secrets) ? { projection: { 'password': 0 } } : undefined);
 }
 
 function create(user) {

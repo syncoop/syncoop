@@ -12,8 +12,11 @@ const schema = Joi.object().keys({
   state: stateschema,
   participants: Joi.array().items(Joi.object().keys({
     owner: Joi.objectId().mongoid().required(),
+    estate: Joi.objectId().mongoid().required(),
+    code: Joi.string().required(),
     procuration: Joi.objectId().mongoid(),
-    attend: Joi.boolean()
+    attend: Joi.boolean(),
+    voted: Joi.boolean()
   })),
   agenda: Joi.array().items(Joi.object().keys({
     level: Joi.number().required(), // Determine the section 1.1.1., 2.2., 1. etc...
@@ -35,8 +38,12 @@ function getAllByCondo(condoid) {
   return assemblies.find({ condo: condoid });
 }
 
-function getById(condoid, assid, withRefs = false) {
+function getById(condoid, assid) {
   return assemblies.findOne({ condo: condoid, _id: assid });
+}
+
+function getByParticipant(condoid, assid, code) {
+  return assemblies.findOne({ condo: condoid, _id: assid, 'participants.code': code });
 }
 
 function create(assembly) {
@@ -59,10 +66,16 @@ function updateState(condoid, assid, state) {
   }
 }
 
+function removeById(condoid, assid) {
+  return assemblies.remove({ condo: condoid, _id: assid });
+}
+
 module.exports = {
   schema,
   create,
   getAllByCondo,
   getById,
-  updateState
+  getByParticipant,
+  updateState,
+  removeById
 };

@@ -1,4 +1,5 @@
 const monk = require('monk');
+const bcrypt = require('bcrypt');
 const assemblies = require('../db/assemblies');
 
 export default class AssemblyService {
@@ -22,7 +23,9 @@ export default class AssemblyService {
       assembly.participants = [];
       owners.forEach((owner) => {
         assembly.participants.push({
-          owner: owner
+          owner: owner.owner,
+          estate: owner.estate,
+          code: bcrypt.genSaltSync(10)
         });
       });
       assembly.agenda = [];
@@ -51,11 +54,61 @@ export default class AssemblyService {
     });
   }
 
-  getById(condoid, assemblyid, withRefs) {
-    return assemblies.getById(monk.id(condoid.toString()), monk.id(assemblyid.toString()), withRefs);
+  update(condoid, assemblyid, assembly) {
+    condoid = monk.id(condoid.toString());
+    assembly.condo = condoid;
+    delete assembly._id;
+    delete assembly.refs;
+    delete assembly.participants;
+    delete assembly.agenda;
+    return assemblies.update(condoid, monk.id(assemblyid.toString()), assembly);
+  }
+
+  getById(condoid, assemblyid, withRefs = false) {
+    return assemblies.getById(monk.id(condoid.toString()), monk.id(assemblyid.toString())).then(async (assembly) => {
+      if (assembly && withRefs) {
+        await this.getAssemblyExtendedInfo(assembly);
+      }
+      return assembly;
+    });
   }
 
   remove(condoid, assemblyid) {
     return assemblies.removeById(monk.id(condoid.toString()), monk.id(assemblyid.toString()));
+  }
+
+  getByParticipant(condoid, assemblyid, code, withRefs) {
+    return assemblies.getByParticipant(monk.id(condoid.toString()), monk.id(assemblyid.toString()), code).then(async (assembly) => {
+      if (assembly && withRefs) {
+        await this.getAssemblyExtendedInfo(assembly, code);
+      }
+      return assembly;
+    });
+  }
+
+  async getAssemblyExtendedInfo (assembly, code = undefined) {
+    // TODO: use MongoDb aggregate/lookup instead...
+    assembly.refs = {};
+    if (assembly.participants && assembly.participants.length > 0) {
+      for (let i = 0; i < assembly.participants.length; ++i) {
+        let estateowner = assembly.participants[i];
+        estateowner.refs = {};
+        if (estateowner.owner) {
+          estateowner.refs.owner = await this.container.get('user').getById(estateowner.owner);
+          if (estateowner.refs.owner === null) {
+            estateowner.refs.owner = await this.container.get('guest').getById(estateowner.owner);
+          }
+          if (code !== undefined && estateowner.code === code) {
+            assembly.refs.participant = estateowner.refs.owner;
+          }
+        }
+        if (estateowner.procuration) {
+          estateowner.refs.procuration = await this.container.get('user').getById(estateowner.procuration);
+          if (estateowner.refs.procuration === null) {
+            estateowner.refs.procuration = await this.container.get('guest').getById(estateowner.procuration);
+          }
+        }
+      }
+    }
   }
 }
