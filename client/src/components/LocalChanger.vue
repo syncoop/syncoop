@@ -1,8 +1,8 @@
 <template>
   <span>
-    <md-button class="md-dense" v-for="(lang, i) in langs()" :key="`Lang${i}`" @click="changeLanguage(lang)">
+    <v-btn v-for="(lang, i) in langs()" :key="`Lang${i}`" @click="changeLanguage(lang)" text>
       {{ lang }}
-    </md-button>
+    </v-btn>
    </span>
 </template>
 

@@ -1,45 +1,38 @@
 <template>
-  <div class="md-layout-item md-size-60">
-    <h1>{{ $t('user.title') }} {{ $t('menu.dashboard') }}</h1>
+  <div class="d-flex flex-column">
+    <hoas />
 
-    <div>
-        <hoas />
-    </div>
-
-    <div>
-      <h2>{{ $t('user.account') }}</h2>
-      <div class="md-layout">
-        <md-card class="md-layout-item md-size-33 md-small-size-66">
-          <md-card-header>
-            <md-card-header-text>
-              <div class="md-title">{{ $t('user.profile.title') }}</div>
-              <div class="md-subhead">{{ $t('user.profile.description') }}</div>
-            </md-card-header-text>
-            <md-card-media>
-              <md-icon class="md-size-4x">person</md-icon>
-            </md-card-media>
-          </md-card-header>
-          <md-card-actions>
-            <md-button @click="$router.push('/user/profile')">{{ $t('form.edit') }}</md-button>
-          </md-card-actions>
-        </md-card>
-
-        <md-card class="md-layout-item md-size-33 md-small-size-66">
-          <md-card-header>
-            <md-card-header-text>
-              <div class="md-title">{{ $t('user.security.title') }}</div>
-              <div class="md-subhead">{{ $t('user.security.description') }}</div>
-            </md-card-header-text>
-            <md-card-media>
-              <md-icon class="md-size-4x">security</md-icon>
-            </md-card-media>
-          </md-card-header>
-          <md-card-actions>
-            <md-button @click="$router.push('/user/security')">{{ $t('form.setup') }}</md-button>
-          </md-card-actions>
-        </md-card>
-      </div>
-    </div>
+    <h3 class="v-heading text-h3 mb-5">{{ $t('user.account') }}</h3>
+    <v-layout row wrap child-flex justify-space-between>
+      <v-flex xs12 sm5>
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('user.profile.title') }}</v-card-title>
+              <v-card-subtitle>{{ $t('user.profile.description') }}</v-card-subtitle>
+            </div>
+            <v-icon color="blue" size="15vh">person</v-icon>
+          </div>
+          <v-card-actions>
+            <v-btn @click="$router.push('/user/profile')" text>{{ $t('form.edit') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-flex>
+      <v-flex xs12 sm5>
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('user.security.title') }}</v-card-title>
+              <v-card-subtitle>{{ $t('user.security.description') }}</v-card-subtitle>
+            </div>
+            <v-icon color="blue" size="15vh">security</v-icon>
+          </div>
+          <v-card-actions>
+            <v-btn @click="$router.push('/user/security')" text>{{ $t('form.setup') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-flex>
+    </v-layout>
   </div>
 </template>
 

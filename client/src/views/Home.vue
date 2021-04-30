@@ -1,155 +1,148 @@
 <template>
-  <div class="home">
-    <div class="md-layout md-gutter md-alignment-center-center sc-banner">
-      <div class="md-layout-item md-size-40">
-        <div class="md-display-1">Syncoop</div>
-        <br />
-        <div class="md-headline">{{ $t('home.catchMsg') }}</div>
-        <br />
-        <div>
-          <div class="brickrow">
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
+  <div>
+    <v-row>
+      <v-col cols="2" md="8">
+        <v-sheet rounded="lg" min-height="50vh" class="pa-5">
+          <h1 class="v-heading text-h1">Syncoop</h1>
+          <br />
+          <div class="md-headline">{{ $t('home.catchMsg') }}</div>
+          <br />
+          <div>
+            <div class="brickrow">
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+            </div>
+            <div class="brickrow">
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+            </div>
+            <div class="brickrow">
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+              <div class="brick"></div>
+            </div>
           </div>
-          <div class="brickrow">
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
+        </v-sheet>
+      </v-col>
+      <v-col md="4" class="justify-center align-center" align="center">
+        <v-sheet class="rounded-circle" min-height="50vh">
+          <h3 class="v-heading text-h5 pt-5 mb-5">{{ $t('home.action_title') }}</h3>
+          <p><v-icon color="blue" size="20vh">grass</v-icon></p>
+          <p>{{ $t('home.action_text') }}</p>
+          <p><v-btn @click="$router.push('/register')" color="primary">{{ $t('home.action_button') }}</v-btn></p>
+        </v-sheet>
+      </v-col>
+    </v-row>
+
+    <v-banner single-line :sticky="sticky" color="blue" rounded="lg" class="mt-5 mb-2">
+      <h4 class="text-h4">Benefits</h4>
+    </v-banner>
+
+    <v-row>
+      <v-col cols="3" md="4">
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('home.freedom_title') }}</v-card-title>
+              <v-card-subtitle>{{ $t('home.freedom_text') }}</v-card-subtitle>
+            </div>
+            <v-icon color="blue" size="15vh">lock_open</v-icon>
           </div>
-          <div class="brickrow">
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
-            <div class="brick"></div>
+        </v-card>
+      </v-col>
+      <v-col md="4">
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('home.tools_title') }}</v-card-title>
+              <v-card-subtitle>{{ $t('home.tools_text') }}</v-card-subtitle>
+            </div>
+            <v-icon color="blue" size="15vh">night_shelter</v-icon>
           </div>
-        </div>
-      </div>
-      <div class="md-layout-item md-layout md-size-25 md-alignment-center-right">
-        <md-empty-state
-          md-rounded
-          md-icon="grass"
-          :md-label="$t('home.action_title')"
-          :md-description="$t('home.action_text')"
-          class="md-layout-item">
-          <md-button class="md-primary md-raised" href="/register">{{ $t('home.action_button') }}</md-button>
-        </md-empty-state>
-      </div>
-    </div>
-    <br />
-    <div class="md-layout md-gutter">
-      <md-toolbar>
-        <h3 class="md-title">Benefits</h3>
-      </md-toolbar>
-      <div class="md-layout-item md-size-33 md-small-size-100">
-        <md-card>
-          <md-card-header>
-            <md-card-header-text>
-              <div class="md-title">{{ $t('home.freedom_title') }}</div>
-              <div class="md-subhead">{{ $t('home.freedom_text') }}</div>
-            </md-card-header-text>
-            <md-card-media md-big>
-              <md-icon class="md-size-5x">lock_open</md-icon>
-            </md-card-media>
-          </md-card-header>
-        </md-card>
-      </div>
-      <div class="md-layout-item md-size-33 md-small-size-100">
-      <md-card>
-        <md-card-header>
-          <md-card-header-text>
-            <div class="md-title">{{ $t('home.tools_title') }}</div>
-            <div class="md-subhead">{{ $t('home.tools_text') }}</div>
-          </md-card-header-text>
-          <md-card-media md-big>
-            <md-icon class="md-size-5x">night_shelter</md-icon>
-          </md-card-media>
-        </md-card-header>
-      </md-card>
-      </div>
-      <div class="md-layout-item md-size-33 md-small-size-100">
-        <md-card>
-          <md-card-header>
-            <md-card-header-text>
-              <div class="md-title">{{ $t('home.transparency_title') }}</div>
-              <div class="md-subhead">{{ $t('home.transparency_text') }}</div>
-            </md-card-header-text>
-            <md-card-media md-big>
-              <md-icon class="md-size-5x">search</md-icon>
-            </md-card-media>
-          </md-card-header>
-        </md-card>
-      </div>
-      <div class="md-layout-item md-size-33 md-small-size-100">
-        <md-card>
-          <md-card-header>
-            <md-card-header-text>
-              <div class="md-title">{{ $t('home.freebeer_title') }}</div>
-              <div class="md-subhead">{{ $t('home.freebeer_text') }}</div>
-            </md-card-header-text>
-            <md-card-media md-big>
-              <md-icon class="md-size-5x">money_off</md-icon>
-            </md-card-media>
-          </md-card-header>
-        </md-card>
-      </div>
-      <div class="md-layout-item md-size-33 md-small-size-100">
-        <md-card>
-          <md-card-header>
-            <md-card-header-text>
-              <div class="md-title">{{ $t('home.accounting_title') }}</div>
-              <div class="md-subhead">{{ $t('home.accounting_text') }}</div>
-            </md-card-header-text>
-            <md-card-media md-big>
-              <md-icon class="md-size-5x">show_chart</md-icon>
-            </md-card-media>
-          </md-card-header>
-        </md-card>
-      </div>
-      <div class="md-layout-item md-size-33 md-small-size-100">
-        <md-card>
-          <md-card-header>
-            <md-card-header-text>
-              <div class="md-title">{{ $t('home.community_title') }}</div>
-              <div class="md-subhead">{{ $t('home.community_text') }}</div>
-            </md-card-header-text>
-            <md-card-media md-big>
-              <md-icon class="md-size-5x">people</md-icon>
-            </md-card-media>
-          </md-card-header>
-        </md-card>
-      </div>
-      <div class="md-layout-item md-size-33 md-small-size-100">
-        <md-card>
-          <md-card-header>
-            <md-card-header-text>
-              <div class="md-title">{{ $t('home.pro_title') }}</div>
-              <div class="md-subhead">{{ $t('home.pro_text') }}</div>
-            </md-card-header-text>
-            <md-card-media md-big>
-              <md-icon class="md-size-5x">work</md-icon>
-            </md-card-media>
-          </md-card-header>
-        </md-card>
-      </div>
-    </div>
+        </v-card>
+      </v-col>
+      <v-col md="4">
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('home.transparency_title') }}</v-card-title>
+              <v-card-subtitle>{{ $t('home.transparency_text') }}</v-card-subtitle>
+            </div>
+            <v-icon color="blue" size="15vh">search</v-icon>
+          </div>
+        </v-card>
+      </v-col>
+    </v-row>
+    <v-row>
+      <v-col cols="3" md="4">
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('home.freebeer_title') }}</v-card-title>
+              <v-card-subtitle>{{ $t('home.freebeer_text') }}</v-card-subtitle>
+            </div>
+            <v-icon color="blue" size="15vh">money_off</v-icon>
+          </div>
+        </v-card>
+      </v-col>
+      <v-col md="4">
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('home.accounting_title') }}</v-card-title>
+              <v-card-subtitle>{{ $t('home.accounting_text') }}</v-card-subtitle>
+            </div>
+            <v-icon color="blue" size="15vh">show_chart</v-icon>
+          </div>
+        </v-card>
+      </v-col>
+      <v-col md="4">
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('home.community_title') }}</v-card-title>
+              <v-card-subtitle>{{ $t('home.community_text') }}</v-card-subtitle>
+            </div>
+            <v-icon color="blue" size="15vh">people</v-icon>
+          </div>
+        </v-card>
+      </v-col>
+    </v-row>
+    <v-row>
+      <v-col cols="3" md="4">
+      </v-col>
+      <v-col cols="3" md="4">
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('home.pro_title') }}</v-card-title>
+              <v-card-subtitle>{{ $t('home.pro_text') }}</v-card-subtitle>
+            </div>
+            <v-icon color="blue" size="15vh">work</v-icon>
+          </div>
+        </v-card>
+      </v-col>
+    </v-row>
   </div>
 </template>
 

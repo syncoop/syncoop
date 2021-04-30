@@ -1,19 +1,19 @@
 <template>
-  <div class="md-layout-item md-layout md-alignment-center-right">
-    <md-button class="md-button" @click="$router.push('/')">
+  <span>
+    <v-btn @click="$router.push('/')" text>
       {{ $t('menu.home') }}
-    </md-button>
+    </v-btn>
 
-    <md-button class="md-button" @click="$router.push('/login')">
+    <v-btn @click="$router.push('/login')" text>
       {{ $t('menu.login') }}
-    </md-button>
+    </v-btn>
 
-    <md-button class="md-button" @click="$router.push('/register')">
+    <v-btn @click="$router.push('/register')" text>
       {{ $t('menu.register') }}
-    </md-button>
+    </v-btn>
 
     <LocalChanger />
-  </div>
+  </span>
 </template>
 
 <script>

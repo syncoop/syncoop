@@ -1,32 +1,29 @@
 <template>
-  <div class="md-layout-item md-layout md-alignment-center-right">
-    <md-link v-if="showAdminBoard" href="#/admin">
-      <md-icon>admin_panel_settings</md-icon>
-    </md-link>
+  <span>
+    <v-btn v-if="showAdminBoard" href="#/admin" icon>
+      <v-icon>admin_panel_settings</v-icon>
+    </v-btn>
 
-    <md-button class="md-icon-button" @click="$router.push('/user/dashboard')">
-      <md-icon>dashboard</md-icon>
-    </md-button>
+    <v-btn @click="$router.push('/user/dashboard')" icon>
+      <v-icon>dashboard</v-icon>
+    </v-btn>
 
-    <md-badge :md-content="notifscount" v-if="notifscount > 0">
-      <md-button class="md-icon-button" @click="$router.push('/user/notifications')">
-       <md-icon>notifications</md-icon>
-      </md-button>
-    </md-badge>
-    <md-button class="md-icon-button" @click="$router.push('/user/notifications')" v-if="notifscount == 0">
-     <md-icon>notifications</md-icon>
-    </md-button>
+    <v-btn @click="$router.push('/user/notifications')" icon>
+      <v-badge :content="notifscount" :value="notifscount">
+        <v-icon>notifications</v-icon>
+      </v-badge>
+    </v-btn>
 
-    <md-button class="md-icon-button" @click="$router.push('/user/profile')">
-      <md-icon>person</md-icon>
-    </md-button>
+    <v-btn @click="$router.push('/user/profile')" icon>
+      <v-icon>person</v-icon>
+    </v-btn>
 
-    <md-button class="md-icon-button" @click.prevent="logOut">
-      <md-icon>close</md-icon>
-    </md-button>
+    <v-btn @click.prevent="logOut" icon>
+      <v-icon>close</v-icon>
+    </v-btn>
 
     <LocalChanger />
-  </div>
+  </span>
 </template>
 
 <script>

@@ -1,32 +1,27 @@
 <template>
-  <div class="md-layout-item md-size-50">
-    <ValidationObserver v-slot="{ handleSubmit }">
+  <v-flex xs12>
+    <validation-observer v-slot="{ handleSubmit }">
       <form @submit.prevent="handleSubmit(onSubmit)">
-        <md-card>
-          <md-card-header>
-            <div class="md-title">{{ $t('user.profile.title') }}</div>
-          </md-card-header>
+        <v-card>
+          <v-card-title>{{ $t('user.profile.title') }}</v-card-title>
 
-          <md-card-content>
-            <md-field>
-              <label for="username">{{ $t('user.username') }}</label>
-              <md-input name="username" id="username" v-model="form.username" :disabled="sending" readonly />
-            </md-field>
-            <Contact :contact="form.contact" :sending="sending" />
-          </md-card-content>
+          <v-card-text>
+              <v-text-field v-model="form.username" :disabled="sending" :label="$t('user.username')" readonly></v-text-field>
+              <Contact :contact="form.contact" :sending="sending" />
+          </v-card-text>
 
-          <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
+          <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
 
-          <md-card-actions>
-            <md-button type="submit" class="md-primary" :disabled="sending">{{ $t('form.update.button') }}</md-button>
-          </md-card-actions>
-        </md-card>
+          <v-card-actions>
+            <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.update.button') }}</v-btn>
+          </v-card-actions>
+        </v-card>
 
-        <md-snackbar :md-active.sync="showSuccess">{{ $t('form.updated') }}</md-snackbar>
-        <md-snackbar :md-active.sync="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</md-snackbar>
+        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
-    </ValidationObserver>
-  </div>
+    </validation-observer>
+  </v-flex>
 </template>
 
 <script>

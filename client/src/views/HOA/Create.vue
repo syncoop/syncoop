@@ -1,36 +1,39 @@
 <template>
-  <div class="md-layout-item md-size-50">
-    <ValidationObserver tag="form" ref="obs_first" @submit.prevent="onSubmit">
-      <md-card>
-        <md-card-header>
-          <div class="md-title">{{ $t('hoa.new.title') }}</div>
-        </md-card-header>
+  <v-flex xs12>
+    <validation-observer tag="form" ref="obs_first" @submit.prevent="onSubmit">
+      <v-card>
+        <v-card-title>{{ $t('hoa.new.title') }}</v-card-title>
 
-        <md-card-content>
-          <ValidationProvider :name="$t('hoa.name')" rules="required" v-slot="{ errors }">
-            <md-field :class="{ 'md-invalid': errors[0] }">
-              <label for="name">{{ $t('hoa.name') }}</label>
-              <md-input name="name" id="name" v-model="form.name" :disabled="sending" />
-              <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-            </md-field>
-          </ValidationProvider>
-          <div class="md-layout md-gutter md-alignment-top-right">
-            <md-button class="md-layout-item md-size-50 md-small-size-100 md-raised" @click="loadAddressFromProfile">{{ $t("hoa.address_useprofile") }}</md-button>
+        <v-card-text>
+          <div class="d-flex flex-wrap justify-space-between">
+            <v-flex xs12>
+              <validation-provider :name="$t('hoa.name')" autocomplete="username" rules="required" v-slot="{ errors }">
+                <v-text-field v-model="form.name" :disabled="sending" :label="$t('hoa.name')"
+                :error-messages="errors" required></v-text-field>
+              </validation-provider>
+            </v-flex>
+            <v-flex xs6>
+              <v-subheader>{{ $t("hoa.address") }}</v-subheader>
+            </v-flex>
+            <v-flex xs6>
+              <v-btn raised @click="loadAddressFromProfile" >{{ $t("hoa.address_useprofile") }}</v-btn>
+            </v-flex>
+            <v-flex xs12>
+              <Address :address="form.address" />
+            </v-flex>
           </div>
-          <div class="md-subheader">{{ $t("hoa.address") }}</div>
-          <Address :address="form.address" />
-        </md-card-content>
+        </v-card-text>
 
-        <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
+        <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
 
-        <md-card-actions>
-          <md-button type="submit" class="md-primary" :disabled="sending">{{ $t('form.create') }}</md-button>
-        </md-card-actions>
-      </md-card>
-    </ValidationObserver>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.create') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </validation-observer>
 
-    <md-snackbar :md-active.sync="showError">{{ $t('error.creation') }}<br />{{ latestError }}</md-snackbar>
-  </div>
+    <v-snackbar v-model="showError">{{ $t('error.creation') }}<br />{{ latestError }}</v-snackbar>
+  </v-flex>
 </template>
 
 <script>

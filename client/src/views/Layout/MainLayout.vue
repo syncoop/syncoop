@@ -1,25 +1,27 @@
 <template>
-  <div class="page-container">
-    <md-app md-waterfall md-mode="fixed">
-      <md-app-toolbar class="md-primary md-layout" v-if="$store.state.auth.status.loggedIn">
+  <v-app id="syncoop">
+    <v-app-bar
+      app
+      color="blue"
+      flat
+    >
+      <v-container class="py-0 fill-height">
         <top-logo></top-logo>
-        <user-top-navbar></user-top-navbar>
-      </md-app-toolbar>
-      <md-app-toolbar class="md-primary md-layout" v-if="!$store.state.auth.status.loggedIn">
-        <div class="md-toolbar-row md-toolbar-offset">
-          <top-logo></top-logo>
-          <top-navbar></top-navbar>
-        </div>
-      </md-app-toolbar>
 
-      <md-app-content>
-        <div class="md-layout md-alignment-top-center">
-          <dashboard-content> </dashboard-content>
-        </div>
-        <content-footer v-if="!$route.meta.hideFooter"></content-footer>
-      </md-app-content>
-    </md-app>
-  </div>
+        <v-spacer></v-spacer>
+
+        <user-top-navbar v-if="$store.state.auth.status.loggedIn"></user-top-navbar>
+        <top-navbar v-if="!$store.state.auth.status.loggedIn"></top-navbar>
+      </v-container>
+    </v-app-bar>
+
+    <v-main class="grey lighten-3">
+      <v-container>
+        <dashboard-content> </dashboard-content>
+      </v-container>
+      <content-footer v-if="!$route.meta.hideFooter"></content-footer>
+    </v-main>
+  </v-app>
 </template>
 
 <script>

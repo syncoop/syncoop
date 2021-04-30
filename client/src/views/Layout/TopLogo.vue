@@ -1,5 +1,5 @@
 <template>
-  <div class="md-layout-item md-size-33">
+  <div>
     <router-link to="/">
       <img src="../../assets/img/logo_48x.png" alt="Syncoop">
     </router-link>

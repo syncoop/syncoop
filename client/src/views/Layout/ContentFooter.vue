@@ -1,5 +1,5 @@
 <template>
-  <footer class="footer">
+  <v-footer class="footer">
     <div class="container">
       <nav>
         <ul>
@@ -43,5 +43,5 @@
         <a href="https://www.syncoop.org" target="_blank">Syncoop</a>
       </div>
     </div>
-  </footer>
+  </v-footer>
 </template>

@@ -1,57 +1,37 @@
 <template>
-  <div>
-    <ValidationProvider :name="$t('address.street')" rules="required" v-slot="{ errors }">
-      <md-field :class="{ 'md-invalid': errors[0] }">
-        <label for="street">{{ $t('address.street') }}</label>
-        <md-input name="street" id="street" v-model="address.street" />
-        <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-      </md-field>
-    </ValidationProvider>
+  <div class="d-flex flex-wrap justify-space-between">
+    <v-flex xs12>
+      <validation-provider :name="$t('address.street')" rules="required" v-slot="{ errors }">
+        <v-text-field v-model="address.street" :disabled="sending" :label="$t('address.street')"
+        :error-messages="errors" required></v-text-field>
+      </validation-provider>
+    </v-flex>
 
-    <div class="md-layout md-gutter">
-      <div class="md-layout-item md-small-size-100">
-        <ValidationProvider :name="$t('address.postalcode')" rules="required" v-slot="{ errors }">
-          <md-field :class="{ 'md-invalid': errors[0] }">
-            <label for="postalcode">{{ $t('address.postalcode') }}</label>
-            <md-input name="postalcode" id="postalcode" v-model="address.postalcode" />
-            <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-          </md-field>
-        </ValidationProvider>
-      </div>
-      <div class="md-layout-item md-small-size-100">
-        <ValidationProvider :name="$t('address.city')" rules="required" v-slot="{ errors }">
-          <md-field :class="{ 'md-invalid': errors[0] }">
-            <label for="city">{{ $t('address.city') }}</label>
-            <md-input name="city" id="city" v-model="address.city" />
-            <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-          </md-field>
-        </ValidationProvider>
-      </div>
-    </div>
+    <v-flex xs6>
+      <validation-provider :name="$t('address.postalcode')" rules="required" v-slot="{ errors }">
+        <v-text-field v-model="address.postalcode" :disabled="sending" :label="$t('address.postalcode')"
+        :error-messages="errors" required></v-text-field>
+      </validation-provider>
+    </v-flex>
+    <v-flex xs6>
+      <validation-provider :name="$t('address.city')" rules="required" v-slot="{ errors }">
+        <v-text-field v-model="address.city" :disabled="sending" :label="$t('address.city')"
+        :error-messages="errors" required></v-text-field>
+      </validation-provider>
+    </v-flex>
 
-    <div class="md-layout md-gutter">
-      <div class="md-layout-item md-small-size-100">
-        <ValidationProvider :name="$t('address.state')" rules="" v-slot="{ errors }">
-          <md-field :class="{ 'md-invalid': errors[0] }">
-            <label for="state">{{ $t('address.state') }}</label>
-            <md-input name="state" id="state" v-model="address.state" />
-            <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-          </md-field>
-        </ValidationProvider>
-      </div>
-
-      <div class="md-layout-item md-small-size-100">
-        <ValidationProvider :name="$t('address.country')" rules="required" v-slot="{ errors }">
-          <md-field :class="{ 'md-invalid': errors[0] }">
-            <label for="country">{{ $t('address.country') }}</label>
-            <md-select name="country" id="country" v-model="address.country">
-              <md-option v-for="country in getCountries()" :key="country[0]" :value="country[0]">{{ country[1] }}</md-option>
-            </md-select>
-            <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-          </md-field>
-        </ValidationProvider>
-      </div>
-    </div>
+    <v-flex xs6>
+      <validation-provider :name="$t('address.state')" rules="" v-slot="{ errors }">
+        <v-text-field v-model="address.state" :disabled="sending" :label="$t('address.state')"
+        :error-messages="errors"></v-text-field>
+      </validation-provider>
+    </v-flex>
+    <v-flex xs6>
+      <validation-provider :name="$t('address.country')" rules="required" v-slot="{ errors }">
+      <v-select v-model="address.country" :label="$t('address.country')"
+        :items="getCountries()" item-text="[1]" item-value="[0]" :error-messages="errors"></v-select>
+      </validation-provider>
+    </v-flex>
   </div>
 </template>
 

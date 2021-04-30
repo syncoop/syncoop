@@ -1,31 +1,51 @@
 <template>
-  <div>
-    <md-toolbar class="md-transparent" md-elevation="0">
-      {{ $t('hoa.title') }}
-    </md-toolbar>
+  <v-navigation-drawer absolute>
+    <v-list-item>
+      <v-list-item-content>
+        <v-list-item-title>{{ $t('hoa.title') }}</v-list-item-title>
+      </v-list-item-content>
+    </v-list-item>
 
-    <md-list>
-      <md-list-item :to="getHOALink('dashboard')">
-        <md-icon>dashboard</md-icon>
-        <span class="md-list-item-text">{{ $t('menu.dashboard') }}</span>
-      </md-list-item>
+    <v-divider></v-divider>
 
-      <md-list-item :to="getHOALink('condominiums')">
-        <md-icon>location_city</md-icon>
-        <span class="md-list-item-text">{{ $t('menu.condominiums') }}</span>
-      </md-list-item>
+    <v-list dense>
+      <v-list-item link @click="$router.push(getHOALink('dashboard'))">
+        <v-list-item-icon>
+          <v-icon>dashboard</v-icon>
+        </v-list-item-icon>
+        <v-list-item-content>
+          <v-list-item-title>{{ $t('menu.dashboard') }}</v-list-item-title>
+        </v-list-item-content>
+      </v-list-item>
 
-      <md-list-item :to="getHOALink('settings')">
-        <md-icon>settings</md-icon>
-        <span class="md-list-item-text">{{ $t('menu.settings') }}</span>
-      </md-list-item>
+      <v-list-item link @click="$router.push(getHOALink('condominiums'))">
+        <v-list-item-icon>
+          <v-icon>location_city</v-icon>
+        </v-list-item-icon>
+        <v-list-item-content>
+          <v-list-item-title>{{ $t('menu.condominiums') }}</v-list-item-title>
+        </v-list-item-content>
+      </v-list-item>
 
-      <md-list-item to="/help">
-        <md-icon>help</md-icon>
-        <span class="md-list-item-text">{{ $t('menu.help') }}</span>
-      </md-list-item>
-    </md-list>
-  </div>
+      <v-list-item link @click="$router.push(getHOALink('settings'))">
+        <v-list-item-icon>
+          <v-icon>settings</v-icon>
+        </v-list-item-icon>
+        <v-list-item-content>
+          <v-list-item-title>{{ $t('menu.settings') }}</v-list-item-title>
+        </v-list-item-content>
+      </v-list-item>
+
+      <v-list-item link @click="$router.push('/help')">
+        <v-list-item-icon>
+          <v-icon>help</v-icon>
+        </v-list-item-icon>
+        <v-list-item-content>
+          <v-list-item-title>{{ $t('menu.help') }}</v-list-item-title>
+        </v-list-item-content>
+      </v-list-item>
+    </v-list>
+  </v-navigation-drawer>
 </template>
 <script>
 export default {

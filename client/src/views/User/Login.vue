@@ -1,7 +1,7 @@
 <template>
-  <div class="md-layout-item md-size-50 md-small-size-100">
+  <v-flex xs12>
     <LoginForm />
-  </div>
+  </v-flex>
 </template>
 
 <script>

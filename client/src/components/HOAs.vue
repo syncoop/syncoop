@@ -1,34 +1,40 @@
 <template>
-  <div>
-    <h2>{{ $t('hoa.title') }}</h2>
-    <div class="md-layout">
-      <md-card v-for="hoa in hoas" class="md-layout-item md-size-33 md-small-size-66" :key="hoa._id">
-        <md-card-header>
-          <md-card-header-text>
-            <div class="md-title">{{ hoa.name }}</div>
-            <div class="md-subhead">{{ hoa.name }}</div>
-          </md-card-header-text>
-        </md-card-header>
-        <md-card-actions>
-          <md-button @click="$router.push('/hoa/' + hoa._id + '/dashboard')">{{ $t('form.view') }}</md-button>
-        </md-card-actions>
-      </md-card>
+  <v-flex xs12>
+    <h3 class="v-heading text-h3 mb-5">{{ $t('hoa.title') }}</h3>
+    <v-layout row wrap child-flex justify-space-between>
+      <v-flex xs12 sm5 v-for="hoa in hoas" :key="hoa._id">
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ hoa.name }}</v-card-title>
+              <v-card-subtitle>{{ hoa.name }}</v-card-subtitle>
+            </div>
+          </div>
+          <v-card-actions>
+            <v-btn @click="$router.push('/hoa/' + hoa._id + '/dashboard')" text>{{ $t('form.view') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-flex>
 
-      <md-card class="md-layout-item md-size-33 md-small-size-66 md-primary">
-        <md-card-header>
-          <div class="md-title">{{ $t('hoa.new.title') }}</div>
-        </md-card-header>
-        <md-card-content>
-          {{ $t('hoa.new.description') }}
-        </md-card-content>
-        <md-card-actions>
-          <md-button @click="$router.push('/user/create/hoa')">{{ $t('form.create') }}</md-button>
-        </md-card-actions>
-      </md-card>
-    </div>
+      <v-flex xs12 sm5>
+        <v-card>
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('hoa.new.title') }}</v-card-title>
+            </div>
+          </div>
+          <v-card-text>
+            {{ $t('hoa.new.description') }}
+          </v-card-text>
+          <v-card-actions>
+            <v-btn @click="$router.push('/user/create/hoa')" text>{{ $t('form.create') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-flex>
+    </v-layout>
 
-    <md-snackbar :md-active.sync="showError">{{ $t('error.dataloading') }}<br />{{ latestError }}</md-snackbar>
-  </div>
+    <v-snackbar v-model="showError">{{ $t('error.dataloading') }}<br />{{ latestError }}</v-snackbar>
+  </v-flex>
 </template>
 
 <script>
