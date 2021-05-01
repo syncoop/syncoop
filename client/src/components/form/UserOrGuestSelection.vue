@@ -7,10 +7,10 @@
 
           <v-card-text>
             <div>
-              <v-radio-group v-model="form.type">
-                <v-radio :label="selfchoice" :value="self" v-if="selfchoice"></v-radio>
-                <v-radio :label="selfchoice" :value="$t('estate.registereduser')"></v-radio>
-                <v-radio :label="selfchoice" :value="$t('estate.guest')"></v-radio>
+              <v-radio-group v-model="form.type" :disabled="sending">
+                <v-radio :label="selfchoice" value="self" v-if="selfchoice"></v-radio>
+                <v-radio :label="$t('estate.registereduser')" value="user"></v-radio>
+                <v-radio :label="$t('estate.guest')" value="guest"></v-radio>
               </v-radio-group>
             </div>
             <div v-if="form.type === 'user'">
@@ -22,10 +22,8 @@
             <Contact v-if="form.type === 'guest'" :contact="form.guest.contact" />
           </v-card-text>
 
-          <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
-
           <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="update" text>v</v-btn>
+            <v-btn type="submit" :disabled="sending" color="primary" v-if="btn_update" text>{{ btn_update }}</v-btn>
           </v-card-actions>
         </v-card>
       </form>
@@ -43,7 +41,7 @@
           <v-btn color="darken-1" text @click="confirmdiag = false">
             {{ $t('form.no') }}
           </v-btn>
-          <v-btn color="blue" text @click="onSubmitConfirmed">
+          <v-btn color="primary" text @click="onSubmitConfirmed">
             {{ $t('form.yes') }}
           </v-btn>
         </v-card-actions>

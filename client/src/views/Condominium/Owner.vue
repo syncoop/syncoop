@@ -1,10 +1,10 @@
 <template>
   <div>
-    <md-list class="md-double-line">
-      <md-subheader>{{ $t('estate.owner') }}</md-subheader>
+    <v-list subheader two-line>
+      <v-subheader>{{ $t('estate.owner') }}</v-subheader>
       <ContactSheet :contact="owner.contact" :username="owner.username" :ownerid="owner._id" />
-      <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
-    </md-list>
+      <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
+    </v-list>
   </div>
 </template>
 

@@ -11,8 +11,6 @@ import './assets/scss/brick.scss'
 import { ValidationProvider, ValidationObserver, extend } from 'vee-validate'
 import { required, email, min, max, numeric, alpha } from 'vee-validate/dist/rules'
 import vuetify from './plugins/vuetify'
-import 'roboto-fontface/css/roboto/roboto-fontface.css'
-import '@mdi/font/css/materialdesignicons.css'
 
 extend('required', required)
 extend('email', email)

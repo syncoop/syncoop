@@ -19,11 +19,14 @@ export default {
   },
   props: ['estateset'],
   data: () => ({
-    estatesetTypes: [
+    estatesetTypes: []
+  }),
+  mounted: function () {
+    this.estatesetTypes = [
       { label: this.$t('estateset.type_house'), value: 'house' },
       { label: this.$t('estateset.type_building'), value: 'building' },
       { label: this.$t('estateset.type_parking'), value: 'parking' }
     ]
-  })
+  }
 }
 </script>

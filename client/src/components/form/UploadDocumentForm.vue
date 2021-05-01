@@ -11,18 +11,17 @@
           </validation-provider>
 
           <validation-provider :name="$t('docs.file')" rules="required" v-slot="{ errors }">
-            <v-file-input  v-model="form.file" accept=".pdf" :label="$t('docs.file')" :disabled="sending"
-              :error-messages="errors" required @md-change="handleFileSelection"></v-file-input>
+            <v-file-input v-model="form.file" accept=".pdf" :label="$t('docs.file')" :disabled="sending"
+              :error-messages="errors" required @change="handleFileSelection"></v-file-input>
           </validation-provider>
 
           <validation-provider :name="$t('docs.category')" rules="required" v-slot="{ errors }">
             <v-select v-model="form.category" :label="$t('docs.category')"
               :items="categoryOptions" item-text="label" item-value="value" :error-messages="errors"></v-select>
-              <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
           </validation-provider>
         </v-card-text>
 
-        <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
         <v-card-actions>
           <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('docs.upload') }}</v-btn>
@@ -45,15 +44,15 @@ export default {
     form: {
       name: null,
       file: null,
-      category: 'misc',
-      categoryOptions: []
+      category: 'misc'
     },
     categories: [],
     file: null,
     showSuccess: false,
     showError: false,
     latestError: null,
-    sending: false
+    sending: false,
+    categoryOptions: []
   }),
   mounted: function () {
     CondominiumService.getDocumentsCategories(this.condoid).then(
@@ -73,13 +72,17 @@ export default {
   },
   methods: {
     handleFileSelection (files) {
-      if (files.length > 0) {
-        this.file = files[0]
-        if (!this.form.name) {
-          this.form.name = this.file.name
+      if (Array.isArray()) {
+        if (files.length > 0) {
+          this.file = files[0]
+          if (!this.form.name) {
+            this.form.name = this.file.name
+          }
+        } else {
+          this.file = null
         }
       } else {
-        this.file = null
+        this.file = files;
       }
     },
     clearForm () {

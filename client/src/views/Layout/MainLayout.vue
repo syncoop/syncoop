@@ -2,7 +2,7 @@
   <v-app id="syncoop">
     <v-app-bar
       app
-      color="blue"
+      color="primary"
       flat
     >
       <v-container class="py-0 fill-height">

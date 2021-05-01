@@ -16,7 +16,7 @@
             </validation-provider>
           </v-card-text>
 
-          <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
+          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
           <v-card-actions>
             <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('user.login') }}</v-btn>

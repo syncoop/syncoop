@@ -20,7 +20,7 @@
     </v-flex>
 
     <v-subheader>{{ $t("address.title") }}</v-subheader>
-    <Address :address="contact.address" />
+    <Address :address="contact.address" :sending="sending" />
   </v-flex>
 </template>
 <script>

@@ -1,17 +1,20 @@
 <template>
   <div>
-    <md-table v-model="estates" md-sort="name" md-sort-order="asc" md-card>
-      <md-table-row slot="md-table-row" slot-scope="{ item }">
-        <md-table-cell :md-label="$t('estate.num')" md-sort-by="num" md-numeric>{{ item.num }}</md-table-cell>
-        <md-table-cell :md-label="$t('user.name')" md-sort-by="name"><label v-if="item.refs.owner && item.refs.owner.contact">{{ item.refs.owner.contact.firstname }} {{ item.refs.owner.contact.lastname }}</label></md-table-cell>
-        <md-table-cell :md-label="$t('accounting.balance')" md-sort-by="balance" md-numeric>{{ item.refs.balance }} €</md-table-cell>
-        <md-table-cell :md-label="$t('user.email')" md-sort-by="email"><label v-if="item.refs.owner && item.refs.owner.contact">{{ item.refs.owner.contact.email }}</label></md-table-cell>
-        <md-table-cell :md-label="$t('user.mobile')" md-sort-by="mobile"><label v-if="item.refs.owner && item.refs.owner.contact">{{ item.refs.owner.contact.mobile }}</label></md-table-cell>
-        <md-table-cell :md-label="$t('form.actions')"><md-button class="md-icon-button md-primary" @click="$router.push('/condominium/' + condoid + '/estate/' + item._id)"><md-icon>visibility</md-icon></md-button></md-table-cell>
-      </md-table-row>
-    </md-table>
+    <v-data-table :headers="headers" :items="estates" sort-by="fullname">
+      <template v-slot:item.fullname="{ item }">
+        <label v-if="item.refs.owner && item.refs.owner.contact">{{ item.refs.owner.contact.firstname }} {{ item.refs.owner.contact.lastname }}</label>
+      </template>
+      <template v-slot:item.actions="{ item }">
+        <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/estate/' + item._id)" icon>
+          <v-icon class="mr-2">mdi-eye</v-icon>
+        </v-btn>
+      </template>
+      <template v-slot:no-data>
+        <label>{{ $t('form.nodata') }}</label>
+      </template>
+    </v-data-table>
     <div class="md-layout md-alignment-bottom-right">
-      <md-button class="md-primary" @click="$router.push('/condominium/' + condoid + '/estate/create')">{{ $t("form.add") }}</md-button>
+      <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/estate/create')">{{ $t("form.add") }}</v-btn>
     </div>
   </div>
 </template>
@@ -27,9 +30,35 @@ export default {
     showSuccess: false,
     showError: false,
     latestError: null,
-    sending: false
+    sending: false,
+    headers: []
   }),
   mounted: function () {
+    this.headers = [{
+      text: this.$t('estate.num'),
+      value: 'num',
+      sortable: true
+    }, {
+      text: this.$t('user.name'),
+      value: 'fullname',
+      sortable: true
+    }, {
+      text: this.$t('accounting.balance'),
+      value: 'refs.balance',
+      sortable: true
+    }, {
+      text: this.$t('user.email'),
+      value: 'refs.owner.contact.email',
+      sortable: true
+    }, {
+      text: this.$t('user.mobile'),
+      value: 'refs.owner.contact.mobile',
+      sortable: true
+    }, {
+      text: this.$t('form.actions'),
+      value: 'actions',
+      sortable: false
+    }]
     CondominiumService.getEstates(this.condoid, this.estatesetid).then(
       (estates) => {
         this.estates = estates

@@ -1,3 +1,5 @@
+import 'roboto-fontface/css/roboto/roboto-fontface.css'
+import '@mdi/font/css/materialdesignicons.css'
 import Vue from 'vue'
 import Vuetify from 'vuetify/lib/framework'
 
@@ -8,9 +10,12 @@ export default new Vuetify({
     options: {
       customProperties: true
     },
+    icons: {
+      iconfont: 'mdi'
+    },
     themes: {
       light: {
-        primary: '#ee44aa',
+        primary: '#2196F3',
         secondary: '#424242',
         accent: '#82B1FF',
         error: '#FF5252',

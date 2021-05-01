@@ -1,14 +1,21 @@
 <template>
   <div>
-    <md-tabs>
-      <md-tab id="tab-summary" :md-label="$t('docs.title')">
+    <v-tabs>
+      <v-tab href="#summary">
+        {{ $t('docs.title') }}
+      </v-tab>
+      <v-tab-item id="summary" key="summary">
         <Documents :documents="documents" />
-      </md-tab>
-      <md-tab id="tab-edit" :md-label="$t('docs.upload')">
+      </v-tab-item>
+
+      <v-tab href="#upload">
+        {{ $t('docs.upload') }}
+      </v-tab>
+      <v-tab-item id="upload" key="upload">
         <UploadDocumentForm :condoid="$route.params.condoid" />
-      </md-tab>
-    </md-tabs>
-    <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
+      </v-tab-item>
+    </v-tabs>
+    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 

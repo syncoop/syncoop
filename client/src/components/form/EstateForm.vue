@@ -9,7 +9,7 @@
             <Estate :condoid="condoid" :estate="estate" />
           </v-card-text>
 
-          <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
+          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
           <v-card-actions>
             <v-btn :disabled="sending" v-if="update" @click="$router.push('/condominium/' + condoid + '/estate/' + estate._id + '/owner')" text>{{ $t('estate.changeowner') }}</v-btn>

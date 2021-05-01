@@ -1,15 +1,23 @@
 <template>
   <div>
-    <md-table v-model="documents" md-sort="name" md-sort-order="asc" md-card :disabled="sending">
-      <md-table-row slot="md-table-row" slot-scope="{ item }">
-        <md-table-cell :md-label="$t('docs.name')" md-sort-by="name">{{ item.name }}</md-table-cell>
-        <md-table-cell :md-label="$t('docs.date')" md-sort-by="date">{{ new Date(item.created).toLocaleString() }}</md-table-cell>
-        <md-table-cell :md-label="$t('docs.category')" md-sort-by="category">{{ $t('docs.categories.' + item.category) }}</md-table-cell>
-        <md-table-cell :md-label="$t('form.actions')"><md-button class="md-icon-button md-primary" @click="downloadDocument(item._id, item.name + '.' + item.filetype)"><md-icon>visibility</md-icon></md-button></md-table-cell>
-      </md-table-row>
-    </md-table>
+    <v-data-table :headers="headers" :items="documents" sort-by="name">
+      <template v-slot:item.date="{ item }">
+        <label>{{ new Date(item.created).toLocaleString() }}</label>
+      </template>
+      <template v-slot:item.fullcategory="{ item }">
+        <label>{{ $t('docs.categories.' + item.category) }}</label>
+      </template>
+      <template v-slot:item.actions="{ item }">
+        <v-btn color="primary" @click="downloadDocument(item._id, item.name + '.' + item.filetype)" icon>
+          <v-icon class="mr-2">mdi-eye</v-icon>
+        </v-btn>
+      </template>
+      <template v-slot:no-data>
+        <label>{{ $t('form.nodata') }}</label>
+      </template>
+    </v-data-table>
 
-    <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
+    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 
@@ -22,8 +30,28 @@ export default {
   data: () => ({
     showError: false,
     latestError: null,
-    sending: false
+    sending: false,
+    headers: []
   }),
+  mounted: function() {
+    this.headers = [{
+      text: this.$t('docs.name'),
+      value: 'name',
+      sortable: true
+    }, {
+      text: this.$t('docs.date'),
+      value: 'date',
+      sortable: true
+    }, {
+      text: this.$t('docs.category'),
+      value: 'fullcategory',
+      sortable: true
+    }, {
+      text: this.$t('form.actions'),
+      value: 'actions',
+      sortable: false
+    }]
+  },
   methods: {
     downloadDocument (docid, filename) {
       CondominiumService.downloadDocument(this.$route.params.condoid, docid).then(

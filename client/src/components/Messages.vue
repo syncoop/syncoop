@@ -1,10 +1,10 @@
 <template>
-  <md-list class="md-triple-line">
+  <v-list three-line>
     <div v-for="msg in messages" :key="msg._id">
       <Message :message="msg" @messageRemoved="messageRemoved($event)" :showText="showText" />
-      <md-divider class="md-inset"></md-divider>
+      <v-divider inset></v-divider>
     </div>
-  </md-list>
+  </v-list>
 </template>
 <script>
 import Message from './Message'

@@ -62,7 +62,7 @@
         </v-stepper>
       </v-card-text>
 
-      <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
+      <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
     </v-card>
 
     <v-snackbar v-model="showError">{{ $t('error.creation') }}<br />{{ latestError }}</v-snackbar>

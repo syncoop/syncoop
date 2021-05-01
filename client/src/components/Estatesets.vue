@@ -1,33 +1,35 @@
 <template>
-  <div class="md-layout">
-    <md-card v-for="estateset in estatesets" class="md-layout-item md-size-33 md-small-size-100" :key="estateset._id">
-      <md-card-header>
-        <md-card-header-text>
-          <div class="md-title"><Address :address="estateset.address" /></div>
-        </md-card-header-text>
-        <md-card-media>
-          <md-icon class="md-size-4x" v-if="estateset.type === 'house'">house</md-icon>
-          <md-icon class="md-size-4x" v-else-if="estateset.type === 'parking'">direction_car</md-icon>
-          <md-icon class="md-size-4x" v-else>business</md-icon>
-        </md-card-media>
-      </md-card-header>
-      <md-card-actions>
-        <md-button @click="$router.push('/condominium/' + condoid + '/estateset/' + estateset._id)">{{ $t('form.view') }}</md-button>
-      </md-card-actions>
-    </md-card>
+  <v-flex xs12>
+    <v-layout row wrap child-flex justify-space-around>
+      <v-flex xs12 sm5 v-for="estateset in estatesets" :key="estateset._id" class="ma-5">
+        <v-card height="100%">
+          <div class="d-flex flex-no-wrap justify-space-between">
+            <div>
+              <v-card-title><Address :address="estateset.address" /></v-card-title>
+            </div>
+            <v-icon color="primary" size="15vh" v-if="estateset.type === 'house'">house</v-icon>
+            <v-icon color="primary" size="15vh" v-else-if="estateset.type === 'parking'">direction_car</v-icon>
+            <v-icon color="primary" size="15vh" v-else>business</v-icon>
+          </div>
+          <v-card-actions>
+            <v-btn @click="$router.push('/condominium/' + condoid + '/estateset/' + estateset._id)" text>{{ $t('form.view') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-flex>
 
-    <md-card class="md-layout-item md-size-33 md-small-size-100 md-primary">
-      <md-card-header>
-        <div class="md-title">{{ $t('estateset.new.title') }}</div>
-      </md-card-header>
-      <md-card-content>
-        {{ $t('estateset.new.description') }}
-      </md-card-content>
-      <md-card-actions>
-        <md-button @click="$router.push('/condominium/' + condoid + '/estateset/create')">{{ $t('form.create') }}</md-button>
-      </md-card-actions>
-    </md-card>
-  </div>
+      <v-flex xs12 sm5 class="ma-5">
+        <v-card height="100%">
+          <v-card-title>{{ $t('estateset.new.title') }}</v-card-title>
+          <v-card-text>
+            {{ $t('estateset.new.description') }}
+          </v-card-text>
+          <v-card-actions>
+            <v-btn @click="$router.push('/condominium/' + condoid + '/estateset/create')" text>{{ $t('form.create') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-flex>
+    </v-layout>
+  </v-flex>
 </template>
 
 <script>

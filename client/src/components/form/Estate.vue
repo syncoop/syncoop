@@ -30,13 +30,16 @@ export default {
     EstatesetSelection
   },
   data: () => ({
-    estateTypes: [
+    estateTypes: []
+  }),
+  mounted: function () {
+    this.estateTypes = [
       { label: this.$t('estate.type_appartment'), value: 'appartment' },
       { label: this.$t('estate.type_cellar'), value: 'cellar' },
       { label: this.$t('estate.type_parking_space'), value: 'parking_space' },
       { label: this.$t('estate.type_attic'), value: 'attic' },
       { label: this.$t('estate.type_garden'), value: 'garden' }
     ]
-  })
+  }
 }
 </script>

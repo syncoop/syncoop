@@ -29,7 +29,7 @@
             </validation-provider>
           </v-card-text>
 
-          <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
+          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
           <v-card-actions>
             <v-btn type="submit" :disabled="sending" color="primary" v-if="!update" text>{{ $t('form.create') }}</v-btn>
@@ -83,12 +83,13 @@ export default {
     update: true,
     deldiag: false,
     createfrom: 'blank',
-    createOptions: [
+    createOptions: []
+  }),
+  mounted: function () {
+    this.createOptions = [
       { label: this.$t('meeting.assembly.createfrom_blank'), value: 'blank' },
       { label: this.$t('meeting.assembly.createfrom_previous'), value: 'previous' }
     ]
-  }),
-  mounted: function () {
     if (!this.assembly) {
       this.assembly = {
         type: this.$route.params.type,

@@ -1,40 +1,36 @@
 <template>
-  <md-dialog :md-active.sync="showSendDialog">
-    <ValidationObserver v-slot="{ invalid }">
-      <md-dialog-title>{{ $t('message.sendnew') }}</md-dialog-title>
-      <div>
-        <form class="md-layout" @submit.prevent="onSubmit">
-          <div class="md-layout md-gutter">
-            <div class="md-layout-item md-size-100">
-              <ValidationProvider :name="$t('message.subject')" rules="required" v-slot="{ errors }">
-                <md-field :class="{ 'md-invalid': errors[0] }">
-                  <label for="subject">{{ $t('message.subject') }}</label>
-                  <md-input name="subject" id="subject" v-model="form.subject" :disabled="sending" />
-                  <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-                </md-field>
-              </ValidationProvider>
+  <v-dialog v-model="showSendDialog" width="80vh">
+    <validation-observer v-slot="{ invalid }">
+      <v-card>
+        <v-card-title>
+          <span class="headline">{{ $t('message.sendnew') }}</span>
+        </v-card-title>
+        <v-card-text>
+          <form @submit.prevent="onSubmit">
+            <div class="md-layout md-gutter">
+              <validation-provider :name="$t('message.subject')" rules="required" v-slot="{ errors }">
+                <v-text-field v-model="form.subject" :disabled="sending" :label="$t('message.subject')"
+                :error-messages="errors" required></v-text-field>
+              </validation-provider>
+              <validation-provider :name="$t('message.text')" rules="required" v-slot="{ errors }">
+              <v-textarea v-model="form.text" :disabled="sending" :label="$t('message.text')"
+              :error-messages="errors" required></v-textarea>
+              </validation-provider>
             </div>
-            <div class="md-layout-item md-size-100">
-              <ValidationProvider :name="$t('message.text')" rules="required" v-slot="{ errors }">
-                <md-field :class="{ 'md-invalid': errors[0] }">
-                  <label for="text">{{ $t('message.text') }}</label>
-                  <md-textarea name="text" id="text" v-model="form.text" :disabled="sending" />
-                  <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-                </md-field>
-              </ValidationProvider>
-            </div>
-          </div>
 
-          <md-snackbar :md-active.sync="showSuccess">{{ $t('message.sent') }}</md-snackbar>
-          <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
-        </form>
-      </div>
-      <md-dialog-actions>
-        <md-button class="md-primary" @click="showSendDialog = false">{{ $t('form.close') }}</md-button>
-        <md-button class="md-primary" @click="onSubmit" :disabled="invalid">{{ $t('message.send') }}</md-button>
-      </md-dialog-actions>
-    </ValidationObserver>
-  </md-dialog>
+            <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+          </form>
+        </v-card-text>
+        <v-card-actions>
+          <v-btn @click="showSendDialog = false">{{ $t('form.close') }}</v-btn>
+          <v-btn color="primary" @click="onSubmit" :disabled="invalid">{{ $t('message.send') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+
+      <v-snackbar v-model="showSuccess">{{ $t('message.sent') }}</v-snackbar>
+      <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
+    </validation-observer>
+  </v-dialog>
 </template>
 
 <script>

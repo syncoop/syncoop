@@ -1,43 +1,45 @@
 <template>
   <div>
-    <md-list class="md-double-line">
-      <md-subheader>{{ $t('estate.title') }}</md-subheader>
+    <v-list subheader two-line>
+      <v-subheader inset>{{ $t('estate.title') }}</v-subheader>
 
-      <md-list-item>
-        <md-icon class="md-primary">label</md-icon>
+      <v-list-item>
+        <v-list-item-avatar>
+          <v-icon color="primary">label</v-icon>
+        </v-list-item-avatar>
 
-        <div class="md-list-item-text">
-          <span>1</span>
-          <span>{{ $t('estate.num') }}</span>
-        </div>
-      </md-list-item>
+        <v-list-item-content>
+          <v-list-item-title v-text="$t('estate.num')"></v-list-item-title>
+          <v-list-item-subtitle v-text="estate.num"></v-list-item-subtitle>
+        </v-list-item-content>
+      </v-list-item>
 
-      <md-divider></md-divider>
+      <v-divider></v-divider>
 
-      <md-subheader>{{ $t('estate.contact') }}</md-subheader>
+      <v-subheader inset>{{ $t('estate.contact') }}</v-subheader>
 
       <div v-if="estate.refs.owner !== undefined">
         <ContactSheet :contact="estate.refs.owner.contact" :username="estate.refs.owner.username" :ownerid="estate.refs.owner._id" />
 
-        <md-divider></md-divider>
+        <v-divider></v-divider>
       </div>
       <div v-if="estate.refs.owner === undefined">
-        <md-list-item>
-          <md-button class="md-primary md-raised" @click="$router.push('/condominium/' + estate.condo + '/estate/' + estate._id + '/owner')">{{ $t('estate.changeowner') }}</md-button>
-        </md-list-item>
+        <v-btn color="primary" @click="$router.push('/condominium/' + estate.condo + '/estate/' + estate._id + '/owner')">{{ $t('estate.changeowner') }}</v-btn>
       </div>
 
-      <md-subheader>{{ $t('menu.accounting') }}</md-subheader>
+      <v-subheader inset>{{ $t('menu.accounting') }}</v-subheader>
 
-      <md-list-item>
-        <md-icon class="md-primary">account_balance</md-icon>
+      <v-list-item>
+        <v-list-item-avatar>
+          <v-icon color="primary">mdi-bank</v-icon>
+        </v-list-item-avatar>
 
-        <div class="md-list-item-text">
-          <span>{{ estate.refs.balance }} €</span>
-          <span>{{ $t('accounting.balance') }}</span>
-        </div>
-      </md-list-item>
-    </md-list>
+        <v-list-item-content>
+          <v-list-item-title v-text="$t('accounting.balance')"></v-list-item-title>
+          <v-list-item-subtitle v-text="estate.refs.balance"></v-list-item-subtitle>
+        </v-list-item-content>
+      </v-list-item>
+    </v-list>
   </div>
 </template>
 <script>

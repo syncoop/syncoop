@@ -1,45 +1,43 @@
 <template>
   <div>
-    <div class="md-title">
+    <h3 class="v-heading text-h3 mb-5">
       {{ $t('menu.messages') }}
       <span v-if="messages.length > 0">- {{ messages[0].subject }}</span>
-    </div>
+    </h3>
 
     <Messages v-if="messages && messages.length > 0" :messages="messages" showText="true" />
-    <NoData v-if="!messages || messages.length === 0" />
 
-    <div class="md-layout md-alignment-center-center">
-      <md-button class="md-layout-item md-primary md-size-25 md-raised" @click="$refs.sendDialog.showDialog()">{{ $t('message.sendnew') }}</md-button>
+    <div class="d-flex justify-center">
+      <v-btn color="primary" @click="$refs.sendDialog.showDialog()">{{ $t('message.sendnew') }}</v-btn>
     </div>
-    <SendMessageDialog ref="sendDialog" :condoid="$route.params.condoid" :thread="$route.params.thread" />
+    <SendMessageDialog ref="sendDialog" :condoid="$route.params.condoid" :thread="$route.params.thread" :userid="foruser" />
 
-    <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
+    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 <script>
 import Messages from '../../components/Messages.vue'
 import SendMessageDialog from '../../components/form/SendMessageDialog.vue'
-import NoData from '../../components/NoData.vue'
 import CondominiumService from '@/services/CondominiumService'
 
 export default {
   name: 'MessageThread',
   components: {
     Messages,
-    SendMessageDialog,
-    NoData
+    SendMessageDialog
   },
   data: () => ({
     messages: [],
     showError: false,
-    latestError: null
+    latestError: null,
+    foruser: ''
   }),
   mounted: function () {
     CondominiumService.getMessages(this.$route.params.condoid, true, this.$route.params.thread).then(
       (messages) => {
         if (messages && messages.length > 0) {
           this.$refs.sendDialog.setSubject('RE: ' + messages[0].subject)
-          this.$refs.sendDialog.userid = messages[0].foruser
+          this.foruser = messages[0].foruser
         }
         this.messages = messages
       },

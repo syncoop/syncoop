@@ -1,8 +1,8 @@
 <template>
   <v-flex xs12>
-    <v-layout row wrap child-flex justify-space-between>
-      <v-flex xs12 sm5 v-for="condo in condos" :key="condo._id">
-        <v-card>
+    <v-layout row wrap child-flex justify-space-around>
+      <v-flex xs12 sm5 v-for="condo in condos" :key="condo._id" class="ma-5">
+        <v-card height="100%">
           <v-card-title>{{ condo.name }}</v-card-title>
           <v-card-subtitle>{{ condo.name }}</v-card-subtitle>
           <v-card-actions>
@@ -11,14 +11,14 @@
         </v-card>
       </v-flex>
 
-      <v-flex xs12 sm5>
-        <v-card class="md-layout-item md-size-20 md-small-size-50 md-primary">
+      <v-flex xs12 sm5 class="ma-5">
+        <v-card height="100%">
           <v-card-title>{{ $t('condo.new.title') }}</v-card-title>
           <v-card-text>
             {{ $t('condo.new.description') }}
           </v-card-text>
           <v-card-actions>
-            <v-btn @click="$router.push('/hoa/' + hoaid + '/create')">{{ $t('form.create') }}</v-btn>
+            <v-btn @click="$router.push('/hoa/' + hoaid + '/create')" text>{{ $t('form.create') }}</v-btn>
           </v-card-actions>
         </v-card>
       </v-flex>

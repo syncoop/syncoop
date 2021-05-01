@@ -1,39 +1,57 @@
 <template>
-  <md-list-item>
-    <md-avatar class="md-avatar-icon" v-if="message.refs">
-      <md-ripple>{{ message.refs.fromuser.contact.firstname[0] }}{{ message.refs.fromuser.contact.lastname[0] }}</md-ripple>
-    </md-avatar>
+  <v-list-item>
+    <v-list-item-avatar>
+      <v-avatar color="primary" size="56" v-if="message.refs">
+        {{ message.refs.fromuser.contact.firstname[0] }}{{ message.refs.fromuser.contact.lastname[0] }}
+      </v-avatar>
+    </v-list-item-avatar>
 
-    <md-button class="md-icon-button" @click="messageFocus()">
-      <md-icon :class="getIconClass()">message</md-icon>
-    </md-button>
-    <div class="md-list-item-text" @click="messageFocus()">
-      <span><strong>{{ message.subject }}</strong></span>
-      <span v-if="message.refs">
-        {{ $t('message.from') }} {{ message.refs.fromuser.contact.firstname }} {{ $t('message.to') }}
-        <label v-if="message.foruser">{{ message.refs.foruser.contact.firstname }}</label>
-        <label v-if="!message.foruser">{{ $t('condo.title') }}</label>
-      </span>
-      <span v-if="!message.refs">
-        {{ $t('message.to') }}
-        <label v-if="message.foruser">{{ $t('message.me') }}</label>
-        <label v-if="!message.foruser">{{ $t('condo.title') }}</label>
-      </span>
-      <p>{{ new Date(message.created).toLocaleString() }}</p>
-      <div v-if="showText">{{ message.text }}</div>
-    </div>
+    <v-list-item-content>
+      <v-list-item-title @click="messageFocus()">
+        <v-icon :class="getIconClass()">mdi-message</v-icon>
+        <span><strong>{{ message.subject }}</strong></span>
+      </v-list-item-title>
+      <v-list-item-subtitle @click="messageFocus()">
+        <span v-if="message.refs">
+          {{ $t('message.from') }} {{ message.refs.fromuser.contact.firstname }} {{ $t('message.to') }}
+          <label v-if="message.foruser">{{ message.refs.foruser.contact.firstname }}</label>
+          <label v-if="!message.foruser">{{ $t('condo.title') }}</label>
+        </span>
+        <span v-if="!message.refs">
+          {{ $t('message.to') }}
+          <label v-if="message.foruser">{{ $t('message.me') }}</label>
+          <label v-if="!message.foruser">{{ $t('condo.title') }}</label>
+        </span>
+        <p>{{ new Date(message.created).toLocaleString() }}</p>
+        <div v-if="showText">{{ message.text }}</div>
+      </v-list-item-subtitle>
+    </v-list-item-content>
 
-    <md-button class="md-icon-button md-list-action" @click="deldiag = true" v-if="$store.state.auth.user._id === message.fromuser">
-      <md-icon class="md-primary">delete_sweep</md-icon>
-    </md-button>
-    <md-dialog-confirm
-      :md-active.sync="deldiag"
-      :md-title="$t('form.delete.title')"
-      :md-content="$t('form.delete.description')"
-      :md-confirm-text="$t('form.yes')"
-      :md-cancel-text="$t('form.no')"
-      @md-confirm="remove()" />
-  </md-list-item>
+    <v-list-item-action>
+      <v-btn @click="deldiag = true" v-if="$store.state.auth.user._id === message.fromuser" icon>
+        <v-icon>mdi-delete-sweep</v-icon>
+      </v-btn>
+      <v-dialog v-model="deldiag" width="80vh">
+        <v-card>
+          <v-card-title>
+            <span class="headline">{{ $t('form.delete.title') }}</span>
+          </v-card-title>
+          <v-card-text>
+            <p v-html="$t('form.delete.description')"></p>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn color="darken-1" text @click="deldiag = false">
+              {{ $t('form.no') }}
+            </v-btn>
+            <v-btn color="red" text @click="remove">
+              {{ $t('form.yes') }}
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+    </v-list-item-action>
+  </v-list-item>
 </template>
 <script>
 import CondominiumService from '@/services/CondominiumService'
@@ -52,6 +70,7 @@ export default {
       return ''
     },
     remove () {
+      this.deldiag = false
       CondominiumService.deleteMessage(this.$route.params.condoid, this.message._id).then(
         (removal) => {
           this.$emit('messageRemoved', this.message)

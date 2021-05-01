@@ -1,8 +1,8 @@
 <template>
   <div>
     <UserOrGuestSelection :title="$t('estate.changeowner')" :btn_update="$t('form.update.button')" :confirmation="true" :sending="sending" @onSubmitConfirmed="onSubmitConfirmed" />
-    <md-snackbar :md-active.sync="showSuccess">{{ $t('form.updated') }}</md-snackbar>
-    <md-snackbar :md-active.sync="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</md-snackbar>
+    <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
   </div>
 </template>
 

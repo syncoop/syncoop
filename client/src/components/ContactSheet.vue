@@ -1,50 +1,57 @@
 <template>
   <div>
-    <md-list-item>
-      <md-icon class="md-primary">person</md-icon>
+    <v-list-item>
+      <v-list-item-avatar>
+        <v-avatar color="primary" size="56">
+          {{ contact.firstname[0] }}{{ contact.lastname[0] }}
+        </v-avatar>
+      </v-list-item-avatar>
 
-      <div class="md-list-item-text">
-        <span>{{ contact.firstname }} {{ contact.lastname }}</span>
-        <span>{{ $t('user.name') }}</span>
-      </div>
+      <v-list-item-content>
+        <v-list-item-title v-text="$t('user.name')"></v-list-item-title>
+        <v-list-item-subtitle v-text="contact.firstname + ' ' + contact.lastname"></v-list-item-subtitle>
+      </v-list-item-content>
 
-      <div v-if="username" class="md-list-action">
-        <md-avatar class="md-avatar-icon">
-          <md-ripple>{{ contact.firstname[0] }}{{ contact.lastname[0] }}</md-ripple>
-        </md-avatar>
-        <md-button class="md-icon-button" @click="$refs.sendDialog.showDialog()">
-          <md-icon>message</md-icon>
-        </md-button>
+      <v-list-item-action>
+        <v-btn @click="$refs.sendDialog.showDialog()" icon>
+          <v-icon color="grey lighten-1">mdi-message</v-icon>
+        </v-btn>
         <SendMessageDialog ref="sendDialog" :condoid="$route.params.condoid" :userid="ownerid" />
-      </div>
-    </md-list-item>
+      </v-list-item-action>
+    </v-list-item>
 
-    <md-list-item>
-      <md-icon class="md-primary">phone</md-icon>
+    <v-list-item>
+      <v-list-item-avatar>
+        <v-icon color="primary">mdi-phone</v-icon>
+      </v-list-item-avatar>
 
-      <div class="md-list-item-text">
-        <span>{{ contact.mobile }}</span>
-        <span>{{ $t('user.mobile') }}</span>
-      </div>
-    </md-list-item>
+      <v-list-item-content>
+        <v-list-item-title v-text="$t('user.mobile')"></v-list-item-title>
+        <v-list-item-subtitle v-text="contact.mobile"></v-list-item-subtitle>
+      </v-list-item-content>
+    </v-list-item>
 
-    <md-list-item>
-      <md-icon class="md-primary">email</md-icon>
+    <v-list-item>
+      <v-list-item-avatar>
+        <v-icon color="primary">mdi-email</v-icon>
+      </v-list-item-avatar>
 
-      <div class="md-list-item-text">
-        <span>{{ contact.email }}</span>
-        <span>{{ $t('user.email') }}</span>
-      </div>
-    </md-list-item>
+      <v-list-item-content>
+        <v-list-item-title v-text="$t('user.email')"></v-list-item-title>
+        <v-list-item-subtitle v-text="contact.email"></v-list-item-subtitle>
+      </v-list-item-content>
+    </v-list-item>
 
-    <md-list-item>
-      <md-icon class="md-primary">location_on</md-icon>
+    <v-list-item>
+      <v-list-item-avatar>
+        <v-icon color="primary">mdi-map-marker-radius</v-icon>
+      </v-list-item-avatar>
 
-      <div class="md-list-item-text">
-        <Address :address="contact.address" full="true" />
-        <span>{{ $t('address.title') }}</span>
-      </div>
-    </md-list-item>
+      <v-list-item-content>
+        <v-list-item-title v-text="$t('address.title')"></v-list-item-title>
+        <v-list-item-subtitle><Address :address="contact.address" full="true" /></v-list-item-subtitle>
+      </v-list-item-content>
+    </v-list-item>
   </div>
 </template>
 <script>

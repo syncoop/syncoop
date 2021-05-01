@@ -53,7 +53,7 @@ export default class DocumentService {
         title: 'notif.newdoc',
         description: 'notif.newdoc_descr',
         condo: condoid,
-        icon: 'library_books',
+        icon: 'file-document-multiple',
         label: doc.name,
         route: '/condominium/' + condoid + '/document/' + ndoc._id // TODO: change this to something more generic to work on all clients
       });

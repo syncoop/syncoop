@@ -12,7 +12,7 @@
             </validation-provider>
           </v-card-text>
 
-          <v-progress-linear indeterminate color="blue" v-if="sending"></v-progress-linear>
+          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
           <v-card-actions>
             <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.update.button') }}</v-btn>
@@ -24,7 +24,7 @@
       </form>
     </validation-observer>
     <div class="d-flex justify-end ma-5">
-      <v-btn right="true" color="error" @click="deldiag = true">{{ $t('form.delete.button') }}</v-btn>
+      <v-btn right color="error" @click="deldiag = true">{{ $t('form.delete.button') }}</v-btn>
     </div>
     <v-dialog v-model="deldiag" width="80vh">
       <v-card>

@@ -2,30 +2,30 @@
   <div class="d-flex flex-column">
     <hoas />
 
-    <h3 class="v-heading text-h3 mb-5">{{ $t('user.account') }}</h3>
-    <v-layout row wrap child-flex justify-space-between>
-      <v-flex xs12 sm5>
-        <v-card>
+    <h3 class="v-heading text-h3 mt-5 mb-5">{{ $t('user.account') }}</h3>
+    <v-layout row wrap child-flex justify-space-around>
+      <v-flex xs12 sm5 class="ma-5">
+        <v-card height="100%">
           <div class="d-flex flex-no-wrap justify-space-between">
             <div>
               <v-card-title>{{ $t('user.profile.title') }}</v-card-title>
               <v-card-subtitle>{{ $t('user.profile.description') }}</v-card-subtitle>
             </div>
-            <v-icon color="blue" size="15vh">person</v-icon>
+            <v-icon color="primary" size="15vh">mdi-account</v-icon>
           </div>
           <v-card-actions>
             <v-btn @click="$router.push('/user/profile')" text>{{ $t('form.edit') }}</v-btn>
           </v-card-actions>
         </v-card>
       </v-flex>
-      <v-flex xs12 sm5>
-        <v-card>
+      <v-flex xs12 sm5 class="ma-5">
+        <v-card height="100%">
           <div class="d-flex flex-no-wrap justify-space-between">
             <div>
               <v-card-title>{{ $t('user.security.title') }}</v-card-title>
               <v-card-subtitle>{{ $t('user.security.description') }}</v-card-subtitle>
             </div>
-            <v-icon color="blue" size="15vh">security</v-icon>
+            <v-icon color="primary" size="15vh">mdi-security</v-icon>
           </div>
           <v-card-actions>
             <v-btn @click="$router.push('/user/security')" text>{{ $t('form.setup') }}</v-btn>

@@ -1,9 +1,9 @@
 <template>
   <v-flex xs12>
     <h3 class="v-heading text-h3 mb-5">{{ $t('hoa.title') }}</h3>
-    <v-layout row wrap child-flex justify-space-between>
-      <v-flex xs12 sm5 v-for="hoa in hoas" :key="hoa._id">
-        <v-card>
+    <v-layout row wrap child-flex justify-space-around>
+      <v-flex xs12 sm5 v-for="hoa in hoas" :key="hoa._id" class="ma-5">
+        <v-card height="100%">
           <div class="d-flex flex-no-wrap justify-space-between">
             <div>
               <v-card-title>{{ hoa.name }}</v-card-title>
@@ -16,8 +16,8 @@
         </v-card>
       </v-flex>
 
-      <v-flex xs12 sm5>
-        <v-card>
+      <v-flex xs12 sm5 class="ma-5">
+        <v-card height="100%">
           <div class="d-flex flex-no-wrap justify-space-between">
             <div>
               <v-card-title>{{ $t('hoa.new.title') }}</v-card-title>

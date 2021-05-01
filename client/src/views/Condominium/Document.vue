@@ -1,10 +1,10 @@
 <template>
   <div>
-    <div class="md-title" v-if="documents && documents.length > 0">{{ documents[0].name }}</div>
+    <h3 class="v-heading text-h3 mb-5" v-if="documents && documents.length > 0">{{ documents[0].name }}</h3>
     <br />
     <Documents :documents="documents" />
 
-    <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
+    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 

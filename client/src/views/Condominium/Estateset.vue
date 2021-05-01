@@ -1,13 +1,20 @@
 <template>
   <div>
-    <md-tabs>
-      <md-tab id="tab-estates" :md-label="$t('condo.estatelist')">
+    <v-tabs>
+      <v-tab href="#estates">
+        {{ $t('condo.estatelist') }}
+      </v-tab>
+      <v-tab-item id="estates" key="estates">
         <Estates :condoid="$route.params.condoid" :estatesetid="$route.params.estatesetid" />
-      </md-tab>
-      <md-tab id="tab-edit" :md-label="$t('form.properties')">
+      </v-tab-item>
+
+      <v-tab href="#properties">
+        {{ $t('form.properties') }}
+      </v-tab>
+      <v-tab-item id="properties" key="properties">
         <EstatesetForm :condoid="$route.params.condoid" :estatesetid="$route.params.estatesetid" />
-      </md-tab>
-    </md-tabs>
+      </v-tab-item>
+    </v-tabs>
   </div>
 </template>
 

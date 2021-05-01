@@ -1,17 +1,28 @@
 <template>
   <div>
-    <md-tabs>
-      <md-tab id="tab-summary" :md-label="$t('estate.summary')">
+    <v-tabs>
+      <v-tab href="#summary">
+        {{ $t('estate.summary') }}
+      </v-tab>
+      <v-tab-item id="summary" key="summary">
         <EstateSummary :estate="estate" />
-      </md-tab>
-      <md-tab id="tab-owners" :md-label="$t('estate.history')">
+      </v-tab-item>
+
+      <v-tab href="#history">
+        {{ $t('estate.history') }}
+      </v-tab>
+      <v-tab-item id="history" key="history">
         <EstateHistory :estate="estate" />
-      </md-tab>
-      <md-tab id="tab-edit" :md-label="$t('form.properties')">
+      </v-tab-item>
+
+      <v-tab href="#properties">
+        {{ $t('form.properties') }}
+      </v-tab>
+      <v-tab-item id="properties" key="properties">
         <EstateForm :condoid="$route.params.condoid" :estate="estate" />
-      </md-tab>
-    </md-tabs>
-    <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
+      </v-tab-item>
+    </v-tabs>
+    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 

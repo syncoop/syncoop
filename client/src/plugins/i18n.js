@@ -249,7 +249,8 @@ const messages = {
       form: {
         update: 'Update failed.'
       },
-      dataloading: 'Cannot retrieve data.'
+      dataloading: 'Cannot retrieve data.',
+      creation: 'Cannot create the item.'
     },
     home: {
       catchMsg: 'Cooperative or volunteer homeowners association, professionnals or amators: manage your condominium without making a syncop!',

@@ -28,7 +28,7 @@
     </v-flex>
     <v-flex xs6>
       <validation-provider :name="$t('address.country')" rules="required" v-slot="{ errors }">
-      <v-select v-model="address.country" :label="$t('address.country')"
+      <v-select v-model="address.country" :disabled="sending" :label="$t('address.country')"
         :items="getCountries()" item-text="[1]" item-value="[0]" :error-messages="errors"></v-select>
       </validation-provider>
     </v-flex>
@@ -40,7 +40,7 @@ import countries from 'i18n-iso-countries'
 
 export default {
   name: 'Address',
-  props: ['address'],
+  props: ['address', 'sending'],
   methods: {
     getCountries () {
       return Object.entries(countries.getNames(this.$store.state.lang.language))

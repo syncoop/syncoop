@@ -1,6 +1,6 @@
 <template>
   <v-app id="syncoop">
-    <v-app-bar app color="blue" flat>
+    <v-app-bar app color="primary" flat>
       <v-container class="py-0 fill-height">
         <top-logo></top-logo>
 
