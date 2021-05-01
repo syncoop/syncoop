@@ -82,7 +82,7 @@ export default {
           this.file = null
         }
       } else {
-        this.file = files;
+        this.file = files
       }
     },
     clearForm () {

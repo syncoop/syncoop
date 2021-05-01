@@ -1,26 +1,41 @@
 <template>
   <div>
-    <md-table v-model="assembly.participants" md-sort="owner" md-sort-order="asc" md-card>
-      <md-table-row slot="md-table-row" slot-scope="{ item }">
-        <md-table-cell :md-label="$t('estate.owner')" md-sort-by="owner"><label v-if="item.refs.owner">{{ item.refs.owner.contact.firstname }} {{ item.refs.owner.contact.lastname }}</label></md-table-cell>
-        <md-table-cell :md-label="$t('meeting.assembly.procuration')" md-sort-by="procuration">
+    <v-data-table :headers="headers" :items="assembly.participants" sort-by="fullname">
+      <template v-slot:item.fullname="{ item }">
+        <label v-if="item.refs.owner">{{ item.refs.owner.contact.firstname }} {{ item.refs.owner.contact.lastname }}</label>
+      </template>
+      <template v-slot:item.v-procuration="{ item }">
+        <span>
           <label v-if="item.refs.procuration">{{ item.refs.procuration.contact.firstname }} {{ item.refs.procuration.contact.lastname }}</label>
-          <md-button class="md-raised" v-if="!item.refs.procuration && !item.attend" @click="showProcurationDialog(item.code)">{{ $t('meeting.assembly.procuration_define') }}</md-button>
-        </md-table-cell>
-        <md-table-cell :md-label="$t('meeting.assembly.attend')" md-sort-by="attend">
+          <v-btn v-if="!item.refs.procuration && !item.attend" @click="showProcurationDialog(item.code)">{{ $t('meeting.assembly.procuration_define') }}</v-btn>
+        </span>
+      </template>
+      <template v-slot:item.v-attend="{ item }">
+        <span>
           <label v-if="item.attend">{{ $t('meeting.assembly.attend') }}</label>
-          <md-button class="md-primary md-raised" v-if="!item.attend && !item.refs.procuration" @click="attend(item.code)">{{ $t('meeting.assembly.attend') }}</md-button>
-        </md-table-cell>
-        <md-table-cell :md-label="$t('form.actions')"><md-button class="md-icon-button md-primary" @click="$router.push('/condominium/' + assembly.condo + '/meeting/' + assembly._id + '/participant/' + item.code + '/vote')"><md-icon>open_in_new</md-icon></md-button></md-table-cell>
-      </md-table-row>
-    </md-table>
+          <v-btn color="primary" v-if="!item.attend && !item.refs.procuration" @click="attend(item.code)">{{ $t('meeting.assembly.attend') }}</v-btn>
+        </span>
+      </template>
+      <template v-slot:item.actions="{ item }">
+        <v-btn color="primary" @click="$router.push('/condominium/' + assembly.condo + '/meeting/' + assembly._id + '/participant/' + item.code + '/vote')" icon>
+          <v-icon class="mr-2">mdi-book-open</v-icon>
+        </v-btn>
+      </template>
+      <template v-slot:no-data>
+        <label>{{ $t('form.nodata') }}</label>
+      </template>
+    </v-data-table>
 
-    <md-dialog :md-active.sync="showProcurationDialogFlag">
-      <md-dialog-title>{{ $t('meeting.assembly.procuration') }}</md-dialog-title>
-      <md-dialog-content>
-        <UserOrGuestSelection :title="$t('meeting.assembly.attendance')" :btn_update="$t('form.update.button')" :sending="sending" @onSubmitConfirmed="onAttendanceSubmit" />
-      </md-dialog-content>
-    </md-dialog>
+    <v-dialog v-model="showProcurationDialogFlag" width="80vh">
+      <v-card>
+        <v-card-title>
+          <span class="headline">{{ $t('meeting.assembly.procuration') }}</span>
+        </v-card-title>
+        <v-card-text>
+          <UserOrGuestSelection :title="$t('meeting.assembly.attendance')" :btn_update="$t('form.update.button')" :sending="sending" @onSubmitConfirmed="onAttendanceSubmit" />
+        </v-card-text>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 <script>
@@ -34,8 +49,28 @@ export default {
   props: ['assembly'],
   data: () => ({
     showProcurationDialogFlag: false,
-    participantCode: undefined
+    participantCode: undefined,
+    headers: []
   }),
+  mounted: function () {
+    this.headers = [{
+      text: this.$t('estate.owner'),
+      value: 'fullname',
+      sortable: true
+    }, {
+      text: this.$t('meeting.assembly.procuration'),
+      value: 'v-procuration',
+      sortable: true
+    }, {
+      text: this.$t('meeting.assembly.attend'),
+      value: 'v-attend',
+      sortable: true
+    }, {
+      text: this.$t('form.actions'),
+      value: 'actions',
+      sortable: false
+    }]
+  },
   methods: {
     showProcurationDialog (code) {
       this.participantCode = code

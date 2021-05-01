@@ -13,8 +13,8 @@
                 :error-messages="errors" required></v-text-field>
               </validation-provider>
               <validation-provider :name="$t('message.text')" rules="required" v-slot="{ errors }">
-              <v-textarea v-model="form.text" :disabled="sending" :label="$t('message.text')"
-              :error-messages="errors" required></v-textarea>
+                <v-textarea v-model="form.text" :disabled="sending" :label="$t('message.text')"
+                :error-messages="errors" required></v-textarea>
               </validation-provider>
             </div>
 

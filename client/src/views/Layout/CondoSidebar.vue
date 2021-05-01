@@ -47,7 +47,7 @@
 
       <v-list-item link @click="$router.push(getCondoLink('meeting'))">
         <v-list-item-icon>
-          <v-icon>mdi-calendar-multiple</v-icon>
+          <v-icon>mdi-gavel</v-icon>
         </v-list-item-icon>
         <v-list-item-content>
           <v-list-item-title>{{ $t('menu.meetings') }}</v-list-item-title>

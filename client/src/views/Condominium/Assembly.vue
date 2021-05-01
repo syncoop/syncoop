@@ -1,19 +1,30 @@
 <template>
   <div>
-    <div class="md-title">{{ $t('meeting.assembly.' + assembly.type) }}: {{ assembly.label }}</div>
-    <div class="md-subhead">{{ $t('meeting.assembly.' + assembly.type + '_descr') }}</div>
-    <md-tabs>
-      <md-tab id="tab-agenda" :md-label="$t('meeting.assembly.agenda')">
+    <h5 class="v-heading text-h5 mb-5">{{ $t('meeting.assembly.' + assembly.type) }}: {{ assembly.label }}</h5>
+    <v-subheader>{{ $t('meeting.assembly.' + assembly.type + '_descr') }}</v-subheader>
+    <v-tabs>
+      <v-tab href="#agenda">
+        {{ $t('meeting.assembly.agenda') }}
+      </v-tab>
+      <v-tab-item id="agenda" key="agenda">
         <AssemblyAgenda :assembly="assembly" />
-      </md-tab>
-      <md-tab id="tab-participants" :md-label="$t('meeting.assembly.participants')">
+      </v-tab-item>
+
+      <v-tab href="#participants">
+        {{ $t('meeting.assembly.participants') }}
+      </v-tab>
+      <v-tab-item id="participants" key="participants">
         <AssemblyParticipants :assembly="assembly" />
-      </md-tab>
-      <md-tab id="tab-edit" :md-label="$t('form.properties')">
+      </v-tab-item>
+
+      <v-tab href="#properties">
+        {{ $t('form.properties') }}
+      </v-tab>
+      <v-tab-item id="properties" key="properties">
         <AssemblyForm :condoid="$route.params.condoid" :assembly="assembly" />
-      </md-tab>
-    </md-tabs>
-    <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
+      </v-tab-item>
+    </v-tabs>
+    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 
@@ -32,6 +43,7 @@ export default {
   },
   data: () => ({
     assembly: {
+      type: 'ordinary',
       refs: {}
     },
     showError: false,

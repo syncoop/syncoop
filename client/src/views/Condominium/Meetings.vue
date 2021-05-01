@@ -9,10 +9,10 @@
         <v-btn>{{ $t('meeting.assembly.createextraordinary') }}</v-btn>
 
         <v-data-table :headers="headers" :items="assemblies" sort-by="date">
-          <template v-slot:item.vdate="{ item }">
+          <template v-slot:item.v-date="{ item }">
             <label>{{ new Date(item.date).toLocaleString() }}</label>
           </template>
-          <template v-slot:item.vtype="{ item }">
+          <template v-slot:item.v-type="{ item }">
             <label>{{ $t('meeting.assembly.' + item.type) }}</label>
           </template>
           <template v-slot:item.actions="{ item }">
@@ -24,7 +24,6 @@
             <label>{{ $t('form.nodata') }}</label>
           </template>
         </v-data-table>
-        </md-table>
       </v-tab-item>
     </v-tabs>
     <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
@@ -49,11 +48,11 @@ export default {
       sortable: true
     }, {
       text: this.$t('meeting.assembly.date'),
-      value: 'vdate',
+      value: 'v-date',
       sortable: true
     }, {
       text: this.$t('meeting.assembly.date'),
-      value: 'vtype',
+      value: 'v-type',
       sortable: true
     }, {
       text: this.$t('meeting.assembly.state'),

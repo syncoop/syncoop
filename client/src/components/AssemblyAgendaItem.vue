@@ -1,102 +1,111 @@
 <template>
 <div class="card-expansion">
-  <md-card>
-    <md-card-header>
-      <div class="md-title">{{ section }} {{ agendaitem.label }}</div>
-      <div class="md-subhead">{{ $t('meeting.assembly.majority_' + agendaitem.majority) }}</div>
-    </md-card-header>
+  <v-card>
+    <v-card-title>{{ section }} {{ agendaitem.label }}</v-card-title>
+    <v-card-subtitle>{{ $t('meeting.assembly.majority_' + agendaitem.majority) }}</v-card-subtitle>
 
-    <md-card-expand>
-      <md-card-actions md-alignment="space-between">
-        <div>
-          <md-button v-if="meetingstate === 'open'" class="md-primary" :disabled="sending">
-            <md-icon>how_to_vote</md-icon>
-            {{ $t('meeting.assembly.vote') }}
-          </md-button>
-          <md-button v-if="(meetingstate === 'draft' || meetingstate === 'published' || meetingstate === 'open') && canEdit" @click="showMotionDialog = true" :disabled="sending">
-            <md-icon>text_snippet</md-icon>
-            {{ $t('meeting.assembly.addmention') }}
-          </md-button>
-          <md-button v-if="meetingstate === 'draft' && canEdit" @click="showEditDialog = true" :disabled="sending">
-            <md-icon>edit</md-icon>
-            {{ $t('form.edit') }}
-          </md-button>
+    <v-card-actions>
+      <div>
+        <v-btn color="primary" v-if="meetingstate === 'open'" :disabled="sending">
+          <v-icon>mdi-vote</v-icon>
+          {{ $t('meeting.assembly.vote') }}
+        </v-btn>
+        <v-btn v-if="(meetingstate === 'draft' || meetingstate === 'published' || meetingstate === 'open') && canEdit" @click="showMotionDialog = true" :disabled="sending">
+          <v-icon>mdi-text-box</v-icon>
+          {{ $t('meeting.assembly.addmention') }}
+        </v-btn>
+        <v-btn v-if="meetingstate === 'draft' && canEdit" @click="showEditDialog = true" :disabled="sending">
+          <v-icon>mdi-pencil</v-icon>
+          {{ $t('form.edit') }}
+        </v-btn>
+      </div>
 
-          <md-dialog-prompt
-            :md-active.sync="showMotionDialog"
-            v-model="agendaitem.mention"
-            :md-title="$t('meeting.assembly.mention')"
-            md-input-maxlength="2096"
-            :md-input-placeholder="$t('meeting.assembly.addmention')"
-            :md-confirm-text="$t('form.done')" />
+      <v-dialog v-model="showMotionDialog" width="80vh">
+        <v-card>
+          <v-card-title>
+            <span class="headline">{{ $t('meeting.assembly.addmention') }}</span>
+          </v-card-title>
+          <v-card-text>
+            <validation-observer>
+              <validation-provider :name="$t('meeting.assembly.mention')" rules="required" v-slot="{ errors }">
+                <v-text-field v-model="agendaitem.mention" :disabled="sending" max="2096" :label="$t('meeting.assembly.mention')"
+                  :error-messages="errors" required></v-text-field>
+              </validation-provider>
+            </validation-observer>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn color="primary" text @click="showMotionDialog = false">
+              {{ $t('form.done') }}
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
-          <md-dialog :md-active.sync="showEditDialog">
-            <md-dialog-title>{{ $t('form.edit') }}</md-dialog-title>
-            <md-tabs md-dynamic-height>
-              <md-tab :md-label="$t('form.general')">
-                <md-card class="md-size-100">
-                  <md-card-header>
-                    <div class="md-title">{{ $t('meeting.assembly.agenda_item') }}</div>
-                  </md-card-header>
-                  <md-card-content>
-                    <ValidationProvider :name="$t('meeting.assembly.label')" rules="required" v-slot="{ errors }">
-                      <md-field :class="{ 'md-invalid': errors[0] }">
-                        <label for="label">{{ $t('meeting.assembly.label') }}</label>
-                        <md-input name="label" id="label" v-model="agendaitem.label" :disabled="sending" />
-                        <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-                      </md-field>
-                    </ValidationProvider>
-                    <ValidationProvider :name="$t('meeting.assembly.majority')" rules="required" v-slot="{ errors }">
-                      <md-field :class="{ 'md-invalid': errors[0] }">
-                        <label for="majority">{{ $t('meeting.assembly.majority') }}</label>
-                        <md-select name="majority" id="majority" v-model="agendaitem.majority">
-                          <md-option value="none">{{ $t('meeting.assembly.majority_none') }}</md-option>
-                          <md-option value="simple">{{ $t('meeting.assembly.majority_simple') }}</md-option>
-                          <md-option value="absolute">{{ $t('meeting.assembly.majority_absolute') }}</md-option>
-                        </md-select>
-                        <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-                      </md-field>
-                    </ValidationProvider>
-                    <ValidationProvider :name="$t('meeting.assembly.description')" rules="required" v-slot="{ errors }">
-                      <md-field :class="{ 'md-invalid': errors[0] }">
-                        <label for="description">{{ $t('meeting.assembly.description') }}</label>
-                        <md-textarea name="description" id="description" v-model="agendaitem.description" :disabled="sending" />
-                        <span class="md-error" v-if="errors[0]">{{ errors[0] }}</span>
-                      </md-field>
-                    </ValidationProvider>
-                  </md-card-content>
-                </md-card>
-              </md-tab>
-            </md-tabs>
-            <md-dialog-actions>
-              <md-button class="md-primary" @click="showEditDialog = false">{{ $t('form.update.button') }}</md-button>
-            </md-dialog-actions>
-          </md-dialog>
-        </div>
+      <v-dialog v-model="showEditDialog" width="80vh">
+        <v-card>
+          <v-card-title>
+            <span class="headline">{{ $t('meeting.assembly.agenda_item') }}</span>
+          </v-card-title>
+          <v-card-text>
+            <validation-observer>
+              <validation-provider :name="$t('meeting.assembly.label')" rules="required" v-slot="{ errors }">
+                <v-text-field v-model="agendaitem.label" :disabled="sending" :label="$t('meeting.assembly.label')"
+                :error-messages="errors" required></v-text-field>
+              </validation-provider>
+              <validation-provider :name="$t('meeting.assembly.majority')" rules="required" v-slot="{ errors }">
+                <v-select v-model="agendaitem.majority" :label="$t('meeting.assembly.majority')"
+                :items="majorityTypes" item-text="label" item-value="value" :error-messages="errors"></v-select>
+              </validation-provider>
+              <validation-provider :name="$t('meeting.assembly.description')" rules="required" v-slot="{ errors }">
+                <v-textarea v-model="agendaitem.description" :disabled="sending" :label="$t('meeting.assembly.description')"
+                :error-messages="errors" required></v-textarea>
+              </validation-provider>
+            </validation-observer>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn color="primary" text @click="showEditDialog = false">
+              {{ $t('form.update.button') }}
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
-        <md-card-expand-trigger>
-          <md-button class="md-icon-button">
-            <md-icon>keyboard_arrow_down</md-icon>
-          </md-button>
-        </md-card-expand-trigger>
-      </md-card-actions>
+      <v-spacer></v-spacer>
 
-      <md-card-expand-content>
-        <md-card-content>
+      <v-btn icon @click="showExpand = !showExpand">
+        <v-icon>{{ showExpand ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+      </v-btn>
+    </v-card-actions>
+
+    <v-expand-transition>
+      <div v-show="showExpand">
+        <v-divider></v-divider>
+        <v-card-text>
           <div>{{ agendaitem.description }}</div>
-          <div class="md-subhead">{{ agendaitem.mention }}</div>
-        </md-card-content>
-      </md-card-expand-content>
-    </md-card-expand>
-  </md-card>
+          <v-subheader>{{ agendaitem.mention }}</v-subheader>
+        </v-card-text>
+      </div>
+    </v-expand-transition>
+  </v-card>
 </div>
 </template>
 <script>
 export default {
   props: ['section', 'agendaitem', 'meetingstate', 'canEdit'],
   data: () => ({
+    showExpand: false,
     showEditDialog: false,
-    showMotionDialog: false
-  })
+    showMotionDialog: false,
+    majorityTypes: []
+  }),
+  mounted: function () {
+    this.majorityTypes = [
+      { label: this.$t('meeting.assembly.majority_none'), value: 'none' },
+      { label: this.$t('meeting.assembly.majority_simple'), value: 'simple' },
+      { label: this.$t('meeting.assembly.majority_absolute'), value: 'absolute' }
+    ]
+  }
 }
 </script>

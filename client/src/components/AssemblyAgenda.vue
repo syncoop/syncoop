@@ -1,22 +1,34 @@
 <template>
-  <div>
-    <div v-for="(item, index) in assembly.agenda" :key="index" :md-label="item.label" md-done.sync="agendaIsDone(item)" class="md-layout">
-      <div class="md-layout-item md-size-100">
+  <div class="d-flex flex-column">
+    <div v-for="(item, index) in assembly.agenda" :key="index" :md-label="item.label" md-done.sync="agendaIsDone(item)">
+      <div>
         <AssemblyAgendaItem :section="getSection(index, item.level)" :agendaitem="item" :meetingstate="assembly.state" :canEdit="canEdit()" />
       </div>
-      <div class="md-layout-item md-size-33 md-alignment-top-right" v-if="canEdit()">
-        <md-button class="md-accent" @click="removeAgendaItem(index)">{{ $t("form.remove") }}</md-button>
-        <md-dialog-confirm
-          :md-active.sync="deldiag"
-          :md-title="$t('form.delete.title')"
-          :md-content="$t('form.delete.description')"
-          :md-confirm-text="$t('form.yes')"
-          :md-cancel-text="$t('form.no')"
-          @md-confirm="removeAgendaItemConfirm" />
+      <div class="d-flex justify-end ma-5" v-if="canEdit()">
+        <v-btn color="error" @click="removeAgendaItem(index)">{{ $t("form.remove") }}</v-btn>
+        <v-dialog v-model="deldiag" width="80vh">
+          <v-card>
+            <v-card-title>
+              <span class="headline">{{ $t('form.delete.title') }}</span>
+            </v-card-title>
+            <v-card-text>
+              <p v-html="$t('form.delete.description')"></p>
+            </v-card-text>
+            <v-card-actions>
+              <v-spacer></v-spacer>
+              <v-btn color="darken-1" text @click="deldiag = false">
+                {{ $t('form.no') }}
+              </v-btn>
+              <v-btn color="red" text @click="removeAgendaItemConfirm">
+                {{ $t('form.yes') }}
+              </v-btn>
+            </v-card-actions>
+          </v-card>
+        </v-dialog>
       </div>
     </div>
     <div>
-      <md-button class="md-primary md-raised" @click="createAgendaItem" v-if="canEdit()">{{ $t("form.add") }}</md-button>
+      <v-btn color="primary" @click="createAgendaItem" v-if="canEdit()">{{ $t("form.add") }}</v-btn>
     </div>
   </div>
 </template>
@@ -35,7 +47,6 @@ export default {
     deldiag: false
   }),
   mounted: () => {
-    this.latestsection = [0, 0]
   },
   methods: {
     agendaIsDone (item) {
@@ -46,6 +57,7 @@ export default {
       this.deldiag = true
     },
     removeAgendaItemConfirm () {
+      this.deldiag = false
       this.showSuccess = false
       this.showError = false
       this.sending = true

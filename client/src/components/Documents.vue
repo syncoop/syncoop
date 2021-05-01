@@ -33,7 +33,7 @@ export default {
     sending: false,
     headers: []
   }),
-  mounted: function() {
+  mounted: function () {
     this.headers = [{
       text: this.$t('docs.name'),
       value: 'name',
