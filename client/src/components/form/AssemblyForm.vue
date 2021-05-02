@@ -23,7 +23,7 @@
                 <v-date-picker v-model="assembly.date" @input="showMenuDate = false"></v-date-picker>
               </v-menu>
             </validation-provider>
-            <validation-provider :name="$t('meeting.assembly.createfrom')" rules="required" v-slot="{ errors }">
+            <validation-provider :name="$t('meeting.assembly.createfrom')" rules="required" v-slot="{ errors }" v-if="!update">
               <v-select v-model="createfrom" :label="$t('meeting.assembly.createfrom')"
                 :items="createOptions" item-text="label" item-value="value" :error-messages="errors"></v-select>
             </validation-provider>

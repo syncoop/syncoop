@@ -65,7 +65,7 @@
           </v-card-text>
           <v-card-actions>
             <v-spacer></v-spacer>
-            <v-btn color="primary" text @click="showEditDialog = false">
+            <v-btn color="primary" text @click="updateAgendaItem">
               {{ $t('form.update.button') }}
             </v-btn>
           </v-card-actions>
@@ -92,13 +92,18 @@
 </div>
 </template>
 <script>
+import CondominiumService from '@/services/CondominiumService'
+
 export default {
   props: ['section', 'agendaitem', 'meetingstate', 'canEdit'],
   data: () => ({
     showExpand: false,
     showEditDialog: false,
     showMotionDialog: false,
-    majorityTypes: []
+    majorityTypes: [],
+    showError: false,
+    latestError: null,
+    sending: false
   }),
   mounted: function () {
     this.majorityTypes = [
@@ -106,6 +111,25 @@ export default {
       { label: this.$t('meeting.assembly.majority_simple'), value: 'simple' },
       { label: this.$t('meeting.assembly.majority_absolute'), value: 'absolute' }
     ]
+  },
+  methods: {
+    updateAgendaItem () {
+      this.showSuccess = false
+      this.showError = false
+      this.sending = true
+
+      CondominiumService.updateAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, this.agendaitem._id, this.agendaitem).then(
+        (updated) => {
+          this.sending = false
+          this.showEditDialog = false
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+          this.sending = false
+        }
+      )
+    }
   }
 }
 </script>

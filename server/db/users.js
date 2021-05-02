@@ -74,6 +74,7 @@ function updateState (username, state) {
 
 module.exports = {
   schema,
+  pubschema,
   create,
   update,
   getAll,

@@ -46,12 +46,16 @@ footer{
         margin-top: 0;
         margin-bottom: 0;
     }
+
+    .container{
+      border-top: 1px solid;
+      padding-right: 30px;
+      padding-left: 30px;
+      display: flex;
+      justify-content: space-between;
+    }
 }
 
-.container{
-  border-top: 1px solid;
-  padding-right: 30px;
-  padding-left: 30px;
-  display: flex;
-  justify-content: space-between;
+.logged-container {
+  min-height: 80vh;
 }

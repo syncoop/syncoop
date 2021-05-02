@@ -54,6 +54,17 @@ export default class AssemblyService {
     });
   }
 
+  createAgendaItem(condoid, assemblyid, agendaitem) {
+    condoid = monk.id(condoid);
+    assemblyid = monk.id(assemblyid);
+
+    agendaitem.votes = [];
+
+    return assemblies.createAgendaItem(condoid, assemblyid, agendaitem).then((_id) => {
+      return { _id: _id };
+    });
+  }
+
   update(condoid, assemblyid, assembly) {
     condoid = monk.id(condoid.toString());
     assembly.condo = condoid;
@@ -62,6 +73,17 @@ export default class AssemblyService {
     delete assembly.participants;
     delete assembly.agenda;
     return assemblies.update(condoid, monk.id(assemblyid.toString()), assembly);
+  }
+
+  updateAgendaItem(condoid, assemblyid, agendaitemid, agendaitem) {
+    condoid = monk.id(condoid);
+    assemblyid = monk.id(assemblyid);
+    agendaitemid = monk.id(agendaitemid);
+
+    delete agendaitem.votes;
+    delete agendaitem._id;
+
+    return assemblies.updateAgendaItem(condoid, assemblyid, agendaitemid, agendaitem);
   }
 
   getById(condoid, assemblyid, withRefs = false) {
@@ -75,6 +97,10 @@ export default class AssemblyService {
 
   remove(condoid, assemblyid) {
     return assemblies.removeById(monk.id(condoid.toString()), monk.id(assemblyid.toString()));
+  }
+
+  removeAgendaItem(condoid, assemblyid, agendaitemid) {
+    return assemblies.removeAgendaItem(monk.id(condoid.toString()), monk.id(assemblyid.toString()), monk.id(agendaitemid.toString()));
   }
 
   getByParticipant(condoid, assemblyid, code, withRefs) {

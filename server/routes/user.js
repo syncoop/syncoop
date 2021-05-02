@@ -12,6 +12,97 @@ module.exports = function(app, container) {
     });
   }
 
+  /**
+   * @openapi
+   *  components:
+   *    schemas:
+   *      Address:
+   *        type: object
+   *        required:
+   *          - street
+   *          - city
+   *          - postalcode
+   *          - country
+   *        properties:
+   *          street:
+   *            type: string
+   *            description: The street and number.
+   *          city:
+   *            type: string
+   *            description: The city.
+   *          postalcode:
+   *            type: string
+   *            description: The city's postal code.
+   *          state:
+   *            type: string
+   *            description: The state.
+   *          country:
+   *            type: string
+   *            description: The country.
+   *      Contact:
+   *        type: object
+   *        required:
+   *          - firstname
+   *          - lastname
+   *        properties:
+   *          firstname:
+   *            type: string
+   *            description: Firstname.
+   *          lastname:
+   *            type: string
+   *            description: Lastname.
+   *          address:
+   *            $ref: '#/components/schemas/Address'
+   *          email:
+   *            type: string
+   *            decription: Email address.
+   *          mobile:
+   *            type: string
+   *            decription: Mobile phone number.
+   *
+   */
+
+  /**
+   * @openapi
+   *  /auth/login:
+   *    post:
+   *      description: Authenticate an user.
+   *      tags: [Authentication]
+   *      requestBody:
+   *        required: true
+   *        content:
+   *          application/json:
+   *            schema:
+   *              type: object
+   *              required:
+   *                - username
+   *                - password
+   *              properties:
+   *                username:
+   *                  type: string
+   *                  description: The user's username or email.
+   *                password:
+   *                  type: string
+   *                  description: The user's password.
+   *      responses:
+   *        200:
+   *          description: The user has been authenticated successfully. Authentication token returned.
+   *          content:
+   *            application/json:
+   *              schema:
+   *                type: object
+   *                properties:
+   *                  accessToken:
+   *                    type: string
+   *                    description: The authentication token.
+   *                  _id:
+   *                    type: string
+   *                    description: The authenticated user's identifier.
+   *        401:
+   *          description: Authentication failed.
+   *        500:
+   *          description: Unexpected error server side.
+   */
   app.post('/auth/login', (req, res) => {
     const username = req.body.username.toLowerCase();
     users.authenticate(username, req.body.password).then((user) => {
@@ -35,9 +126,47 @@ module.exports = function(app, container) {
     });
   });
 
+  /**
+   * @openapi
+   *  /auth/register:
+   *    post:
+   *      description: Regiser a new user.
+   *      tags: [Authentication]
+   *      requestBody:
+   *        required: true
+   *        content:
+   *          application/json:
+   *            schema:
+   *              type: object
+   *              required:
+   *                - username
+   *                - contact
+   *                - passwords
+   *              properties:
+   *                username:
+   *                  type: string
+   *                  description: The user's username or email.
+   *                password:
+   *                  type: string
+   *                  description: The user's password.
+   *                contact:
+ *                    $ref: '#/components/schemas/Contact'
+   *      responses:
+   *        200:
+   *          description: The user has been successfully registered.
+   *          content:
+   *            application/json:
+   *              schema:
+*                   type: string
+*                   description: The newly registered user's identifier.
+   *        401:
+   *          description: User registration failed.
+   *        500:
+   *          description: Unexpected error server side.
+   */
   app.post('/auth/register', (req, res) => {
     users.create(req.body).then((user) => {
-        res.json(user);
+        res.json(user._id);
         track(req, user._id, 'created');
     }).catch((error) => {
         console.log(error);

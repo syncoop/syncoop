@@ -8,10 +8,16 @@ export default class UserService {
   }
 
   create(user) {
-    user.username = user.username.toLowerCase();
-    user.contact.email = user.contact.email.toLowerCase();
-    user.salt = bcrypt.genSaltSync(10);
-    user.password = this.hashPassword(user.password, user.salt);
+    if (user.username) {
+      user.username = user.username.toLowerCase();
+    }
+    if (user.contact && user.contact.email) {
+      user.contact.email = user.contact.email.toLowerCase();
+    }
+    if (user.password) {
+      user.salt = bcrypt.genSaltSync(10);
+      user.password = this.hashPassword(user.password, user.salt);
+    }
     user.state = 'unconfirmed';
     user.created = new Date();
 

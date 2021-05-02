@@ -80,7 +80,18 @@ module.exports = function(app, container) {
   });
 
   app.post('/condominium/:condoid/meeting/assembly/:assemblyid/agenda/create', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    assemblies.createAgendaItem(req.params.condoid, req.params.assemblyid, req.body).then((agendaitem) => {
+    assemblies.createAgendaItem(req.params.condoid, req.params.assemblyid, req.body).then((agendaitemid) => {
+      res.json(agendaitemid);
+      track(req, req.params.assemblyid, 'updated');
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.put('/condominium/:condoid/meeting/assembly/:assemblyid/agenda/:agendaitemid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    assemblies.updateAgendaItem(req.params.condoid, req.params.assemblyid, req.params.agendaitemid, req.body).then((agendaitem) => {
       res.json(agendaitem);
       track(req, req.params.assemblyid, 'updated');
     }).catch((error) => {
@@ -90,8 +101,8 @@ module.exports = function(app, container) {
     });
   });
 
-  app.delete('/condominium/:condoid/meeting/assembly/:assemblyid/agenda/:agendaindex', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    assemblies.removeAgendaItem(req.params.condoid, req.params.assemblyid, req.body).then((removal) => {
+  app.delete('/condominium/:condoid/meeting/assembly/:assemblyid/agenda/:agendaitemid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    assemblies.removeAgendaItem(req.params.condoid, req.params.assemblyid, req.params.agendaitemid, req.body).then((removal) => {
       res.json(removal);
       track(req, req.params.assemblyid, 'updated');
     }).catch((error) => {

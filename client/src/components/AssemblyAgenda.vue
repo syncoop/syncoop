@@ -44,7 +44,10 @@ export default {
   data: () => ({
     latestsection: [0, 0],
     agendaindex: -1,
-    deldiag: false
+    deldiag: false,
+    showError: false,
+    latestError: null,
+    sending: false
   }),
   mounted: () => {
   },
@@ -62,22 +65,25 @@ export default {
       this.showError = false
       this.sending = true
 
-      CondominiumService.deleteAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, this.agendaindex).then(
-        (assembly) => {
-          this.sending = false
-          this.assembly.agenda.splice(this.agendaindex, 1)
-        },
-        error => {
-          this.showError = true
-          this.latestError = error
-          this.sending = false
-        }
-      )
+      if (this.agendaindex > -1) {
+        CondominiumService.deleteAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, this.assembly.agenda[this.agendaindex]._id).then(
+          (assembly) => {
+            this.sending = false
+            this.assembly.agenda.splice(this.agendaindex, 1)
+          },
+          error => {
+            this.showError = true
+            this.latestError = error
+            this.sending = false
+          }
+        )
+      }
     },
     createAgendaItem () {
       const agendaitem = {
         level: 0,
         label: 'New Section',
+        description: 'My new section description.',
         majority: 'simple',
         state: 'open'
       }
@@ -89,7 +95,8 @@ export default {
       CondominiumService.createAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, agendaitem).then(
         (item) => {
           this.sending = false
-          this.assembly.agenda.push(item)
+          agendaitem._id = item._id
+          this.assembly.agenda.push(agendaitem)
         },
         error => {
           this.showError = true

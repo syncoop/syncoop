@@ -317,9 +317,17 @@ class CondominiumService extends BaseService {
       })
   }
 
-  removeAssemblyAgendaItem (condoid, assemblyid, agendaindex) {
+  updateAssemblyAgendaItem (condoid, assemblyid, agendaitemid, agendaitem) {
     return this.api
-      .delete(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/agenda/' + agendaindex)
+      .put(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/agenda/' + agendaitemid, agendaitem)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  deleteAssemblyAgendaItem (condoid, assemblyid, agendaitemid) {
+    return this.api
+      .delete(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/agenda/' + agendaitemid)
       .then(response => {
         return response.data
       })

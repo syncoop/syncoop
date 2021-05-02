@@ -11,7 +11,7 @@
     </v-app-bar>
     <v-main class="grey lighten-3">
       <sidebar></sidebar>
-      <v-container>
+      <v-container class="logged-container">
         <dashboard-content> </dashboard-content>
       </v-container>
       <content-footer v-if="!$route.meta.hideFooter"></content-footer>

@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <v-flex xs12>
     <h3 class="v-heading text-h3 mb-5">{{ $t('hoa.title') }} {{ $t('menu.settings') }}</h3>
     <v-tabs>
       <v-tab href="#users">
@@ -16,7 +16,7 @@
         <HOAForm :hoaid="$route.params.hoaid" />
       </v-tab-item>
     </v-tabs>
-  </div>
+  </v-flex>
 </template>
 <script>
 import HOAForm from '../../components/form/HOAForm.vue'
