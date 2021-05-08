@@ -9,8 +9,8 @@
         <top-navbar v-if="$store.state.auth.status.loggedIn"></top-navbar>
       </v-container>
     </v-app-bar>
+    <sidebar></sidebar>
     <v-main class="grey lighten-3">
-      <sidebar></sidebar>
       <v-container>
         <dashboard-content> </dashboard-content>
       </v-container>

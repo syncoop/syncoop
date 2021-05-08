@@ -1,5 +1,5 @@
 <template>
-  <v-navigation-drawer absolute>
+  <v-navigation-drawer app>
     <v-list-item>
       <v-list-item-content>
         <v-list-item-title>{{ $t('condo.title') }}</v-list-item-title>
