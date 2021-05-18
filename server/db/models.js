@@ -16,7 +16,27 @@ const contact = Joi.object().keys({
   mobile: Joi.string().empty('').phoneNumber()
 });
 
+function mongoflatten (obj, prefix = undefined) {
+  let flat = {};
+  if (obj !== undefined) {
+    Object.keys(obj).forEach((key) => {
+      let flatkey = key;
+      if (prefix !== undefined) {
+        flatkey = prefix + '.' + flatkey;
+      }
+
+      if (typeof obj[key] === 'object' && obj[key] !== null) {
+        flat[flatkey] = mongoflatten(obj[key], flatkey);
+      } else {
+        flat[flatkey] = obj[key];
+      }
+    });
+  }
+  return flat;
+}
+
 module.exports = {
   address,
-  contact
+  contact,
+  mongoflatten
 };

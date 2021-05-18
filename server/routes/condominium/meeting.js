@@ -57,6 +57,17 @@ module.exports = function(app, container) {
     });
   });
 
+  app.put('/condominium/:condoid/meeting/assembly/:assemblyid/state', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    assemblies.updateState(req.params.condoid, req.params.assemblyid, req.body).then((assembly) => {
+      res.json(assembly);
+      track(req, req.params.assemblyid, 'updated');
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
   app.delete('/condominium/:condoid/meeting/assembly/:assemblyid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     assemblies.remove(req.params.condoid, req.params.assemblyid).then((removal) => {
       res.json(removal);

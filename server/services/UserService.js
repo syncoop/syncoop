@@ -19,6 +19,7 @@ export default class UserService {
       user.password = this.hashPassword(user.password, user.salt);
     }
     user.state = 'unconfirmed';
+    user.roles = [ 'ROLE_USER' ];
     user.created = new Date();
 
     return users.create(user).then((user) => {
@@ -36,11 +37,15 @@ export default class UserService {
     return users.getByUsernameOrEmail(username);
   }
 
-  sanitizeInput(user) {
+  sanitizeInput(user, isAdmin = false) {
     delete user._id;
-    delete user.state;
     delete user.created;
     delete user.salt;
+    if (!isAdmin) {
+      delete user.username;
+      delete user.state;
+      delete user.roles;
+    }
   }
 
   sanitizeOutput(user) {
@@ -48,14 +53,43 @@ export default class UserService {
     delete user.salt;
   }
 
-  update(username, user) {
-    if (username !== user.username) {
-      return Promise.reject("Unauthorized.");
+  getAll(page, size, criteria) {
+    if (size !== undefined) {
+      size = parseInt(size);
     }
+    if (size === undefined || size < 1) {
+      size = 30;
+    }
+    if (page !== undefined) {
+      page = parseInt(page);
+    }
+    if (page === undefined || page < 1) {
+      page = 1;
+    }
+    let offset = offset = (page - 1) * size;
+
+    return users.getAll(offset, size, criteria).then((result) => {
+      result.currentPage = page;
+      result.totalPages = Math.ceil(result.totalDocs / size)
+      return result;
+    });
+  }
+
+  update(username, user) {
     this.sanitizeInput(user);
+    user.username = username;
 
     return users.update(username, user).then((newuser) => {
       this.container.get('externalcontact').sendRegisterConfirmation(user);
+      this.sanitizeOutput(newuser);
+      return newuser;
+    });
+  }
+
+  updateById(userid, user) {
+    this.sanitizeInput(user, true);
+
+    return users.updateById(monk.id(userid.toString()), user).then((newuser) => {
       this.sanitizeOutput(newuser);
       return newuser;
     });

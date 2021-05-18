@@ -332,6 +332,46 @@ class CondominiumService extends BaseService {
         return response.data
       })
   }
+
+  createAccountingEntry (condoid, entry) {
+    return this.api
+      .post(API_URL + condoid + '/accounting/entry', entry)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getAccountingEntries (condoid) {
+    return this.api
+      .get(API_URL + condoid + '/accounting/entries')
+      .then(response => {
+        return response.data
+      })
+  }
+
+  updateAccountingEntry (condoid, entryid, entry) {
+    return this.api
+      .put(API_URL + condoid + '/accounting/entry/' + entryid, entry)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getAccountingEntry (condoid, entryid, withRefs = false) {
+    return this.api
+      .get(API_URL + condoid + '/accounting/entry/' + entryid + '?withRefs=' + withRefs)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  deleteAccountingEntry (condoid, entryid) {
+    return this.api
+      .delete(API_URL + condoid + '/accounting/entry/' + entryid)
+      .then(response => {
+        return response.data
+      })
+  }
 }
 
 export default new CondominiumService()

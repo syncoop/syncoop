@@ -17,4 +17,10 @@ export default class AuthenticationService {
       next();
     });
   }
+
+  checkIsAdmin(req, res, next) {
+    if (!req.user || !req.user.roles.includes('ROLE_ADMIN')) return res.sendStatus(401);
+
+    next();
+  }
 }

@@ -15,7 +15,7 @@ export default class AssemblyService {
     assembly.created = new Date();
     assembly.condo = monk.id(condoid);
     if (assembly.date) {
-      assembly.date = Date.parse(assembly.date);
+      assembly.date = new Date(assembly.date);
     }
     assembly.state = 'draft';
     assembly.exercice = new Date().getFullYear(); // TODO: replace this by comptability fiscal exercice?
@@ -66,13 +66,19 @@ export default class AssemblyService {
   }
 
   update(condoid, assemblyid, assembly) {
-    condoid = monk.id(condoid.toString());
-    assembly.condo = condoid;
     delete assembly._id;
+    delete assembly.condo;
     delete assembly.refs;
     delete assembly.participants;
     delete assembly.agenda;
-    return assemblies.update(condoid, monk.id(assemblyid.toString()), assembly);
+    delete assembly.state;
+    delete assembly.created;
+    delete assembly.exercice;
+    return assemblies.update(monk.id(condoid.toString()), monk.id(assemblyid.toString()), assembly);
+  }
+
+  updateState(condoid, assemblyid, state) {
+
   }
 
   updateAgendaItem(condoid, assemblyid, agendaitemid, agendaitem) {

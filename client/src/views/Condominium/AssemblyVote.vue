@@ -1,12 +1,10 @@
 <template>
-  <div class="md-layout">
-    <md-card class="md-layout-item md-size-100">
-      <md-card-header>
-        <div class="md-title">{{ $t('meeting.assembly.' + assembly.type) }}: {{ assembly.label }}</div>
-        <div class="md-subhead">{{ assembly.refs.participant.contact.firstname }} {{ assembly.refs.participant.contact.lastname }}</div>
-      </md-card-header>
+  <div class="card-expansion">
+    <v-card>
+      <v-card-title>{{ $t('meeting.assembly.' + assembly.type) }}: {{ assembly.label }}</v-card-title>
+      <v-card-subtitle>{{ assembly.refs.participant.contact.firstname }} {{ assembly.refs.participant.contact.lastname }}</v-card-subtitle>
 
-      <md-card-content>
+      <v-card-text>
         <md-steppers :md-active-step.sync="steppers.active" md-linear>
           <md-step id="first" :md-label="$t('meeting.assembly.attendance')" :md-editable="false" :md-done.sync="steppers.first">
             <UserOrGuestSelection :title="$t('meeting.assembly.attendance')" :btn_update="$t('form.continue')" :selfchoice="$t('meeting.assembly.selfparticipate')" :sending="sending" @onSubmitConfirmed="onAttendanceSubmit" />
@@ -23,12 +21,12 @@
             </ValidationObserver>
           </md-step>
         </md-steppers>
-      </md-card-content>
+      </v-card-text>
 
-      <md-progress-bar class="md-progress-bar md-progress-bar-form" md-mode="indeterminate" v-if="sending" />
-    </md-card>
+      <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+    </v-card>
 
-    <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
+    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 

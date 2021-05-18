@@ -7,17 +7,17 @@ class UserService extends BaseService {
     super(API_URL)
   }
 
-  getProfile () {
+  getProfile (userid = undefined) {
     return this.api
-      .get(API_URL + 'profile')
+      .get(API_URL + 'profile' + (userid ? ('/' + userid) : ''))
       .then(response => {
         return response.data
       })
   }
 
-  updateProfile (profile) {
+  updateProfile (profile, userid = undefined) {
     return this.api
-      .post(API_URL + 'profile', profile)
+      .post(API_URL + 'profile' + (userid ? ('/' + userid) : ''), profile)
       .then(response => {
         return response.data
       })
@@ -26,6 +26,25 @@ class UserService extends BaseService {
   updatePassword (passwords) {
     return this.api
       .post(API_URL + 'password', passwords)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getUsers (page, size, criteria) {
+    let urlcall = API_URL + 'list'
+    if (page === undefined) {
+      page = 1
+    }
+    urlcall += '?page=' + page
+    if (size !== undefined) {
+      urlcall += '&size=' + size
+    }
+    if (criteria) {
+      urlcall += '&criteria=' + criteria
+    }
+    return this.api
+      .get(urlcall)
       .then(response => {
         return response.data
       })

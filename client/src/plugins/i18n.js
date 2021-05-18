@@ -59,7 +59,11 @@ const messages = {
         title: 'Update confirmation',
         button: 'Update',
         description: 'Are you sure you want to update this entity?<br />You will not be able to rollback once confirmed.'
-      }
+      },
+      manage: 'Manage',
+      search: 'Search',
+      pagesize: 'Page Size',
+      show: 'Show'
     },
     user: {
       title: 'User',
@@ -67,6 +71,7 @@ const messages = {
       name: 'Name',
       lastname: 'Lastname',
       username: 'Username',
+      fullname: 'Fullname',
       password: 'Password',
       age: 'Age',
       gender: 'Gender',
@@ -89,7 +94,22 @@ const messages = {
         currentpassword: 'Current password',
         newpassword: 'New password'
       },
-      notifications: 'User notifications'
+      roles: 'Roles',
+      notifications: 'User notifications',
+      search: 'Search an user',
+      role_user: 'User',
+      role_admin: 'Admin',
+      state: 'State',
+      state_active: 'Active',
+      state_unconfirmed: 'Unconfirmed',
+      state_blocked: 'Blocked'
+    },
+    admin: {
+      title: 'Administration',
+      users: 'Users',
+      users_description: 'Manage Users',
+      accounting_numbers: 'Accounting Numbers',
+      accounting_numbers_description: 'Manage Accounting Numbers'
     },
     hoa: {
       title: 'HomeOwner Association',
@@ -177,7 +197,18 @@ const messages = {
       country: 'Country'
     },
     accounting: {
-      balance: 'Balance'
+      balance: 'Balance',
+      entries: 'Entries',
+      number: 'Accounting Number',
+      class: 'Class',
+      class_advance: 'Advance',
+      class_thirdparty: 'Third Party',
+      class_financial: 'Financial',
+      class_expense: 'Expense',
+      class_income: 'Income',
+      label: 'Label',
+      code: 'Code',
+      parent: 'Parent'
     },
     meeting: {
       label: 'Label',
@@ -205,6 +236,7 @@ const messages = {
         label: 'Label',
         description: 'Description',
         date: 'Date',
+        time: 'Time',
         type: 'Type',
         state: 'State',
         createfrom: 'Create from',
@@ -326,13 +358,15 @@ const messages = {
         title: 'Confirmation de mise à jour',
         button: 'Mettre à jour',
         description: 'Êtes-vous certain de vouloir mettre à jour cette entité ?<br />Vous ne serez pas en mesure de revenir en arrière après confirmation.'
-      }
+      },
+      manage: 'Gérer'
     },
     user: {
       title: 'Utilisateur',
       name: 'Nom',
       firstname: 'Prénom',
       lastname: 'Nom',
+      fullname: 'Nom complet',
       username: 'Nom d\'utilisateur',
       password: 'Mot de passe',
       age: 'Âge',
@@ -356,7 +390,9 @@ const messages = {
         currentpassword: 'Mot de passe actuel',
         newpassword: 'Nouveau mot de passe'
       },
-      notifications: 'Notifications de l\'utilisateur'
+      roles: 'Rôles',
+      notifications: 'Notifications de l\'utilisateur',
+      search: 'Search an user'
     },
     hoa: {
       title: 'Syndic',

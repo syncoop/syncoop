@@ -12,18 +12,30 @@ const pubschema = Joi.object().keys({
   contact: models.contact.fork(['email'], (s) => s.required()),
   language: Joi.string()
 });
-const schema = pubschema.keys({
+const restschema = pubschema.keys({
+  state: stateschema,
+  roles: Joi.array().items(Joi.string().valid('ROLE_USER', 'ROLE_ADMIN')).required(),
+});
+const schema = restschema.keys({
   password: pwdschema,
   created: Joi.date().required(),
-  state: stateschema,
   salt: Joi.string()
 });
 
 users.createIndex('username', { unique: true });
 users.createIndex('contact.email', { unique: true });
+users.createIndex( { 'contact.email': 'text', 'contact.firstname': 'text', 'contact.lastname': 'text' });
 
-function getAll() {
-  return users.find({}, { projection: { 'password': 0 } });
+function getAll(offset, limit, criteria) {
+  let query = (criteria) ? { $text: { $search: criteria } } : { };
+  return users.count(query).then((count) => {
+    return users.find(query, { projection: { 'password': 0, 'salt': 0 }, skip: offset, limit: limit }).then((results) => {
+      return {
+        totalDocs: count,
+        docs: results
+      };
+    });
+  });
 }
 
 function getByUsernameOrEmail(username, secrets = false) {
@@ -54,6 +66,15 @@ function update (username, user) {
   }
 }
 
+function updateById (userid, user) {
+  const result = restschema.validate(user);
+  if (result.error == null) {
+    return users.update({ _id: userid }, { $set: user });
+  } else {
+    return Promise.reject(result.error);
+  }
+}
+
 function updatePassword(username, newpassword) {
   const result = pwdschema.validate(newpassword);
   if (result.error == null) {
@@ -77,6 +98,7 @@ module.exports = {
   pubschema,
   create,
   update,
+  updateById,
   getAll,
   getByUsernameOrEmail,
   getById,

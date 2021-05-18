@@ -1,9 +1,16 @@
 import AuthService from '../services/AuthService'
 
 const user = JSON.parse(localStorage.getItem('user'))
-const initialState = user
-  ? { status: { loggedIn: true }, user }
-  : { status: { loggedIn: false }, user: null }
+function populateState (state, user) {
+  if (!state.status) {
+    state.status = {}
+  }
+  state.status.loggedIn = (user !== undefined && user !== null)
+  state.status.isAdmin = (user && user.roles) ? user.roles.includes('ROLE_ADMIN') : false
+  state.user = user
+}
+const initialState = {}
+populateState(initialState, user)
 
 export const auth = {
   namespaced: true,
@@ -40,22 +47,25 @@ export const auth = {
   },
   mutations: {
     loginSuccess (state, user) {
-      state.status.loggedIn = true
-      state.user = user
+      populateState(state, user)
     },
     loginFailure (state) {
       state.status.loggedIn = false
+      state.status.isAdmin = false
       state.user = null
     },
     logout (state) {
       state.status.loggedIn = false
+      state.status.isAdmin = false
       state.user = null
     },
     registerSuccess (state) {
       state.status.loggedIn = false
+      state.status.isAdmin = false
     },
     registerFailure (state) {
       state.status.loggedIn = false
+      state.status.isAdmin = false
     }
   }
 }

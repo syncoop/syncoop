@@ -33,6 +33,11 @@ import Assembly from '../views/Condominium/Assembly.vue'
 import AssemblyVote from '../views/Condominium/AssemblyVote.vue'
 import Accounting from '../views/Condominium/Accounting.vue'
 import CondoTasks from '../views/Condominium/Tasks.vue'
+import AdminDashboard from '../views/Admin/Dashboard.vue'
+import AdminUsers from '../views/Admin/Users.vue'
+import AdminAccountingNumbers from '../views/Admin/AccountingNumbers.vue'
+import CreateAccountingNumber from '../views/Admin/CreateAccountingNumber.vue'
+import AccountingNumber from '../views/Admin/AccountingNumber.vue'
 import store from '../store'
 
 Vue.use(VueRouter)
@@ -257,6 +262,50 @@ const routes = [
     meta: {
       requiresAuth: true
     }
+  },
+  {
+    path: '/admin',
+    component: MainLayout,
+    redirect: '/admin/dashboard',
+    children: [
+      {
+        path: 'dashboard',
+        name: 'Admin Dashboard',
+        component: AdminDashboard
+      },
+      {
+        path: 'users',
+        name: 'Manage Users',
+        component: AdminUsers
+      },
+      {
+        path: 'user/:userid',
+        name: 'Edit User',
+        component: UserProfile,
+        props: {
+          isAdminMode: true
+        }
+      },
+      {
+        path: 'accountingnumbers',
+        name: 'Manage Accounting Numbers',
+        component: AdminAccountingNumbers
+      },
+      {
+        path: 'accountingnumber/create',
+        name: 'Create Accounting Number',
+        component: CreateAccountingNumber
+      },
+      {
+        path: 'accountingnumber/:numberid',
+        name: 'Edit Accounting Number',
+        component: AccountingNumber
+      }
+    ],
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: true
+    }
   }
 ]
 
@@ -267,15 +316,19 @@ const router = new VueRouter({
 })
 
 router.beforeEach((to, from, next) => {
+  let target
   if (to.matched.some(record => record.meta.requiresAuth)) {
-    if (store.state.auth.status.loggedIn) {
-      next()
-      return
+    if (!store.state.auth.status.loggedIn) {
+      target = '/login'
     }
-    next('/login')
-  } else {
-    next()
   }
+  if (to.matched.some(record => record.meta.requiresAdmin)) {
+    if (!store.state.auth.status.isAdmin) {
+      target = '/login'
+    }
+  }
+
+  next(target)
 })
 
 export default router

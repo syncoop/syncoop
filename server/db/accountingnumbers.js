@@ -1,0 +1,63 @@
+const Joi = require('joi').extend(require('./joi-objectid'));
+const monk = require('monk');
+const db = require('./connection');
+
+const accountclasses = Joi.string().required().valid('advance' /* Class 1 */, 'thirdparty' /* Class 4 */, 'financial'  /* Class 5 */, 'expense'  /* Class 6 */, 'income'  /* Class 7 */);
+const pubschema = Joi.object().keys({
+  label: Joi.string().required(),
+  nclass: accountclasses,
+  code: Joi.string(),
+  parent: Joi.objectId().mongoid()
+});
+const schema = pubschema.keys({
+  condo: Joi.objectId().mongoid()
+});
+
+const numbers = db.get('accountingnumbers');
+
+function getAll(nclass = undefined, parentid = undefined, condoid = undefined) {
+  let query = {
+    condo: (condoid !== undefined) ? condoid : { $exists: false },
+    parent: (parentid !== undefined) ? parentid : { $exists: false },
+  };
+  if (nclass !== undefined) {
+    query.nclass = nclass;
+  }
+  return numbers.find(query);
+}
+
+function getById(numberid, condoid = undefined) {
+  return numbers.findOne({ condo: (condoid) ? condoid : { $exists: false }, _id: numberid });
+}
+
+function create(number) {
+  const result = schema.validate(number);
+  if (result.error == null) {
+      return numbers.insert(number);
+  } else {
+      return Promise.reject(result.error);
+  }
+}
+
+function update(numberid, number, condoid = undefined) {
+  const result = pubschema.validate(number);
+  if (result.error == null) {
+    return numbers.update({ condo: (condoid) ? condoid : { $exists: false }, _id: numberid }, { $set: entry });
+  } else {
+    return Promise.reject(result.error);
+  }
+}
+
+function removeById(numberid, condoid = undefined) {
+  return numbers.remove({ condo: (condoid) ? condoid : { $exists: false }, _id: numberid });
+}
+
+module.exports = {
+  schema,
+  accountclasses,
+  create,
+  getAll,
+  getById,
+  update,
+  removeById
+};

@@ -1,7 +1,7 @@
 <template>
   <span>
-    <v-btn v-if="showAdminBoard" href="#/admin" icon>
-      <v-icon>admin_panel_settings</v-icon>
+    <v-btn v-if="showAdminBoard" @click="$router.push('/admin/dashboard')" icon>
+      <v-icon>mdi-shield-edit</v-icon>
     </v-btn>
 
     <v-btn @click="$router.push('/user/dashboard')" icon>
@@ -39,11 +39,7 @@ export default {
       return this.$store.state.auth.user
     },
     showAdminBoard () {
-      if (this.currentUser && this.currentUser.roles) {
-        return this.currentUser.roles.includes('ROLE_ADMIN')
-      }
-
-      return false
+      return this.$store.state.auth.status.isAdmin
     }
   },
   mounted: function () {

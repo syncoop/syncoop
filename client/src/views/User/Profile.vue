@@ -6,7 +6,9 @@
           <v-card-title>{{ $t('user.profile.title') }}</v-card-title>
 
           <v-card-text>
-              <v-text-field v-model="form.username" :disabled="sending" :label="$t('user.username')" readonly></v-text-field>
+              <v-text-field v-model="form.username" :disabled="sending" :label="$t('user.username')" :readonly="!isAdminMode"></v-text-field>
+              <v-select v-model="form.state" :items="userstates" item-text="label" item-value="value" v-if="isAdminMode" :label="$t('user.state')"></v-select>
+              <v-select v-model="form.roles" :items="userroles" item-text="label" item-value="value" v-if="isAdminMode" :label="$t('user.roles')" multiple chips></v-select>
               <Contact :contact="form.contact" :sending="sending" />
           </v-card-text>
 
@@ -33,6 +35,7 @@ export default {
   components: {
     Contact
   },
+  props: ['isAdminMode'],
   data: () => ({
     form: {
       contact: {
@@ -47,10 +50,22 @@ export default {
     showSuccess: false,
     showError: false,
     latestError: null,
-    sending: false
+    sending: false,
+    userroles: [],
+    userstates: []
   }),
   mounted: function () {
-    UserService.getProfile().then(
+    this.userroles = [
+      { label: this.$t('user.role_user'), value: 'ROLE_USER' },
+      { label: this.$t('user.role_admin'), value: 'ROLE_ADMIN' }
+    ]
+    this.userstates = [
+      { label: this.$t('user.state_active'), value: 'active' },
+      { label: this.$t('user.state_unconfirmed'), value: 'unconfirmed' },
+      { label: this.$t('user.state_blocked'), value: 'blocked' }
+    ]
+
+    UserService.getProfile(this.$route.params.userid).then(
       (user) => {
         this.form = user
       },
@@ -66,7 +81,7 @@ export default {
       this.showError = false
       this.sending = true
 
-      UserService.updateProfile(this.form).then(
+      UserService.updateProfile(this.form, this.$route.params.userid).then(
         () => {
           this.showSuccess = true
           this.sending = false

@@ -1,6 +1,7 @@
 const Joi = require('joi').extend(require('./joi-objectid'));
 const monk = require('monk');
 const db = require('./connection');
+const models = require('./models');
 
 const stateschema = Joi.string().required().valid('draft', 'published', 'open', 'failed', 'closed');
 const agendaitemschema = Joi.object().keys({
@@ -94,7 +95,7 @@ function updateState(condoid, assid, state) {
 function updateAgendaItem (condoid, assid, agendaitemid, agendaitem) {
   const result = agendaitemschema.validate(agendaitem);
   if (result.error == null) {
-    return assemblies.update({ condo: condoid, _id: assid, 'agenda._id': agendaitemid }, { $set: { 'agenda.$': agendaitem} });
+    return assemblies.update({ condo: condoid, _id: assid, 'agenda._id': agendaitemid }, { $set: models.mongoflatten(agendaitem, 'agenda.$') });
   } else {
     return Promise.reject(result.error);
   }

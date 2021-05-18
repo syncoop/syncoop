@@ -114,8 +114,10 @@ module.exports = function(app, container) {
           accessToken: authService.generateAccessToken({
             _id: user._id.toString(),
             username: user.username,
+            roles: user.roles,
             language: user.language
           }),
+          roles: user.roles,
           _id: user._id.toString()
         });
       }
@@ -185,8 +187,29 @@ module.exports = function(app, container) {
     });
   });
 
-  app.post('/user/profile', authService.authenticateAccessToken, (req, res) => {
+  app.get('/user/profile/:userid', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
+    users.getById(req.params.userid).then((user) => {
+      res.json(user);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.post('/user/profile', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
     users.update(req.user.username, req.body).then((user) => {
+      res.json(user);
+      track(req, req.user._id, 'updated');
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.post('/user/profile/:userid', authService.authenticateAccessToken, (req, res) => {
+    users.updateById(req.params.userid, req.body).then((user) => {
       res.json(user);
       track(req, req.user._id, 'updated');
     }).catch((error) => {
@@ -205,6 +228,16 @@ module.exports = function(app, container) {
         res.json({ updated: updated });
         track(req, req.user._id, 'pwdchanged');
       }
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.get('/user/list', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
+    users.getAll(req.query.page, req.query.size, req.query.criteria).then((user) => {
+      res.json(user);
     }).catch((error) => {
       console.log(error);
       res.status(500);

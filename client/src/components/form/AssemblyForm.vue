@@ -16,11 +16,22 @@
               <v-menu v-model="showMenuDate" :close-on-content-click="false" :nudge-right="40"
                 transition="scale-transition" offset-y min-width="auto">
                 <template v-slot:activator="{ on, attrs }">
-                  <v-text-field v-model="assembly.date" :disabled="sending" :label="$t('meeting.assembly.date')"
+                  <v-text-field v-model="date" :disabled="sending" :label="$t('meeting.assembly.date')"
                     :error-messages="errors" required prepend-icon="mdi-calendar"
                     readonly v-bind="attrs" v-on="on"></v-text-field>
                 </template>
-                <v-date-picker v-model="assembly.date" @input="showMenuDate = false"></v-date-picker>
+                <v-date-picker v-model="date" @input="showMenuDate = false"></v-date-picker>
+              </v-menu>
+            </validation-provider>
+            <validation-provider :name="$t('meeting.assembly.time')" rules="required" v-slot="{ errors }">
+              <v-menu ref="menuTime" v-model="showMenuTime" :close-on-content-click="false" :nudge-right="40"
+                transition="scale-transition" offset-y min-width="auto" :return-value.sync="time">
+                <template v-slot:activator="{ on, attrs }">
+                  <v-text-field v-model="time" :disabled="sending" :label="$t('meeting.assembly.time')"
+                    :error-messages="errors" required prepend-icon="mdi-clock-time-four-outline"
+                    readonly v-bind="attrs" v-on="on"></v-text-field>
+                </template>
+                <v-time-picker v-if="showMenuTime" v-model="time" @click:minute="$refs.menuTime.save(time)"></v-time-picker>
               </v-menu>
             </validation-provider>
             <validation-provider :name="$t('meeting.assembly.createfrom')" rules="required" v-slot="{ errors }" v-if="!update">
@@ -76,6 +87,7 @@ export default {
   props: ['condoid', 'assembly'],
   data: () => ({
     showMenuDate: false,
+    showMenuTime: false,
     showSuccess: false,
     showError: false,
     latestError: null,
@@ -83,14 +95,19 @@ export default {
     update: true,
     deldiag: false,
     createfrom: 'blank',
-    createOptions: []
+    createOptions: [],
+    date: new Date().toISOString().split('T')[0],
+    time: '14:00'
   }),
   mounted: function () {
     this.createOptions = [
       { label: this.$t('meeting.assembly.createfrom_blank'), value: 'blank' },
       { label: this.$t('meeting.assembly.createfrom_previous'), value: 'previous' }
     ]
-    if (!this.assembly) {
+    if (this.assembly) {
+      this.date = new Date(this.assembly.date).toISOString().split('T')[0]
+      this.time = new Date(this.assembly.date).toTimeString().split(' ')[0]
+    } else {
       this.assembly = {
         type: this.$route.params.type,
         label: this.$t('meeting.assembly.' + this.$route.params.type) + ' ' + new Date().getFullYear()
@@ -103,6 +120,8 @@ export default {
       this.showSuccess = false
       this.showError = false
       this.sending = true
+
+      this.assembly.date = new Date(this.date + 'T' + this.time)
 
       if (this.update) {
         CondominiumService.updateAssembly(this.condoid, this.assembly._id, this.assembly).then(
