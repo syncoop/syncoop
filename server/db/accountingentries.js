@@ -4,16 +4,14 @@ const db = require('./connection');
 const accountingnumbers = require('./accountingnumbers');
 
 const statesentry = Joi.string().required().valid('draft', 'confirmed', 'completed', 'canceled');
-const account = Joi.object().keys({
-  class: accountingnumbers.accountclasses,
-  number: Joi.objectId().mongoid()
-});
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   date: Joi.date().required(),
-  value: Joi.number(),
-  account_credit: account,
-  account_debit: account,
+  splits: Joi.array().items(Joi.object().keys({
+    account: Joi.objectId().mongoid().required(),
+    credit: Joi.number(),
+    debit: Joi.number(),
+  })),
   state: statesentry,
   note: Joi.string()
 });
@@ -24,8 +22,21 @@ const schema = pubschema.keys({
 
 const entries = db.get('accountingentries');
 
-function getAllByCondo(condoid) {
-  return entries.find({ condo: condoid });
+function getAllByCondo(condoid, numberid = undefined, fromdate = undefined, todate = undefined) {
+  let filters = { condo: condoid };
+  if (numberid) {
+    filters['splits.account'] = numberid
+  }
+  if (fromdate || todate) {
+    filters['date'] = {};
+    if (fromdate) {
+      filters['date']['$gte'] = fromdate;
+    }
+    if (todate) {
+      filters['date']['$lte'] = todate;
+    }
+  }
+  return entries.find(filters);
 }
 
 function getById(condoid, entryid) {
@@ -35,15 +46,17 @@ function getById(condoid, entryid) {
 function create(entry) {
   const result = schema.validate(entry);
   if (result.error == null) {
-      return entries.insert(entry);
+    entry.lastupdate = new Date();
+    return entries.insert(entry);
   } else {
-      return Promise.reject(result.error);
+    return Promise.reject(result.error);
   }
 }
 
 function update(condoid, entryid, entry) {
   const result = pubschema.validate(entry);
   if (result.error == null) {
+    entry.lastupdate = new Date();
     return entries.update({ condo: condoid, _id: entryid }, { $set: entry });
   } else {
     return Promise.reject(result.error);

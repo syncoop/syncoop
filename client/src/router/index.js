@@ -32,6 +32,7 @@ import CreateAssembly from '../views/Condominium/CreateAssembly.vue'
 import Assembly from '../views/Condominium/Assembly.vue'
 import AssemblyVote from '../views/Condominium/AssemblyVote.vue'
 import Accounting from '../views/Condominium/Accounting.vue'
+import CreateAccountingEntry from '../views/Condominium/CreateAccountingEntry.vue'
 import CondoTasks from '../views/Condominium/Tasks.vue'
 import AdminDashboard from '../views/Admin/Dashboard.vue'
 import AdminUsers from '../views/Admin/Users.vue'
@@ -96,6 +97,7 @@ const routes = [
   {
     path: '/user',
     component: MainLayout,
+    name: 'User',
     redirect: '/user/dashboard',
     children: [
       {
@@ -131,11 +133,12 @@ const routes = [
   {
     path: '/hoa/:hoaid',
     component: HOALayout,
+    name: 'HOA',
     redirect: '/hoa/:hoaid/dashboard',
     children: [
       {
         path: 'dashboard',
-        name: 'HOA',
+        name: 'HOA Dashboard',
         component: HOADashboard
       },
       {
@@ -156,6 +159,7 @@ const routes = [
   {
     path: '/condominium/:condoid',
     component: CondoLayout,
+    name: 'Condominium',
     redirect: '/condominium/:condoid/dashboard',
     children: [
       {
@@ -254,6 +258,11 @@ const routes = [
         component: Accounting
       },
       {
+        path: 'accounting/create',
+        name: 'Create Accounting Entry',
+        component: CreateAccountingEntry
+      },
+      {
         path: 'task',
         name: 'Condo Tasks',
         component: CondoTasks
@@ -266,6 +275,7 @@ const routes = [
   {
     path: '/admin',
     component: MainLayout,
+    name: 'Administration',
     redirect: '/admin/dashboard',
     children: [
       {

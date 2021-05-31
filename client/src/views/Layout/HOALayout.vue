@@ -3,9 +3,7 @@
     <v-app-bar app color="primary" flat>
       <v-container class="py-0 fill-height">
         <top-logo></top-logo>
-
         <v-spacer></v-spacer>
-
         <top-navbar v-if="$store.state.auth.status.loggedIn"></top-navbar>
       </v-container>
     </v-app-bar>

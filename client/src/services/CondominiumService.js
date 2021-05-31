@@ -333,6 +333,26 @@ class CondominiumService extends BaseService {
       })
   }
 
+  getAccountingNumbers (condoid, estateid = undefined) {
+    let apiurl = API_URL + condoid + '/accounting/numbers'
+    if (estateid !== undefined) {
+      apiurl += '/' + estateid
+    }
+    return this.api
+      .get(apiurl)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getAccountingNumber (condoid, numberid) {
+    return this.api
+      .get(API_URL + condoid + '/accounting/number/' + numberid)
+      .then(response => {
+        return response.data
+      })
+  }
+
   createAccountingEntry (condoid, entry) {
     return this.api
       .post(API_URL + condoid + '/accounting/entry', entry)
@@ -341,9 +361,21 @@ class CondominiumService extends BaseService {
       })
   }
 
-  getAccountingEntries (condoid) {
+  getAccountingEntries (condoid, numberid = undefined, fromdate = undefined, todate = undefined, withRefs = false) {
+    let apiurl = API_URL + condoid + '/accounting'
+    if (numberid !== undefined) {
+      apiurl += '/number/' + numberid
+    }
+    apiurl += '/entries'
+    let query = '?withRefs=' + withRefs
+    if (fromdate !== undefined) {
+      query += '&fromdate=' + fromdate
+    }
+    if (todate !== undefined) {
+      query += '&todate=' + todate
+    }
     return this.api
-      .get(API_URL + condoid + '/accounting/entries')
+      .get(apiurl + query)
       .then(response => {
         return response.data
       })

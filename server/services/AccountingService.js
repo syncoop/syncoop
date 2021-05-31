@@ -33,15 +33,59 @@ export default class AssemblyService {
     return accountingnumbers.removeById(monk.id(numberid), condoid ? monk.id(condoid) : undefined);
   }
 
-  getAllEntries(condoid, type = undefined, limit = 50) {
-    return accountingentries.getAllByCondo(monk.id(condoid.toString()), type, limit);
+  getAllEntries(condoid, numberid = undefined, fromdate = undefined, todate = undefined) {
+    if (numberid) {
+      numberid = monk.id(numberid.toString());
+    }
+    if (fromdate) {
+      fromdate = new Date(fromdate);
+    }
+    if (todate) {
+      todate = new Date(todate);
+    }
+    return accountingentries.getAllByCondo(monk.id(condoid.toString()), numberid, fromdate, todate);
   }
 
   createEntry(condoid, entry) {
     entry.lastupdate = new Date();
-    entry.condo = monk.id(condoid);
+    entry.condo = monk.id(condoid.toString());
 
-    return accountingentries.create(entry);
+    if (entry.date) {
+      entry.date = new Date(entry.date);
+    }
+    if (!entry.state) {
+      entry.state = 'confirmed';
+    }
+    if (entry.splits) {
+      entry.splits.forEach((split, i) => {
+        if (split.credit !== undefined) {
+          split.credit = parseInt(split.credit);
+        }
+        if (split.debit !== undefined) {
+          split.debit = parseInt(split.debit);
+        }
+        if (split.account) {
+          split.account = monk.id(split.account.toString());
+        }
+      });
+    }
+
+    return accountingentries.create(entry).then((res) => {
+      this.handleAccountingEntryStateChange(entry);
+      return res;
+    });
+  }
+
+  handleAccountingEntryStateChange(entry, prevstate = undefined) {
+    // Skip no state change
+    if (prevstate === undefined || entry.state !== prevstate) {
+      if ((entry.state === 'confirmed' || entry.state === 'completed') && (prevstate === undefined || prevstate === 'draft')) {
+        // Update associated accounts balance
+      }
+      else if (entry.state === 'canceled' && prevstate === 'confirmed') {
+        // Revert associated accounts balance
+      }
+    }
   }
 
   getEntryById(condoid, entryid, withRefs = false) {

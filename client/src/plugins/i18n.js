@@ -208,7 +208,20 @@ const messages = {
       class_income: 'Income',
       label: 'Label',
       code: 'Code',
-      parent: 'Parent'
+      parent: 'Parent',
+      create: 'Add a new accounting entry',
+      date: 'Date',
+      category: 'Category',
+      value: 'Value',
+      note: 'Notes',
+      entry: 'Accounting Entry',
+      splits: 'Splits',
+      debit: 'Debit',
+      credit: 'Credit',
+      account: 'Account',
+      accounts: 'Accounts',
+      fromdate: 'From',
+      todate: 'To'
     },
     meeting: {
       label: 'Label',

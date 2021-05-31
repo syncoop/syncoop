@@ -13,6 +13,38 @@ module.exports = function(app, container) {
     });
   }
 
+  app.get('/condominium/:condoid/accounting/numbers', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    accounting.getAllAccountingNumbers().then(async (numbers) => {
+      accounting.getAllAccountingNumbers(undefined, undefined, req.params.condoid).then(async (condonumbers) => {
+        res.json(numbers.concat(condonumbers));
+      });
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.get('/condominium/:condoid/accounting/number/:numberid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    accounting.getAccountingNumber(req.params.numberid, req.params.condoid).then(async (account) => {
+      res.json(account);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.get('/condominium/:condoid/accounting/number/:numberid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    accounting.getAllEntries(req.params.condoid, req.params.numberid).then(async (entries) => {
+      res.json(entries);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
   app.get('/condominium/:condoid/accounting/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     accounting.getAllEntries(req.params.condoid).then(async (entries) => {
       res.json(entries);

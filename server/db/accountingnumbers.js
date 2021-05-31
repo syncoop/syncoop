@@ -10,7 +10,9 @@ const pubschema = Joi.object().keys({
   parent: Joi.objectId().mongoid()
 });
 const schema = pubschema.keys({
-  condo: Joi.objectId().mongoid()
+  condo: Joi.objectId().mongoid(),
+  estate: Joi.objectId().mongoid(),
+  balance: Joi.number()
 });
 
 const numbers = db.get('accountingnumbers');
@@ -27,7 +29,12 @@ function getAll(nclass = undefined, parentid = undefined, condoid = undefined) {
 }
 
 function getById(numberid, condoid = undefined) {
-  return numbers.findOne({ condo: (condoid) ? condoid : { $exists: false }, _id: numberid });
+  return numbers.findOne({ $or: [ {
+      condo: condoid
+    }, {
+      condo : { $exists: false }
+    }
+  ], _id: numberid });
 }
 
 function create(number) {

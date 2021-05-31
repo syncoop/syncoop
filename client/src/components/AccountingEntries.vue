@@ -1,23 +1,47 @@
 <template>
   <div>
-    <v-data-table :headers="headers" :items="entries" sort-by="date">
+    <div class="text-center pt-2">
+      <v-btn color="primary" class="text--primary" @click="$router.push('/condominium/' + condoid + '/accounting/create')">
+        {{ $t('accounting.create') }}
+      </v-btn>
+    </div>
+    <v-data-table :headers="headers" :items="entries" sort-by="date" single-expand show-expand>
       <template v-slot:item.date="{ item }">
-        <label>{{ new Date(item.created).toLocaleString() }}</label>
+        <label>{{ new Date(item.date).toLocaleDateString() }}</label>
       </template>
-      <template v-slot:item.v-procuration="{ item }">
-        <span>
-          <label v-if="item.refs.procuration">{{ item.refs.procuration.contact.firstname }} {{ item.refs.procuration.contact.lastname }}</label>
-          <v-btn v-if="!item.refs.procuration && !item.attend" @click="showProcurationDialog(item.code)">{{ $t('meeting.assembly.procuration_define') }}</v-btn>
-        </span>
+      <template v-slot:item.value="{ item }">
+        <label>{{ getEntrySum(item) }} €</label>
       </template>
-      <template v-slot:item.v-attend="{ item }">
-        <span>
-          <label v-if="item.attend">{{ $t('meeting.assembly.attend') }}</label>
-          <v-btn color="primary" v-if="!item.attend && !item.refs.procuration" @click="attend(item.code)">{{ $t('meeting.assembly.attend') }}</v-btn>
-        </span>
+      <template v-slot:expanded-item="{ headers, item }">
+          <td :colspan="headers.length - 1">
+            <v-simple-table dense>
+              <template v-slot:default>
+                <thead>
+                  <tr>
+                    <th class="text-left">
+                      {{ $t('accounting.account') }}
+                    </th>
+                    <th class="text-left">
+                      {{ $t('accounting.debit') }}
+                    </th>
+                    <th class="text-left">
+                      {{ $t('accounting.credit') }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="split in item.splits" :key="split._id">
+                    <td>{{ split.account }}</td>
+                    <td>{{ split.credit }}</td>
+                    <td>{{ split.debit }}</td>
+                  </tr>
+                </tbody>
+              </template>
+            </v-simple-table>
+          </td>
       </template>
       <template v-slot:item.actions="{ item }">
-        <v-btn color="primary" @click="$router.push('/condominium/' + assembly.condo + '/meeting/' + assembly._id + '/participant/' + item.code + '/vote')" icon>
+        <v-btn color="primary" @click="$router.push('/condominium/' + assembly.condo + '/accounting/entry/' + item._id)" icon>
           <v-icon class="mr-2">mdi-book-open</v-icon>
         </v-btn>
       </template>
@@ -31,6 +55,7 @@
 import CondominiumService from '@/services/CondominiumService'
 
 export default {
+  props: ['condoid'],
   data: () => ({
     showError: false,
     latestError: null,
@@ -38,26 +63,27 @@ export default {
     headers: [],
     entries: []
   }),
-  mounted: () => {
+  mounted: function () {
     this.headers = [{
-      text: this.$t('accounting.label'),
-      value: 'label',
-      sortable: true
-    }, {
       text: this.$t('accounting.date'),
       value: 'date',
       sortable: true
     }, {
-      text: this.$t('docs.category'),
-      value: 'fullcategory',
+      text: this.$t('accounting.label'),
+      value: 'label',
+      sortable: true
+    }, {
+      text: this.$t('accounting.value'),
+      value: 'value',
       sortable: true
     }, {
       text: this.$t('form.actions'),
       value: 'actions',
       sortable: false
     }]
+
     CondominiumService.getAccountingEntries(this.condoid).then(
-      (estates) => {
+      (entries) => {
         this.entries = entries
       },
       error => {
@@ -67,7 +93,15 @@ export default {
     )
   },
   methods: {
-
+    getEntrySum (entry) {
+      let totalcredit = 0
+      entry.splits.forEach((split) => {
+        if (split.credit) {
+          totalcredit += split.credit
+        }
+      })
+      return totalcredit
+    }
   }
 }
 </script>
