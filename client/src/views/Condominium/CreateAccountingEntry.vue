@@ -1,6 +1,6 @@
 <template>
   <div>
-    <AccountingEntryForm :condoid="$route.params.condoid" :entry="entry" />
+    <AccountingEntryForm :condoid="$route.params.condoid" :exerciseid="$route.params.exerciseid" :entry="entry" />
   </div>
 </template>
 

@@ -28,8 +28,8 @@
                   <v-row v-for="(item, index) in entry.splits" :key="index">
                     <v-col>
                       <validation-provider :name="$t('accounting.number')" rules="required" v-slot="{ errors }">
-                        <v-select v-model="item.account" :label="$t('accounting.number')"
-                          :items="accounts" item-text="label" item-value="_id" :error-messages="errors"></v-select>
+                        <v-select v-model="item.accountnumber" :label="$t('accounting.number')"
+                          :items="numbers" item-text="label" item-value="_id" :error-messages="errors"></v-select>
                       </validation-provider>
                     </v-col>
                     <v-col>
@@ -113,7 +113,7 @@ import CondominiumService from '@/services/CondominiumService'
 
 export default {
   name: 'AccountingEntry',
-  props: ['condoid', 'entry'],
+  props: ['condoid', 'exerciseid', 'entry'],
   data: () => ({
     showMenuDate: false,
     showSuccess: false,
@@ -122,13 +122,13 @@ export default {
     sending: false,
     update: false,
     deldiag: false,
-    accounts: [],
+    numbers: [],
     panel: [0]
   }),
   mounted: function () {
     CondominiumService.getAccountingNumbers(this.condoid).then(
-      (accounts) => {
-        this.accounts = accounts
+      (numbers) => {
+        this.numbers = numbers
       }
     )
   },
@@ -157,7 +157,7 @@ export default {
           }
         )
       } else {
-        CondominiumService.createAccountingEntry(this.condoid, this.entry).then(
+        CondominiumService.createAccountingEntry(this.condoid, this.exerciseid, this.entry).then(
           (number) => {
             this.$router.push('/condominium/' + this.condoid + '/accounting')
           },

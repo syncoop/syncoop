@@ -35,6 +35,7 @@ const messages = {
       setup: 'Setup',
       updated: 'Update completed',
       view: 'View',
+      browse: 'Browse',
       name: 'Name',
       continue: 'Continue',
       done: 'Done',
@@ -221,7 +222,24 @@ const messages = {
       account: 'Account',
       accounts: 'Accounts',
       fromdate: 'From',
-      todate: 'To'
+      todate: 'To',
+      exercise: {
+        title: 'Accounting Year',
+        new: {
+          title: 'New Accounting Year',
+          description: 'Create a new accounting year.'
+        },
+        state: {
+          draft: 'Draft',
+          opened: 'Opened',
+          opened_button: 'Start',
+          closed: 'Closed',
+          closed_button: 'Close',
+          canceled: 'Canceled',
+          canceled_button: 'Cancel'
+        },
+        previous: 'Previous Exercise'
+      }
     },
     meeting: {
       label: 'Label',
@@ -350,6 +368,7 @@ const messages = {
       setup: 'Configurer',
       updated: 'Mise à jour effectuée',
       view: 'Afficher',
+      browse: 'Parcourir',
       name: 'Nom',
       continue: 'Continuer',
       done: 'Terminer',

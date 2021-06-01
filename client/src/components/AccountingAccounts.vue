@@ -1,7 +1,8 @@
 <template>
   <v-card>
     <v-card-title>
-      <span class="title">{{ account.label }} {{ $t('accounting.account') }}</span>
+      <v-select v-model="selectedaccount" :label="$t('accounting.account')"
+        :items="accounts" item-text="refs.number.label" item-value="_id" @change="switchAccount"></v-select>
       <v-spacer></v-spacer>
         <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
           transition="scale-transition" offset-y min-width="auto">
@@ -19,12 +20,9 @@
           </template>
           <v-date-picker v-model="todate" @input="refreshEntries"></v-date-picker>
         </v-menu>
-      <v-spacer></v-spacer>
-      <v-select v-model="selectedaccount" :label="$t('accounting.number')"
-        :items="accounts" item-text="label" item-value="_id" @change="switchAccount"></v-select>
     </v-card-title>
-    <v-card-subtitle v-if="account.balance > 0">
-      <MoneyValue :value="account.balance" colored />
+    <v-card-subtitle v-if="account.balance.current > 0">
+      <MoneyValue :value="account.balance.current" colored />
     </v-card-subtitle>
     <v-card-text class="py-0">
       <v-timeline align-top dense>
@@ -62,7 +60,7 @@ export default {
   components: {
     MoneyValue
   },
-  props: ['condoid', 'estateid', 'accountid'],
+  props: ['condoid', 'exerciseid', 'accountid'],
   data: () => ({
     showError: false,
     showMenuFromDate: false,
@@ -80,7 +78,7 @@ export default {
       if (this.accountid) {
         this.selectedaccount = this.accountid
       }
-      CondominiumService.getAccountingNumbers(this.condoid, this.estateid).then(
+      CondominiumService.getAccountingAccounts(this.condoid, this.exerciseid, true).then(
         (accounts) => {
           this.accounts = accounts
           if (!this.accountid && accounts.length > 0) {
@@ -97,23 +95,23 @@ export default {
   },
   methods: {
     switchAccount () {
-      CondominiumService.getAccountingNumber(this.condoid, this.selectedaccount).then(
+      CondominiumService.getAccountingAccount(this.condoid, this.selectedaccount, true).then(
         (account) => {
           this.account = account
+          this.refreshEntries()
         },
         error => {
           this.showError = true
           this.latestError = error
         }
       )
-      this.refreshEntries()
     },
     refreshEntries () {
       this.showMenuFromDate = false
       this.showMenuToDate = false
 
       if (this.selectedaccount) {
-        CondominiumService.getAccountingEntries(this.condoid, this.selectedaccount, this.fromdate, this.todate).then(
+        CondominiumService.getAccountingEntries(this.condoid, this.exerciseid, this.selectedaccount, this.fromdate, this.todate).then(
           (entries) => {
             this.entries = entries
           },
@@ -125,7 +123,7 @@ export default {
       }
     },
     getFilteredSplits (entry) {
-      return entry.splits.filter(split => split.account === this.selectedaccount)
+      return entry.splits.filter(split => split.accountnumber === this.account.number)
     },
     getTimelineColor (entry, split) {
       const colors = []

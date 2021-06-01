@@ -1,19 +1,128 @@
 const monk = require('monk');
+const accountingexercises = require('../db/accountingexercises');
 const accountingnumbers = require('../db/accountingnumbers');
+const accountingaccounts = require('../db/accountingaccounts');
 const accountingentries = require('../db/accountingentries');
 
-export default class AssemblyService {
+export default class AccountingService {
   constructor(container) {
     this.container = container;
+  }
+
+  getAllExercises(condoid) {
+    return accountingexercises.getAll(monk.id(condoid.toString()));
+  }
+
+  getCurrentExercise(condoid) {
+    return this.getAllExercises(condoid).then((exercises) => {
+      return exercises.find(exercise => exercise.state === 'opened');
+    });
+  }
+
+  sanitizeInput (exercise) {
+    delete exercise._id
+    delete exercise.condo
+    delete exercise.state
+
+    if (exercise.fromdate) {
+      exercise.fromdate = new Date(exercise.fromdate);
+    }
+    if (exercise.todate) {
+      exercise.todate = new Date(exercise.todate);
+    }
+  }
+
+  createExercise(condoid, exercise) {
+    this.sanitizeInput(exercise);
+    exercise.condo = monk.id(condoid.toString());
+    exercise.state = 'draft';
+    return accountingexercises.create(exercise).then((res) => {
+      const accounts = [];
+      return this.getAllAccountingNumbers().then((numbers) => {
+        numbers.forEach((number) => {
+          accounts.push(this.initializeAccount(condoid, number._id, res._id));
+        })
+      }).then(() => {
+        this.getAllAccountingNumbers(undefined, undefined, condoid).then((numbers) => {
+          numbers.forEach((number) => {
+            accounts.push(this.initializeAccount(condoid, number._id, res._id));
+          })
+        })
+      }).then(() => {
+        accountingaccounts.createList(accounts)
+      })
+    });
+  }
+
+  initializeAccount(condoid, numberid, exerciseid) {
+    return {
+      condo: monk.id(condoid.toString()),
+      number: monk.id(numberid.toString()),
+      exercise: monk.id(exerciseid.toString()),
+      balance: {
+        initial: 0,
+        current: 0
+      }
+    }
+  }
+
+  getExercise(condoid, exerciseid) {
+    return accountingexercises.getById(monk.id(condoid.toString()), monk.id(exerciseid.toString()));
+  }
+
+  updateExercise(condoid, exerciseid, exercise) {
+    this.sanitizeInput(exercise);
+    return accountingexercises.update(monk.id(condoid.toString()), monk.id(exerciseid.toString()), exercise);
+  }
+
+  updateExerciseState(condoid, exerciseid, newstate) {
+    return accountingexercises.updateState(monk.id(condoid.toString()), monk.id(exerciseid.toString()), newstate);
+  }
+
+  removeExercise(condoid, exerciseid) {
+    condoid = monk.id(condoid.toString());
+    exerciseid = monk.id(exerciseid.toString());
+    return accountingexercises.removeById(condoid, exerciseid);
+  }
+
+  getAllAccounts(condoid, exerciseid, withRefs = false) {
+    return accountingaccounts.getAll(monk.id(condoid.toString()), monk.id(exerciseid.toString())).then(async (accounts) => {
+      if (accounts && withRefs) {
+        for (let i = 0; i < accounts.length; ++i) {
+          await this.getAccountExtendedInfo(accounts[i]);
+        }
+      }
+      return accounts;
+    });
+  }
+
+  getAccount(condoid, accountid, withRefs = false) {
+    return accountingaccounts.getById(monk.id(condoid.toString()), monk.id(accountid.toString())).then(async (account) => {
+      if (account && withRefs) {
+        await this.getAccountExtendedInfo(account);
+      }
+      return account;
+    });
+  }
+
+  async getAccountExtendedInfo (account) {
+    // TODO: use MongoDb aggregate/lookup instead...
+    account.refs = {};
+    if (account.number) {
+      account.refs.number = await this.getAccountingNumber(account.number, account.condo);
+    }
   }
 
   getAllAccountingNumbers(nclass = undefined, parentid = undefined, condoid = undefined) {
     return accountingnumbers.getAll(nclass, parentid ? monk.id(parentid) : undefined, condoid ? monk.id(condoid) : undefined);
   }
 
-  createAccountingNumber(number, condoid = undefined) {
+  createAccountingNumber(number, condoid = undefined, estateid = undefined) {
     if (condoid) {
       number.condo = monk.id(condoid);
+    }
+    if (estateid) {
+      number.estate = monk.id(estateid);
     }
     if (number.parent) {
       number.parent = monk.id(number.parent.toString());
@@ -33,7 +142,7 @@ export default class AssemblyService {
     return accountingnumbers.removeById(monk.id(numberid), condoid ? monk.id(condoid) : undefined);
   }
 
-  getAllEntries(condoid, numberid = undefined, fromdate = undefined, todate = undefined) {
+  getAllEntries(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined) {
     if (numberid) {
       numberid = monk.id(numberid.toString());
     }
@@ -43,12 +152,19 @@ export default class AssemblyService {
     if (todate) {
       todate = new Date(todate);
     }
-    return accountingentries.getAllByCondo(monk.id(condoid.toString()), numberid, fromdate, todate);
+    return accountingentries.getAllByCondo(monk.id(condoid.toString()), monk.id(exerciseid.toString()), numberid, fromdate, todate);
   }
 
-  createEntry(condoid, entry) {
+  getAllEntriesForAccount(condoid, accountid, fromdate = undefined, todate = undefined) {
+    return this.getAccount(condoid, accountid).then((account) => {
+      return this.getAllEntries(condoid, account.exercise, account.number, fromdate, todate);
+    });
+  }
+
+  createEntry(condoid, exerciseid, entry) {
     entry.lastupdate = new Date();
     entry.condo = monk.id(condoid.toString());
+    entry.exercise = monk.id(exerciseid.toString());
 
     if (entry.date) {
       entry.date = new Date(entry.date);
@@ -64,8 +180,8 @@ export default class AssemblyService {
         if (split.debit !== undefined) {
           split.debit = parseInt(split.debit);
         }
-        if (split.account) {
-          split.account = monk.id(split.account.toString());
+        if (split.accountnumber) {
+          split.accountnumber = monk.id(split.accountnumber.toString());
         }
       });
     }

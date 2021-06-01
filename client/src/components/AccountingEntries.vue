@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="text-center pt-2">
-      <v-btn color="primary" class="text--primary" @click="$router.push('/condominium/' + condoid + '/accounting/create')">
+      <v-btn color="primary" class="text--primary" @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exerciseid + '/entry/create')">
         {{ $t('accounting.create') }}
       </v-btn>
     </div>
@@ -31,7 +31,7 @@
                 </thead>
                 <tbody>
                   <tr v-for="split in item.splits" :key="split._id">
-                    <td>{{ split.account }}</td>
+                    <td>{{ split.accountnumber }}</td>
                     <td>{{ split.credit }}</td>
                     <td>{{ split.debit }}</td>
                   </tr>
@@ -55,11 +55,10 @@
 import CondominiumService from '@/services/CondominiumService'
 
 export default {
-  props: ['condoid'],
+  props: ['condoid', 'exerciseid'],
   data: () => ({
     showError: false,
     latestError: null,
-    sending: false,
     headers: [],
     entries: []
   }),
@@ -82,7 +81,7 @@ export default {
       sortable: false
     }]
 
-    CondominiumService.getAccountingEntries(this.condoid).then(
+    CondominiumService.getAccountingEntries(this.condoid, this.exerciseid).then(
       (entries) => {
         this.entries = entries
       },

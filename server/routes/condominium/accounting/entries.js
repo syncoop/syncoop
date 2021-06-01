@@ -13,30 +13,8 @@ module.exports = function(app, container) {
     });
   }
 
-  app.get('/condominium/:condoid/accounting/numbers', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAllAccountingNumbers().then(async (numbers) => {
-      accounting.getAllAccountingNumbers(undefined, undefined, req.params.condoid).then(async (condonumbers) => {
-        res.json(numbers.concat(condonumbers));
-      });
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
-  });
-
-  app.get('/condominium/:condoid/accounting/number/:numberid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAccountingNumber(req.params.numberid, req.params.condoid).then(async (account) => {
-      res.json(account);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
-  });
-
-  app.get('/condominium/:condoid/accounting/number/:numberid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAllEntries(req.params.condoid, req.params.numberid).then(async (entries) => {
+  app.get('/condominium/:condoid/accounting/exercise/:exerciseid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    accounting.getAllEntries(req.params.condoid, req.params.exerciseid).then(async (entries) => {
       res.json(entries);
     }).catch((error) => {
       console.log(error);
@@ -45,18 +23,8 @@ module.exports = function(app, container) {
     });
   });
 
-  app.get('/condominium/:condoid/accounting/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAllEntries(req.params.condoid).then(async (entries) => {
-      res.json(entries);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
-  });
-
-  app.post('/condominium/:condoid/accounting/entry', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    accounting.createEntry(req.params.condoid, req.body).then((entry) => {
+  app.post('/condominium/:condoid/accounting/exercise/:exerciseid/entry', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    accounting.createEntry(req.params.condoid, req.params.exerciseid, req.body).then((entry) => {
       res.json(entry);
       track(req, entry._id, 'created');
     }).catch((error) => {
@@ -67,7 +35,7 @@ module.exports = function(app, container) {
   });
 
   app.put('/condominium/:condoid/accounting/entry/:entryid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    accounting.createEntry(req.params.condoid, req.params.entryid, req.body).then((entry) => {
+    accounting.updateEntry(req.params.condoid, req.params.entryid, req.body).then((entry) => {
       res.json(entry);
       track(req, req.params.entryid, 'updated');
     }).catch((error) => {

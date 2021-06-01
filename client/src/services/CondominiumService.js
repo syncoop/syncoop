@@ -333,6 +333,68 @@ class CondominiumService extends BaseService {
       })
   }
 
+  createAccountingExercise (condoid, exercise) {
+    return this.api
+      .post(API_URL + condoid + '/accounting/exercise', exercise)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getAccountingExercises (condoid) {
+    return this.api
+      .get(API_URL + condoid + '/accounting/exercises')
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getCurrentExercise (condoid) {
+    return this.api
+      .get(API_URL + condoid + '/accounting/exercise/current')
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getAccountingExercise (condoid, exerciseid) {
+    return this.api
+      .get(API_URL + condoid + '/accounting/exercise/' + exerciseid)
+      .then(response => {
+        if (response.data.fromdate) {
+          response.data.fromdate = new Date(response.data.fromdate).toISOString().split('T')[0]
+        }
+        if (response.data.todate) {
+          response.data.todate = new Date(response.data.fromdate).toISOString().split('T')[0]
+        }
+        return response.data
+      })
+  }
+
+  updateAccountingExercise (condoid, exerciseid, exercise) {
+    return this.api
+      .put(API_URL + condoid + '/accounting/exercise/' + exerciseid, exercise)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  updateAccountingExerciseState (condoid, exerciseid, newstate) {
+    return this.api
+      .put(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/state', { state: newstate })
+      .then(response => {
+        return response.data
+      })
+  }
+
+  deleteAccountingExercise (condoid, exerciseid) {
+    return this.api
+      .delete(API_URL + condoid + '/accounting/exercise/' + exerciseid)
+      .then(response => {
+        return response.data
+      })
+  }
+
   getAccountingNumbers (condoid, estateid = undefined) {
     let apiurl = API_URL + condoid + '/accounting/numbers'
     if (estateid !== undefined) {
@@ -353,18 +415,36 @@ class CondominiumService extends BaseService {
       })
   }
 
-  createAccountingEntry (condoid, entry) {
+  getAccountingAccounts (condoid, exerciseid, withRefs = false) {
     return this.api
-      .post(API_URL + condoid + '/accounting/entry', entry)
+      .get(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/accounts' + '?withRefs=' + withRefs)
       .then(response => {
         return response.data
       })
   }
 
-  getAccountingEntries (condoid, numberid = undefined, fromdate = undefined, todate = undefined, withRefs = false) {
+  getAccountingAccount (condoid, accountid, withRefs = false) {
+    return this.api
+      .get(API_URL + condoid + '/accounting/account/' + accountid + '?withRefs=' + withRefs)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  createAccountingEntry (condoid, exerciseid, entry) {
+    return this.api
+      .post(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/entry', entry)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getAccountingEntries (condoid, exerciseid, accountid = undefined, fromdate = undefined, todate = undefined, withRefs = false) {
     let apiurl = API_URL + condoid + '/accounting'
-    if (numberid !== undefined) {
-      apiurl += '/number/' + numberid
+    if (accountid !== undefined) {
+      apiurl += '/account/' + accountid
+    } else {
+      apiurl += '/exercise/' + exerciseid
     }
     apiurl += '/entries'
     let query = '?withRefs=' + withRefs

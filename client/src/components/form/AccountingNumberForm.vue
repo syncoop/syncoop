@@ -3,9 +3,7 @@
     <validation-observer v-slot="{ handleSubmit }">
       <form @submit.prevent="handleSubmit(onSubmit)">
         <v-card>
-          <md-card-header>
-            <div class="md-title">{{ $t('accounting.number') }}</div>
-          </md-card-header>
+          <v-card-title>{{ $t('accounting.number') }}</v-card-title>
 
           <v-card-text>
             <validation-provider :name="$t('accounting.label')" rules="required" v-slot="{ errors }">

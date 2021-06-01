@@ -45,7 +45,14 @@ export default class EstateService {
     if (estate.estateset) {
       estate.estateset = monk.id(estate.estateset.toString());
     }
-    return estates.create(estate);
+    return estates.create(estate).then((res) => {
+      return this.container.get('accounting').createAccountingNumber({
+          
+        }, condoid, res._id).then((account) => {
+          estate.account = account._id;
+          return res;
+        });
+    });
   }
 
   update(condoid, estateid, estate) {

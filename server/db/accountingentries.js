@@ -1,14 +1,13 @@
 const Joi = require('joi').extend(require('./joi-objectid'));
 const monk = require('monk');
 const db = require('./connection');
-const accountingnumbers = require('./accountingnumbers');
 
 const statesentry = Joi.string().required().valid('draft', 'confirmed', 'completed', 'canceled');
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   date: Joi.date().required(),
   splits: Joi.array().items(Joi.object().keys({
-    account: Joi.objectId().mongoid().required(),
+    accountnumber: Joi.objectId().mongoid().required(),
     credit: Joi.number(),
     debit: Joi.number(),
   })),
@@ -17,15 +16,16 @@ const pubschema = Joi.object().keys({
 });
 const schema = pubschema.keys({
   condo: Joi.objectId().mongoid().required(),
+  exercise: Joi.objectId().mongoid().required(),
   lastupdate: Joi.date().required()
 });
 
 const entries = db.get('accountingentries');
 
-function getAllByCondo(condoid, numberid = undefined, fromdate = undefined, todate = undefined) {
-  let filters = { condo: condoid };
+function getAllByCondo(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined) {
+  let filters = { condo: condoid, exercise: exerciseid };
   if (numberid) {
-    filters['splits.account'] = numberid
+    filters['splits.accountnumber'] = numberid
   }
   if (fromdate || todate) {
     filters['date'] = {};

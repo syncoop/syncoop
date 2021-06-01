@@ -32,6 +32,8 @@ import CreateAssembly from '../views/Condominium/CreateAssembly.vue'
 import Assembly from '../views/Condominium/Assembly.vue'
 import AssemblyVote from '../views/Condominium/AssemblyVote.vue'
 import Accounting from '../views/Condominium/Accounting.vue'
+import AccountingExercise from '../views/Condominium/AccountingExercise.vue'
+import CreateAccountingExercise from '../views/Condominium/CreateAccountingExercise.vue'
 import CreateAccountingEntry from '../views/Condominium/CreateAccountingEntry.vue'
 import CondoTasks from '../views/Condominium/Tasks.vue'
 import AdminDashboard from '../views/Admin/Dashboard.vue'
@@ -258,7 +260,22 @@ const routes = [
         component: Accounting
       },
       {
-        path: 'accounting/create',
+        path: 'accounting/exercise/create',
+        name: 'Create Accounting Exercise',
+        component: CreateAccountingExercise
+      },
+      {
+        path: 'accounting/exercise/:exerciseid',
+        name: 'Create Accounting Exercise',
+        component: Accounting
+      },
+      {
+        path: 'accounting/exercise/:exerciseid/edit',
+        name: 'Accounting Exercise',
+        component: AccountingExercise
+      },
+      {
+        path: 'accounting/exercise/:exerciseid/entry/create',
         name: 'Create Accounting Entry',
         component: CreateAccountingEntry
       },
