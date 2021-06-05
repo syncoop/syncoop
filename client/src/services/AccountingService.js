@@ -7,7 +7,7 @@ class AccountingService extends BaseService {
     super(API_URL)
   }
 
-  getAccountingNumbers (parent = undefined) {
+  getAccountingNumbers (parent = undefined, region = undefined) {
     let apiurl = API_URL + 'numbers'
     if (parent !== undefined) {
       if (parent.nclass) {
@@ -16,6 +16,9 @@ class AccountingService extends BaseService {
           apiurl += '/' + parent._id
         }
       }
+    }
+    if (region !== undefined) {
+      apiurl += '?region=' + region
     }
     return this.api
       .get(apiurl)

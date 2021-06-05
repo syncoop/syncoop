@@ -10,6 +10,7 @@
               <v-text-field v-model="form.name" :disabled="sending" :label="$t('condo.name')"
                 :error-messages="errors" required></v-text-field>
             </validation-provider>
+            <RegionSelection :region="form.region" />
           </v-card-text>
 
           <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -23,37 +24,22 @@
         <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
-    <div class="d-flex justify-end ma-5">
-      <v-btn right color="error" @click="deldiag = true">{{ $t('form.delete.button') }}</v-btn>
-    </div>
-    <v-dialog v-model="deldiag" width="80vh">
-      <v-card>
-        <v-card-title>
-          <span class="headline">{{ $t('form.delete.title') }}</span>
-        </v-card-title>
-        <v-card-text>
-          <p v-html="$t('form.delete.description')"></p>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn color="darken-1" text @click="deldiag = false">
-            {{ $t('form.no') }}
-          </v-btn>
-          <v-btn color="red" text @click="onDelete">
-            {{ $t('form.yes') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <GenericDeleteButton @delete="onDelete" />
   </v-flex>
 </template>
 
 <script>
+import GenericDeleteButton from './GenericDeleteButton.vue'
+import RegionSelection from './RegionSelection.vue'
 import CondominiumService from '../../services/CondominiumService'
 
 export default {
   name: 'CondoProperties',
   props: ['condoid'],
+  components: {
+    GenericDeleteButton,
+    RegionSelection
+  },
   data: () => ({
     form: {
       name: null,
@@ -62,8 +48,7 @@ export default {
     showSuccess: false,
     showError: false,
     latestError: null,
-    sending: false,
-    deldiag: false
+    sending: false
   }),
   mounted: function () {
     CondominiumService.getCondo(this.condoid).then(
@@ -95,7 +80,6 @@ export default {
       )
     },
     onDelete () {
-      this.deldiag = false
       this.showSuccess = false
       this.showError = false
       this.sending = true

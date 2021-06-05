@@ -31,7 +31,9 @@ import CondoMeetings from '../views/Condominium/Meetings.vue'
 import CreateAssembly from '../views/Condominium/CreateAssembly.vue'
 import Assembly from '../views/Condominium/Assembly.vue'
 import AssemblyVote from '../views/Condominium/AssemblyVote.vue'
+import Expenses from '../views/Condominium/Expenses.vue'
 import Accounting from '../views/Condominium/Accounting.vue'
+import Fundraising from '../views/Condominium/Fundraising.vue'
 import AccountingExercise from '../views/Condominium/AccountingExercise.vue'
 import CreateAccountingExercise from '../views/Condominium/CreateAccountingExercise.vue'
 import CreateAccountingEntry from '../views/Condominium/CreateAccountingEntry.vue'
@@ -41,6 +43,7 @@ import AdminUsers from '../views/Admin/Users.vue'
 import AdminAccountingNumbers from '../views/Admin/AccountingNumbers.vue'
 import CreateAccountingNumber from '../views/Admin/CreateAccountingNumber.vue'
 import AccountingNumber from '../views/Admin/AccountingNumber.vue'
+import AdminExpenseCategories from '../views/Admin/ExpenseCategories.vue'
 import store from '../store'
 
 Vue.use(VueRouter)
@@ -255,9 +258,19 @@ const routes = [
         component: AssemblyVote
       },
       {
+        path: 'expenses',
+        name: 'Expenses',
+        component: Expenses
+      },
+      {
         path: 'accounting',
         name: 'Accounting',
         component: Accounting
+      },
+      {
+        path: 'fundraising',
+        name: 'Fundraising',
+        component: Fundraising
       },
       {
         path: 'accounting/exercise/create',
@@ -327,6 +340,11 @@ const routes = [
         path: 'accountingnumber/:numberid',
         name: 'Edit Accounting Number',
         component: AccountingNumber
+      },
+      {
+        path: 'expensecategories',
+        name: 'Manage Expense Categories',
+        component: AdminExpenseCategories
       }
     ],
     meta: {

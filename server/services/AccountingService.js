@@ -4,6 +4,8 @@ const accountingnumbers = require('../db/accountingnumbers');
 const accountingaccounts = require('../db/accountingaccounts');
 const accountingentries = require('../db/accountingentries');
 
+export const DEFAULT_REGION = 'en';
+
 export default class AccountingService {
   constructor(container) {
     this.container = container;
@@ -32,18 +34,21 @@ export default class AccountingService {
     }
   }
 
-  createExercise(condoid, exercise) {
+  createExercise(condoid, exercise, region = undefined) {
     this.sanitizeInput(exercise);
+    if (region === undefined) {
+      region = DEFAULT_REGION;
+    }
     exercise.condo = monk.id(condoid.toString());
     exercise.state = 'draft';
     return accountingexercises.create(exercise).then((res) => {
       const accounts = [];
-      return this.getAllAccountingNumbers().then((numbers) => {
+      return this.getAllAccountingNumbers(region).then((numbers) => {
         numbers.forEach((number) => {
           accounts.push(this.initializeAccount(condoid, number._id, res._id));
         })
       }).then(() => {
-        this.getAllAccountingNumbers(undefined, undefined, condoid).then((numbers) => {
+        this.getAllAccountingNumbers(region, undefined, undefined, condoid).then((numbers) => {
           numbers.forEach((number) => {
             accounts.push(this.initializeAccount(condoid, number._id, res._id));
           })
@@ -113,11 +118,18 @@ export default class AccountingService {
     }
   }
 
-  getAllAccountingNumbers(nclass = undefined, parentid = undefined, condoid = undefined) {
-    return accountingnumbers.getAll(nclass, parentid ? monk.id(parentid) : undefined, condoid ? monk.id(condoid) : undefined);
+  getAllAccountingNumbers(region = undefined, nclass = undefined, parentid = undefined, condoid = undefined) {
+    return accountingnumbers.getAll((region === undefined) ? DEFAULT_REGION : region,
+      nclass,
+      parentid ? monk.id(parentid) : undefined,
+      condoid ? monk.id(condoid) : undefined
+    );
   }
 
   createAccountingNumber(number, condoid = undefined, estateid = undefined) {
+    if (number.region === undefined) {
+      number.region = DEFAULT_REGION;
+    }
     if (condoid) {
       number.condo = monk.id(condoid);
     }

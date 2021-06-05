@@ -44,7 +44,7 @@ module.exports = function(app, container) {
   });
 
   app.post('/condominium/:condoid/accounting/exercise', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    accounting.createExercise(req.params.condoid, req.body).then((exercise) => {
+    accounting.createExercise(req.params.condoid, req.body, req.condo.region).then((exercise) => {
       res.json(exercise);
       track(req, entry._id, 'created');
     }).catch((error) => {

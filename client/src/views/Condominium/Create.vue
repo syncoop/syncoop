@@ -30,6 +30,7 @@
                   <v-text-field v-model="form.nbestates" :disabled="sending" :label="$t('condo.nbestates')"
                   type="number" min="0" :error-messages="errors"></v-text-field>
                 </validation-provider>
+                <RegionSelection :region="form.region" />
                 <v-btn type="submit" color="primary">Continue</v-btn>
               </validation-observer>
             </v-stepper-content>
@@ -71,13 +72,15 @@
 
 <script>
 import Estateset from '../../components/form/Estateset.vue'
+import RegionSelection from '../../components/form/RegionSelection.vue'
 import HOAService from '../../services/HOAService'
 import UserService from '../../services/UserService'
 
 export default {
   name: 'CondoCreate',
   components: {
-    Estateset
+    Estateset,
+    RegionSelection
   },
   data: () => ({
     form: {

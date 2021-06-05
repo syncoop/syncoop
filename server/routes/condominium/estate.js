@@ -24,7 +24,7 @@ module.exports = function(app, container) {
   });
 
   app.post('/condominium/:condoid/estate', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    estates.create(req.params.condoid, req.body).then((estate) => {
+    estates.create(req.params.condoid, req.body, req.condo.region).then((estate) => {
       res.json(estate);
       track(req, estate._id, 'created');
     }).catch((error) => {

@@ -12,7 +12,7 @@ module.exports = function(app, container) {
   }
 
   app.get('/accounting/numbers/:nclass?/:parentid?', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
-    accounting.getAllAccountingNumbers(req.params.nclass, req.params.parentid).then(async (numbers) => {
+    accounting.getAllAccountingNumbers(req.query.region, req.params.nclass, req.params.parentid).then(async (numbers) => {
       res.json(numbers);
     }).catch((error) => {
       console.log(error);

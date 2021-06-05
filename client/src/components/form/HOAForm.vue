@@ -26,39 +26,20 @@
         <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
-    <div class="d-flex justify-end ma-5">
-      <v-btn right color="error" @click="deldiag = true">{{ $t('form.delete.button') }}</v-btn>
-    </div>
-    <v-dialog v-model="deldiag" width="80vh">
-      <v-card>
-        <v-card-title>
-          <span class="headline">{{ $t('form.delete.title') }}</span>
-        </v-card-title>
-        <v-card-text>
-          <p v-html="$t('form.delete.description')"></p>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn color="darken-1" text @click="deldiag = false">
-            {{ $t('form.no') }}
-          </v-btn>
-          <v-btn color="red" text @click="onDelete">
-            {{ $t('form.yes') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <GenericDeleteButton @delete="onDelete" />
   </v-flex>
 </template>
 
 <script>
 import Address from './Address.vue'
+import GenericDeleteButton from './GenericDeleteButton.vue'
 import HOAService from '../../services/HOAService'
 
 export default {
   name: 'HOAProperties',
   components: {
-    Address
+    Address,
+    GenericDeleteButton
   },
   props: ['hoaid'],
   data: () => ({
@@ -72,8 +53,7 @@ export default {
     showSuccess: false,
     showError: false,
     latestError: null,
-    sending: false,
-    deldiag: false
+    sending: false
   }),
   mounted: function () {
     HOAService.getHOA(this.hoaid).then(
@@ -105,7 +85,6 @@ export default {
       )
     },
     onDelete () {
-      this.deldiag = false
       this.showSuccess = false
       this.showError = false
       this.sending = true

@@ -5,6 +5,7 @@ const db = require('./connection');
 const accountclasses = Joi.string().required().valid('advance' /* Class 1 */, 'thirdparty' /* Class 4 */, 'financial'  /* Class 5 */, 'expense'  /* Class 6 */, 'income'  /* Class 7 */);
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
+  region: Joi.string().required(),
   nclass: accountclasses,
   code: Joi.string(),
   parent: Joi.objectId().mongoid()
@@ -17,8 +18,9 @@ const schema = pubschema.keys({
 
 const numbers = db.get('accountingnumbers');
 
-function getAll(nclass = undefined, parentid = undefined, condoid = undefined) {
+function getAll(region, nclass = undefined, parentid = undefined, condoid = undefined) {
   let query = {
+    region: region,
     condo: (condoid !== undefined) ? condoid : { $exists: false },
     parent: (parentid !== undefined) ? parentid : { $exists: false },
   };

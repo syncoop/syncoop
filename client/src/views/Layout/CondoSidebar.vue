@@ -36,14 +36,31 @@
         </v-list-item-content>
       </v-list-item>
 
-      <v-list-item link @click="$router.push(getCondoLink('accounting'))">
-        <v-list-item-icon>
-          <v-icon>mdi-bank</v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title>{{ $t('menu.accounting') }}</v-list-item-title>
-        </v-list-item-content>
-      </v-list-item>
+      <v-list-group no-action>
+        <template v-slot:activator>
+          <v-list-item-icon>
+            <v-icon>mdi-currency-eur</v-icon>
+          </v-list-item-icon>
+          <v-list-item-content>
+            <v-list-item-title>{{ $t('menu.finance') }}</v-list-item-title>
+          </v-list-item-content>
+        </template>
+        <v-list-item link @click="$router.push(getCondoLink('expenses'))">
+          <v-list-item-content>
+            <v-list-item-title>{{ $t('menu.expenses') }}</v-list-item-title>
+          </v-list-item-content>
+        </v-list-item>
+        <v-list-item link @click="$router.push(getCondoLink('accounting'))">
+          <v-list-item-content>
+            <v-list-item-title>{{ $t('menu.accounting') }}</v-list-item-title>
+          </v-list-item-content>
+        </v-list-item>
+        <v-list-item link @click="$router.push(getCondoLink('fundraising'))">
+          <v-list-item-content>
+            <v-list-item-title>{{ $t('menu.fundraising') }}</v-list-item-title>
+          </v-list-item-content>
+        </v-list-item>
+      </v-list-group>
 
       <v-list-item link @click="$router.push(getCondoLink('meeting'))">
         <v-list-item-icon>

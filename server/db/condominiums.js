@@ -4,6 +4,7 @@ const db = require('./connection');
 const schema = Joi.object().keys({
   name: Joi.string().required(),
   hoa: Joi.objectId().mongoid(),
+  region: Joi.string(),
   unit_surface: Joi.string().valid('meter', 'feet'),
   unit_money: Joi.string().valid('euro', 'dollar')
 });

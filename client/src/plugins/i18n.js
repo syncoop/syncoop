@@ -13,7 +13,10 @@ const messages = {
       condodetails: 'Condominium Details',
       tasks: 'Tasks',
       documents: 'Documents',
+      finance: 'Finance',
+      expenses: 'Budget and Expenses',
       accounting: 'Accounting',
+      fundraising: 'Fundraising',
       meetings: 'Co-owners meeting',
       messages: 'Messages',
       contacts: 'Contacts',
@@ -110,7 +113,9 @@ const messages = {
       users: 'Users',
       users_description: 'Manage Users',
       accounting_numbers: 'Accounting Numbers',
-      accounting_numbers_description: 'Manage Accounting Numbers'
+      accounting_numbers_description: 'Manage Accounting Numbers',
+      expensecategories: 'Expense Categories',
+      expensecategories_description: 'Manage Expense Categories'
     },
     hoa: {
       title: 'HomeOwner Association',
@@ -133,7 +138,8 @@ const messages = {
         title: 'New Condominium',
         description: 'Create and manage a new condominium.'
       },
-      notifications: 'Condominium notifications'
+      notifications: 'Condominium notifications',
+      region: 'Region'
     },
     estateset: {
       title: 'Real estate set',
@@ -346,7 +352,10 @@ const messages = {
       condodetails: 'Détails Copropriété',
       tasks: 'Tâches',
       documents: 'Documents',
+      finance: 'Finance',
+      expenses: 'Budget et Dépenses',
       accounting: 'Comptabilité',
+      fundraising: 'Appels de fonds',
       meetings: 'Réunion des copropriétaires',
       messages: 'Messages',
       contacts: 'Contacts',

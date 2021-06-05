@@ -1,11 +1,7 @@
 <template>
   <v-card>
-    <v-toolbar
-      flat
-    >
-      <v-icon>mdi-bank</v-icon>
-      <v-toolbar-title>{{ $t('admin.accounting_numbers') }}</v-toolbar-title>
-    </v-toolbar>
+    <v-card-title>{{ $t('admin.accounting_numbers') }}</v-card-title>
+    <v-card-subtitle><RegionSelection :region="region" /></v-card-subtitle>
     <v-row>
       <v-col>
         <v-card-text>
@@ -29,10 +25,7 @@
 
       <v-divider vertical></v-divider>
 
-      <v-col
-        cols="12"
-        md="6"
-      >
+      <v-col cols="12" md="6">
         <v-card-text>
           <div
             v-if="tree.length === 0"
@@ -98,16 +91,21 @@
   </v-card>
 </template>
 <script>
+import RegionSelection from '@/components/form/RegionSelection.vue'
 import AccountingService from '../../services/AccountingService'
 
 export default {
   name: 'AdminAccountingNumbers',
+  components: {
+    RegionSelection
+  },
   data: () => ({
     showError: false,
     latestError: null,
     tree: [],
     loading: false,
-    numbers: []
+    numbers: [],
+    region: 'en'
   }),
   mounted: function () {
     this.numbers = [
@@ -120,7 +118,7 @@ export default {
   },
   methods: {
     async retrieveNumbers (parent) {
-      return AccountingService.getAccountingNumbers(parent).then(
+      return AccountingService.getAccountingNumbers(parent, this.region).then(
         (numbers) => {
           parent.children.push(...numbers)
         },

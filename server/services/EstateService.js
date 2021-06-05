@@ -40,14 +40,18 @@ export default class EstateService {
     }
   }
 
-  create(condoid, estate) {
+  create(condoid, estate, region = undefined) {
     estate.condo = monk.id(condoid.toString());
     if (estate.estateset) {
       estate.estateset = monk.id(estate.estateset.toString());
     }
     return estates.create(estate).then((res) => {
-      return this.container.get('accounting').createAccountingNumber({
-          
+      const accounting = this.container.get('accounting');
+      return accounting.createAccountingNumber({
+          label: 'Co-Owner #' + res.num,
+          region: region,
+          nclass: 'thirdparty',
+          code: accounting.getNextCode('thirdparty')
         }, condoid, res._id).then((account) => {
           estate.account = account._id;
           return res;

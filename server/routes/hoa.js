@@ -78,7 +78,7 @@ module.exports = function(app, container) {
     });
   });
 
-  app.get('/hoa/:hoaid/condominium', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {
+  app.get('/hoa/:hoaid/condominiums', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {
     hoas.getAllCondominiums(req.params.hoaid).then((condominiums) => {
       res.json(condominiums);
     }).catch((error) => {

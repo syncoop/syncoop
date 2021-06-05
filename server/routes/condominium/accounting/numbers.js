@@ -14,8 +14,8 @@ module.exports = function(app, container) {
   }
 
   app.get('/condominium/:condoid/accounting/numbers', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAllAccountingNumbers().then(async (numbers) => {
-      accounting.getAllAccountingNumbers(undefined, undefined, req.params.condoid).then(async (condonumbers) => {
+    accounting.getAllAccountingNumbers(req.condo.region).then(async (numbers) => {
+      accounting.getAllAccountingNumbers(req.condo.region, undefined, undefined, req.params.condoid).then(async (condonumbers) => {
         res.json(numbers.concat(condonumbers));
       });
     }).catch((error) => {

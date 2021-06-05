@@ -57,7 +57,7 @@ class HOAService extends BaseService {
 
   getCondos (hoaid) {
     return this.api
-      .get(API_URL + hoaid + '/condominium')
+      .get(API_URL + hoaid + '/condominiums')
       .then(response => {
         return response.data
       })

@@ -7,7 +7,7 @@
 </template>
 
 <script>
-import AccountingNumberForm from '../../components/form/AccountingNumberForm.vue'
+import AccountingNumberForm from '@/components/form/AccountingNumberForm.vue'
 import AccountingService from '@/services/AccountingService'
 
 export default {
