@@ -9,9 +9,10 @@ const pubschema = Joi.object().keys({
   splits: Joi.array().items(Joi.object().keys({
     accountnumber: Joi.objectId().mongoid().required(),
     credit: Joi.number(),
-    debit: Joi.number(),
+    debit: Joi.number()
   })),
   state: statesentry,
+  expense: Joi.objectId(),
   note: Joi.string()
 });
 const schema = pubschema.keys({

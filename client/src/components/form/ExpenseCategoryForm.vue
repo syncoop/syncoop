@@ -7,15 +7,20 @@
 
           <v-card-text>
             <validation-provider :name="$t('expense.category.code')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="expense.code" :disabled="sending" :label="$t('expense.category.code')"
+              <v-text-field v-model="category.code" :disabled="sending" :label="$t('expense.category.code')"
               :error-messages="errors" required></v-text-field>
             </validation-provider>
-            <TranslatableFieldForm field="expense.label" />
+            <validation-provider :name="$t('expense.category.label')" rules="required" v-slot="{ errors }">
+              <v-text-field v-model="category.label" :disabled="sending" :label="$t('expense.category.label')"
+              :error-messages="errors" required></v-text-field>
+            </validation-provider>
           </v-card-text>
 
+          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+
           <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="!update" text>{{ $t('form.create') }}</v-btn>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="update" text>{{ $t('form.update.button') }}</v-btn>
+            <v-btn type="submit" :disabled="sending" color="primary" v-if="!category._id" text>{{ $t('form.create') }}</v-btn>
+            <v-btn type="submit" :disabled="sending" color="primary" v-if="category._id" text>{{ $t('form.update.button') }}</v-btn>
           </v-card-actions>
         </v-card>
 
@@ -23,20 +28,74 @@
         <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
-    <div v-if="update">
+    <div v-if="category._id">
       <GenericDeleteButton @delete="onDelete" />
     </div>
   </div>
 </template>
 <script>
-import TranslatableFieldForm from './TranslatableFieldForm.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
+import ExpenseService from '@/services/ExpenseService'
 
 export default {
-  props: ['expense'],
+  props: ['category'],
   components: {
-    TranslatableFieldForm,
     GenericDeleteButton
+  },
+  data: () => ({
+    showSuccess: false,
+    showError: false,
+    latestError: null,
+    sending: false
+  }),
+  methods: {
+    onSubmit () {
+      this.showSuccess = false
+      this.showError = false
+      this.sending = true
+
+      if (this.category._id) {
+        ExpenseService.updateCategory(this.category._id, this.category).then(
+          () => {
+            this.$emit('updated', this.category)
+            this.showSuccess = true
+            this.sending = false
+          },
+          error => {
+            this.showError = true
+            this.latestError = error
+            this.sending = false
+          }
+        )
+      } else {
+        ExpenseService.createCategory(this.category).then(
+          (category) => {
+            this.$emit('created', category)
+          },
+          error => {
+            this.showError = true
+            this.latestError = error
+            this.sending = false
+          }
+        )
+      }
+    },
+    onDelete () {
+      this.showSuccess = false
+      this.showError = false
+      this.sending = true
+
+      ExpenseService.deleteCategory(this.category._id).then(
+        () => {
+          this.$emit('deleted', this.category._id)
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+          this.sending = false
+        }
+      )
+    }
   }
 }
 </script>

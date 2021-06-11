@@ -12,6 +12,7 @@ import NotificationService from '../services/NotificationService'
 import MessageService from '../services/MessageService'
 import AssemblyService from '../services/AssemblyService'
 import AccountingService from '../services/AccountingService'
+import ExpenseService from '../services/ExpenseService'
 import TrackService from '../services/TrackService'
 
 const config = require('../config.js');
@@ -29,6 +30,7 @@ Container.set('notification', new NotificationService(Container));
 Container.set('message', new MessageService(Container));
 Container.set('assembly', new AssemblyService(Container));
 Container.set('accounting', new AccountingService(Container));
+Container.set('expense', new ExpenseService(Container));
 Container.set('track', new TrackService(Container));
 if (config.email.enabled) {
   Container.set('externalcontact', new EmailExternalContactService(Container));
@@ -54,6 +56,7 @@ module.exports = function(app) {
 
   require('./user')(app, Container);
   require('./accounting')(app, Container);
+  require('./expensecategory')(app, Container);
   require('./hoa')(app, Container);
   require('./condominium')(app, Container);
   require('./notification')(app, Container);

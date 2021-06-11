@@ -247,6 +247,42 @@ const messages = {
         previous: 'Previous Exercise'
       }
     },
+    expense: {
+      title: 'Expense',
+      label: 'Label',
+      value: 'Value',
+      fromdate: 'From',
+      todate: 'To',
+      frequency: {
+        title: 'Recurrence',
+        type: 'Frequency',
+        type_once: 'Once',
+        type_daily: 'Daily',
+        type_daily_unit: 'Day',
+        type_weekly: 'Weekly',
+        type_weekly_unit: 'Week',
+        type_monthly: 'Monthly',
+        type_monthly_unit: 'Month',
+        type_yearly: 'Yearly',
+        type_yearly_unit: 'Year',
+        factor: 'Every'
+      },
+      division: {
+        title: 'Division',
+        type: 'Type',
+        type_fraction: 'Fraction',
+        type_equal: 'Equal Share',
+        type_resident: 'Resident',
+        estates: 'Only charge Estates'
+      },
+      entries: 'Entries',
+      note: 'Note',
+      category: {
+        title: 'Expense Category',
+        code: 'Category Code',
+        label: 'Label'
+      }
+    },
     meeting: {
       label: 'Label',
       date: 'Date',

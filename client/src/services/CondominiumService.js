@@ -484,6 +484,59 @@ class CondominiumService extends BaseService {
         return response.data
       })
   }
+
+  getExpenses (condoid, fromdate = undefined, todate = undefined, withRefs = false) {
+    let apiurl = API_URL + condoid + '/expenses?withRefs=' + withRefs
+    if (fromdate !== undefined) {
+      apiurl += '&fromdate=' + fromdate
+    }
+    if (todate !== undefined) {
+      apiurl += '&todate=' + todate
+    }
+    return this.api
+      .get(apiurl)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  createExpense (condoid, expense) {
+    return this.api
+      .post(API_URL + condoid + '/expense', expense)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  updateExpense (condoid, expenseid, expense) {
+    return this.api
+      .put(API_URL + condoid + '/expense/' + expenseid, expense)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getExpense (condoid, expenseid, withRefs = false) {
+    return this.api
+      .get(API_URL + condoid + '/expense/' + expenseid + '?withRefs=' + withRefs)
+      .then(response => {
+        if (response.data.fromdate) {
+          response.data.fromdate = new Date(response.data.fromdate).toISOString().split('T')[0]
+        }
+        if (response.data.todate) {
+          response.data.todate = new Date(response.data.fromdate).toISOString().split('T')[0]
+        }
+        return response.data
+      })
+  }
+
+  deleteExpense (condoid, expenseid) {
+    return this.api
+      .delete(API_URL + condoid + '/expense/' + expenseid)
+      .then(response => {
+        return response.data
+      })
+  }
 }
 
 export default new CondominiumService()

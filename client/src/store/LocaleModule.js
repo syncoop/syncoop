@@ -1,9 +1,18 @@
+function getMoneyAcronym (money) {
+  if (money === 'dollar') {
+    return '$'
+  }
+
+  return '€'
+}
+
 export const locale = {
   namespaced: true,
   state: {
     region: 'en',
     unit_surface: 'meter',
-    unit_money: 'euro'
+    unit_money: 'euro',
+    unit_money_acronym: '€'
   },
   actions: {
     changeRegion ({ commit }, region) {
@@ -25,6 +34,7 @@ export const locale = {
     },
     moneyUnitChanged (state, money) {
       state.unit_money = money
+      state.unit_money_acronym = getMoneyAcronym(money)
     }
   }
 }

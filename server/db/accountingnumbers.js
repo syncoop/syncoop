@@ -51,7 +51,7 @@ function create(number) {
 function update(numberid, number, condoid = undefined) {
   const result = pubschema.validate(number);
   if (result.error == null) {
-    return numbers.update({ condo: (condoid) ? condoid : { $exists: false }, _id: numberid }, { $set: entry });
+    return numbers.update({ condo: (condoid) ? condoid : { $exists: false }, _id: numberid }, { $set: number });
   } else {
     return Promise.reject(result.error);
   }

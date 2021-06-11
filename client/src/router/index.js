@@ -32,6 +32,8 @@ import CreateAssembly from '../views/Condominium/CreateAssembly.vue'
 import Assembly from '../views/Condominium/Assembly.vue'
 import AssemblyVote from '../views/Condominium/AssemblyVote.vue'
 import Expenses from '../views/Condominium/Expenses.vue'
+import CreateExpense from '../views/Condominium/CreateExpense.vue'
+import Expense from '../views/Condominium/Expense.vue'
 import Accounting from '../views/Condominium/Accounting.vue'
 import Fundraising from '../views/Condominium/Fundraising.vue'
 import AccountingExercise from '../views/Condominium/AccountingExercise.vue'
@@ -261,6 +263,16 @@ const routes = [
         path: 'expenses',
         name: 'Expenses',
         component: Expenses
+      },
+      {
+        path: 'expense/create',
+        name: 'Create Expense',
+        component: CreateExpense
+      },
+      {
+        path: 'expense/:expenseid',
+        name: 'Expense',
+        component: Expense
       },
       {
         path: 'accounting',

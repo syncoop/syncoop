@@ -4,22 +4,22 @@
       <v-select v-model="selectedaccount" :label="$t('accounting.account')"
         :items="accounts" item-text="refs.number.label" item-value="_id" @change="switchAccount"></v-select>
       <v-spacer></v-spacer>
-        <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
-          transition="scale-transition" offset-y min-width="auto">
-          <template v-slot:activator="{ on, attrs }">
-            <v-text-field v-model="fromdate" :label="$t('accounting.fromdate')"
-              prepend-icon="mdi-calendar" v-bind="attrs" v-on="on"></v-text-field>
-          </template>
-          <v-date-picker v-model="fromdate" @input="refreshEntries"></v-date-picker>
-        </v-menu>
-        <v-menu v-model="showMenuToDate" :close-on-content-click="false" :nudge-right="40"
-          transition="scale-transition" offset-y min-width="auto">
-          <template v-slot:activator="{ on, attrs }">
-            <v-text-field v-model="todate" :label="$t('accounting.todate')"
-              prepend-icon="mdi-calendar" v-bind="attrs" v-on="on"></v-text-field>
-          </template>
-          <v-date-picker v-model="todate" @input="refreshEntries"></v-date-picker>
-        </v-menu>
+      <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
+        transition="scale-transition" offset-y min-width="auto">
+        <template v-slot:activator="{ on, attrs }">
+          <v-text-field v-model="fromdate" :label="$t('accounting.fromdate')"
+            prepend-icon="mdi-calendar" v-bind="attrs" v-on="on"></v-text-field>
+        </template>
+        <v-date-picker v-model="fromdate" @input="refreshEntries"></v-date-picker>
+      </v-menu>
+      <v-menu v-model="showMenuToDate" :close-on-content-click="false" :nudge-right="40"
+        transition="scale-transition" offset-y min-width="auto">
+        <template v-slot:activator="{ on, attrs }">
+          <v-text-field v-model="todate" :label="$t('accounting.todate')"
+            prepend-icon="mdi-calendar" v-bind="attrs" v-on="on"></v-text-field>
+        </template>
+        <v-date-picker v-model="todate" @input="refreshEntries"></v-date-picker>
+      </v-menu>
     </v-card-title>
     <v-card-subtitle v-if="account.balance.current > 0">
       <MoneyValue :value="account.balance.current" colored />
