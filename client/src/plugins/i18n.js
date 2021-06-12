@@ -114,8 +114,10 @@ const messages = {
       users_description: 'Manage Users',
       accounting_numbers: 'Accounting Numbers',
       accounting_numbers_description: 'Manage Accounting Numbers',
+      accounting_numbers_defaults: 'Create Default Accounting Numbers',
       expensecategories: 'Expense Categories',
-      expensecategories_description: 'Manage Expense Categories'
+      expensecategories_description: 'Manage Expense Categories',
+      expensecategories_defaults: 'Create Default Expense Categories'
     },
     hoa: {
       title: 'HomeOwner Association',

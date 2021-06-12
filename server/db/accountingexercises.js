@@ -16,8 +16,15 @@ const schema = pubschema.keys({
 
 const exercises = db.get('accountingexercices');
 
-function getAll(condoid) {
-  return exercises.find({ condo: condoid });
+function getAll(condoid, states = undefined) {
+  const query = { condo: condoid };
+  if (states !== undefined) {
+    query['$or'] = [];
+    states.forEach((state) => {
+      query['$or'].push({ state: state });
+    })
+  }
+  return exercises.find(query);
 }
 
 function getById(condoid, exerciseid) {

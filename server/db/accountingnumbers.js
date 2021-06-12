@@ -39,6 +39,17 @@ function getById(numberid, condoid = undefined) {
   ], _id: numberid });
 }
 
+function getByClassCode(nclass, code, condoid = undefined) {
+  let query = {
+    class: nclass,
+    code: code
+  };
+  if (condoid !== undefined) {
+    query.condo = condoid;
+  }
+  return numbers.findOne(query);
+}
+
 function create(number) {
   const result = schema.validate(number);
   if (result.error == null) {
@@ -67,6 +78,7 @@ module.exports = {
   create,
   getAll,
   getById,
+  getByClassCode,
   update,
   removeById
 };

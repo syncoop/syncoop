@@ -9,9 +9,9 @@
               <v-select v-model="expense.category" :label="$t('expense.category.title')" required clearable
                 :items="categories" item-text="label" item-value="_id" :error-messages="errors"></v-select>
             </validation-provider>
-            <validation-provider :name="$t('expense.label')" v-slot="{ errors }">
+            <validation-provider :name="$t('expense.label')" rules="required" v-slot="{ errors }">
               <v-text-field v-model="expense.label" :disabled="sending" :label="$t('expense.label')"
-              :error-messages="errors"></v-text-field>
+              required :error-messages="errors"></v-text-field>
             </validation-provider>
             <validation-provider :name="$t('expense.value')" rules="required" v-slot="{ errors }">
               <v-text-field v-model="expense.amount" :disabled="sending" :label="$t('expense.value')"
@@ -150,7 +150,7 @@ export default {
       }
     )
 
-    CondominiumService.getEstates(this.condoid).then(
+    CondominiumService.getEstates(this.condoid, undefined, true).then(
       (estates) => {
         this.estates = estates
       },

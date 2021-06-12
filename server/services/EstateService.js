@@ -18,7 +18,12 @@ export default class EstateService {
   async getEstateExtendedInfo (estate) {
     // TODO: use MongoDb aggregate/lookup instead...
     estate.refs = {};
-    estate.refs.balance = 0; // TODO: query accounting here
+    const accounting = this.container.get('accounting');
+    const exercise = await accounting.getCurrentExercise(estate.condo);
+    if (exercise !== undefined) {
+      const estatenumber = await accounting.findAccountingNumber('thirdparty', '450', estate._id);
+      estate.refs.account = await accounting.getAccount(estate.condo, estatenumber._id);
+    }
     if (estate.owners && estate.owners.length > 0) {
       for (let i = 0; i < estate.owners.length; ++i) {
         let owner = estate.owners[i];
@@ -47,15 +52,18 @@ export default class EstateService {
     }
     return estates.create(estate).then((res) => {
       const accounting = this.container.get('accounting');
-      return accounting.createAccountingNumber({
-          label: 'Co-Owner #' + res.num,
+      return accounting.findAccountingNumber('thirdparty', '450').then((number) => {
+        return accounting.createAccountingNumber({
+          label: number.label + ' ' + res.num,
           region: region,
           nclass: 'thirdparty',
-          code: accounting.getNextCode('thirdparty')
+          code: number.code + res.num.toString(),
+          parent: number._id
         }, condoid, res._id).then((account) => {
           estate.account = account._id;
           return res;
         });
+      });
     });
   }
 

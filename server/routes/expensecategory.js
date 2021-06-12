@@ -32,6 +32,16 @@ module.exports = function(app, container) {
     });
   });
 
+  app.post('/expense/category/defaults', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
+    expense.createDefaultCategories().then((res) => {
+      res.json(res);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
   app.get('/expense/category/:categoryid', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
     expense.getCategory(req.params.categoryid).then((category) => {
       res.json(category);

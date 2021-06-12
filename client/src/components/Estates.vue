@@ -44,7 +44,7 @@ export default {
       sortable: true
     }, {
       text: this.$t('accounting.balance'),
-      value: 'refs.balance',
+      value: 'refs.account.balance.current',
       sortable: true
     }, {
       text: this.$t('user.email'),

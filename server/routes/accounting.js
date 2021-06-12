@@ -32,6 +32,16 @@ module.exports = function(app, container) {
     });
   });
 
+  app.post('/accounting/number/defaults', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
+    accounting.createDefaultAccountingNumbers().then((res) => {
+      res.json(res);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
   app.get('/accounting/number/:numberid', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
     accounting.getAccountingNumber(req.params.numberid).then((number) => {
       res.json(number);

@@ -31,20 +31,22 @@ class CondominiumService extends BaseService {
       })
   }
 
-  getEstates (condoid, estatesetid) {
+  getEstates (condoid, estatesetid = undefined, principalsOnly = false) {
+    let apiurl
     if (estatesetid) {
-      return this.api
-        .get(API_URL + condoid + '/estateset/' + estatesetid + '/estates')
-        .then(response => {
-          return response.data
-        })
+      apiurl = API_URL + condoid + '/estateset/' + estatesetid + '/estates'
     } else {
-      return this.api
-        .get(API_URL + condoid + '/estates')
-        .then(response => {
-          return response.data
-        })
+      apiurl = API_URL + condoid + '/estates'
     }
+    if (principalsOnly) {
+      apiurl += '?principalsOnly=true'
+    }
+
+    return this.api
+      .get(apiurl)
+      .then(response => {
+        return response.data
+      })
   }
 
   getEstatesets (condoid) {

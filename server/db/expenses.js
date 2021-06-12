@@ -4,7 +4,7 @@ const db = require('./connection');
 
 const pubschema = Joi.object().keys({
   category: Joi.objectId().mongoid().required(),
-  label: Joi.string(),
+  label: Joi.string().required(),
   fromdate: Joi.date().required(),
   todate: Joi.date(),
   frequency: Joi.object().keys({

@@ -2,7 +2,7 @@ const Joi = require('joi').extend(require('./joi-objectid'));
 const monk = require('monk');
 const db = require('./connection');
 
-const statesentry = Joi.string().required().valid('draft', 'confirmed', 'completed', 'canceled');
+const statesentry = Joi.string().required().valid('draft', 'confirmed', 'canceled');
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   date: Joi.date().required(),
@@ -49,6 +49,15 @@ function create(entry) {
   if (result.error == null) {
     entry.lastupdate = new Date();
     return entries.insert(entry);
+  } else {
+    return Promise.reject(result.error);
+  }
+}
+
+function createList(entries) {
+  const result = Joi.array().items(schema).validate(entries);
+  if (result.error == null) {
+    return entries.insert(entries);
   } else {
     return Promise.reject(result.error);
   }

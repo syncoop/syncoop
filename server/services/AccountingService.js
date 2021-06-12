@@ -11,8 +11,11 @@ export default class AccountingService {
     this.container = container;
   }
 
-  getAllExercises(condoid) {
-    return accountingexercises.getAll(monk.id(condoid.toString()));
+  getAllExercises(condoid, states = undefined) {
+    if (states !== undefined && !Array.isArray(states)) {
+      states = [ states ];
+    }
+    return accountingexercises.getAll(monk.id(condoid.toString()), states);
   }
 
   getCurrentExercise(condoid) {
@@ -22,9 +25,9 @@ export default class AccountingService {
   }
 
   sanitizeInput (exercise) {
-    delete exercise._id
-    delete exercise.condo
-    delete exercise.state
+    delete exercise._id;
+    delete exercise.condo;
+    delete exercise.state;
 
     if (exercise.fromdate) {
       exercise.fromdate = new Date(exercise.fromdate);
@@ -142,8 +145,143 @@ export default class AccountingService {
     return accountingnumbers.create(number);
   }
 
+  createDefaultAccountingNumbers() {
+    return Promise.all([
+      /* Class 1*/
+      this.createAccountingNumber({ label: 'Provisions et avances', nclass: 'advance', region: 'fr', code: '10' }).then((number) => {
+        this.createAccountingNumber({ label: 'Provisions pour travaux décidés', nclass: 'advance', region: 'fr', code: '102', parent: number._id })
+        this.createAccountingNumber({ label: 'Avances', nclass: 'advance', region: 'fr', code: '103', parent: number._id });
+        this.createAccountingNumber({ label: 'Fonds travaux', nclass: 'advance', region: 'fr', code: '105', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Solde en attente sur travaux et opérations exceptionnelles', nclass: 'advance', region: 'fr', code: '12' }),
+      this.createAccountingNumber({ label: 'Subventions', nclass: 'advance', region: 'fr', code: '13' }).then((number) => {
+        this.createAccountingNumber({ label: 'Subventions accordées en instance de versement', nclass: 'advance', region: 'fr', code: '131', parent: number._id });
+      }),
+
+      /* Class 4*/
+      this.createAccountingNumber({ label: 'Fournisseurs', nclass: 'thirdparty', region: 'fr', code: '40' }).then((number) => {
+        this.createAccountingNumber({ label: 'Factures parvenues', nclass: 'thirdparty', region: 'fr', code: '401', parent: number._id });
+        this.createAccountingNumber({ label: 'Factures non parvenues', nclass: 'thirdparty', region: 'fr', code: '408', parent: number._id });
+        this.createAccountingNumber({ label: 'Fournisseurs débiteurs', nclass: 'thirdparty', region: 'fr', code: '409', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Personnel', nclass: 'thirdparty', region: 'fr', code: '42' }),
+      this.createAccountingNumber({ label: 'Sécurité sociale et autres organismes sociaux', nclass: 'thirdparty', region: 'fr', code: '43' }).then((number) => {
+        this.createAccountingNumber({ label: 'Sécurité sociale', nclass: 'thirdparty', region: 'fr', code: '431', parent: number._id });
+        this.createAccountingNumber({ label: 'Autres organismes sociaux', nclass: 'thirdparty', region: 'fr', code: '432', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Etat et collectivités territoriales', nclass: 'thirdparty', region: 'fr', code: '44' }).then((number) => {
+        this.createAccountingNumber({ label: 'Etat et autres organismes - subventions à recevoir', nclass: 'thirdparty', region: 'fr', code: '441', parent: number._id });
+        this.createAccountingNumber({ label: 'Etat - impôts et versements assimilés', nclass: 'thirdparty', region: 'fr', code: '442', parent: number._id });
+        this.createAccountingNumber({ label: 'Collectivités territoriales - aides', nclass: 'thirdparty', region: 'fr', code: '443', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Collectivité des copropriétaires', nclass: 'thirdparty', region: 'fr', code: '45' }).then((number) => {
+        this.createAccountingNumber({ label: 'Copropriétaire individualisé', nclass: 'thirdparty', region: 'fr', code: '450', parent: number._id });
+        this.createAccountingNumber({ label: 'Copropriétaire - créances douteuses', nclass: 'thirdparty', region: 'fr', code: '459', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Débiteurs et créditeurs divers', nclass: 'thirdparty', region: 'fr', code: '46' }).then((number) => {
+        this.createAccountingNumber({ label: 'Débiteurs divers', nclass: 'thirdparty', region: 'fr', code: '461', parent: number._id });
+        this.createAccountingNumber({ label: 'Créditeurs divers', nclass: 'thirdparty', region: 'fr', code: '462', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Compte d\'attente', nclass: 'thirdparty', region: 'fr', code: '47' }).then((number) => {
+        this.createAccountingNumber({ label: 'Compte en attente d\'imputation débiteur', nclass: 'thirdparty', region: 'fr', code: '471', parent: number._id });
+        this.createAccountingNumber({ label: 'Compte en attente d\'imputation créditeur', nclass: 'thirdparty', region: 'fr', code: '472', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Compte de régularisation', nclass: 'thirdparty', region: 'fr', code: '48' }).then((number) => {
+        this.createAccountingNumber({ label: 'Charges payées d\'avance', nclass: 'thirdparty', region: 'fr', code: '486', parent: number._id });
+        this.createAccountingNumber({ label: 'Produits encaissés d\'avance', nclass: 'thirdparty', region: 'fr', code: '487', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Dépréciation des comptes de tiers', nclass: 'thirdparty', region: 'fr', code: '49' }).then((number) => {
+        this.createAccountingNumber({ label: 'Copropriétaires', nclass: 'thirdparty', region: 'fr', code: '491', parent: number._id });
+        this.createAccountingNumber({ label: 'Personnes autres que les copropriétaires', nclass: 'thirdparty', region: 'fr', code: '492', parent: number._id });
+      }),
+
+      /* Class 5 */
+      this.createAccountingNumber({ label: 'Fonds placés', nclass: 'financial', region: 'fr', code: '50' }).then((number) => {
+        this.createAccountingNumber({ label: 'Compte à terme', nclass: 'financial', region: 'fr', code: '501', parent: number._id });
+        this.createAccountingNumber({ label: 'Autre compte', nclass: 'financial', region: 'fr', code: '502', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Banques, ou fonds disponibles en banque pour le syndicat', nclass: 'financial', region: 'fr', code: '51' }).then((number) => {
+        this.createAccountingNumber({ label: 'Banques', nclass: 'financial', region: 'fr', code: '512', parent: number._id });
+        this.createAccountingNumber({ label: 'Chèques postaux', nclass: 'financial', region: 'fr', code: '514', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Caisse', nclass: 'financial', region: 'fr', code: '53' }),
+
+      /* Class 6 */
+      this.createAccountingNumber({ label: 'Achats de matières et fournitures', nclass: 'expense', region: 'fr', code: '60' }).then((number) => {
+        this.createAccountingNumber({ label: 'Eau', nclass: 'expense', region: 'fr', code: '601', parent: number._id });
+        this.createAccountingNumber({ label: 'Electricité', nclass: 'expense', region: 'fr', code: '602', parent: number._id });
+        this.createAccountingNumber({ label: 'Chauffage, énergie et combustibles', nclass: 'expense', region: 'fr', code: '603', parent: number._id });
+        this.createAccountingNumber({ label: 'Achats produits d\'entretien et petits équipements', nclass: 'expense', region: 'fr', code: '604', parent: number._id });
+        this.createAccountingNumber({ label: 'Matériel', nclass: 'expense', region: 'fr', code: '605', parent: number._id });
+        this.createAccountingNumber({ label: 'Fournitures', nclass: 'expense', region: 'fr', code: '606', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Services extérieurs', nclass: 'expense', region: 'fr', code: '61' }).then((number) => {
+        this.createAccountingNumber({ label: 'Nettoyage des locaux', nclass: 'expense', region: 'fr', code: '611', parent: number._id });
+        this.createAccountingNumber({ label: 'Locations immobilières', nclass: 'expense', region: 'fr', code: '612', parent: number._id });
+        this.createAccountingNumber({ label: 'Locations mobilières', nclass: 'expense', region: 'fr', code: '613', parent: number._id });
+        this.createAccountingNumber({ label: 'Contrats de maintenance', nclass: 'expense', region: 'fr', code: '614', parent: number._id });
+        this.createAccountingNumber({ label: 'Entretien et petites réparations', nclass: 'expense', region: 'fr', code: '615', parent: number._id });
+        this.createAccountingNumber({ label: 'Primes d\'assurances', nclass: 'expense', region: 'fr', code: '616', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Frais d\'administration et honoraires', nclass: 'expense', region: 'fr', code: '62' }).then((number) => {
+        this.createAccountingNumber({ label: 'Rémunérations du syndic sur gestion copropriété', nclass: 'expense', region: 'fr', code: '621', parent: number._id });
+        this.createAccountingNumber({ label: 'Autres honoraires du syndic', nclass: 'expense', region: 'fr', code: '622', parent: number._id });
+        this.createAccountingNumber({ label: 'Rémunérations de tiers intervenants', nclass: 'expense', region: 'fr', code: '623', parent: number._id });
+        this.createAccountingNumber({ label: 'Frais du conseil syndical', nclass: 'expense', region: 'fr', code: '624', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Impôts - taxes et versements assimilés', nclass: 'expense', region: 'fr', code: '63' }).then((number) => {
+        this.createAccountingNumber({ label: 'Taxe de balayage', nclass: 'expense', region: 'fr', code: '632', parent: number._id });
+        this.createAccountingNumber({ label: 'Taxe foncière', nclass: 'expense', region: 'fr', code: '633', parent: number._id });
+        this.createAccountingNumber({ label: 'Autres impôts et taxes', nclass: 'expense', region: 'fr', code: '634', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Frais de personnel', nclass: 'expense', region: 'fr', code: '64' }).then((number) => {
+        this.createAccountingNumber({ label: 'Salaires', nclass: 'expense', region: 'fr', code: '641', parent: number._id });
+        this.createAccountingNumber({ label: 'Charges sociales et organismes sociaux', nclass: 'expense', region: 'fr', code: '642', parent: number._id });
+        this.createAccountingNumber({ label: 'Taxe sur les salaires', nclass: 'expense', region: 'fr', code: '643', parent: number._id });
+        this.createAccountingNumber({ label: 'Autres (médecine du travail, mutuelles, etc...)', nclass: 'expense', region: 'fr', code: '644', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Charges financières des emprunts, agios ou autres', nclass: 'expense', region: 'fr', code: '66' }).then((number) => {
+        this.createAccountingNumber({ label: 'Remboursement d\'annuités d\'emprunt', nclass: 'expense', region: 'fr', code: '661', parent: number._id });
+        this.createAccountingNumber({ label: 'Autres charges financières et agios', nclass: 'expense', region: 'fr', code: '662', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Charges pour travaux et opérations exceptionnelles', nclass: 'expense', region: 'fr', code: '67' }).then((number) => {
+        this.createAccountingNumber({ label: 'Travaux décidés par l\'assemblée générale', nclass: 'expense', region: 'fr', code: '671', parent: number._id });
+        this.createAccountingNumber({ label: 'Travaux urgents', nclass: 'expense', region: 'fr', code: '672', parent: number._id });
+        this.createAccountingNumber({ label: 'Etudes techniques, diagnostic, consultation', nclass: 'expense', region: 'fr', code: '673', parent: number._id });
+        this.createAccountingNumber({ label: 'Pertes sur créances irrécouvrables', nclass: 'expense', region: 'fr', code: '677', parent: number._id });
+        this.createAccountingNumber({ label: 'Charges exceptionnelles', nclass: 'expense', region: 'fr', code: '678', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Dotations aux dépréciations sur créances douteuses', nclass: 'expense', region: 'fr', code: '68' }),
+
+      /* Class 7 */
+      this.createAccountingNumber({ label: 'Appels de fonds', nclass: 'income', region: 'fr', code: '70' }).then((number) => {
+        this.createAccountingNumber({ label: 'Provisions sur opérations courantes', nclass: 'income', region: 'fr', code: '701', parent: number._id });
+        this.createAccountingNumber({ label: 'Provisions sur travaux de l\'article 14-2 et opérations exceptionnelles', nclass: 'income', region: 'fr', code: '702', parent: number._id });
+        this.createAccountingNumber({ label: 'Avances', nclass: 'income', region: 'fr', code: '703', parent: number._id });
+        this.createAccountingNumber({ label: 'Remboursements d\'annuités d\'emprunts', nclass: 'income', region: 'fr', code: '704', parent: number._id });
+        this.createAccountingNumber({ label: 'Affectation du fonds de travaux', nclass: 'income', region: 'fr', code: '705', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Autres produits', nclass: 'income', region: 'fr', code: '71' }).then((number) => {
+        this.createAccountingNumber({ label: 'Subventions', nclass: 'income', region: 'fr', code: '711', parent: number._id });
+        this.createAccountingNumber({ label: 'Emprunts', nclass: 'income', region: 'fr', code: '712', parent: number._id });
+        this.createAccountingNumber({ label: 'Indemnités d\'assurances', nclass: 'income', region: 'fr', code: '713', parent: number._id });
+        this.createAccountingNumber({ label: 'Produits divers (dont intérêts légaux dus par les copropriétaires)', nclass: 'income', region: 'fr', code: '714', parent: number._id });
+        this.createAccountingNumber({ label: 'Produits financiers', nclass: 'income', region: 'fr', code: '715', parent: number._id });
+        this.createAccountingNumber({ label: 'Produits exceptionnels', nclass: 'income', region: 'fr', code: '718', parent: number._id });
+      }),
+      this.createAccountingNumber({ label: 'Reprises de dépréciations sur créances douteuses', nclass: 'income', region: 'fr', code: '78' })
+    ]);
+  }
+
   getAccountingNumber(numberid, condoid = undefined) {
     return accountingnumbers.getById(monk.id(numberid), condoid ? monk.id(condoid) : undefined);
+  }
+
+  findAccountingNumber(nclass, code, condoid = undefined) {
+    if (condoid !== undefined) {
+      condoid = monk.id(condoid.toString());
+    }
+    return accountingnumbers.getByClassCode(nclass, code, condoid);
   }
 
   updateAccountingNumber(numberid, number, condoid = undefined) {
@@ -204,10 +342,14 @@ export default class AccountingService {
     });
   }
 
+  createEntries(entries) {
+    return accountingentries.createList(entries);
+  }
+
   handleAccountingEntryStateChange(entry, prevstate = undefined) {
     // Skip no state change
     if (prevstate === undefined || entry.state !== prevstate) {
-      if ((entry.state === 'confirmed' || entry.state === 'completed') && (prevstate === undefined || prevstate === 'draft')) {
+      if (entry.state === 'confirmed' && (prevstate === undefined || prevstate === 'draft')) {
         // Update associated accounts balance
       }
       else if (entry.state === 'canceled' && prevstate === 'confirmed') {
@@ -227,6 +369,10 @@ export default class AccountingService {
 
   removeEntry(condoid, entryid) {
     return accountingentries.removeById(monk.id(condoid.toString()), monk.id(entryid.toString()));
+  }
+
+  removeExpenseEntries(condoid, expenseid, state = undefined) {
+    return accountingentries.removeByExpense(monk.id(condoid.toString()), monk.id(expenseid.toString()), state);
   }
 
   async getEntryExtendedInfo (entry, code = undefined) {

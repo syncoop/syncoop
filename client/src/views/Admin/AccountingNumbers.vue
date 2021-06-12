@@ -32,7 +32,10 @@
             key="title"
             class="title font-weight-light grey--text pa-4 text-center"
           >
-            {{ $t('admin.accounting_numbers_description') }}
+            <div>{{ $t('admin.accounting_numbers_description') }}</div>
+            <div>
+              <v-btn @click="createDefaultAccountingNumbers">{{ $t('admin.accounting_numbers_defaults') }}</v-btn>
+            </div>
           </div>
 
           <v-scroll-x-transition
@@ -121,6 +124,17 @@ export default {
       return AccountingService.getAccountingNumbers(parent, this.region).then(
         (numbers) => {
           parent.children.push(...numbers)
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+        }
+      )
+    },
+    createDefaultAccountingNumbers () {
+      return AccountingService.createDefaultAccountingNumbers().then(
+        () => {
+          window.location.reload()
         },
         error => {
           this.showError = true

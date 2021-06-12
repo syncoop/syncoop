@@ -28,6 +28,14 @@ class ExpenseService extends BaseService {
       })
   }
 
+  createDefaultCategories () {
+    return this.api
+      .post(API_URL + 'category/defaults')
+      .then(response => {
+        return response.data
+      })
+  }
+
   getCategory (categoryid) {
     return this.api
       .get(API_URL + 'category/' + categoryid)

@@ -36,7 +36,7 @@
 
         <v-list-item-content>
           <v-list-item-title v-text="$t('accounting.balance')"></v-list-item-title>
-          <v-list-item-subtitle v-text="estate.refs.balance"></v-list-item-subtitle>
+          <v-list-item-subtitle v-text="estate.refs.account.balance.current"></v-list-item-subtitle>
         </v-list-item-content>
       </v-list-item>
     </v-list>

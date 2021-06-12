@@ -41,6 +41,14 @@ class AccountingService extends BaseService {
       })
   }
 
+  createDefaultAccountingNumbers () {
+    return this.api
+      .post(API_URL + 'number/defaults')
+      .then(response => {
+        return response.data
+      })
+  }
+
   getAccountingNumber (numberid) {
     return this.api
       .get(API_URL + 'number/' + numberid)

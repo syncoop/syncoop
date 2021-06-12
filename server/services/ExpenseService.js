@@ -32,8 +32,11 @@ export default class ExpenseService {
         expense.division.estates[i] = monk.id(estate.toString());
       })
     }
-    console.log(expense);
-    return expenses.create(expense);
+
+    return expenses.create(expense).then((res) => {
+      this.updateExpenseEntries(condoid, res)
+      return res;
+    });
   }
 
   getExpense(condoid, expenseid) {
@@ -43,7 +46,96 @@ export default class ExpenseService {
   updateExpense(condoid, expenseid, expense) {
     delete expense._id;
     expense.condo = monk.id(condoid.toString());
-    return expenses.update(expense.condo, monk.id(expenseid.toString()), expense);
+    return expenses.update(expense.condo, monk.id(expenseid.toString()), expense).then((res) => {
+      this.updateExpenseEntries(condoid, expense)
+      return res;
+    });
+  }
+
+  async updateExpenseEntries(condoid, expense) {
+    condoid = monk.id(condoid.toString());
+    const accounting = this.container.get('accounting');
+    const condominium = this.container.get('condominium');
+    return accounting.removeExpenseEntries(condoid, expense._id, 'draft').then(() => {
+      return this.getCategory(expense.category).then((category) => {
+        return accounting.getAllExercises(condoid, ['draft', 'opened']).then(async (exercises) => {
+          let exercise;
+          let entrydate = expense.fromdate;
+          const entries = [];
+          let estates = await condominium.getAllEstates(condoid, true);
+          if (expense.division.estates !== undefined && expense.division.estates.length > 0) {
+            estates = estates.filter(estate => expense.division.estates.indexOf(estate._id) > -1);
+          }
+
+          do {
+            exercise = exercises.find(exercise => entrydate >= exercise.fromdate && entrydate <= exercise.todate);
+            if (exercise !== undefined) {
+              const banknumber = await accounting.findAccountingNumber('financial', '512');
+              const isCreditBankAccount = (category.accountnumber.credit === banknumber._id);
+              const entry = {
+                label: expense.label,
+                date: entrydate,
+                type: isCreditBankAccount ? 'payment' : 'invoice',
+                state: 'confirmed',
+                expense: monk.id(expense._id.toString()),
+                splits: [
+                  { accountnumber: category.accountnumber.debit, debit: expense.amount },
+                  { accountnumber: category.accountnumber.credit, credit: expense.amount }
+                ]
+              }
+              accounting.createEntry(condoid, exercise._id, entry);
+              if (!isCreditBankAccount) {
+                const pentry = {
+                  label: expense.label,
+                  date: entrydate,
+                  type: 'payment',
+                  state: 'draft',
+                  expense: monk.id(expense._id.toString()),
+                  splits: [
+                    { accountnumber: category.accountnumber.credit, debit: expense.amount },
+                    { accountnumber: banknumber._id, credit: expense.amount }
+                  ]
+                }
+                accounting.createEntry(condoid, exercise._id, pentry);
+              }
+
+              estates.forEach(async (estate) => {
+                const estatenumber = await accounting.findAccountingNumber('thirdparty', '450', estate._id)
+                const estateamount = this.calculateEstateAmount(expense, estate);
+                const pentry = {
+                  label: expense.label,
+                  date: entrydate,
+                  type: 'detail',
+                  state: 'confirmed',
+                  expense: monk.id(expense._id.toString()),
+                  splits: [
+                    { accountnumber: estatenumber._id, debit: estateamount },
+                    { accountnumber: category.accountnumber.debit, credit: estateamount }
+                  ]
+                }
+                accounting.createEntry(condoid, exercise._id, pentry);
+              });
+
+              switch (expense.frequency.type) {
+                case 'daily':
+                  entrydate.setDate(entrydate.getDate() + expense.frequency.factor);
+                  break;
+                case 'weekly':
+                  entrydate.setDate(entrydate.getDate() + (7 * expense.frequency.factor));
+                  break;
+                case 'monthly':
+                  entrydate.setMonth(entrydate.getMonth() + expense.frequency.factor);
+                  break;
+                case 'yearly':
+                  entrydate.setFullYear(entrydate.getFullYear() + expense.frequency.factor);
+                  break;
+              }
+            }
+          }
+          while (exercise !== undefined && (expense.todate === undefined || entrydate <= expense.todate));
+        });
+      });
+    });
   }
 
   removeExpense(condoid, expenseid) {
@@ -62,6 +154,50 @@ export default class ExpenseService {
       category.recommended = false;
     }
     return categories.create(category);
+  }
+
+  createDefaultCategories() {
+    const accounting = this.container.get('accounting');
+    this.createCategory({
+      label: 'Eau',
+      code: 'water',
+      region: 'fr',
+      recommended: false,
+      accountnumber: {
+        debit: accounting.findAccountingNumber('expense', '601')._id,
+        credit: accounting.findAccountingNumber('thirdparty', '401')._id
+      }
+    });
+    this.createCategory({
+      label: 'Electricité',
+      code: 'electricity',
+      region: 'fr',
+      recommended: false,
+      accountnumber: {
+        debit: accounting.findAccountingNumber('expense', '602')._id,
+        credit: accounting.findAccountingNumber('thirdparty', '401')._id
+      }
+    });
+    this.createCategory({
+      label: 'Chauffage',
+      code: 'heating',
+      region: 'fr',
+      recommended: false,
+      accountnumber: {
+        debit: accounting.findAccountingNumber('expense', '603')._id,
+        credit: accounting.findAccountingNumber('thirdparty', '401')._id
+      }
+    });
+    this.createCategory({
+      label: 'Frais bancaires',
+      code: 'agios',
+      region: 'fr',
+      recommended: false,
+      accountnumber: {
+        debit: accounting.findAccountingNumber('expense', '662')._id,
+        credit: accounting.findAccountingNumber('financial', '512')._id
+      }
+    });
   }
 
   getCategory(categoryid) {
