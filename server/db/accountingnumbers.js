@@ -18,14 +18,20 @@ const schema = pubschema.keys({
 
 const numbers = db.get('accountingnumbers');
 
-function getAll(region, nclass = undefined, parentid = undefined, condoid = undefined) {
+function getAll(region, nclass, parentid, condoid) {
   let query = {
-    region: region,
-    condo: (condoid !== undefined) ? condoid : { $exists: false },
-    parent: (parentid !== undefined) ? parentid : { $exists: false },
+    region: region
   };
   if (nclass !== undefined) {
-    query.nclass = nclass;
+    if (nclass !== null) {
+      query.nclass = nclass;
+    }
+  }
+  if (condoid !== undefined) {
+    query.condo = (condoid !== null) ? condoid : { $exists: false };
+  }
+  if (parentid !== undefined) {
+    query.parent = (parentid !== null) ? parentid : { $exists: false };
   }
   return numbers.find(query);
 }
@@ -39,13 +45,17 @@ function getById(numberid, condoid = undefined) {
   ], _id: numberid });
 }
 
-function getByClassCode(nclass, code, condoid = undefined) {
+function getByClassCode(region, nclass, code, condoid = undefined, estateid = undefined) {
   let query = {
-    class: nclass,
+    region: region,
+    nclass: nclass,
     code: code
   };
   if (condoid !== undefined) {
     query.condo = condoid;
+  }
+  if (estateid !== undefined) {
+    query.estate = estateid;
   }
   return numbers.findOne(query);
 }

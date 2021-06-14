@@ -87,17 +87,28 @@ export default class HOAService {
             let cstep = (i === create.estatesets.length - 1 && laststep > 0) ? laststep : step;
             for (let j = 0; j < cstep; ++j) {
               const estateService = this.container.get('estate');
-              estateService.create(condo._id, {
+              await estateService.create(condo._id, {
                 type: estateService.getDefaultEstateType(estateset.type),
                 num: ++countestates,
                 area: 0,
                 fraction: 0,
-                owners: []
-              }, estateset._id);
+                owners: [],
+                estateset: estateset._id
+              }, condo.region);
             }
           }
         }
       }
+
+      create.exercise.fromdate = new Date(create.exercise.fromdate);
+      create.exercise.todate = new Date(create.exercise.fromdate.getTime());
+      create.exercise.todate.setFullYear(create.exercise.todate.getFullYear() + 1);
+      create.exercise.todate.setDate(create.exercise.todate.getDate() - 1);
+      create.exercise.label = create.exercise.fromdate.getFullYear().toString();
+      let accounting = this.container.get('accounting');
+      accounting.createExercise(condo._id, create.exercise, condo.region).then((exercise) => {
+        accounting.updateExerciseState(condo._id, exercise._id, 'opened');
+      });
 
       return condo;
     });

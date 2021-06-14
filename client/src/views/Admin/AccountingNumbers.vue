@@ -1,7 +1,7 @@
 <template>
   <v-card>
     <v-card-title>{{ $t('admin.accounting_numbers') }}</v-card-title>
-    <v-card-subtitle><RegionSelection :region="region" /></v-card-subtitle>
+    <v-card-subtitle><RegionSelection :region="region" @change="regionChanged" /></v-card-subtitle>
     <v-row>
       <v-col>
         <v-card-text>
@@ -120,6 +120,9 @@ export default {
     ]
   },
   methods: {
+    regionChanged (region) {
+      this.region = region
+    },
     async retrieveNumbers (parent) {
       return AccountingService.getAccountingNumbers(parent, this.region).then(
         (numbers) => {
@@ -132,7 +135,7 @@ export default {
       )
     },
     createDefaultAccountingNumbers () {
-      return AccountingService.createDefaultAccountingNumbers().then(
+      return AccountingService.createDefaultAccountingNumbers(this.region).then(
         () => {
           window.location.reload()
         },

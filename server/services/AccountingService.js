@@ -46,19 +46,15 @@ export default class AccountingService {
     exercise.state = 'draft';
     return accountingexercises.create(exercise).then((res) => {
       const accounts = [];
-      return this.getAllAccountingNumbers(region).then((numbers) => {
+      this.getAllAccountingNumbers(region, undefined, undefined, condoid).then((numbers) => {
         numbers.forEach((number) => {
           accounts.push(this.initializeAccount(condoid, number._id, res._id));
         })
       }).then(() => {
-        this.getAllAccountingNumbers(region, undefined, undefined, condoid).then((numbers) => {
-          numbers.forEach((number) => {
-            accounts.push(this.initializeAccount(condoid, number._id, res._id));
-          })
-        })
-      }).then(() => {
+        console.log(accounts);
         accountingaccounts.createList(accounts)
       })
+      return res;
     });
   }
 
@@ -113,6 +109,15 @@ export default class AccountingService {
     });
   }
 
+  getAccountByAccountingNumber(condoid, exerciseid, numberid, withRefs = false) {
+    return accountingaccounts.getByAccountingNumber(monk.id(condoid.toString()), monk.id(exerciseid.toString()), monk.id(numberid.toString())).then(async (account) => {
+      if (account && withRefs) {
+        await this.getAccountExtendedInfo(account);
+      }
+      return account;
+    });
+  }
+
   async getAccountExtendedInfo (account) {
     // TODO: use MongoDb aggregate/lookup instead...
     account.refs = {};
@@ -121,11 +126,11 @@ export default class AccountingService {
     }
   }
 
-  getAllAccountingNumbers(region = undefined, nclass = undefined, parentid = undefined, condoid = undefined) {
+  getAllAccountingNumbers(region, nclass, parentid, condoid) {
     return accountingnumbers.getAll((region === undefined) ? DEFAULT_REGION : region,
       nclass,
-      parentid ? monk.id(parentid) : undefined,
-      condoid ? monk.id(condoid) : undefined
+      (parentid !== undefined && parentid !== null) ? monk.id(parentid) : parentid,
+      (condoid !== undefined && condoid !== null) ? monk.id(condoid) : condoid
     );
   }
 
@@ -277,11 +282,17 @@ export default class AccountingService {
     return accountingnumbers.getById(monk.id(numberid), condoid ? monk.id(condoid) : undefined);
   }
 
-  findAccountingNumber(nclass, code, condoid = undefined) {
+  findAccountingNumber(region, nclass, code, condoid = undefined, estateid = undefined) {
+    if (region === undefined) {
+      region = DEFAULT_REGION;
+    }
     if (condoid !== undefined) {
       condoid = monk.id(condoid.toString());
     }
-    return accountingnumbers.getByClassCode(nclass, code, condoid);
+    if (estateid !== undefined) {
+      estateid = monk.id(estateid.toString());
+    }
+    return accountingnumbers.getByClassCode(region, nclass, code, condoid, estateid);
   }
 
   updateAccountingNumber(numberid, number, condoid = undefined) {

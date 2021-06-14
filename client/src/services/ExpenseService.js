@@ -28,9 +28,13 @@ class ExpenseService extends BaseService {
       })
   }
 
-  createDefaultCategories () {
+  createDefaultCategories (region = undefined) {
+    let apiurl = API_URL + 'category/defaults'
+    if (region !== undefined) {
+      apiurl += '?region=' + region
+    }
     return this.api
-      .post(API_URL + 'category/defaults')
+      .post(apiurl)
       .then(response => {
         return response.data
       })

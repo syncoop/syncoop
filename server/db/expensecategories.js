@@ -6,7 +6,11 @@ const schema = Joi.object().keys({
   code: Joi.string().required(),
   region: Joi.string().required(),
   label: Joi.string().required(),
-  recommended: Joi.boolean().required()
+  recommended: Joi.boolean().required(),
+  accountnumber: Joi.object().keys({
+    debit: Joi.objectId().mongoid().required(),
+    credit: Joi.objectId().mongoid().required()
+  }).required()
 });
 
 const categories = db.get('expensecategories');

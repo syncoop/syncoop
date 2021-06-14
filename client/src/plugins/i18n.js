@@ -232,6 +232,8 @@ const messages = {
       fromdate: 'From',
       todate: 'To',
       exercise: {
+        fromdate: 'Start date of exercise',
+        todate: 'End date of exercise',
         title: 'Accounting Year',
         new: {
           title: 'New Accounting Year',
@@ -282,7 +284,9 @@ const messages = {
       category: {
         title: 'Expense Category',
         code: 'Category Code',
-        label: 'Label'
+        label: 'Label',
+        credit: 'Credit Account Number',
+        debit: 'Debit Account Number'
       }
     },
     meeting: {
@@ -361,7 +365,7 @@ const messages = {
     },
     home: {
       catchMsg: 'Cooperative or volunteer homeowners association, professionnals or amators: manage your condominium without making a syncop!',
-      action_title: 'Time to grow',
+      action_title: '',
       action_text: 'Free your condominium, valorize your estate.',
       action_button: 'Take control',
       freedom_title: 'Free as freedom',
@@ -573,7 +577,7 @@ const messages = {
     },
     home: {
       catchMsg: 'Conçu pour la gestion de votre syndic coopératif de façon bénévole, Syncoop correspond aussi bien aux propriétaires amateurs qu\'aux professionnels soucieux de transparence avec leurs clients.',
-      action_title: 'Il est temps de grandir',
+      action_title: '',
       action_text: 'Libérez votre copropriété, valorisez votre bien.',
       action_button: 'Prendre le contrôle',
       freedom_title: 'Libre',

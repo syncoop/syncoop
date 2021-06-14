@@ -4,6 +4,9 @@
       <template v-slot:item.fullname="{ item }">
         <label v-if="item.refs.owner && item.refs.owner.contact">{{ item.refs.owner.contact.firstname }} {{ item.refs.owner.contact.lastname }}</label>
       </template>
+      <template v-slot:item.balance="{ item }">
+        <MoneyValue :value="item.refs.account.balance.current" v-if="item.refs.account" />
+      </template>
       <template v-slot:item.actions="{ item }">
         <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/estate/' + item._id)" icon>
           <v-icon class="mr-2">mdi-eye</v-icon>
@@ -20,10 +23,14 @@
 </template>
 
 <script>
+import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '../services/CondominiumService'
 
 export default {
   name: 'Estates',
+  components: {
+    MoneyValue
+  },
   props: ['condoid', 'estatesetid'],
   data: () => ({
     estates: [],
@@ -44,7 +51,7 @@ export default {
       sortable: true
     }, {
       text: this.$t('accounting.balance'),
-      value: 'refs.account.balance.current',
+      value: 'balance',
       sortable: true
     }, {
       text: this.$t('user.email'),

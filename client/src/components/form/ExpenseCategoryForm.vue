@@ -14,6 +14,14 @@
               <v-text-field v-model="category.label" :disabled="sending" :label="$t('expense.category.label')"
               :error-messages="errors" required></v-text-field>
             </validation-provider>
+            <validation-provider :name="$t('expense.category.debit')" rules="required" v-slot="{ errors }">
+              <v-select v-model="category.accountnumber.debit" :label="$t('expense.category.debit')" required
+                :items="numbers" item-text="label" item-value="_id"  :disabled="sending" :error-messages="errors"></v-select>
+            </validation-provider>
+            <validation-provider :name="$t('expense.category.credit')" rules="required" v-slot="{ errors }">
+              <v-select v-model="category.accountnumber.credit" :label="$t('expense.category.credit')" required
+                :items="numbers" item-text="label" item-value="_id"  :disabled="sending" :error-messages="errors"></v-select>
+            </validation-provider>
           </v-card-text>
 
           <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -36,6 +44,7 @@
 <script>
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import ExpenseService from '@/services/ExpenseService'
+import AccountingService from '@/services/AccountingService'
 
 export default {
   props: ['category'],
@@ -46,9 +55,29 @@ export default {
     showSuccess: false,
     showError: false,
     latestError: null,
-    sending: false
+    sending: false,
+    numbers: []
   }),
+  mounted: function () {
+    this.refreshAccountNumbers()
+  },
+  watch: {
+    'category.region': function () {
+      this.refreshAccountNumbers()
+    }
+  },
   methods: {
+    refreshAccountNumbers () {
+      AccountingService.getAccountingNumbers(null, this.category.region).then(
+        (numbers) => {
+          this.numbers = numbers
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+        }
+      )
+    },
     onSubmit () {
       this.showSuccess = false
       this.showError = false

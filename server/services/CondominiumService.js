@@ -46,6 +46,10 @@ export default class CondominiumService {
     });
   }
 
+  getById(condoid) {
+    return condominiums.getById(monk.id(condoid.toString()));
+  }
+
   update(condoid, condo) {
     delete condo.hoa;
     return condominiums.update(monk.id(condoid.toString()), condo);

@@ -30,7 +30,6 @@
                   <v-text-field v-model="form.nbestates" :disabled="sending" :label="$t('condo.nbestates')"
                   type="number" min="0" :error-messages="errors"></v-text-field>
                 </validation-provider>
-                <RegionSelection :region="form.region" />
                 <v-btn type="submit" color="primary">Continue</v-btn>
               </validation-observer>
             </v-stepper-content>
@@ -56,6 +55,18 @@
 
             <v-stepper-content step="3">
               <validation-observer tag="form" ref="obs_3" @submit.prevent="setDone">
+                <validation-provider :name="$t('accounting.exercise.fromdate')" rules="required" v-slot="{ errors }">
+                  <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
+                    transition="scale-transition" offset-y min-width="auto">
+                    <template v-slot:activator="{ on, attrs }">
+                      <v-text-field v-model="form.exercise.fromdate" :disabled="sending" :label="$t('accounting.exercise.fromdate')"
+                        :error-messages="errors" required prepend-icon="mdi-calendar"
+                        readonly v-bind="attrs" v-on="on"></v-text-field>
+                    </template>
+                    <v-date-picker v-model="form.exercise.fromdate" @input="showMenuFromDate = false"></v-date-picker>
+                  </v-menu>
+                </validation-provider>
+                <RegionSelection :region="form.condo.region" @change="regionChanged" />
                 <v-btn type="submit" color="primary" :disabled="sending">{{ $t("form.done") }}</v-btn>
               </validation-observer>
             </v-stepper-content>
@@ -85,7 +96,8 @@ export default {
   data: () => ({
     form: {
       condo: {
-        name: null
+        name: null,
+        region: 'en'
       },
       estatesets: [
         {
@@ -93,9 +105,11 @@ export default {
           address: {}
         }
       ],
+      exercise: {},
       nbestates: null
     },
     steppos: 1,
+    showMenuFromDate: false,
     showError: false,
     latestError: null,
     sending: false
@@ -145,6 +159,9 @@ export default {
           this.latestError = error
         }
       )
+    },
+    regionChanged (region) {
+      this.form.condo.region = region
     }
   }
 }

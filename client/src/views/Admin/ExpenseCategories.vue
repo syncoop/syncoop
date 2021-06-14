@@ -1,7 +1,7 @@
 <template>
   <v-card>
     <v-card-title>{{ $t('admin.expensecategories') }}</v-card-title>
-    <v-card-subtitle><RegionSelection :region="region" /></v-card-subtitle>
+    <v-card-subtitle><RegionSelection :region="region" @change="regionChanged" /></v-card-subtitle>
 
     <v-row>
       <v-col>
@@ -14,7 +14,7 @@
                 </v-list-item-content>
               </v-list-item>
             </v-list-item-group>
-            <v-list-item link @click="cat = {}">
+            <v-list-item link @click="cat = { region: region, accountnumber: {} }">
               <v-list-item-content>
                 <v-list-item-title v-text="$t('form.create')"></v-list-item-title>
               </v-list-item-content>
@@ -29,6 +29,15 @@
       </v-col>
       <v-col cols="12" md="6">
         <v-card-text>
+          <div
+            v-if="categories.length === 0"
+            key="title"
+            class="title font-weight-light grey--text pa-4 text-center"
+          >
+            <div>
+              <v-btn @click="createDefaultCategories">{{ $t('admin.expensecategories_defaults') }}</v-btn>
+            </div>
+          </div>
           <ExpenseCategoryForm :category="cat" v-if="cat !== undefined" @created="created" @updated="updated" @deleted="deleted" />
         </v-card-text>
       </v-col>
@@ -56,17 +65,24 @@ export default {
     latestError: null
   }),
   mounted: function () {
-    ExpenseService.getCategories(this.region).then(
-      (categories) => {
-        this.categories = categories
-      },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
-    )
+    this.getCategories()
   },
   methods: {
+    regionChanged (region) {
+      this.region = region
+      this.getCategories()
+    },
+    getCategories () {
+      ExpenseService.getCategories(this.region).then(
+        (categories) => {
+          this.categories = categories
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+        }
+      )
+    },
     created (category) {
       this.categories.push(category)
       this.cat = undefined
@@ -78,6 +94,17 @@ export default {
     deleted () {
       this.categories.splice(this.catindex, 1)
       this.cat = undefined
+    },
+    createDefaultCategories () {
+      return ExpenseService.createDefaultCategories(this.region).then(
+        () => {
+          window.location.reload()
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+        }
+      )
     }
   }
 }

@@ -11,6 +11,16 @@ module.exports = function(app, container) {
     });
   }
 
+  app.get('/accounting/numbers/all', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
+    accounting.getAllAccountingNumbers(req.query.region, undefined).then(async (numbers) => {
+      res.json(numbers);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
   app.get('/accounting/numbers/:nclass?/:parentid?', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
     accounting.getAllAccountingNumbers(req.query.region, req.params.nclass, req.params.parentid).then(async (numbers) => {
       res.json(numbers);

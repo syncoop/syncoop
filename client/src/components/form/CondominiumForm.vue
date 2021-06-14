@@ -10,7 +10,7 @@
               <v-text-field v-model="form.name" :disabled="sending" :label="$t('condo.name')"
                 :error-messages="errors" required></v-text-field>
             </validation-provider>
-            <RegionSelection :region="form.region" />
+            <RegionSelection :region="form.region" :disabled="sending" @change="regionChanged" />
           </v-card-text>
 
           <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -43,7 +43,8 @@ export default {
   data: () => ({
     form: {
       name: null,
-      users: []
+      users: [],
+      region: 'en'
     },
     showSuccess: false,
     showError: false,
@@ -94,6 +95,9 @@ export default {
           this.sending = false
         }
       )
+    },
+    regionChanged (region) {
+      this.form.region = region
     }
   }
 }

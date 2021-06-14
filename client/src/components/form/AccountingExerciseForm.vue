@@ -14,22 +14,22 @@
               <v-select v-model="exercise.previousexercise" :label="$t('accounting.exercise.previous')" clearable :readonly="update"
                 :items="exercises" item-text="label" item-value="_id" :error-messages="errors" @change="onPreviousExerciseChange"></v-select>
             </validation-provider>
-            <validation-provider :name="$t('accounting.fromdate')" rules="required" v-slot="{ errors }">
+            <validation-provider :name="$t('accounting.exercise.fromdate')" rules="required" v-slot="{ errors }">
               <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
                 transition="scale-transition" offset-y min-width="auto">
                 <template v-slot:activator="{ on, attrs }">
-                  <v-text-field v-model="exercise.fromdate" :disabled="sending" :label="$t('accounting.fromdate')"
+                  <v-text-field v-model="exercise.fromdate" :disabled="sending" :label="$t('accounting.exercise.fromdate')"
                     :error-messages="errors" required prepend-icon="mdi-calendar"
                     readonly v-bind="attrs" v-on="on"></v-text-field>
                 </template>
                 <v-date-picker v-model="exercise.fromdate" @input="showMenuFromDate = false"></v-date-picker>
               </v-menu>
             </validation-provider>
-            <validation-provider :name="$t('accounting.todate')" rules="required" v-slot="{ errors }">
+            <validation-provider :name="$t('accounting.exercise.todate')" rules="required" v-slot="{ errors }">
               <v-menu v-model="showMenuToDate" :close-on-content-click="false" :nudge-right="40"
                 transition="scale-transition" offset-y min-width="auto">
                 <template v-slot:activator="{ on, attrs }">
-                  <v-text-field v-model="exercise.todate" :disabled="sending" :label="$t('accounting.todate')"
+                  <v-text-field v-model="exercise.todate" :disabled="sending" :label="$t('accounting.exercise.todate')"
                     :error-messages="errors" required prepend-icon="mdi-calendar"
                     readonly v-bind="attrs" v-on="on"></v-text-field>
                 </template>

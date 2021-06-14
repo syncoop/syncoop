@@ -26,6 +26,10 @@ function getById(condoid, accountid) {
   return accounts.findOne({ condo: condoid, _id: accountid });
 }
 
+function getByAccountingNumber(condoid, exerciseid, numberid) {
+  return accounts.findOne({ condo: condoid, exercise: exerciseid, number: numberid });
+}
+
 function createList(accountlist) {
   const result = Joi.array().items(schema).validate(accountlist);
   if (result.error == null) {
@@ -39,5 +43,6 @@ module.exports = {
   schema,
   getAll,
   getById,
+  getByAccountingNumber,
   createList
 };

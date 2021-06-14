@@ -9,7 +9,9 @@ class AccountingService extends BaseService {
 
   getAccountingNumbers (parent = undefined, region = undefined) {
     let apiurl = API_URL + 'numbers'
-    if (parent !== undefined) {
+    if (parent === null) {
+      apiurl += '/all'
+    } else if (parent !== undefined) {
       if (parent.nclass) {
         apiurl += '/' + parent.nclass
         if (!parent.computed && parent._id) {
@@ -41,9 +43,13 @@ class AccountingService extends BaseService {
       })
   }
 
-  createDefaultAccountingNumbers () {
+  createDefaultAccountingNumbers (region = undefined) {
+    let apiurl = API_URL + 'number/defaults'
+    if (region !== undefined) {
+      apiurl += '?region=' + region
+    }
     return this.api
-      .post(API_URL + 'number/defaults')
+      .post(apiurl)
       .then(response => {
         return response.data
       })
