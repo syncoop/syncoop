@@ -39,10 +39,15 @@ function createList(accountlist) {
   }
 }
 
+function updateAccountBalance(condoid, accountid, amount) {
+  return accounts.update({ condo: condoid, _id: accountid }, { $set: { 'balance.current': amount } });
+}
+
 module.exports = {
   schema,
   getAll,
   getById,
   getByAccountingNumber,
-  createList
+  createList,
+  updateAccountBalance
 };

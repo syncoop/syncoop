@@ -6,35 +6,48 @@ function getMoneyAcronym (money) {
   return '€'
 }
 
+function getCondoState (state, condoid) {
+  if (state.condominiums.condoid === undefined) {
+    state.condominiums[condoid] = {
+      region: 'en',
+      unit_surface: 'meter',
+      unit_money: 'euro',
+      unit_money_acronym: '€'
+    }
+  }
+
+  return state.condominiums[condoid]
+}
+
 export const locale = {
   namespaced: true,
   state: {
-    region: 'en',
-    unit_surface: 'meter',
-    unit_money: 'euro',
-    unit_money_acronym: '€'
+    condominiums: { }
   },
   actions: {
-    changeRegion ({ commit }, region) {
-      commit('regionChanged', region)
+    changeRegion ({ commit }, data) {
+      commit('regionChanged', data)
     },
-    changeSurfaceUnit ({ commit }, surface) {
-      commit('surfaceUnitChanged', surface)
+    changeSurfaceUnit ({ commit }, data) {
+      commit('surfaceUnitChanged', data)
     },
-    changeMoneyUnit ({ commit }, money) {
-      commit('moneyUnitChanged', money)
+    changeMoneyUnit ({ commit }, data) {
+      commit('moneyUnitChanged', data)
     }
   },
   mutations: {
-    regionChanged (state, region) {
-      state.region = region
+    regionChanged (state, data) {
+      const condostate = getCondoState(state, data.condoid)
+      condostate.region = data.region
     },
-    surfaceUnitChanged (state, surface) {
-      state.unit_surface = surface
+    surfaceUnitChanged (state, data) {
+      const condostate = getCondoState(state, data.condoid)
+      condostate.unit_surface = data.surface
     },
-    moneyUnitChanged (state, money) {
-      state.unit_money = money
-      state.unit_money_acronym = getMoneyAcronym(money)
+    moneyUnitChanged (state, data) {
+      const condostate = getCondoState(state, data.condoid)
+      condostate.unit_money = data.money
+      condostate.unit_money_acronym = getMoneyAcronym(data.money)
     }
   }
 }

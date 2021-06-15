@@ -15,7 +15,7 @@
             </validation-provider>
             <validation-provider :name="$t('expense.value')" rules="required" v-slot="{ errors }">
               <v-text-field v-model="expense.amount" :disabled="sending" :label="$t('expense.value')"
-              required :prefix="$store.state.locale.unit_money_acronym" :error-messages="errors"></v-text-field>
+              required :prefix="locale.unit_money_acronym" :error-messages="errors"></v-text-field>
             </validation-provider>
             <validation-provider :name="$t('expense.fromdate')" rules="required" v-slot="{ errors }">
               <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
@@ -123,6 +123,7 @@ export default {
     showError: false,
     latestError: null,
     sending: false,
+    locale: {},
     expense: {
       amount: 0,
       frequency: {
@@ -140,43 +141,46 @@ export default {
     frequencyUnit: undefined
   }),
   mounted: function () {
-    ExpenseService.getCategories().then(
-      (categories) => {
-        this.categories = categories
-      },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
-    )
-
-    CondominiumService.getEstates(this.condoid, undefined, true).then(
-      (estates) => {
-        this.estates = estates
-      },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
-    )
-
-    this.divisionTypes = [
-      { label: this.$t('expense.division.type_fraction'), value: 'fraction' },
-      { label: this.$t('expense.division.type_equal'), value: 'equal' },
-      { label: this.$t('expense.division.type_resident'), value: 'resident' }
-    ]
-
-    if (this.expenseid) {
-      CondominiumService.getExpense(this.condoid, this.expenseid).then(
-        (expense) => {
-          this.expense = expense
+    CondominiumService.getLocale(this.$route.params.condoid).then((locale) => {
+      this.locale = locale
+      ExpenseService.getCategories(this.locale.region).then(
+        (categories) => {
+          this.categories = categories
         },
         error => {
           this.showError = true
           this.latestError = error
         }
       )
-    }
+
+      CondominiumService.getEstates(this.condoid, undefined, true).then(
+        (estates) => {
+          this.estates = estates
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+        }
+      )
+
+      this.divisionTypes = [
+        { label: this.$t('expense.division.type_fraction'), value: 'fraction' },
+        { label: this.$t('expense.division.type_equal'), value: 'equal' },
+        { label: this.$t('expense.division.type_resident'), value: 'resident' }
+      ]
+
+      if (this.expenseid) {
+        CondominiumService.getExpense(this.condoid, this.expenseid).then(
+          (expense) => {
+            this.expense = expense
+          },
+          error => {
+            this.showError = true
+            this.latestError = error
+          }
+        )
+      }
+    })
   },
   methods: {
     onSubmit () {

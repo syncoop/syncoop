@@ -1,4 +1,5 @@
 import BaseService from './BaseService'
+import store from '../store'
 
 const API_URL = process.env.VUE_APP_API_BASE + '/condominium/'
 
@@ -11,8 +12,22 @@ class CondominiumService extends BaseService {
     return this.api
       .get(API_URL + condoid + '/properties')
       .then(response => {
+        if (response.data !== null) {
+          this.updateLocale(response.data)
+        }
         return response.data
       })
+  }
+
+  async getLocale (condoid) {
+    if (store.state.locale.condominiums.condoid === undefined) {
+      this.updateLocale(await this.getCondo(condoid))
+    }
+    return store.state.locale.condominiums[condoid]
+  }
+
+  updateLocale (condo) {
+    store.dispatch('locale/changeRegion', { condoid: condo._id, region: condo.region })
   }
 
   updateCondo (condoid, condo) {
@@ -367,7 +382,7 @@ class CondominiumService extends BaseService {
           response.data.fromdate = new Date(response.data.fromdate).toISOString().split('T')[0]
         }
         if (response.data.todate) {
-          response.data.todate = new Date(response.data.fromdate).toISOString().split('T')[0]
+          response.data.todate = new Date(response.data.todate).toISOString().split('T')[0]
         }
         return response.data
       })
@@ -397,10 +412,13 @@ class CondominiumService extends BaseService {
       })
   }
 
-  getAccountingNumbers (condoid, estateid = undefined) {
+  getAccountingNumbers (condoid, estateid = undefined, region = undefined) {
     let apiurl = API_URL + condoid + '/accounting/numbers'
     if (estateid !== undefined) {
       apiurl += '/' + estateid
+    }
+    if (region !== undefined) {
+      apiurl += '?region=' + region
     }
     return this.api
       .get(apiurl)

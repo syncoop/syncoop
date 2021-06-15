@@ -21,7 +21,7 @@
         <v-date-picker v-model="todate" @input="refreshEntries"></v-date-picker>
       </v-menu>
     </v-card-title>
-    <v-card-subtitle v-if="account.balance.current > 0">
+    <v-card-subtitle v-if="account.balance && account.balance.current !== undefined">
       <MoneyValue :value="account.balance.current" colored />
     </v-card-subtitle>
     <v-card-text class="py-0">
@@ -48,6 +48,7 @@
          </v-timeline-item>
        </template>
       </v-timeline>
+      <label v-if="entries.length === 0">{{ $t('form.nodata') }}</label>
       <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
     </v-card-text>
   </v-card>
@@ -60,7 +61,7 @@ export default {
   components: {
     MoneyValue
   },
-  props: ['condoid', 'exerciseid', 'accountid'],
+  props: ['condoid', 'exerciseid', 'numberid', 'accountid'],
   data: () => ({
     showError: false,
     showMenuFromDate: false,

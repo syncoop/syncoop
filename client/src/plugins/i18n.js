@@ -431,7 +431,7 @@ const messages = {
       yes: 'Oui',
       no: 'Non',
       close: 'Fermer',
-      nodata: 'Pas de données disponibles, merci de réessayer plus tard.',
+      nodata: 'Pas de données disponibles, merci de réessayer ultérieurement.',
       delete: {
         title: 'Confirmation de suppression',
         button: 'Supprimer',

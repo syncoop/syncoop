@@ -22,7 +22,7 @@ function getAll(region) {
 }
 
 function getById(categoryid) {
-  return numbers.findOne({ _id: categoryid });
+  return categories.findOne({ _id: categoryid });
 }
 
 function create(category) {

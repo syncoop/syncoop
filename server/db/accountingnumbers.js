@@ -18,7 +18,7 @@ const schema = pubschema.keys({
 
 const numbers = db.get('accountingnumbers');
 
-function getAll(region, nclass, parentid, condoid) {
+function getAll(region, nclass, parentid, condoid, estateid) {
   let query = {
     region: region
   };
@@ -32,6 +32,9 @@ function getAll(region, nclass, parentid, condoid) {
   }
   if (parentid !== undefined) {
     query.parent = (parentid !== null) ? parentid : { $exists: false };
+  }
+  if (estateid !== undefined) {
+    query.estate = (estateid !== null) ? estateid : { $exists: false };
   }
   return numbers.find(query);
 }

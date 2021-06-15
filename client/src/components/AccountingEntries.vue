@@ -31,7 +31,7 @@
                 </thead>
                 <tbody>
                   <tr v-for="split in item.splits" :key="split._id">
-                    <td>{{ split.accountnumber }}</td>
+                    <td>{{ getAccountingNumber(split.accountnumber).code }} {{ getAccountingNumber(split.accountnumber).label }}</td>
                     <td>{{ split.credit }}</td>
                     <td>{{ split.debit }}</td>
                   </tr>
@@ -60,7 +60,8 @@ export default {
     showError: false,
     latestError: null,
     headers: [],
-    entries: []
+    entries: [],
+    numbers: []
   }),
   mounted: function () {
     this.headers = [{
@@ -81,6 +82,8 @@ export default {
       sortable: false
     }]
 
+    this.getAccountingNumbers()
+
     CondominiumService.getAccountingEntries(this.condoid, this.exerciseid).then(
       (entries) => {
         this.entries = entries
@@ -92,6 +95,22 @@ export default {
     )
   },
   methods: {
+    getAccountingNumbers () {
+      CondominiumService.getLocale(this.$route.params.condoid).then((locale) => {
+        CondominiumService.getAccountingNumbers(this.$route.params.condoid, undefined, locale.region).then(
+          (numbers) => {
+            this.numbers = numbers
+          },
+          error => {
+            this.showError = true
+            this.latestError = error
+          }
+        )
+      })
+    },
+    getAccountingNumber (numberid) {
+      return this.numbers.find(number => number._id === numberid)
+    },
     getEntrySum (entry) {
       let totalcredit = 0
       entry.splits.forEach((split) => {

@@ -126,11 +126,16 @@ export default class AccountingService {
     }
   }
 
-  getAllAccountingNumbers(region, nclass, parentid, condoid) {
+  updateAccountBalance(condoid, accountid, amount) {
+    return accountingaccounts.updateAccountBalance(monk.id(condoid.toString()), monk.id(accountid.toString()), amount);
+  }
+
+  getAllAccountingNumbers(region, nclass, parentid, condoid, estateid = undefined) {
     return accountingnumbers.getAll((region === undefined) ? DEFAULT_REGION : region,
       nclass,
       (parentid !== undefined && parentid !== null) ? monk.id(parentid) : parentid,
-      (condoid !== undefined && condoid !== null) ? monk.id(condoid) : condoid
+      (condoid !== undefined && condoid !== null) ? monk.id(condoid) : condoid,
+      (estateid !== undefined && estateid !== null) ? monk.id(estateid) : estateid
     );
   }
 
@@ -282,6 +287,26 @@ export default class AccountingService {
     return accountingnumbers.getById(monk.id(numberid), condoid ? monk.id(condoid) : undefined);
   }
 
+  getAccountingNumberCondoChild(number, condoid, estateid = undefined) {
+    // For now always fallback to first account, this should be a condominium setting to selected default account
+    return this.getAllAccountingNumbers(number.region, number.nclass, number._id, condoid, estateid).then((numbers) => {
+      if (numbers.length === 0) {
+        throw new Error("No child account number found for this condominium.");
+      }
+      return numbers[0];
+    });
+  }
+
+  getAccountingNumberOrCondoChild(numberid, condoid) {
+    return this.getAccountingNumber(numberid).then((number) => {
+      if (number.nclass === 'financial') {
+        return this.getAccountingNumberCondoChild(number, condoid);
+      } else {
+        return number;
+      }
+    });
+  }
+
   findAccountingNumber(region, nclass, code, condoid = undefined, estateid = undefined) {
     if (region === undefined) {
       region = DEFAULT_REGION;
@@ -293,6 +318,12 @@ export default class AccountingService {
       estateid = monk.id(estateid.toString());
     }
     return accountingnumbers.getByClassCode(region, nclass, code, condoid, estateid);
+  }
+
+  findAccountingNumberCondoChild(region, nclass, code, condoid, estateid = undefined) {
+    return this.findAccountingNumber(region, nclass, code).then((number) => {
+      return this.getAccountingNumberCondoChild(number, condoid, estateid);
+    })
   }
 
   updateAccountingNumber(numberid, number, condoid = undefined) {
@@ -360,11 +391,22 @@ export default class AccountingService {
   handleAccountingEntryStateChange(entry, prevstate = undefined) {
     // Skip no state change
     if (prevstate === undefined || entry.state !== prevstate) {
+      // TODO: this need appropriate db lock (or calculation should run db side!)
       if (entry.state === 'confirmed' && (prevstate === undefined || prevstate === 'draft')) {
         // Update associated accounts balance
+        entry.splits.forEach(split => {
+          this.getAccountByAccountingNumber(entry.condo, entry.exercise, split.accountnumber).then((account) => {
+            this.updateAccountBalance(entry.condo, account._id, account.balance.current + split.credit - split.debit);
+          });
+        });
       }
       else if (entry.state === 'canceled' && prevstate === 'confirmed') {
         // Revert associated accounts balance
+        entry.splits.forEach(split => {
+          this.getAccountByAccountingNumber(entry.condo, entry.exercise, split.accountnumber).then((account) => {
+            this.updateAccountBalance(entry.condo, account._id, account.balance.current - split.credit + split.debit);
+          });
+        });
       }
     }
   }
@@ -382,8 +424,12 @@ export default class AccountingService {
     return accountingentries.removeById(monk.id(condoid.toString()), monk.id(entryid.toString()));
   }
 
-  removeExpenseEntries(condoid, expenseid, state = undefined) {
-    return accountingentries.removeByExpense(monk.id(condoid.toString()), monk.id(expenseid.toString()), state);
+  removeExpenseEntries(condoid, expenseid, state = undefined, afterDate = undefined) {
+    return accountingentries.removeByExpense(monk.id(condoid.toString()), monk.id(expenseid.toString()), state, afterDate);
+  }
+
+  getLatestExpenseEntry(condoid, expenseid, type = undefined, state = undefined) {
+    return accountingentries.getLatestForExpense(monk.id(condoid.toString()), monk.id(expenseid.toString()), type, state);
   }
 
   async getEntryExtendedInfo (entry, code = undefined) {

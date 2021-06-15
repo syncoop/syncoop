@@ -1,14 +1,17 @@
 <template>
   <span>
     <span v-if="dvalue > 0 && !nomark">+</span>
-    <span>{{ dvalue }} {{ $store.state.locale.unit_money_acronym }}</span>
+    <span>{{ dvalue }} {{ locale.unit_money_acronym }}</span>
   </span>
 </template>
 <script>
+import CondominiumService from '@/services/CondominiumService'
+
 export default {
   props: ['value', 'colored', 'nomark'],
   data: () => ({
-    dvalue: 0
+    dvalue: 0,
+    locale: {}
   }),
   mounted: function () {
     if (this.value === undefined) {
@@ -16,8 +19,10 @@ export default {
     } else {
       this.dvalue = parseInt(this.value)
     }
-  },
-  methods: {
+
+    CondominiumService.getLocale(this.$route.params.condoid).then((locale) => {
+      this.locale = locale
+    })
   }
 }
 </script>

@@ -56,8 +56,9 @@ export default class ExpenseService {
     condoid = monk.id(condoid.toString());
     const accounting = this.container.get('accounting');
     const condominium = this.container.get('condominium');
-    return condominium.getById(condoid).then((condo) => {
-      return accounting.removeExpenseEntries(condoid, expense._id, 'draft').then(() => {
+    return condominium.getById(condoid).then(async (condo) => {
+      const latestCompletedEntry = await accounting.getLatestExpenseEntry(condoid, expense._id, 'payment', 'confirmed');
+      return accounting.removeExpenseEntries(condoid, expense._id, 'draft', (latestCompletedEntry) ? latestCompletedEntry.date : undefined).then(() => {
         return this.getCategory(expense.category).then((category) => {
           return accounting.getAllExercises(condoid, ['draft', 'opened']).then(async (exercises) => {
             let exercise;
@@ -71,21 +72,23 @@ export default class ExpenseService {
             do {
               exercise = exercises.find(exercise => entrydate >= exercise.fromdate && entrydate <= exercise.todate);
               if (exercise !== undefined) {
-                const banknumber = await accounting.findAccountingNumber(condo.region, 'financial', '512');
-                const isCreditBankAccount = (category.accountnumber.credit === banknumber._id);
+                const debitnumber = await accounting.getAccountingNumberOrCondoChild(category.accountnumber.debit, condoid);
+                const creditnumber = await accounting.getAccountingNumberOrCondoChild(category.accountnumber.credit, condoid);
+                const isCreditFinancialAccount = (creditnumber.nclass === 'financial');
                 const entry = {
                   label: expense.label,
                   date: entrydate,
-                  type: isCreditBankAccount ? 'payment' : 'invoice',
+                  type: isCreditFinancialAccount ? 'payment' : 'invoice',
                   state: 'confirmed',
                   expense: monk.id(expense._id.toString()),
                   splits: [
-                    { accountnumber: category.accountnumber.debit, debit: expense.amount },
-                    { accountnumber: category.accountnumber.credit, credit: expense.amount }
+                    { accountnumber: debitnumber._id, debit: expense.amount },
+                    { accountnumber: creditnumber._id, credit: expense.amount }
                   ]
                 }
                 accounting.createEntry(condoid, exercise._id, entry);
-                if (!isCreditBankAccount) {
+                if (!isCreditFinancialAccount) {
+                  const banknumber = await accounting.findAccountingNumberCondoChild(condo.region, 'financial', '512', condoid);
                   const pentry = {
                     label: expense.label,
                     date: entrydate,
@@ -93,7 +96,7 @@ export default class ExpenseService {
                     state: 'draft',
                     expense: monk.id(expense._id.toString()),
                     splits: [
-                      { accountnumber: category.accountnumber.credit, debit: expense.amount },
+                      { accountnumber: creditnumber._id, debit: expense.amount },
                       { accountnumber: banknumber._id, credit: expense.amount }
                     ]
                   }
@@ -101,7 +104,7 @@ export default class ExpenseService {
                 }
 
                 estates.forEach(async (estate) => {
-                  const estatenumber = await accounting.findAccountingNumber(condo.region, 'thirdparty', '450', estate._id)
+                  const estatenumber = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condoid, estate._id);
                   const estateamount = this.calculateEstateAmount(expense, estate);
                   const pentry = {
                     label: expense.label,
@@ -111,7 +114,7 @@ export default class ExpenseService {
                     expense: monk.id(expense._id.toString()),
                     splits: [
                       { accountnumber: estatenumber._id, debit: estateamount },
-                      { accountnumber: category.accountnumber.debit, credit: estateamount }
+                      { accountnumber: debitnumber._id, credit: estateamount }
                     ]
                   }
                   accounting.createEntry(condoid, exercise._id, pentry);
@@ -133,11 +136,15 @@ export default class ExpenseService {
                 }
               }
             }
-            while (exercise !== undefined && (expense.todate === undefined || entrydate <= expense.todate));
+            while (exercise !== undefined && expense.frequency.type !== 'once' && (expense.todate === undefined || entrydate <= expense.todate));
           });
         });
       });
     });
+  }
+
+  calculateEstateAmount(expense, estate) {
+    return expense.amount;
   }
 
   removeExpense(condoid, expenseid) {

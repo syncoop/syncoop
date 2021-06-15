@@ -24,7 +24,7 @@ export default class EstateService {
     if (condo !== undefined && condo !== null) {
       const exercise = await accounting.getCurrentExercise(estate.condo);
       if (exercise !== undefined && exercise !== null) {
-        const estatenumber = await accounting.findAccountingNumber(condo.region, 'thirdparty', '4500', estate.condo, estate._id);
+        const estatenumber = await accounting.findAccountingNumber(condo.region, 'thirdparty', '450' + estate.num, estate.condo, estate._id);
         if (estatenumber !== undefined && estatenumber !== null) {
           estate.refs.account = await accounting.getAccountByAccountingNumber(estate.condo, exercise._id, estatenumber._id);
         }
@@ -58,7 +58,7 @@ export default class EstateService {
     }
     return estates.create(estate).then((res) => {
       const accounting = this.container.get('accounting');
-      return accounting.findAccountingNumber(region, 'thirdparty', '4500').then((number) => {
+      return accounting.findAccountingNumber(region, 'thirdparty', '450').then((number) => {
         if (number !== undefined && number !== null) {
           return accounting.createAccountingNumber({
             label: number.label + ' ' + res.num,
@@ -66,9 +66,7 @@ export default class EstateService {
             nclass: 'thirdparty',
             code: number.code + res.num.toString(),
             parent: number._id
-          }, condoid, res._id).then((account) => {
-            estate.account = account._id;
-          });
+          }, condoid, res._id);
         }
       }).then(() => { return res; });
     });

@@ -72,6 +72,21 @@ export default class HOAService {
 
   createCondominium(hoaid, create) {
     return condominiums.create(monk.id(hoaid), create.condo).then(async (condo) => {
+      const accounting = this.container.get('accounting');
+      accounting.findAccountingNumber(condo.region, 'financial', '512').then((number) => {
+        if (number !== undefined && number !== null) {
+          return accounting.createAccountingNumber({
+            label: number.label + ' ' + condo.name,
+            region: condo.region,
+            nclass: 'financial',
+            code: '51201',
+            parent: number._id
+          }, condo._id).then((account) => {
+            estate.account = account._id;
+          });
+        }
+      }).then(() => { return res; });
+
       // Following data creation shouldn't fail but could be silently ignored in case of failure
       if (create.estatesets && create.estatesets.length > 0) {
         if (create.nbestates === undefined) {
@@ -105,7 +120,6 @@ export default class HOAService {
       create.exercise.todate.setFullYear(create.exercise.todate.getFullYear() + 1);
       create.exercise.todate.setDate(create.exercise.todate.getDate() - 1);
       create.exercise.label = create.exercise.fromdate.getFullYear().toString();
-      let accounting = this.container.get('accounting');
       accounting.createExercise(condo._id, create.exercise, condo.region).then((exercise) => {
         accounting.updateExerciseState(condo._id, exercise._id, 'opened');
       });

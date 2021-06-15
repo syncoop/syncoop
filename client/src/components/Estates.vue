@@ -5,7 +5,7 @@
         <label v-if="item.refs.owner && item.refs.owner.contact">{{ item.refs.owner.contact.firstname }} {{ item.refs.owner.contact.lastname }}</label>
       </template>
       <template v-slot:item.balance="{ item }">
-        <MoneyValue :value="item.refs.account.balance.current" v-if="item.refs.account" />
+        <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + item.refs.account.exercise + '/account/' + item.refs.account._id)" text><MoneyValue :value="item.refs.account.balance.current" v-if="item.refs.account" /></v-btn>
       </template>
       <template v-slot:item.actions="{ item }">
         <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/estate/' + item._id)" icon>

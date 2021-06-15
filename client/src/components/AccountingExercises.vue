@@ -1,21 +1,5 @@
 <template>
   <v-layout row wrap child-flex justify-space-around>
-    <v-flex xs12 sm5 class="ma-5">
-      <v-card height="100%">
-        <div class="d-flex flex-no-wrap justify-space-between">
-          <div>
-            <v-card-title>{{ $t('accounting.exercise.new.title') }}</v-card-title>
-          </div>
-        </div>
-        <v-card-text>
-          {{ $t('accounting.exercise.new.description') }}
-        </v-card-text>
-        <v-card-actions>
-          <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/create')" text>{{ $t('form.create') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-flex>
-
     <v-flex xs12 sm5 v-for="exercise in exercises" :key="exercise._id" class="ma-5">
       <v-card height="100%" :color="getExerciseColor(exercise.state)">
         <div class="d-flex flex-no-wrap justify-space-between">
@@ -34,7 +18,21 @@
         </v-card-actions>
       </v-card>
     </v-flex>
-
+    <v-flex xs12 sm5 class="ma-5">
+      <v-card height="100%">
+        <div class="d-flex flex-no-wrap justify-space-between">
+          <div>
+            <v-card-title>{{ $t('accounting.exercise.new.title') }}</v-card-title>
+          </div>
+        </div>
+        <v-card-text>
+          {{ $t('accounting.exercise.new.description') }}
+        </v-card-text>
+        <v-card-actions>
+          <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/create')" text>{{ $t('form.create') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-flex>
     <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </v-layout>
 </template>

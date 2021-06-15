@@ -3,6 +3,7 @@ const monk = require('monk');
 const db = require('./connection');
 
 const statesentry = Joi.string().required().valid('draft', 'confirmed', 'canceled');
+const typesentry = Joi.string().valid('detail', 'payment', 'invoice');
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   date: Joi.date().required(),
@@ -12,6 +13,7 @@ const pubschema = Joi.object().keys({
     debit: Joi.number()
   })),
   state: statesentry,
+  type: typesentry,
   expense: Joi.objectId(),
   note: Joi.string()
 });
@@ -38,6 +40,17 @@ function getAllByCondo(condoid, exerciseid, numberid = undefined, fromdate = und
     }
   }
   return entries.find(filters);
+}
+
+function getLatestForExpense(condoid, expenseid, type = undefined, state = undefined) {
+  let query = { condo: condoid, expense: expenseid };
+  if (type !== undefined) {
+    query.type = type;
+  }
+  if (state !== undefined) {
+    query.state = state;
+  }
+  return entries.findOne(query, { sort: { date: -1 } });
 }
 
 function getById(condoid, entryid) {
@@ -77,11 +90,22 @@ function removeById(condoid, entryid) {
   return entries.remove({ condo: condoid, _id: entryid });
 }
 
+function removeByExpense(condoid, expenseid, state, afterDate = undefined) {
+  statesentry.validate(state);
+  const query = { condo: condoid, expense: expenseid, state: state };
+  if (afterDate !== undefined) {
+    query.date = { $gte: afterDate}
+  }
+  return entries.remove(query);
+}
+
 module.exports = {
   schema,
   create,
   getAllByCondo,
   getById,
+  getLatestForExpense,
   update,
-  removeById
+  removeById,
+  removeByExpense
 };

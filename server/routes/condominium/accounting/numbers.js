@@ -34,4 +34,14 @@ module.exports = function(app, container) {
       res.json(error);
     });
   });
+
+  app.get('/condominium/:condoid/accounting/exercise/:exerciseid/number/:numberid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    accounting.getAllEntriesForAccountingNumber(req.params.condoid, req.params.exerciseid, req.params.numberid, req.query.withRefs).then(async (entries) => {
+      res.json(entries);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
 }
