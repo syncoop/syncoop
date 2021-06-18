@@ -78,6 +78,7 @@ export default {
     if (this.condoid) {
       if (this.accountid) {
         this.selectedaccount = this.accountid
+        this.switchAccount()
       }
       CondominiumService.getAccountingAccounts(this.condoid, this.exerciseid, true).then(
         (accounts) => {
