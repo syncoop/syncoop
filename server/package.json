@@ -4,7 +4,7 @@
   "description": "Homeowners associations management",
   "main": "index.js",
   "scripts": {
-    "test": "mocha --require @babel/register --require .env.test",
+    "test": "env-cmd -e test mocha --require @babel/register --recursive --sort",
     "dev": "nodemon --exec babel-node index.js"
   },
   "repository": {
@@ -26,6 +26,7 @@
     "bcrypt": "^5.0.1",
     "body-parser": "^1.19.0",
     "cors": "^2.8.5",
+    "env-cmd": "^10.1.0",
     "express": "^4.17.1",
     "joi": "^17.4.0",
     "joi-phone-number": "^5.0.1",

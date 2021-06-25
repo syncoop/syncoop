@@ -93,6 +93,10 @@ function updateState (username, state) {
   }
 }
 
+function removeAll () {
+  return users.remove({});
+}
+
 module.exports = {
   schema,
   pubschema,
@@ -103,5 +107,6 @@ module.exports = {
   getByUsernameOrEmail,
   getById,
   updatePassword,
-  updateState
+  updateState,
+  removeAll
 };

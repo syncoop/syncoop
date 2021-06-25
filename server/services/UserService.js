@@ -120,4 +120,8 @@ export default class UserService {
       return true;
     })
   }
+
+  removeAll() {
+    return users.removeAll();
+  }
 }
