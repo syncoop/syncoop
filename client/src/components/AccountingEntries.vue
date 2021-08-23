@@ -5,12 +5,12 @@
         {{ $t('accounting.create') }}
       </v-btn>
     </div>
-    <v-data-table :headers="headers" :items="entries" sort-by="date" single-expand show-expand>
+    <v-data-table :headers="headers" :items="entries" item-key="_id" sort-by="date" :expanded.sync="expanded" single-expand show-expand>
       <template v-slot:item.date="{ item }">
         <label>{{ new Date(item.date).toLocaleDateString() }}</label>
       </template>
       <template v-slot:item.value="{ item }">
-        <label>{{ getEntrySum(item) }} €</label>
+        <label><MoneyValue :value="getEntrySum(item)" nomark=true /></label>
       </template>
       <template v-slot:expanded-item="{ headers, item }">
           <td :colspan="headers.length - 1">
@@ -53,15 +53,20 @@
 </template>
 <script>
 import CondominiumService from '@/services/CondominiumService'
+import MoneyValue from '@/components/MoneyValue.vue'
 
 export default {
+  components: {
+    MoneyValue
+  },
   props: ['condoid', 'exerciseid'],
   data: () => ({
     showError: false,
     latestError: null,
     headers: [],
     entries: [],
-    numbers: []
+    numbers: [],
+    expanded: []
   }),
   mounted: function () {
     this.headers = [{

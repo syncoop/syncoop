@@ -16,6 +16,10 @@
       <v-text-field type="number" min="0" v-model="estate.fraction" :disabled="sending" :label="$t('estate.fraction')"
         :error-messages="errors" required></v-text-field>
     </validation-provider>
+    <validation-provider :name="$t('estate.resident')" rules="required" v-slot="{ errors }">
+      <v-text-field type="number" min="0" v-model="estate.resident" :disabled="sending" :label="$t('estate.resident')"
+        :error-messages="errors" required></v-text-field>
+    </validation-provider>
     <EstatesetSelection :condoid="condoid" :estate="estate" />
   </div>
 </template>

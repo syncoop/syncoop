@@ -22,7 +22,7 @@
       </v-menu>
     </v-card-title>
     <v-card-subtitle v-if="account.balance && account.balance.current !== undefined">
-      <MoneyValue :value="account.balance.current" colored />
+      <MoneyValue :value="account.balance.current" colored=true />
     </v-card-subtitle>
     <v-card-text class="py-0">
       <v-timeline align-top dense>
@@ -34,12 +34,13 @@
            <v-row class="pt-1">
              <v-col cols="3">
                <strong>
-                <MoneyValue :value="split.debit * -1" v-if="split.debit > 0" colored />
-                <MoneyValue :value="split.credit" v-if="split.credit > 0" colored />
+                <MoneyValue :value="split.debit * -1" v-if="split.debit > 0" colored=true />
+                <MoneyValue :value="split.credit" v-if="split.credit > 0" colored=true />
                </strong>
              </v-col>
              <v-col>
                <strong>{{ entry.label }}</strong>
+               <v-icon small>{{ getEntryIcon(entry) }}</v-icon>
                <div class="caption">
                  Id {{ entry._id }}
                </div>
@@ -138,6 +139,17 @@ export default {
         colors.push('grey')
       }
       return colors.join(' ')
+    },
+    getEntryIcon (entry) {
+      let icon
+      if (entry.state === 'confirmed') {
+        icon = 'done'
+      } else if (entry.state === 'canceled') {
+        icon = 'close'
+      } else {
+        icon = 'schedule'
+      }
+      return icon
     }
   }
 }

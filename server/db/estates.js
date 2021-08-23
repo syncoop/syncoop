@@ -8,6 +8,7 @@ const schema = Joi.object().keys({
   num: Joi.number().required(),
   area: Joi.number().required(),
   fraction: Joi.number().required(),
+  resident: Joi.number().required(),
   owners: Joi.array().items(Joi.object().keys({
     fromDate: Joi.date().required(),
     toDate: Joi.date(),

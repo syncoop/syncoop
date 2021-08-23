@@ -25,7 +25,7 @@ export default class ExpenseService {
       expense.todate = new Date(expense.todate);
     }
     if (expense.amount !== undefined) {
-      expense.amount = parseFloat(expense.amount);
+      expense.amount = parseFloat(expense.amount).toFixed(2);
     }
     if (expense.division !== undefined && expense.division.estates !== undefined) {
       expense.division.estates.forEach((estate, i) => {
@@ -103,9 +103,19 @@ export default class ExpenseService {
                   accounting.createEntry(condoid, exercise._id, pentry);
                 }
 
+                let total = {
+                  fraction: 0,
+                  estate: estates.length,
+                  resident: 0
+                };
+                estates.forEach((estate) => {
+                  total.fraction += estate.fraction;
+                  total.resident += estate.resident;
+                });
+
                 estates.forEach(async (estate) => {
                   const estatenumber = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condoid, estate._id);
-                  const estateamount = this.calculateEstateAmount(expense, estate);
+                  const estateamount = this.calculateEstateAmount(expense, estate, total);
                   const pentry = {
                     label: expense.label,
                     date: entrydate,
@@ -143,8 +153,18 @@ export default class ExpenseService {
     });
   }
 
-  calculateEstateAmount(expense, estate) {
-    return expense.amount;
+  calculateEstateAmount(expense, estate, total) {
+    let factor = 1;
+    if (expense.division) {
+      if (expense.division.type === 'equal') {
+        factor = 1 / total.estate;
+      } else if (expense.division.type === 'resident') {
+        factor = estate.resident / total.resident;
+      } else {
+        factor = estate.fraction / total.fraction;
+      }
+    }
+    return (expense.amount * factor);
   }
 
   removeExpense(condoid, expenseid) {

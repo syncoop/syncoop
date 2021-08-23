@@ -367,10 +367,10 @@ export default class AccountingService {
     if (entry.splits) {
       entry.splits.forEach((split, i) => {
         if (split.credit !== undefined) {
-          split.credit = parseInt(split.credit);
+          split.credit = parseFloat(split.credit);
         }
         if (split.debit !== undefined) {
-          split.debit = parseInt(split.debit);
+          split.debit = parseFloat(split.debit);
         }
         if (split.accountnumber) {
           split.accountnumber = monk.id(split.accountnumber.toString());
