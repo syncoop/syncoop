@@ -41,7 +41,7 @@
           </td>
       </template>
       <template v-slot:item.actions="{ item }">
-        <v-btn color="primary" @click="$router.push('/condominium/' + assembly.condo + '/accounting/entry/' + item._id)" icon>
+        <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exerciseid + '/entry/' + item._id)" icon>
           <v-icon class="mr-2">mdi-book-open</v-icon>
         </v-btn>
       </template>

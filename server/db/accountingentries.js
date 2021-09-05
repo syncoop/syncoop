@@ -12,7 +12,6 @@ const pubschema = Joi.object().keys({
     credit: Joi.number(),
     debit: Joi.number()
   })),
-  state: statesentry,
   type: typesentry,
   expense: Joi.objectId(),
   note: Joi.string()
@@ -20,12 +19,13 @@ const pubschema = Joi.object().keys({
 const schema = pubschema.keys({
   condo: Joi.objectId().mongoid().required(),
   exercise: Joi.objectId().mongoid().required(),
+  state: statesentry,
   lastupdate: Joi.date().required()
 });
 
 const entries = db.get('accountingentries');
 
-function getAllByCondo(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined) {
+function getAllByCondo(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined, state = undefined) {
   let filters = { condo: condoid, exercise: exerciseid };
   if (numberid) {
     filters['splits.accountnumber'] = numberid
@@ -38,6 +38,9 @@ function getAllByCondo(condoid, exerciseid, numberid = undefined, fromdate = und
     if (todate) {
       filters['date']['$lte'] = todate;
     }
+  }
+  if (state) {
+    filters['state'] = state;
   }
   return entries.find(filters);
 }
@@ -80,7 +83,19 @@ function update(condoid, entryid, entry) {
   const result = pubschema.validate(entry);
   if (result.error == null) {
     entry.lastupdate = new Date();
-    return entries.update({ condo: condoid, _id: entryid }, { $set: entry });
+    return entries.update({ condo: condoid, _id: entryid, state: 'draft' }, { $set: entry });
+  } else {
+    return Promise.reject(result.error);
+  }
+}
+
+function updateState(condoid, entryid, state) {
+  const result = statesentry.validate(state);
+  if (result.error == null) {
+    let entry = {};
+    entry.state = state;
+    entry.lastupdate = new Date();
+    return entries.update({ condo: condoid, _id: entryid, state: 'draft' }, { $set: entry });
   } else {
     return Promise.reject(result.error);
   }
@@ -106,6 +121,7 @@ module.exports = {
   getById,
   getLatestForExpense,
   update,
+  updateState,
   removeById,
   removeByExpense
 };

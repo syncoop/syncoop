@@ -459,7 +459,7 @@ class CondominiumService extends BaseService {
       })
   }
 
-  getAccountingEntries (condoid, exerciseid, accountid = undefined, fromdate = undefined, todate = undefined, withRefs = false) {
+  getAccountingEntries (condoid, exerciseid, accountid = undefined, fromdate = undefined, todate = undefined, state = undefined, withRefs = false) {
     let apiurl = API_URL + condoid + '/accounting'
     if (accountid !== undefined) {
       apiurl += '/account/' + accountid
@@ -473,6 +473,9 @@ class CondominiumService extends BaseService {
     }
     if (todate !== undefined) {
       query += '&todate=' + todate
+    }
+    if (state !== undefined) {
+      query += '&state=' + state
     }
     return this.api
       .get(apiurl + query)
@@ -489,10 +492,21 @@ class CondominiumService extends BaseService {
       })
   }
 
+  updateAccountingEntryState (condoid, entryid, state) {
+    return this.api
+      .put(API_URL + condoid + '/accounting/entry/' + entryid + '/state', { state: state })
+      .then(response => {
+        return response.data
+      })
+  }
+
   getAccountingEntry (condoid, entryid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/accounting/entry/' + entryid + '?withRefs=' + withRefs)
       .then(response => {
+        if (response.data.date) {
+          response.data.date = new Date(response.data.date).toISOString().split('T')[0]
+        }
         return response.data
       })
   }

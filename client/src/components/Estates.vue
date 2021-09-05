@@ -50,7 +50,7 @@ export default {
       value: 'fullname',
       sortable: true
     }, {
-      text: this.$t('accounting.balance'),
+      text: this.$t('accounting.balance.title'),
       value: 'balance',
       sortable: true
     }, {

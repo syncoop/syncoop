@@ -21,8 +21,16 @@
         <v-date-picker v-model="todate" @input="refreshEntries"></v-date-picker>
       </v-menu>
     </v-card-title>
-    <v-card-subtitle v-if="account.balance && account.balance.current !== undefined">
-      <MoneyValue :value="account.balance.current" colored=true />
+    <v-card-subtitle v-if="account.balance">
+      <v-row>
+        <v-col cols="3">
+          <v-select v-model="selectedbalance" :label="$t('accounting.balance.title')"
+            :items="balances" item-text="title" item-value="key" @change="switchBalance"></v-select>
+        </v-col>
+        <v-col>
+          <MoneyValue :value="account.balance[selectedbalance]" colored=true />
+        </v-col>
+      </v-row>
     </v-card-subtitle>
     <v-card-text class="py-0">
       <v-timeline align-top dense>
@@ -40,9 +48,14 @@
              </v-col>
              <v-col>
                <strong>{{ entry.label }}</strong>
-               <v-icon small>{{ getEntryIcon(entry) }}</v-icon>
+               <v-tooltip bottom>
+                <template v-slot:activator="{ on, attrs }">
+                  <v-icon small v-bind="attrs" v-on="on">{{ getEntryIcon(entry) }}</v-icon>
+                </template>
+                <span>{{ $t('accounting.entry.lastupdate') }} {{ entry.lastupdate }}</span>
+               </v-tooltip>
                <div class="caption">
-                 Id {{ entry._id }}
+                 {{ $t('accounting.entry.id') }} <v-btn x-small text @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + entry.exercise + '/entry/' + entry._id)">{{ entry._id }}</v-btn>
                </div>
              </v-col>
            </v-row>
@@ -73,9 +86,16 @@ export default {
     todate: undefined,
     account: {},
     accounts: [],
-    entries: []
+    entries: [],
+    balances: [],
+    selectedbalance: 'current'
   }),
   mounted: function () {
+    this.balances = [
+      { title: this.$t('accounting.balance.current'), key: 'current' },
+      { title: this.$t('accounting.balance.forecast'), key: 'forecast' }
+    ]
+
     if (this.condoid) {
       if (this.accountid) {
         this.selectedaccount = this.accountid
@@ -112,11 +132,34 @@ export default {
     refreshEntries () {
       this.showMenuFromDate = false
       this.showMenuToDate = false
+      if (this.account.balance) {
+        this.account.balance.forecast = this.account.balance.current
+      }
+      let statefilter = 'confirmed'
+      if (this.selectedbalance === 'forecast') {
+        statefilter = undefined
+      }
 
       if (this.selectedaccount) {
-        CondominiumService.getAccountingEntries(this.condoid, this.exerciseid, this.selectedaccount, this.fromdate, this.todate).then(
+        CondominiumService.getAccountingEntries(this.condoid, this.exerciseid, this.selectedaccount, this.fromdate, this.todate, statefilter).then(
           (entries) => {
             this.entries = entries
+
+            // Re-compute forecast balance
+            this.entries.forEach(entry => {
+              if (entry.state === 'draft') {
+                entry.splits.forEach(split => {
+                  if (split.accountnumber === this.account.number) {
+                    if (split.debit) {
+                      this.account.balance.forecast -= split.debit
+                    }
+                    if (split.credit) {
+                      this.account.balance.forecast += split.credit
+                    }
+                  }
+                })
+              }
+            })
           },
           error => {
             this.showError = true
@@ -127,6 +170,9 @@ export default {
     },
     getFilteredSplits (entry) {
       return entry.splits.filter(split => split.accountnumber === this.account.number)
+    },
+    switchBalance () {
+      this.refreshEntries()
     },
     getTimelineColor (entry, split) {
       const colors = []

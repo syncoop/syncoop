@@ -334,7 +334,7 @@ export default class AccountingService {
     return accountingnumbers.removeById(monk.id(numberid), condoid ? monk.id(condoid) : undefined);
   }
 
-  getAllEntries(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined) {
+  getAllEntries(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined, state = undefined, withRefs = false) {
     if (numberid) {
       numberid = monk.id(numberid.toString());
     }
@@ -344,12 +344,12 @@ export default class AccountingService {
     if (todate) {
       todate = new Date(todate);
     }
-    return accountingentries.getAllByCondo(monk.id(condoid.toString()), monk.id(exerciseid.toString()), numberid, fromdate, todate);
+    return accountingentries.getAllByCondo(monk.id(condoid.toString()), monk.id(exerciseid.toString()), numberid, fromdate, todate, state);
   }
 
-  getAllEntriesForAccount(condoid, accountid, fromdate = undefined, todate = undefined) {
+  getAllEntriesForAccount(condoid, accountid, fromdate = undefined, todate = undefined, state = undefined, withRefs = false) {
     return this.getAccount(condoid, accountid).then((account) => {
-      return this.getAllEntries(condoid, account.exercise, account.number, fromdate, todate);
+      return this.getAllEntries(condoid, account.exercise, account.number, fromdate, todate, state, withRefs);
     });
   }
 
@@ -417,6 +417,28 @@ export default class AccountingService {
         await this.getEntryExtendedInfo(entry);
       }
       return entry;
+    });
+  }
+
+  updateEntry(condoid, entryid, entry) {
+    delete entry._id;
+    delete entry.lastupdate;
+    delete entry.exercise;
+    delete entry.refs;
+    delete entry.state;
+    delete entry.condo;
+
+    return accountingentries.update(monk.id(condoid.toString()), monk.id(entryid.toString()), entry);
+  }
+
+  updateEntryState(condoid, entryid, newstate) {
+    return this.getEntryById(condoid, entryid).then((entry) => {
+      let oldstate = entry.state;
+      return accountingentries.updateState(monk.id(condoid.toString()), monk.id(entryid.toString()), newstate).then((state) => {
+        entry.state = state;
+        this.handleAccountingEntryStateChange(entry, oldstate);
+        return state;
+      });
     });
   }
 

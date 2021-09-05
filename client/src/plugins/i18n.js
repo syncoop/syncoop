@@ -207,7 +207,11 @@ const messages = {
       country: 'Country'
     },
     accounting: {
-      balance: 'Balance',
+      balance: {
+        title: 'Balance',
+        current: 'Current Balance',
+        forecast: 'Forecast Balance'
+      },
       entries: 'Entries',
       number: 'Accounting Number',
       class: 'Class',
@@ -224,7 +228,16 @@ const messages = {
       category: 'Category',
       value: 'Value',
       note: 'Notes',
-      entry: 'Accounting Entry',
+      entry: {
+        title: 'Accounting Entry',
+        id: 'Id',
+        lastupdate: 'Last update',
+        state: {
+          draft: 'Draft',
+          confirmed: 'Confirmed',
+          canceled: 'Canceled'
+        }
+      },
       splits: 'Splits',
       debit: 'Debit',
       credit: 'Credit',
@@ -546,7 +559,11 @@ const messages = {
       country: 'Pays'
     },
     accounting: {
-      balance: 'Solde'
+      balance: {
+        title: 'Solde',
+        current: 'Solde actuel',
+        forecast: 'Solde prévisionnel'
+      }
     },
     notif: {
       newdoc: 'Nouveau document disponible',

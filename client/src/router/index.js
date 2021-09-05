@@ -39,6 +39,7 @@ import Fundraising from '../views/Condominium/Fundraising.vue'
 import AccountingExercise from '../views/Condominium/AccountingExercise.vue'
 import CreateAccountingExercise from '../views/Condominium/CreateAccountingExercise.vue'
 import CreateAccountingEntry from '../views/Condominium/CreateAccountingEntry.vue'
+import AccountingEntry from '../views/Condominium/AccountingEntry.vue'
 import AccountingHistory from '../views/Condominium/AccountingHistory.vue'
 import CondoTasks from '../views/Condominium/Tasks.vue'
 import AdminDashboard from '../views/Admin/Dashboard.vue'
@@ -292,7 +293,7 @@ const routes = [
       },
       {
         path: 'accounting/exercise/:exerciseid',
-        name: 'Create Accounting Exercise',
+        name: 'Accounting Exercise',
         component: Accounting
       },
       {
@@ -304,6 +305,11 @@ const routes = [
         path: 'accounting/exercise/:exerciseid/entry/create',
         name: 'Create Accounting Entry',
         component: CreateAccountingEntry
+      },
+      {
+        path: 'accounting/exercise/:exerciseid/entry/:entryid',
+        name: 'Accounting Exercise Entry',
+        component: AccountingEntry
       },
       {
         path: 'accounting/exercise/:exerciseid/account/:accountid',

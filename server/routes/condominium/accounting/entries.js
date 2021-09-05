@@ -45,6 +45,17 @@ module.exports = function(app, container) {
     });
   });
 
+  app.put('/condominium/:condoid/accounting/entry/:entryid/state', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    accounting.updateEntryState(req.params.condoid, req.params.entryid, req.body.state).then((state) => {
+      res.json(state);
+      track(req, req.params.entryid, 'updated');
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
   app.get('/condominium/:condoid/accounting/entry/:entryid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     accounting.getEntryById(req.params.condoid, req.params.entryid, req.query.withRefs).then(async (entry) => {
       if (entry == null) return res.sendStatus(404);

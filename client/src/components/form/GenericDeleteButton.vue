@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="d-flex justify-end ma-5">
-      <v-btn right="true" color="error" @click="deldiag = true">{{ $t('form.delete.button') }}</v-btn>
+      <v-btn right="true" color="error" @click="deldiag = true" :disabled="disabled">{{ $t('form.delete.button') }}</v-btn>
     </div>
     <v-dialog v-model="deldiag" width="80vh">
       <v-card>
@@ -26,6 +26,7 @@
 </template>
 <script>
 export default {
+  props: ['disabled'],
   data: () => ({
     deldiag: false
   }),
