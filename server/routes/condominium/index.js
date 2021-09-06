@@ -13,7 +13,13 @@ module.exports = function(app, container) {
   }
 
   app.get('/condominium/:condoid/properties', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    res.json(req.condo);
+    if (req.query.withRefs) {
+      condominiums.getCondoExtendedInfo(req.condo).then(() => {
+        res.json(req.condo);
+      });
+    } else {
+      res.json(req.condo);
+    }
   });
 
   app.post('/condominium/:condoid/properties', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {

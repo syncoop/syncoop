@@ -30,6 +30,9 @@
         <v-col>
           <MoneyValue :value="account.balance[selectedbalance]" colored=true />
         </v-col>
+        <v-col>
+          <AccountChart :credit="sum.credit" :debit="sum.debit" />
+        </v-col>
       </v-row>
     </v-card-subtitle>
     <v-card-text class="py-0">
@@ -69,11 +72,13 @@
 </template>
 <script>
 import MoneyValue from '@/components/MoneyValue.vue'
+import AccountChart from '@/components/AccountChart.vue'
 import CondominiumService from '@/services/CondominiumService'
 
 export default {
   components: {
-    MoneyValue
+    MoneyValue,
+    AccountChart
   },
   props: ['condoid', 'exerciseid', 'numberid', 'accountid'],
   data: () => ({
@@ -88,7 +93,11 @@ export default {
     accounts: [],
     entries: [],
     balances: [],
-    selectedbalance: 'current'
+    selectedbalance: 'current',
+    sum: {
+      credit: 0,
+      debit: 0
+    }
   }),
   mounted: function () {
     this.balances = [
@@ -135,6 +144,8 @@ export default {
       if (this.account.balance) {
         this.account.balance.forecast = this.account.balance.current
       }
+      this.sum.credit = 0
+      this.sum.debit = 0
       let statefilter = 'confirmed'
       if (this.selectedbalance === 'forecast') {
         statefilter = undefined
@@ -147,18 +158,22 @@ export default {
 
             // Re-compute forecast balance
             this.entries.forEach(entry => {
-              if (entry.state === 'draft') {
-                entry.splits.forEach(split => {
-                  if (split.accountnumber === this.account.number) {
-                    if (split.debit) {
+              entry.splits.forEach(split => {
+                if (split.accountnumber === this.account.number) {
+                  if (split.debit) {
+                    this.sum.debit += split.debit
+                    if (entry.state === 'draft') {
                       this.account.balance.forecast -= split.debit
                     }
-                    if (split.credit) {
+                  }
+                  if (split.credit) {
+                    this.sum.credit += split.credit
+                    if (entry.state === 'draft') {
                       this.account.balance.forecast += split.credit
                     }
                   }
-                })
-              }
+                }
+              })
             })
           },
           error => {

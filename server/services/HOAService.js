@@ -81,9 +81,7 @@ export default class HOAService {
             nclass: 'financial',
             code: '51201',
             parent: number._id
-          }, condo._id).then((account) => {
-            estate.account = account._id;
-          });
+          }, condo._id);
         }
       }).then(() => { return res; });
 

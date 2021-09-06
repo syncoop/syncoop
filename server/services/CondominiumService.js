@@ -50,6 +50,18 @@ export default class CondominiumService {
     return condominiums.getById(monk.id(condoid.toString()));
   }
 
+  async getCondoExtendedInfo (condo) {
+    let accounting = this.container.get('accounting');
+    const exercise = await accounting.getCurrentExercise(condo._id);
+    condo.refs = {};
+    if (exercise !== undefined && exercise !== null) {
+      const condonumber = await accounting.findAccountingNumber(condo.region, 'financial', '51201', condo._id);
+      if (condonumber !== undefined && condonumber !== null) {
+        condo.refs.account = await accounting.getAccountByAccountingNumber(condo._id, exercise._id, condonumber._id);
+      }
+    }
+  }
+
   update(condoid, condo) {
     delete condo.hoa;
     return condominiums.update(monk.id(condoid.toString()), condo);

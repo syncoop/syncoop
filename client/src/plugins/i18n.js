@@ -141,7 +141,8 @@ const messages = {
         description: 'Create and manage a new condominium.'
       },
       notifications: 'Condominium notifications',
-      region: 'Region'
+      region: 'Region',
+      overview: 'Overview'
     },
     estateset: {
       title: 'Real estate set',
@@ -176,7 +177,8 @@ const messages = {
       registereduser: 'Registered user',
       guest: 'Guest',
       owner_from: 'From',
-      owner_to: 'To'
+      owner_to: 'To',
+      my: 'My Estates'
     },
     docs: {
       title: 'Documents',
@@ -210,7 +212,8 @@ const messages = {
       balance: {
         title: 'Balance',
         current: 'Current Balance',
-        forecast: 'Forecast Balance'
+        forecast: 'Forecast Balance',
+        description: 'Browse and manage the account history.'
       },
       entries: 'Entries',
       number: 'Accounting Number',
@@ -562,7 +565,8 @@ const messages = {
       balance: {
         title: 'Solde',
         current: 'Solde actuel',
-        forecast: 'Solde prévisionnel'
+        forecast: 'Solde prévisionnel',
+        description: 'Parcourir et gérer l\'historique du compte.'
       }
     },
     notif: {

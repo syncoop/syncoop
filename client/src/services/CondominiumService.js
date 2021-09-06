@@ -8,9 +8,9 @@ class CondominiumService extends BaseService {
     super(API_URL)
   }
 
-  getCondo (condoid) {
+  getCondo (condoid, withRefs = false) {
     return this.api
-      .get(API_URL + condoid + '/properties')
+      .get(API_URL + condoid + '/properties?withRefs=' + withRefs.toString())
       .then(response => {
         if (response.data !== null) {
           this.updateLocale(response.data)
@@ -46,15 +46,19 @@ class CondominiumService extends BaseService {
       })
   }
 
-  getEstates (condoid, estatesetid = undefined, principalsOnly = false) {
+  getEstates (condoid, estatesetid = undefined, principalsOnly = false, owner = undefined) {
     let apiurl
     if (estatesetid) {
       apiurl = API_URL + condoid + '/estateset/' + estatesetid + '/estates'
     } else {
       apiurl = API_URL + condoid + '/estates'
     }
+    apiurl += '?withRefs=false'
     if (principalsOnly) {
-      apiurl += '?principalsOnly=true'
+      apiurl += '&principalsOnly=true'
+    }
+    if (owner) {
+      apiurl += '&owner=' + owner
     }
 
     return this.api
