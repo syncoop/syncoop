@@ -575,6 +575,46 @@ class CondominiumService extends BaseService {
         return response.data
       })
   }
+
+  getBudgets (condoid, withRefs = false) {
+    return this.api
+      .get(API_URL + condoid + '/budgets?withRefs=' + withRefs)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  createBudget (condoid, budget) {
+    return this.api
+      .post(API_URL + condoid + '/budget', budget)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  updateBudget (condoid, budgetid, budget) {
+    return this.api
+      .put(API_URL + condoid + '/budget/' + budgetid, budget)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getBudget (condoid, budgetid, withRefs = false) {
+    return this.api
+      .get(API_URL + condoid + '/budget/' + budgetid + '?withRefs=' + withRefs)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  deleteBudget (condoid, budgetid) {
+    return this.api
+      .delete(API_URL + condoid + '/budget/' + budgetid)
+      .then(response => {
+        return response.data
+      })
+  }
 }
 
 export default new CondominiumService()

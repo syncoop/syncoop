@@ -14,7 +14,7 @@ const messages = {
       tasks: 'Tasks',
       documents: 'Documents',
       finance: 'Finance',
-      expenses: 'Budget and Expenses',
+      expenses: 'Budgets and Expenses',
       accounting: 'Accounting',
       fundraising: 'Fundraising',
       meetings: 'Co-owners meeting',
@@ -304,7 +304,17 @@ const messages = {
         label: 'Label',
         credit: 'Credit Account Number',
         debit: 'Debit Account Number'
-      }
+      },
+      create: 'Create new expense'
+    },
+    budget: {
+      title: 'Budget',
+      label: 'Label',
+      type: 'Type',
+      type_regular: 'Regular',
+      type_exceptional: 'Exceptional',
+      amount: 'Amount',
+      create: 'Create new budget'
     },
     meeting: {
       label: 'Label',
@@ -412,7 +422,7 @@ const messages = {
       tasks: 'Tâches',
       documents: 'Documents',
       finance: 'Finance',
-      expenses: 'Budget et Dépenses',
+      expenses: 'Budgets et Dépenses',
       accounting: 'Comptabilité',
       fundraising: 'Appels de fonds',
       meetings: 'Réunion des copropriétaires',

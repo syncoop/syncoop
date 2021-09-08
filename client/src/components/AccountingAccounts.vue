@@ -27,10 +27,10 @@
           <v-select v-model="selectedbalance" :label="$t('accounting.balance.title')"
             :items="balances" item-text="title" item-value="key" @change="switchBalance"></v-select>
         </v-col>
-        <v-col>
+        <v-col cols="3">
           <MoneyValue :value="account.balance[selectedbalance]" colored=true />
         </v-col>
-        <v-col>
+        <v-col cols="5">
           <AccountChart :credit="sum.credit" :debit="sum.debit" />
         </v-col>
       </v-row>
