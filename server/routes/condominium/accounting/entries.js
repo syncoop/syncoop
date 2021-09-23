@@ -14,7 +14,7 @@ module.exports = function(app, container) {
   }
 
   app.get('/condominium/:condoid/accounting/exercise/:exerciseid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAllEntries(req.params.condoid, req.params.exerciseid).then(async (entries) => {
+    accounting.getAllEntriesOnExercise(req.params.condoid, req.params.exerciseid).then(async (entries) => {
       res.json(entries);
     }).catch((error) => {
       console.log(error);

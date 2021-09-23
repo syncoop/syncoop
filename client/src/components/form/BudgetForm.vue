@@ -3,22 +3,57 @@
     <validation-observer v-slot="{ handleSubmit }">
       <form @submit.prevent="handleSubmit(onSubmit)">
         <v-card>
-          <v-card-title>{{ $t('budget.title') }}</v-card-title>
+          <v-row>
+            <v-col>
+              <v-card-title>{{ $t('budget.title') }}</v-card-title>
 
-          <v-card-text>
-            <validation-provider :name="$t('budget.label')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="budget.label" :disabled="sending" :label="$t('budget.label')"
-                :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <validation-provider :name="$t('budget.type')" rules="required" v-slot="{ errors }">
-              <v-select v-model="budget.type" :label="$t('budget.type')"
-                :items="budgetTypes" item-text="label" item-value="value" :error-messages="errors"></v-select>
-            </validation-provider>
-            <validation-provider :name="$t('budget.amount')" rules="required" v-slot="{ errors }">
-              <v-text-field type="number" min="0" v-model="budget.amount" :disabled="sending" :label="$t('budget.amount')"
-                :error-messages="errors" required></v-text-field>
-            </validation-provider>
-          </v-card-text>
+              <v-card-text>
+                <validation-provider :name="$t('budget.label')" rules="required" v-slot="{ errors }">
+                  <v-text-field v-model="budget.label" :disabled="sending" :label="$t('budget.label')"
+                    :error-messages="errors" required></v-text-field>
+                </validation-provider>
+                <validation-provider :name="$t('budget.type')" rules="required" v-slot="{ errors }">
+                  <v-select v-model="budget.type" :label="$t('budget.type')"
+                    :items="budgetTypes" item-text="label" item-value="value" :error-messages="errors"></v-select>
+                </validation-provider>
+                <validation-provider :name="$t('budget.amount')" rules="required" v-slot="{ errors }">
+                  <v-text-field type="number" min="0" v-model="budget.amount" :disabled="sending" :label="$t('budget.amount')"
+                    :error-messages="errors" required :prefix="locale.unit_money_acronym"></v-text-field>
+                </validation-provider>
+              </v-card-text>
+            </v-col>
+            <v-col v-if="budget.type === 'regular' && budget.history.length > 0">
+              <v-card
+                class="mx-auto text-center"
+                color="primary"
+                dark
+                max-width="400"
+              >
+                <v-card-text>
+                  <v-sheet color="rgba(0, 0, 0, .12)">
+                    <v-sparkline
+                      :value="getAmountHistory"
+                      color="rgba(255, 255, 255, .7)"
+                      height="100"
+                      padding="24"
+                      stroke-linecap="round"
+                      smooth
+                    >
+                      <template v-slot:label="item">
+                        {{ item.value }} {{ locale.unit_money_acronym }}
+                      </template>
+                    </v-sparkline>
+                  </v-sheet>
+                </v-card-text>
+
+                <v-card-text>
+                  <div class="text-h5 font-weight-thin">
+                    {{ $t('budget.history') }}
+                  </div>
+                </v-card-text>
+              </v-card>
+            </v-col>
+          </v-row>
 
           <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
@@ -51,16 +86,23 @@ export default {
     showError: false,
     latestError: null,
     sending: false,
+    locale: {},
     budget: {
-      type: 'exceptional'
+      type: 'exceptional',
+      history: []
     },
-    budgetTypes: []
+    budgetTypes: [],
+    showHistory: false
   }),
   mounted: function () {
     this.budgetTypes = [
       { label: this.$t('budget.type_regular'), value: 'regular' },
       { label: this.$t('budget.type_exceptional'), value: 'exceptional' }
     ]
+
+    CondominiumService.getLocale(this.$route.params.condoid).then((locale) => {
+      this.locale = locale
+    })
 
     if (this.budgetid) {
       CondominiumService.getBudget(this.condoid, this.budgetid).then(
@@ -72,6 +114,13 @@ export default {
           this.latestError = error
         }
       )
+    }
+  },
+  computed: {
+    getAmountHistory () {
+      const amounts = this.budget.history.map(h => h.amount)
+      amounts.push(parseFloat(this.budget.amount))
+      return amounts
     }
   },
   methods: {

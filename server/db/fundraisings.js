@@ -2,14 +2,21 @@ const Joi = require('joi').extend(require('./joi-objectid'));
 const monk = require('monk');
 const db = require('./connection');
 
+const fundraisingstate = Joi.string().required().valid('draft', 'published');
 const pubschema = Joi.object().keys({
   label: Joi.string(),
-  requestdate: Joi.date().required(),
-  duedate: Joi.date().required(),
   budget: Joi.objectId().mongoid().required(),
-  entries: Joi.array(Joi.object().keys({
-    estate: Joi.objectId().mongoid().required(),
-    accountingentry: Joi.objectId().mongoid().required()
+  exercise: Joi.objectId().mongoid().required(),
+  state: fundraisingstate,
+  splits: Joi.array().items(Joi.object().keys({
+    requestdate: Joi.date().required(),
+    duedate: Joi.date().required(),
+    entries: Joi.array().items(Joi.object().keys({
+      estate: Joi.objectId().mongoid().required(),
+      accountingentry: Joi.objectId().mongoid().required(),
+      document: Joi.objectId().mongoid()
+    })).required(),
+    amount: Joi.number().required()
   })).required()
 });
 const schema = pubschema.keys({
@@ -48,6 +55,17 @@ function update(condoid, fundraisingid, fundraising) {
   }
 }
 
+function updateState(condoid, fundraisingid, state) {
+  const result = fundraisingstate.validate(state);
+  if (result.error == null) {
+    let fundraising = {};
+    fundraising.state = state;
+    return fundraisings.update({ condo: condoid, _id: fundraisingid, state: 'draft' }, { $set: fundraising });
+  } else {
+    return Promise.reject(result.error);
+  }
+}
+
 function removeById(condoid, fundraisingid) {
   return fundraisings.remove({ condo: condoid, _id: fundraisingid });
 }
@@ -58,5 +76,6 @@ module.exports = {
   getAll,
   getById,
   update,
+  updateState,
   removeById
 };

@@ -103,6 +103,19 @@ export default class CondominiumService {
     });
   }
 
+  getEstatesTotal(estates) {
+    let total = {
+      fraction: 0,
+      estate: estates.length,
+      resident: 0
+    };
+    estates.forEach((estate) => {
+      total.fraction += estate.fraction;
+      total.resident += estate.resident;
+    });
+    return total;
+  }
+
   remove(condoid) {
     return condominiums.removeById(monk.id(condoid.toString()));
   }

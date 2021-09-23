@@ -53,7 +53,7 @@ import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '@/services/CondominiumService'
 
 export default {
-  name: 'Condo Dashboard',
+  name: 'CondoDashboard',
   components: {
     MoneyValue
   },

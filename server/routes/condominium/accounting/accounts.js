@@ -24,7 +24,7 @@ module.exports = function(app, container) {
   });
 
   app.get('/condominium/:condoid/accounting/account/:accountid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAllEntriesForAccount(req.params.condoid, req.params.accountid, req.query.fromdate, req.query.todate, req.query.state, req.query.withRefs).then(async (entries) => {
+    accounting.getAllEntriesForAccount(req.params.condoid, req.params.accountid, req.query.fromdate, req.query.todate, req.query.state, req.query.type, req.query.withRefs).then(async (entries) => {
       res.json(entries);
     }).catch((error) => {
       console.log(error);

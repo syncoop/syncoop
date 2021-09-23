@@ -10,8 +10,8 @@
         <template v-slot:item.v-amount="{ item }">
           <MoneyValue :value="item.amount" nomark=true />
         </template>
-        <template v-slot:item.v-category="{ item }">
-          <label>{{ getCategoryLabel(item.category) }}</label>
+        <template v-slot:item.v-type="{ item }">
+          <label>{{ $t('budget.type_' + item.type) }}</label>
         </template>
         <template v-slot:item.actions="{ item }">
           <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/budget/' + item._id)" icon>
@@ -43,12 +43,12 @@ export default {
       value: 'label',
       sortable: true
     }, {
-      text: this.$t('budget.type'),
-      value: 'v-type',
-      sortable: true
-    }, {
       text: this.$t('budget.amount'),
       value: 'v-amount',
+      sortable: true
+    }, {
+      text: this.$t('budget.type'),
+      value: 'v-type',
       sortable: true
     }, {
       text: this.$t('form.actions'),

@@ -3,7 +3,7 @@ const monk = require('monk');
 const db = require('./connection');
 
 const statesentry = Joi.string().required().valid('draft', 'confirmed', 'canceled');
-const typesentry = Joi.string().valid('detail', 'payment', 'invoice');
+const typesentry = Joi.string().valid('detail', 'payment', 'invoice', 'fundraising');
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   date: Joi.date().required(),
@@ -25,7 +25,27 @@ const schema = pubschema.keys({
 
 const entries = db.get('accountingentries');
 
-function getAllByCondo(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined, state = undefined) {
+function getAll(fromdate = undefined, todate = undefined, state = undefined, type = undefined) {
+  let filters = { };
+  if (fromdate || todate) {
+    filters['date'] = {};
+    if (fromdate) {
+      filters['date']['$gte'] = fromdate;
+    }
+    if (todate) {
+      filters['date']['$lte'] = todate;
+    }
+  }
+  if (state) {
+    filters['state'] = state;
+  }
+  if (type) {
+    filters['type'] = type;
+  }
+  return entries.find(filters);
+}
+
+function getAllByCondo(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined, state = undefined, type = undefined) {
   let filters = { condo: condoid, exercise: exerciseid };
   if (numberid) {
     filters['splits.accountnumber'] = numberid
@@ -41,6 +61,9 @@ function getAllByCondo(condoid, exerciseid, numberid = undefined, fromdate = und
   }
   if (state) {
     filters['state'] = state;
+  }
+  if (type) {
+    filters['type'] = type;
   }
   return entries.find(filters);
 }
@@ -117,6 +140,7 @@ function removeByExpense(condoid, expenseid, state, afterDate = undefined) {
 module.exports = {
   schema,
   create,
+  getAll,
   getAllByCondo,
   getById,
   getLatestForExpense,

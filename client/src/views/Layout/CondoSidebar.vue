@@ -55,7 +55,7 @@
             <v-list-item-title>{{ $t('menu.accounting') }}</v-list-item-title>
           </v-list-item-content>
         </v-list-item>
-        <v-list-item link @click="$router.push(getCondoLink('fundraising'))">
+        <v-list-item link @click="$router.push(getCondoLink('fundraisings'))">
           <v-list-item-content>
             <v-list-item-title>{{ $t('menu.fundraising') }}</v-list-item-title>
           </v-list-item-content>

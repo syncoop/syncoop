@@ -334,7 +334,23 @@ export default class AccountingService {
     return accountingnumbers.removeById(monk.id(numberid), condoid ? monk.id(condoid) : undefined);
   }
 
-  getAllEntries(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined, state = undefined, withRefs = false) {
+  getAllEntries(fromdate = undefined, todate = undefined, state = undefined, type = undefined, withRefs = false) {
+    if (fromdate) {
+      fromdate = new Date(fromdate);
+    }
+    if (todate) {
+      todate = new Date(todate);
+    }
+    return accountingentries.getAll(fromdate, todate, state, type);
+  }
+
+  getAllEntriesOnExercise(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined, state = undefined, type = undefined, withRefs = false) {
+    if (condoid) {
+      condoid = monk.id(condoid.toString());
+    }
+    if (exerciseid) {
+      exerciseid = monk.id(exerciseid.toString());
+    }
     if (numberid) {
       numberid = monk.id(numberid.toString());
     }
@@ -344,12 +360,12 @@ export default class AccountingService {
     if (todate) {
       todate = new Date(todate);
     }
-    return accountingentries.getAllByCondo(monk.id(condoid.toString()), monk.id(exerciseid.toString()), numberid, fromdate, todate, state);
+    return accountingentries.getAllByCondo(condoid, exerciseid, numberid, fromdate, todate, state, type);
   }
 
-  getAllEntriesForAccount(condoid, accountid, fromdate = undefined, todate = undefined, state = undefined, withRefs = false) {
+  getAllEntriesForAccount(condoid, accountid, fromdate = undefined, todate = undefined, state = undefined, type = undefined, withRefs = false) {
     return this.getAccount(condoid, accountid).then((account) => {
-      return this.getAllEntries(condoid, account.exercise, account.number, fromdate, todate, state, withRefs);
+      return this.getAllEntriesOnExercise(condoid, account.exercise, account.number, fromdate, todate, state, type, withRefs);
     });
   }
 
@@ -396,7 +412,9 @@ export default class AccountingService {
         // Update associated accounts balance
         entry.splits.forEach(split => {
           this.getAccountByAccountingNumber(entry.condo, entry.exercise, split.accountnumber).then((account) => {
-            this.updateAccountBalance(entry.condo, account._id, account.balance.current + split.credit - split.debit);
+            if (account) {
+              this.updateAccountBalance(entry.condo, account._id, account.balance.current + split.credit - split.debit);
+            }
           });
         });
       }
@@ -404,7 +422,9 @@ export default class AccountingService {
         // Revert associated accounts balance
         entry.splits.forEach(split => {
           this.getAccountByAccountingNumber(entry.condo, entry.exercise, split.accountnumber).then((account) => {
-            this.updateAccountBalance(entry.condo, account._id, account.balance.current - split.credit + split.debit);
+            if (account) {
+              this.updateAccountBalance(entry.condo, account._id, account.balance.current - split.credit + split.debit);
+            }
           });
         });
       }
@@ -456,5 +476,19 @@ export default class AccountingService {
 
   async getEntryExtendedInfo (entry, code = undefined) {
     entry.refs = {};
+  }
+
+  calculateEstateAmount(expense, estate, total) {
+    let factor = 1;
+    if (expense.division) {
+      if (expense.division.type === 'equal') {
+        factor = 1 / total.estate;
+      } else if (expense.division.type === 'resident') {
+        factor = estate.resident / total.resident;
+      } else {
+        factor = estate.fraction / total.fraction;
+      }
+    }
+    return (expense.amount * factor);
   }
 }

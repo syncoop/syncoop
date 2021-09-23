@@ -615,6 +615,62 @@ class CondominiumService extends BaseService {
         return response.data
       })
   }
+
+  getFundraisings (condoid, withRefs = false) {
+    return this.api
+      .get(API_URL + condoid + '/fundraisings?withRefs=' + withRefs)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  createFundraising (condoid, fundraising) {
+    return this.api
+      .post(API_URL + condoid + '/fundraising', fundraising)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  updateFundraising (condoid, fundraisingid, budget) {
+    return this.api
+      .put(API_URL + condoid + '/fundraising/' + fundraisingid, budget)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  updateFundraisingState (condoid, fundraisingid, state) {
+    return this.api
+      .put(API_URL + condoid + '/fundraising/' + fundraisingid + '/state', { state: state })
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getFundraising (condoid, fundraisingid, withRefs = false) {
+    return this.api
+      .get(API_URL + condoid + '/fundraising/' + fundraisingid + '?withRefs=' + withRefs)
+      .then(response => {
+        response.data.splits.forEach(split => {
+          if (split.requestdate) {
+            split.requestdate = new Date(split.requestdate).toISOString().split('T')[0]
+          }
+          if (split.duedate) {
+            split.duedate = new Date(split.duedate).toISOString().split('T')[0]
+          }
+        })
+        return response.data
+      })
+  }
+
+  deleteFundraising (condoid, fundraisingid) {
+    return this.api
+      .delete(API_URL + condoid + '/fundraising/' + fundraisingid)
+      .then(response => {
+        return response.data
+      })
+  }
 }
 
 export default new CondominiumService()

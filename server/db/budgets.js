@@ -6,19 +6,24 @@ const budgettype = Joi.string().required().valid('regular', 'exceptional');
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   type: budgettype,
-  exercises: Joi.array(Joi.object().keys({
+  amount: Joi.number().required(),
+  history: Joi.array().items(Joi.object().keys({
     exercise: Joi.objectId().mongoid().required(),
     amount: Joi.number().required()
   })).required()
 });
 const schema = pubschema.keys({
   condo: Joi.objectId().mongoid().required(),
+  lastupdate: Joi.date().required()
 });
 
 const budgets = db.get('budgets');
 
-function getAll(condoid, exercise = undefined) {
+function getAll(condoid, type = undefined, exercise = undefined) {
   let filters = { condo: condoid };
+  if (exercise) {
+    filters.type = type;
+  }
   if (exercise) {
     filters.exercises.exercise = exercise;
   }

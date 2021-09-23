@@ -5,12 +5,15 @@ const morgan = require('morgan');
 const swaggerJsdoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
 const config = require('./config.js');
+const Cabin = require('cabin');
 
 const app = express();
+const logger = new Cabin();
 
 app.use(morgan('tiny'));
 app.use(cors({ origin: true }));
 app.use(bodyParser.json());
+app.use(logger.middleware);
 
 const swaggerOptions = {
   definition: {
@@ -52,6 +55,7 @@ app.use(
 );
 
 require('./routes')(app);
+require('./worker')(app);
 
 const port = process.env.PORT || 4000;
 app.listen(port, () => {

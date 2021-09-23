@@ -37,6 +37,8 @@ import Expense from '../views/Condominium/Expense.vue'
 import CreateBudget from '../views/Condominium/CreateBudget.vue'
 import Budget from '../views/Condominium/Budget.vue'
 import Accounting from '../views/Condominium/Accounting.vue'
+import Fundraisings from '../views/Condominium/Fundraisings.vue'
+import CreateFundraising from '../views/Condominium/CreateFundraising.vue'
 import Fundraising from '../views/Condominium/Fundraising.vue'
 import AccountingExercise from '../views/Condominium/AccountingExercise.vue'
 import CreateAccountingExercise from '../views/Condominium/CreateAccountingExercise.vue'
@@ -289,14 +291,24 @@ const routes = [
         component: Budget
       },
       {
+        path: 'fundraisings',
+        name: 'Fundraisings',
+        component: Fundraisings
+      },
+      {
+        path: 'fundraising/create',
+        name: 'Create Fundraising',
+        component: CreateFundraising
+      },
+      {
+        path: 'fundraising/:fundraisingid',
+        name: 'Fundraising',
+        component: Fundraising
+      },
+      {
         path: 'accounting',
         name: 'Accounting',
         component: Accounting
-      },
-      {
-        path: 'fundraising',
-        name: 'Fundraising',
-        component: Fundraising
       },
       {
         path: 'accounting/exercise/create',

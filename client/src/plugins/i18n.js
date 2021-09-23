@@ -54,6 +54,8 @@ const messages = {
       save: 'Save',
       nodata: 'No data available yet, try again later.',
       cancel: 'Cancel',
+      confirm: 'Confirm',
+      publish: 'Publish',
       delete: {
         title: 'Removal confirmation',
         button: 'Delete',
@@ -67,7 +69,8 @@ const messages = {
       manage: 'Manage',
       search: 'Search',
       pagesize: 'Page Size',
-      show: 'Show'
+      show: 'Show',
+      unknown: 'Unknown'
     },
     user: {
       title: 'User',
@@ -314,7 +317,22 @@ const messages = {
       type_regular: 'Regular',
       type_exceptional: 'Exceptional',
       amount: 'Amount',
-      create: 'Create new budget'
+      create: 'Create new budget',
+      history: 'Budget History'
+    },
+    fundraising: {
+      title: 'Fundraising',
+      label: 'Label',
+      budget: 'Budget',
+      splits: 'Fundraising calls',
+      create: 'New fundraising',
+      create_confirmation: 'A new fundraising will be created in Draft state. You will be able to edit it before publishing.',
+      requestdate: 'Request date',
+      duedate: 'Due date',
+      amount: 'Amount',
+      state: 'State',
+      state_draft: 'Draft',
+      state_published: 'Published'
     },
     meeting: {
       label: 'Label',
@@ -469,7 +487,8 @@ const messages = {
         button: 'Mettre à jour',
         description: 'Êtes-vous certain de vouloir mettre à jour cette entité ?<br />Vous ne serez pas en mesure de revenir en arrière après confirmation.'
       },
-      manage: 'Gérer'
+      manage: 'Gérer',
+      unknown: 'Inconnu'
     },
     user: {
       title: 'Utilisateur',

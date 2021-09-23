@@ -50,13 +50,7 @@
                </strong>
              </v-col>
              <v-col>
-               <strong>{{ entry.label }}</strong>
-               <v-tooltip bottom>
-                <template v-slot:activator="{ on, attrs }">
-                  <v-icon small v-bind="attrs" v-on="on">{{ getEntryIcon(entry) }}</v-icon>
-                </template>
-                <span>{{ $t('accounting.entry.lastupdate') }} {{ entry.lastupdate }}</span>
-               </v-tooltip>
+               <AccountingEntryLabel :entry="entry" />
                <div class="caption">
                  {{ $t('accounting.entry.id') }} <v-btn x-small text @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + entry.exercise + '/entry/' + entry._id)">{{ entry._id }}</v-btn>
                </div>
@@ -72,12 +66,14 @@
 </template>
 <script>
 import MoneyValue from '@/components/MoneyValue.vue'
+import AccountingEntryLabel from '@/components/AccountingEntryLabel.vue'
 import AccountChart from '@/components/AccountChart.vue'
 import CondominiumService from '@/services/CondominiumService'
 
 export default {
   components: {
     MoneyValue,
+    AccountingEntryLabel,
     AccountChart
   },
   props: ['condoid', 'exerciseid', 'numberid', 'accountid'],
@@ -200,17 +196,6 @@ export default {
         colors.push('grey')
       }
       return colors.join(' ')
-    },
-    getEntryIcon (entry) {
-      let icon
-      if (entry.state === 'confirmed') {
-        icon = 'done'
-      } else if (entry.state === 'canceled') {
-        icon = 'close'
-      } else {
-        icon = 'schedule'
-      }
-      return icon
     }
   }
 }

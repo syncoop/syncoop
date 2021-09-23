@@ -17,6 +17,10 @@
               <v-text-field v-model="expense.amount" :disabled="sending" :label="$t('expense.value')"
               required :prefix="locale.unit_money_acronym" :error-messages="errors"></v-text-field>
             </validation-provider>
+            <validation-provider :name="$t('budget.title')" v-slot="{ errors }">
+              <v-select v-model="expense.budget" :label="$t('budget.title')" clearable
+                :items="budgets" item-text="label" item-value="_id" :error-messages="errors"></v-select>
+            </validation-provider>
             <validation-provider :name="$t('expense.fromdate')" rules="required" v-slot="{ errors }">
               <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
                 transition="scale-transition" offset-y min-width="auto">
@@ -135,6 +139,7 @@ export default {
       }
     },
     categories: [],
+    budgets: [],
     divisionTypes: [],
     estates: [],
     panel: [0, 1],
@@ -146,6 +151,16 @@ export default {
       ExpenseService.getCategories(this.locale.region).then(
         (categories) => {
           this.categories = categories
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+        }
+      )
+
+      CondominiumService.getBudgets(this.condoid).then(
+        (budgets) => {
+          this.budgets = budgets.filter(budget => budget.type === 'regular' || budget.history.length < 1)
         },
         error => {
           this.showError = true

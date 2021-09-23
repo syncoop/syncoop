@@ -54,4 +54,6 @@ module.exports = function(app, container) {
   require('./meeting')(app, container);
   require('./accounting')(app, container);
   require('./expense')(app, container);
+  require('./budget')(app, container);
+  require('./fundraising')(app, container);
 }

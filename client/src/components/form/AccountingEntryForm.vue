@@ -7,8 +7,8 @@
             {{ $t('accounting.entry.title') }}
             <v-spacer></v-spacer>
             <v-chip class="ma-2" small>{{ $t('accounting.entry.state.' + entry.state) }}</v-chip>
-            <v-btn class="ma-2" v-if="update && entry.state === 'draft'" @click="changeState('confirmed')" color="primary" small>Confirm</v-btn>
-            <v-btn class="ma-2" v-if="update && entry.state === 'draft'" @click="changeState('canceled')" color="error" small>Cancel</v-btn>
+            <v-btn class="ma-2" v-if="update && entry.state === 'draft'" @click="changeState('confirmed')" color="primary" small>{{ $t('form.confirm') }}</v-btn>
+            <v-btn class="ma-2" v-if="update && entry.state === 'draft'" @click="changeState('canceled')" color="error" small>{{ $t('form.cancel') }}</v-btn>
           </v-card-title>
           <v-card-subtitle v-if="update">
             <span class="text-sm-caption">{{ $t('accounting.entry.id') }} {{ entry._id }}</span>

@@ -16,6 +16,7 @@ const pubschema = Joi.object().keys({
     estates: Joi.array().items(Joi.objectId().mongoid()).sparse()
   }).required(),
   amount: Joi.number().required(),
+  budget: Joi.objectId().mongoid(),
   note: Joi.string()
 });
 const schema = pubschema.keys({
