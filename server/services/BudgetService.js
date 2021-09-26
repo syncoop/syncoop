@@ -4,8 +4,9 @@ const budgets = require('../db/budgets');
 export const DEFAULT_REGION = 'en';
 
 export default class BudgetService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   getAll(condoid, type = undefined) {
@@ -31,9 +32,10 @@ export default class BudgetService {
 
   updateBudget(condoid, budgetid, budget) {
     delete budget._id;
-    budget.condo = monk.id(condoid.toString());
-    budget.lastupdate = new Date();
-    return budgets.update(budget.condo, monk.id(budgetid.toString()), budget);
+    delete budget.history;
+    delete budget.condo;
+    delete budget.lastupdate;
+    return budgets.update(monk.id(condoid.toString()), monk.id(budgetid.toString()), budget);
   }
 
   removeBudget(condoid, budgetid) {

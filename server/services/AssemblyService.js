@@ -3,8 +3,9 @@ const bcrypt = require('bcrypt');
 const assemblies = require('../db/assemblies');
 
 export default class AssemblyService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   getAll(condoid, type = undefined, limit = 50) {

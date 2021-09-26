@@ -3,8 +3,9 @@ const bcrypt = require('bcrypt');
 const users = require('../db/users');
 
 export default class UserService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   create(user) {

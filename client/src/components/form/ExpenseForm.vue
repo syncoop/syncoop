@@ -65,17 +65,10 @@
                   </validation-provider>
                 </v-expansion-panel-content>
               </v-expansion-panel>
-              <v-expansion-panel key="1">
+              <v-expansion-panel key="1" v-if="!expense.budget">
                 <v-expansion-panel-header>{{ $t('expense.division.title') }}</v-expansion-panel-header>
                 <v-expansion-panel-content>
-                  <validation-provider :name="$t('expense.division.type')" rules="required" v-slot="{ errors }">
-                    <v-select v-model="expense.division.type" :label="$t('expense.division.type')" required
-                      :items="divisionTypes" item-text="label" item-value="value" :error-messages="errors"></v-select>
-                  </validation-provider>
-                  <validation-provider :name="$t('expense.division.estates')" v-slot="{ errors }">
-                    <v-select v-model="expense.division.estates" :label="$t('expense.division.estates')" multiple chips clearable
-                      :items="estates" item-text="num" item-value="_id" :error-messages="errors"></v-select>
-                  </validation-provider>
+                  <Division :condoid="condoid" :division="expense.division" />
                 </v-expansion-panel-content>
               </v-expansion-panel>
               <v-expansion-panel key="2" v-if="expenseid">
@@ -110,6 +103,7 @@
 </template>
 
 <script>
+import Division from './Division.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import ExpenseService from '@/services/ExpenseService'
 import CondominiumService from '@/services/CondominiumService'
@@ -118,6 +112,7 @@ export default {
   name: 'Expense',
   props: ['condoid', 'expenseid'],
   components: {
+    Division,
     GenericDeleteButton
   },
   data: () => ({
@@ -140,62 +135,42 @@ export default {
     },
     categories: [],
     budgets: [],
-    divisionTypes: [],
-    estates: [],
     panel: [0, 1],
     frequencyUnit: undefined
   }),
   mounted: function () {
-    CondominiumService.getLocale(this.$route.params.condoid).then((locale) => {
-      this.locale = locale
-      ExpenseService.getCategories(this.locale.region).then(
-        (categories) => {
-          this.categories = categories
-        },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
-      )
-
-      CondominiumService.getBudgets(this.condoid).then(
-        (budgets) => {
-          this.budgets = budgets.filter(budget => budget.type === 'regular' || budget.history.length < 1)
-        },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
-      )
-
-      CondominiumService.getEstates(this.condoid, undefined, true).then(
-        (estates) => {
-          this.estates = estates
-        },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
-      )
-
-      this.divisionTypes = [
-        { label: this.$t('expense.division.type_fraction'), value: 'fraction' },
-        { label: this.$t('expense.division.type_equal'), value: 'equal' },
-        { label: this.$t('expense.division.type_resident'), value: 'resident' }
-      ]
-
-      if (this.expenseid) {
-        CondominiumService.getExpense(this.condoid, this.expenseid).then(
-          (expense) => {
-            this.expense = expense
-          },
-          error => {
-            this.showError = true
-            this.latestError = error
-          }
-        )
+    this.locale = this.$store.state.condo.locale
+    ExpenseService.getCategories(this.locale.region).then(
+      (categories) => {
+        this.categories = categories
+      },
+      error => {
+        this.showError = true
+        this.latestError = error
       }
-    })
+    )
+
+    CondominiumService.getBudgets(this.condoid).then(
+      (budgets) => {
+        this.budgets = budgets.filter(budget => budget.type === 'regular' || budget.history.length < 1)
+      },
+      error => {
+        this.showError = true
+        this.latestError = error
+      }
+    )
+
+    if (this.expenseid) {
+      CondominiumService.getExpense(this.condoid, this.expenseid).then(
+        (expense) => {
+          this.expense = expense
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+        }
+      )
+    }
   },
   methods: {
     onSubmit () {

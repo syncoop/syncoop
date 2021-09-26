@@ -82,17 +82,16 @@ export default {
   },
   methods: {
     getCategories () {
-      CondominiumService.getLocale(this.condoid).then((locale) => {
-        ExpenseService.getCategories(locale.region).then(
-          (categories) => {
-            this.categories = categories
-          },
-          error => {
-            this.showError = true
-            this.latestError = error
-          }
-        )
-      })
+      const locale = this.$store.state.condo.locale
+      ExpenseService.getCategories(locale.region).then(
+        (categories) => {
+          this.categories = categories
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+        }
+      )
     },
     getCategoryLabel (categoryid) {
       const category = this.categories.find(cat => cat._id === categoryid)

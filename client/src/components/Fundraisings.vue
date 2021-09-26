@@ -59,18 +59,16 @@ export default {
   },
   methods: {
     getBudgets () {
-      CondominiumService.getLocale(this.condoid).then((locale) => {
-        this.locale = locale
-        CondominiumService.getBudgets(this.condoid).then(
-          (budgets) => {
-            this.budgets = budgets
-          },
-          error => {
-            this.showError = true
-            this.latestError = error
-          }
-        )
-      })
+      this.locale = this.$store.state.condo.locale
+      CondominiumService.getBudgets(this.condoid).then(
+        (budgets) => {
+          this.budgets = budgets
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+        }
+      )
     },
     getBudgetTitle (budgetid) {
       const budget = this.budgets.find(b => b._id === budgetid)

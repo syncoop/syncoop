@@ -1,8 +1,9 @@
 export default class EmailConfirmationService {
-  constructor(container) {
+  constructor(container, logger) {
     this.condoService = container.get('condominium');
     this.estateService = container.get('estate');
     this.userService = container.get('user');
+    this.logger = logger;
   }
 
   sendRegisterConfirmation(user) {

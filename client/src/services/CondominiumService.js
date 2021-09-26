@@ -1,5 +1,4 @@
 import BaseService from './BaseService'
-import store from '../store'
 
 const API_URL = process.env.VUE_APP_API_BASE + '/condominium/'
 
@@ -12,22 +11,8 @@ class CondominiumService extends BaseService {
     return this.api
       .get(API_URL + condoid + '/properties?withRefs=' + withRefs.toString())
       .then(response => {
-        if (response.data !== null) {
-          this.updateLocale(response.data)
-        }
         return response.data
       })
-  }
-
-  async getLocale (condoid) {
-    if (store.state.locale.condominiums.condoid === undefined) {
-      this.updateLocale(await this.getCondo(condoid))
-    }
-    return store.state.locale.condominiums[condoid]
-  }
-
-  updateLocale (condo) {
-    store.dispatch('locale/changeRegion', { condoid: condo._id, region: condo.region })
   }
 
   updateCondo (condoid, condo) {

@@ -3,7 +3,6 @@
 </template>
 <script>
 import { Chart, registerables } from 'chart.js'
-import CondominiumService from '@/services/CondominiumService'
 
 export default {
   name: 'AccountChart',
@@ -37,27 +36,26 @@ export default {
       }]
     }
 
-    CondominiumService.getLocale(this.$route.params.condoid).then((locale) => {
-      this.chart = new Chart(ctx, {
-        type: 'bar',
-        data: this.data,
-        options: {
-          scales: {
-            y: {
-              ticks: {
-                callback: function (value, index, values) {
-                  return value + ' ' + locale.unit_money_acronym
-                }
+    const locale = this.$store.state.condo.locale
+    this.chart = new Chart(ctx, {
+      type: 'bar',
+      data: this.data,
+      options: {
+        scales: {
+          y: {
+            ticks: {
+              callback: function (value, index, values) {
+                return value + ' ' + locale.unit_money_acronym
               }
             }
-          },
-          plugins: {
-            legend: {
-              display: false
-            }
+          }
+        },
+        plugins: {
+          legend: {
+            display: false
           }
         }
-      })
+      }
     })
   },
   watch: {

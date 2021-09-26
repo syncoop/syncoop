@@ -101,17 +101,16 @@ export default {
   },
   methods: {
     getAccountingNumbers () {
-      CondominiumService.getLocale(this.$route.params.condoid).then((locale) => {
-        CondominiumService.getAccountingNumbers(this.$route.params.condoid, undefined, locale.region).then(
-          (numbers) => {
-            this.numbers = numbers
-          },
-          error => {
-            this.showError = true
-            this.latestError = error
-          }
-        )
-      })
+      const locale = this.$store.state.condo.locale
+      CondominiumService.getAccountingNumbers(this.$route.params.condoid, undefined, locale.region).then(
+        (numbers) => {
+          this.numbers = numbers
+        },
+        error => {
+          this.showError = true
+          this.latestError = error
+        }
+      )
     },
     getAccountingNumber (numberid) {
       return this.numbers.find(number => number._id === numberid)

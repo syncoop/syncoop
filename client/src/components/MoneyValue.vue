@@ -5,8 +5,6 @@
   </span>
 </template>
 <script>
-import CondominiumService from '@/services/CondominiumService'
-
 export default {
   props: ['value', 'colored', 'nomark'],
   data: () => ({
@@ -15,9 +13,7 @@ export default {
   }),
   mounted: function () {
     this.setDValue(this.value)
-    CondominiumService.getLocale(this.$route.params.condoid).then((locale) => {
-      this.locale = locale
-    })
+    this.locale = this.$store.state.condo.locale
   },
   watch: {
     value: function (newVal, oldVal) {

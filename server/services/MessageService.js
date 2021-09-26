@@ -2,8 +2,9 @@ const monk = require('monk');
 const messages = require('../db/messages');
 
 export default class MessageService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   getAll(condoid, userid, withRefs = false, thread = undefined, limit = 50, privatemsg = true, globalmsg = true) {

@@ -54,7 +54,7 @@ app.use(
   swaggerUi.setup(specs, { explorer: true })
 );
 
-require('./routes')(app);
+require('./routes')(app, logger);
 require('./worker')(app);
 
 const port = process.env.PORT || 4000;

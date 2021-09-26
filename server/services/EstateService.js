@@ -2,8 +2,9 @@ const monk = require('monk');
 const estates = require('../db/estates');
 
 export default class EstateService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   getById(condoid, estateid, withRefs = false) {

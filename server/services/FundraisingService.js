@@ -2,8 +2,9 @@ const monk = require('monk');
 const fundraisings = require('../db/fundraisings');
 
 export default class FundraisingService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   getAll(condoid) {
@@ -14,46 +15,52 @@ export default class FundraisingService {
     const accounting = this.container.get('accounting');
     const condominium = this.container.get('condominium');
     const budgets = this.container.get('budget');
-    return accounting.getCurrentExercise(condoid).then((exercise) => {
-      return budgets.getBudget(condoid, create.budget).then((budget) => {
-        let fundraising = {
-          condo: monk.id(condoid.toString()),
-          label: create.label,
-          budget: monk.id(create.budget.toString()),
-          exercise: exercise._id,
-          state: 'draft',
-          splits: []
-        }
+    return accounting.getCurrentExercise(condoid).then(async (exercise) => {
+      let fundraising = {
+        condo: monk.id(condoid.toString()),
+        label: create.label,
+        budgets: [],
+        exercise: exercise._id,
+        state: 'draft',
+        splits: []
+      }
 
-        if (!create.duedate) {
-          create.duedate = exercise.todate;
+      let splitamounts = [];
+      if (create.budgets) {
+        for (let i = 0; i < create.budgets.length; ++i) {
+          fundraising.budgets[i] = monk.id(create.budgets[i].toString());
+          const budget = await budgets.getBudget(condoid, fundraising.budgets[i]);
+          splitamounts.push(budget.amount / create.splits);
         }
-        const requestdelay = 14;
-        let splitdate = new Date();
-        // Total steps allowed (per month)
-        let splitstep = create.duedate.getMonth() - splitdate.getMonth() + (12 * (create.duedate.getFullYear() - splitdate.getFullYear()));
-        if (create.splits > splitstep) {
-          create.splits = splitstep;
-        }
-        // Step based on expected number of splits
-        splitstep = Math.floor(splitstep / create.splits);
-        let splitamount = budget.amount / create.splits;
-        for (let i = 0; i < create.splits; ++i) {
-          let split = {
-            requestdate: new Date(),
-            duedate: new Date(),
-            entries: [],
-            amount: splitamount
-          };
-          split.requestdate.setDate(splitdate.getDate());
-          split.duedate.setDate(splitdate.getDate() + requestdelay);
-          fundraising.splits.push(split);
+      }
 
-          splitdate.setMonth(splitdate.getMonth() + splitstep);
-        }
+      if (!create.duedate) {
+        create.duedate = exercise.todate;
+      }
+      const requestdelay = 14;
+      let splitdate = new Date();
+      // Total steps allowed (per month)
+      let splitstep = create.duedate.getMonth() - splitdate.getMonth() + (12 * (create.duedate.getFullYear() - splitdate.getFullYear()));
+      if (create.splits > splitstep) {
+        create.splits = splitstep;
+      }
+      // Step based on expected number of splits
+      splitstep = Math.floor(splitstep / create.splits);
+      for (let i = 0; i < create.splits; ++i) {
+        let split = {
+          requestdate: new Date(),
+          duedate: new Date(),
+          entries: [],
+          amounts: splitamounts
+        };
+        split.requestdate.setDate(splitdate.getDate());
+        split.duedate.setDate(splitdate.getDate() + requestdelay);
+        fundraising.splits.push(split);
 
-        return fundraisings.create(fundraising);
-      })
+        splitdate.setMonth(splitdate.getMonth() + splitstep);
+      }
+
+      return fundraisings.create(fundraising);
     })
   }
 
@@ -65,29 +72,38 @@ export default class FundraisingService {
     if (prevstate === undefined || fundraising.state !== prevstate) {
       if (fundraising.state === 'published' && (prevstate === undefined || prevstate === 'draft')) {
         const condo = await condominium.getById(fundraising.condo);
-        const budget = await budgets.getBudget(fundraising.condo, fundraising.budget);
-        const advanceAccountNumber = await budgets.getAdvanceAccountNumber(budget);
+        let advanceAccountNumbers = [];
+        for (let bindex = 0; bindex < fundraising.budgets.length; ++bindex) {
+          const budget = await budgets.getBudget(fundraising.condo, fundraising.budgets[bindex]);
+          advanceAccountNumbers.push(await budgets.getAdvanceAccountNumber(budget));
+        }
         const estates = await condominium.getAllEstates(fundraising.condo, true);
         const total = condominium.getEstatesTotal(estates);
         for (let sindex = 0; sindex < fundraising.splits.length; sindex++) {
           for (let eindex = 0; eindex < estates.length; eindex++) {
-            const estateamount = accounting.calculateEstateAmount({ division: { type: 'fraction' }, amount: fundraising.splits[sindex].amount }, estates[eindex], total);
             const estatenumber = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', fundraising.condo, estates[eindex]._id);
             const pentry = {
               label: fundraising.label + ' ' + (sindex+1) + '/' + fundraising.splits.length,
               date: new Date(fundraising.splits[sindex].requestdate),
               type: 'fundraising',
               state: 'draft',
-              splits: [
-                { accountnumber: estatenumber._id, debit: estateamount },
-                { accountnumber: advanceAccountNumber._id, credit: estateamount }
-              ]
+              splits: []
             }
+            let totalestateamount = 0;
+            for (let aindex = 0; aindex < advanceAccountNumbers.length; ++aindex) {
+              const estateamount = accounting.calculateEstateAmount({ division: { type: 'fraction' }, amount: fundraising.splits[sindex].amounts[aindex] }, estates[eindex], total);
+              pentry.splits.push({
+                accountnumber: advanceAccountNumbers[aindex]._id, credit: estateamount
+              });
+              totalestateamount += estateamount;
+            }
+            pentry.splits.splice(0, 0, { accountnumber: estatenumber._id, debit: totalestateamount });
             const entry = await accounting.createEntry(fundraising.condo, fundraising.exercise, pentry);
             fundraising.splits[sindex].entries.push({
               estate: estates[eindex]._id,
               accountingentry: entry._id
             });
+            this.logger.info('Entry ' + entry._id + ' created for fundraising ' + fundraising._id + '[' + sindex + ']');
           }
         }
 
@@ -103,6 +119,27 @@ export default class FundraisingService {
   updateFundraising(condoid, fundraisingid, fundraising) {
     delete fundraising._id;
     fundraising.condo = monk.id(condoid.toString());
+    if (fundraising.exercise) {
+      fundraising.exercise = monk.id(fundraising.exercise.toString());
+    }
+    if (fundraising.budgets) {
+      for (let i = 0; i < fundraising.budgets.length; ++i) {
+        fundraising.budgets[i] = monk.id(fundraising.budgets[i].toString());
+      }
+    }
+    if (fundraisings.splits) {
+      fundraisings.splits.forEach(split => {
+        if (split.requestdate) {
+          split.requestdate = new Date(split.requestdate);
+        }
+        if (split.duedate) {
+          split.duedate = new Date(split.duedate);
+        }
+        for (let i = 0; i < split.amounts.length; ++i) {
+          split.amounts[i] = parseFloat(split.amounts[i]);
+        }
+      })
+    }
     return fundraisings.update(fundraising.condo, monk.id(fundraisingid.toString()), fundraising);
   }
 

@@ -16,7 +16,7 @@
               <v-text-field v-model="fundraising.label" :disabled="checkDisabled" :label="$t('fundraising.label')"
                 :error-messages="errors" required></v-text-field>
             </validation-provider>
-            <BudgetSelection :condoid="condoid" :budgetid="fundraising.budget" :disabled="checkDisabled" @onSelectionChanged="budgetSelectionChanged" />
+            <BudgetSelection :condoid="condoid" :budgets="fundraising.budgets" :disabled="checkDisabled" @onSelectionChanged="budgetSelectionChanged" />
             <v-expansion-panels multiple v-model="panel">
               <v-expansion-panel key="0">
                 <v-expansion-panel-header>{{ $t('fundraising.splits') }}</v-expansion-panel-header>
@@ -45,8 +45,8 @@
                           <v-date-picker v-model="split.duedate" @input="showMenuDueDate[index] = false"></v-date-picker>
                         </v-menu>
                       </validation-provider>
-                      <validation-provider :name="$t('fundraising.amount')" rules="required" v-slot="{ errors }">
-                        <v-text-field type="number" min="0" v-model="split.amount" :disabled="checkDisabled" :label="$t('fundraising.amount')"
+                      <validation-provider v-for="(amount, aindex) in split.amounts" :key="aindex" :name="$t('fundraising.amount')" rules="required" v-slot="{ errors }">
+                        <v-text-field type="number" min="0" v-model="split.amounts[aindex]" :disabled="checkDisabled" :label="$t('fundraising.amount')"
                         :error-messages="errors" required :prefix="locale.unit_money_acronym"></v-text-field>
                       </validation-provider>
                     </v-col>
@@ -75,10 +75,6 @@
                 </v-expansion-panel-content>
               </v-expansion-panel>
             </v-expansion-panels>
-            <validation-provider :name="$t('budget.amount')" rules="required" v-slot="{ errors }">
-              <v-text-field type="number" min="0" v-model="budget.amount" :disabled="checkDisabled" :label="$t('budget.amount')"
-                :error-messages="errors" required></v-text-field>
-            </validation-provider>
           </v-card-text>
 
           <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -124,9 +120,7 @@ export default {
     benched: 0
   }),
   mounted: function () {
-    CondominiumService.getLocale(this.condoid).then((locale) => {
-      this.locale = locale
-    })
+    this.locale = this.$store.state.condo.locale
 
     if (this.fundraisingid) {
       CondominiumService.getFundraising(this.condoid, this.fundraisingid).then(
@@ -146,11 +140,8 @@ export default {
     }
   },
   methods: {
-    budgetSelectionChanged (budget) {
-      this.fundraising.budget = budget._id
-      if (!this.fundraising.label) {
-        this.fundraising.label = this.$t('fundraising.title') + ' ' + budget.label
-      }
+    budgetSelectionChanged (budgets) {
+      this.fundraising.budgets = budgets
     },
     addSplit () {
       this.fundraising.splits.push({})

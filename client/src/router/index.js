@@ -2,6 +2,7 @@ import Vue from 'vue'
 import VueRouter from 'vue-router'
 import MainLayout from '../views/Layout/MainLayout.vue'
 import CondoLayout from '../views/Layout/CondoLayout.vue'
+import CondoPDFLayout from '../views/Layout/CondoPDFLayout.vue'
 import HOALayout from '../views/Layout/HOALayout.vue'
 import Home from '../views/Home.vue'
 import Register from '../views/User/Register.vue'
@@ -40,6 +41,7 @@ import Accounting from '../views/Condominium/Accounting.vue'
 import Fundraisings from '../views/Condominium/Fundraisings.vue'
 import CreateFundraising from '../views/Condominium/CreateFundraising.vue'
 import Fundraising from '../views/Condominium/Fundraising.vue'
+import FundraisingCallPDF from '../views/Condominium/pdf/FundraisingCall.vue'
 import AccountingExercise from '../views/Condominium/AccountingExercise.vue'
 import CreateAccountingExercise from '../views/Condominium/CreateAccountingExercise.vue'
 import CreateAccountingEntry from '../views/Condominium/CreateAccountingEntry.vue'
@@ -322,7 +324,7 @@ const routes = [
       },
       {
         path: 'accounting/exercise/:exerciseid/edit',
-        name: 'Accounting Exercise',
+        name: 'Accounting Exercise Edit',
         component: AccountingExercise
       },
       {
@@ -349,6 +351,21 @@ const routes = [
         path: 'task',
         name: 'Condo Tasks',
         component: CondoTasks
+      }
+    ],
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
+    path: '/pdf/condominium/:condoid',
+    component: CondoPDFLayout,
+    name: 'CondominiumPDF',
+    children: [
+      {
+        path: 'fundraising/:fundraisingid/:estateid',
+        name: 'Fundraising Call',
+        component: FundraisingCallPDF
       }
     ],
     meta: {

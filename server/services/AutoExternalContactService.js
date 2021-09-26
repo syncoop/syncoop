@@ -1,6 +1,7 @@
 export default class AutoConfirmationService {
-  constructor(container) {
+  constructor(container, logger) {
     this.userService = container.get('user');
+    this.logger = logger;
   }
 
   sendRegisterConfirmation(user) {

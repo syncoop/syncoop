@@ -28,8 +28,9 @@ var docstorage = multer.diskStorage({
 });
 
 export default class DocumentService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
     this.docupload = multer({
       storage: docstorage,
       limits: {

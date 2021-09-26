@@ -65,15 +65,7 @@ export default {
     sending: false
   }),
   mounted: function () {
-    CondominiumService.getCondo(this.$route.params.condoid, true).then(
-      (condo) => {
-        this.condo = condo
-      },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
-    )
+    this.condo = this.$store.getters['condo/getCondo']
 
     CondominiumService.getEstates(this.$route.params.condoid, undefined, true, this.$store.state.auth.user._id).then(
       (estates) => {

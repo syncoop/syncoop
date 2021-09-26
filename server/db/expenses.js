@@ -1,6 +1,7 @@
 const Joi = require('joi').extend(require('./joi-objectid'));
 const monk = require('monk');
 const db = require('./connection');
+const models = require('./models');
 
 const pubschema = Joi.object().keys({
   category: Joi.objectId().mongoid().required(),
@@ -11,12 +12,9 @@ const pubschema = Joi.object().keys({
     type: Joi.string().valid('once', 'daily', 'weekly', 'monthly', 'yearly').default('once'),
     factor: Joi.number().default(1),
   }).required(),
-  division: Joi.object().keys({
-    type: Joi.string().valid('fraction', 'equal', 'resident').required(),
-    estates: Joi.array().items(Joi.objectId().mongoid()).sparse()
-  }).required(),
   amount: Joi.number().required(),
   budget: Joi.objectId().mongoid(),
+  division: models.division,
   note: Joi.string()
 });
 const schema = pubschema.keys({

@@ -1,15 +1,10 @@
 <template>
   <v-list-item two-line :key="item">
     <v-list-item-action>
-      <v-btn
-        fab
-        small
-        depressed
-        color="secondary"
-      >
-        <MoneyValue :value="entry.splits[0].debit" v-if="entry.splits[0].debit > 0" />
-        <MoneyValue :value="entry.splits[0].credit" v-if="entry.splits[0].credit > 0" />
-      </v-btn>
+      <v-avatar color="secondary" size="50">
+        <MoneyValue :value="entry.splits[0].debit" v-if="entry.splits[0].debit > 0" nomark=true />
+        <MoneyValue :value="entry.splits[0].credit" v-if="entry.splits[0].credit > 0" nomark=true />
+      </v-avatar>
     </v-list-item-action>
 
     <v-list-item-content>

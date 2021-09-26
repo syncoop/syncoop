@@ -2,8 +2,9 @@ const monk = require('monk');
 const notifications = require('../db/notifications');
 
 export default class NotificationService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   getAll(userid, condoid, readIncluded = false, limit = 50) {

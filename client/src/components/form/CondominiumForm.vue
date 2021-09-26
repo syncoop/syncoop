@@ -52,15 +52,7 @@ export default {
     sending: false
   }),
   mounted: function () {
-    CondominiumService.getCondo(this.condoid).then(
-      (condo) => {
-        this.form = condo
-      },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
-    )
+    this.form = this.$store.getters['condo/getCondo']
   },
   methods: {
     onSubmit () {

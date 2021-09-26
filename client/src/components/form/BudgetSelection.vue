@@ -1,27 +1,28 @@
 <template>
     <validation-provider :name="$t('budget.title')" rules="required" v-slot="{ errors }">
-      <v-select v-model="budgetid" :label="$t('budget.title')" @change="onSelectionChanged"
-        :items="budgets" item-text="label" item-value="_id" :disabled="disabled" :error-messages="errors"></v-select>
+      <v-select v-model="budgets" :label="$t('budget.title')" @change="onSelectionChanged"
+        :items="allbudgets" item-text="label" item-value="_id" :disabled="disabled"
+        chips multiple :error-messages="errors"></v-select>
     </validation-provider>
 </template>
 <script>
 import CondominiumService from '../../services/CondominiumService'
 export default {
   name: 'BudgetSelection',
-  props: ['condoid', 'budgetid', 'disabled'],
+  props: ['condoid', 'budgets', 'disabled'],
   data: () => ({
-    budgets: []
+    allbudgets: []
   }),
   mounted: function () {
     CondominiumService.getBudgets(this.condoid).then(
       (budgets) => {
-        this.budgets = budgets
+        this.allbudgets = budgets
       }
     )
   },
   methods: {
-    onSelectionChanged (budgetid) {
-      this.$emit('onSelectionChanged', this.budgets.find(budget => budget._id === budgetid))
+    onSelectionChanged (budgets) {
+      this.$emit('onSelectionChanged', budgets)
     }
   }
 }

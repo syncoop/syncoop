@@ -1,6 +1,6 @@
 const Container = require('../container');
 
-module.exports = function(app) {
+module.exports = function(app, logger) {
   /**
    * @openapi
    * /:

@@ -6,8 +6,9 @@ const estatesets = require('../db/estatesets');
 const users = require('../db/users');
 
 export default class CondominiumService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   checkCondoPermissions(req, res, next, permission) {

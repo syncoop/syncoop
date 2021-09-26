@@ -20,6 +20,14 @@
                   <v-text-field type="number" min="0" v-model="budget.amount" :disabled="sending" :label="$t('budget.amount')"
                     :error-messages="errors" required :prefix="locale.unit_money_acronym"></v-text-field>
                 </validation-provider>
+                <v-expansion-panels multiple v-model="panel">
+                  <v-expansion-panel key="0">
+                    <v-expansion-panel-header>{{ $t('expense.division.title') }}</v-expansion-panel-header>
+                    <v-expansion-panel-content>
+                      <Division :condoid="condoid" :division="budget.division" />
+                    </v-expansion-panel-content>
+                  </v-expansion-panel>
+                </v-expansion-panels>
               </v-card-text>
             </v-col>
             <v-col v-if="budget.type === 'regular' && budget.history.length > 0">
@@ -72,12 +80,14 @@
 </template>
 
 <script>
+import Division from './Division.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import CondominiumService from '@/services/CondominiumService'
 
 export default {
   name: 'Budget',
   components: {
+    Division,
     GenericDeleteButton
   },
   props: ['condoid', 'budgetid'],
@@ -87,9 +97,13 @@ export default {
     latestError: null,
     sending: false,
     locale: {},
+    panel: [0],
     budget: {
       type: 'exceptional',
-      history: []
+      history: [],
+      division: {
+        type: 'fraction'
+      }
     },
     budgetTypes: [],
     showHistory: false
@@ -100,9 +114,7 @@ export default {
       { label: this.$t('budget.type_exceptional'), value: 'exceptional' }
     ]
 
-    CondominiumService.getLocale(this.$route.params.condoid).then((locale) => {
-      this.locale = locale
-    })
+    this.locale = this.$store.state.condo.locale
 
     if (this.budgetid) {
       CondominiumService.getBudget(this.condoid, this.budgetid).then(

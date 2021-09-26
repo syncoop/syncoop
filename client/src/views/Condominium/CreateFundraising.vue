@@ -10,7 +10,7 @@
           </v-stepper-step>
           <v-stepper-content step="1">
             <validation-observer tag="form" ref="obs_1" @submit.prevent="setDone">
-              <BudgetSelection :condoid="$route.params.condoid" :budgetid="fundraising.budget" @onSelectionChanged="budgetSelectionChanged" />
+              <BudgetSelection :condoid="$route.params.condoid" :budgets="fundraising.budgets" @onSelectionChanged="budgetSelectionChanged" />
               <v-btn color="primary" type="submit">{{ $t('form.continue') }}</v-btn>
             </validation-observer>
           </v-stepper-content>
@@ -71,12 +71,12 @@ export default {
     latestError: null,
     sending: false
   }),
+  mounted: function () {
+    this.fundraising.title = this.$t('fundraising.title')
+  },
   methods: {
-    budgetSelectionChanged (budget) {
-      this.fundraising.budget = budget._id
-      if (!this.fundraising.label) {
-        this.fundraising.label = this.$t('fundraising.title') + ' ' + budget.label
-      }
+    budgetSelectionChanged (budgets) {
+      this.fundraising.budgets = budgets
     },
     async setDone () {
       const obs = this.$refs['obs_' + this.steppos]

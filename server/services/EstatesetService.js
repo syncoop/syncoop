@@ -3,8 +3,9 @@ const estates = require('../db/estates');
 const estatesets = require('../db/estatesets');
 
 export default class EstatesetService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   getById(condoid, estatesetid) {

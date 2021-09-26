@@ -2,8 +2,9 @@ const guests = require('../db/guests');
 const crypto = require('crypto');
 
 export default class GuestService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   create(guest) {

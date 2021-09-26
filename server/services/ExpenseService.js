@@ -5,8 +5,9 @@ const categories = require('../db/expensecategories');
 export const DEFAULT_REGION = 'en';
 
 export default class ExpenseService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   getAllExpenses(condoid) {

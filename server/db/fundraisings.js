@@ -5,7 +5,7 @@ const db = require('./connection');
 const fundraisingstate = Joi.string().required().valid('draft', 'published');
 const pubschema = Joi.object().keys({
   label: Joi.string(),
-  budget: Joi.objectId().mongoid().required(),
+  budgets: Joi.array().items(Joi.objectId().mongoid()).sparse(),
   exercise: Joi.objectId().mongoid().required(),
   state: fundraisingstate,
   splits: Joi.array().items(Joi.object().keys({
@@ -16,7 +16,7 @@ const pubschema = Joi.object().keys({
       accountingentry: Joi.objectId().mongoid().required(),
       document: Joi.objectId().mongoid()
     })).required(),
-    amount: Joi.number().required()
+    amounts: Joi.array().items(Joi.number()).required()
   })).required()
 });
 const schema = pubschema.keys({
@@ -28,7 +28,7 @@ const fundraisings = db.get('fundraisings');
 function getAll(condoid, budget = undefined) {
   let filters = { condo: condoid };
   if (budget) {
-    filters.budget = budget;
+    filters.budgets = budget;
   }
   return fundraisings.find(filters);
 }

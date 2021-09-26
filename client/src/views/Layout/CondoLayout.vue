@@ -12,8 +12,9 @@
     <sidebar></sidebar>
     <v-main class="grey lighten-3">
       <v-container>
-        <dashboard-content> </dashboard-content>
+        <dashboard-content v-if="condo"> </dashboard-content>
       </v-container>
+      <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
       <content-footer v-if="!$route.meta.hideFooter"></content-footer>
     </v-main>
   </v-app>
@@ -25,6 +26,7 @@ import TopLogo from './TopLogo.vue'
 import TopNavbar from './UserTopNavbar.vue'
 import ContentFooter from './ContentFooter.vue'
 import DashboardContent from './Content.vue'
+import CondominiumService from '@/services/CondominiumService'
 
 export default {
   components: {
@@ -33,6 +35,23 @@ export default {
     TopNavbar,
     DashboardContent,
     ContentFooter
+  },
+  data: () => ({
+    condo: undefined,
+    showError: false,
+    latestError: null
+  }),
+  mounted: function () {
+    CondominiumService.getCondo(this.$route.params.condoid, true).then(
+      (condo) => {
+        this.condo = condo
+        this.$store.dispatch('condo/changeCondo', { condo: condo })
+      },
+      error => {
+        this.showError = true
+        this.latestError = error
+      }
+    )
   }
 }
 </script>

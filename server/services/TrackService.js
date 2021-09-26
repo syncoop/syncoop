@@ -2,8 +2,9 @@ const monk = require('monk');
 const tracks = require('../db/tracks');
 
 export default class TrackService {
-  constructor(container) {
+  constructor(container, logger) {
     this.container = container;
+    this.logger = logger;
   }
 
   getAll(hoaid, condoid, limit = 50) {

@@ -1,4 +1,4 @@
-const Joi = require('joi').extend(require('joi-phone-number'));
+const Joi = require('joi').extend(require('joi-phone-number')).extend(require('./joi-objectid'));
 
 const address = Joi.object().keys({
   street: Joi.string().required(),
@@ -14,6 +14,11 @@ const contact = Joi.object().keys({
   address: address,
   email: Joi.string().email(),
   mobile: Joi.string().empty('').phoneNumber()
+});
+
+const division = Joi.object().keys({
+  type: Joi.string().valid('fraction', 'equal', 'resident').required(),
+  estates: Joi.array().items(Joi.objectId().mongoid()).sparse()
 });
 
 function mongoflatten (obj, prefix = undefined) {
@@ -38,5 +43,6 @@ function mongoflatten (obj, prefix = undefined) {
 module.exports = {
   address,
   contact,
+  division,
   mongoflatten
 };
