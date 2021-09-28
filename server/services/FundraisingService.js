@@ -72,10 +72,10 @@ export default class FundraisingService {
     if (prevstate === undefined || fundraising.state !== prevstate) {
       if (fundraising.state === 'published' && (prevstate === undefined || prevstate === 'draft')) {
         const condo = await condominium.getById(fundraising.condo);
-        let advanceAccountNumbers = [];
+        let fundraisingAccountNumbers = [];
         for (let bindex = 0; bindex < fundraising.budgets.length; ++bindex) {
           const budget = await budgets.getBudget(fundraising.condo, fundraising.budgets[bindex]);
-          advanceAccountNumbers.push(await budgets.getAdvanceAccountNumber(budget));
+          fundraisingAccountNumbers.push(await budgets.getFundraisingAccountNumber(budget));
         }
         const estates = await condominium.getAllEstates(fundraising.condo, true);
         const total = condominium.getEstatesTotal(estates);
@@ -88,22 +88,35 @@ export default class FundraisingService {
               type: 'fundraising',
               state: 'draft',
               splits: []
-            }
+            };
+            const rentry = {
+              label: 'Refund ' + fundraising.label + ' ' + (sindex+1) + '/' + fundraising.splits.length,
+              date: new Date(fundraising.splits[sindex].requestdate),
+              type: 'closing',
+              state: 'draft',
+              splits: []
+            };
             let totalestateamount = 0;
-            for (let aindex = 0; aindex < advanceAccountNumbers.length; ++aindex) {
+            for (let aindex = 0; aindex < fundraisingAccountNumbers.length; ++aindex) {
               const estateamount = accounting.calculateEstateAmount({ division: { type: 'fraction' }, amount: fundraising.splits[sindex].amounts[aindex] }, estates[eindex], total);
               pentry.splits.push({
-                accountnumber: advanceAccountNumbers[aindex]._id, credit: estateamount
+                accountnumber: fundraisingAccountNumbers[aindex]._id, credit: estateamount
+              });
+              rentry.splits.push({
+                accountnumber: fundraisingAccountNumbers[aindex]._id, debit: estateamount
               });
               totalestateamount += estateamount;
             }
             pentry.splits.splice(0, 0, { accountnumber: estatenumber._id, debit: totalestateamount });
-            const entry = await accounting.createEntry(fundraising.condo, fundraising.exercise, pentry);
+            rentry.splits.splice(0, 0, { accountnumber: estatenumber._id, credit: totalestateamount });
+            const raisingentry = await accounting.createEntry(fundraising.condo, fundraising.exercise, pentry);
+            this.logger.info('Entry ' + raisingentry._id + ' created for fundraising ' + fundraising._id + '[' + sindex + ']');
+            const refundentry = await accounting.createEntry(fundraising.condo, fundraising.exercise, rentry);
+            this.logger.info('Entry ' + refundentry._id + ' created for fundraising ' + fundraising._id + '[' + sindex + ']');
             fundraising.splits[sindex].entries.push({
               estate: estates[eindex]._id,
-              accountingentry: entry._id
+              accountingentries: [ raisingentry._id, refundentry._id ]
             });
-            this.logger.info('Entry ' + entry._id + ' created for fundraising ' + fundraising._id + '[' + sindex + ']');
           }
         }
 

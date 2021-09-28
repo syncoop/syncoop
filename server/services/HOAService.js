@@ -80,7 +80,7 @@ export default class HOAService {
             label: number.label + ' ' + condo.name,
             region: condo.region,
             nclass: 'financial',
-            code: '51201',
+            code: '512-01',
             parent: number._id
           }, condo._id);
         }

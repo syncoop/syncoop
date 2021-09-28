@@ -432,9 +432,25 @@ class CondominiumService extends BaseService {
       })
   }
 
-  getAccountingAccount (condoid, accountid, withRefs = false) {
+  getAccountingAccount (condoid, accountid, withRefs = false, withEntries = undefined) {
+    let apiurl = API_URL + condoid + '/accounting/account/' + accountid + '?withRefs=' + withRefs
+    if (withEntries) {
+      apiurl += '&withEntries=' + encodeURIComponent(JSON.stringify(withEntries))
+    }
     return this.api
-      .get(API_URL + condoid + '/accounting/account/' + accountid + '?withRefs=' + withRefs)
+      .get(apiurl)
+      .then(response => {
+        return response.data
+      })
+  }
+
+  getAccountingAccountByNumber (condoid, exerciseid, numberid, withRefs = false, withEntries = undefined) {
+    let apiurl = API_URL + condoid + '/accounting/exercise/' + exerciseid + '/number/' + numberid + '/account?withRefs=' + withRefs
+    if (withEntries) {
+      apiurl += '&withEntries=' + encodeURIComponent(JSON.stringify(withEntries))
+    }
+    return this.api
+      .get(apiurl)
       .then(response => {
         return response.data
       })
@@ -448,12 +464,10 @@ class CondominiumService extends BaseService {
       })
   }
 
-  getAccountingEntries (condoid, exerciseid, accountid = undefined, fromdate = undefined, todate = undefined, state = undefined, withRefs = false) {
-    let apiurl = API_URL + condoid + '/accounting'
-    if (accountid !== undefined) {
-      apiurl += '/account/' + accountid
-    } else {
-      apiurl += '/exercise/' + exerciseid
+  getAccountingEntries (condoid, exerciseid, accountnumber = undefined, fromdate = undefined, todate = undefined, state = undefined, type = undefined, withRefs = false) {
+    let apiurl = API_URL + condoid + '/accounting/exercise/' + exerciseid
+    if (accountnumber !== undefined) {
+      apiurl += '/number/' + accountnumber
     }
     apiurl += '/entries'
     let query = '?withRefs=' + withRefs
@@ -465,6 +479,9 @@ class CondominiumService extends BaseService {
     }
     if (state !== undefined) {
       query += '&state=' + state
+    }
+    if (type !== undefined) {
+      query += '&type=' + state
     }
     return this.api
       .get(apiurl + query)

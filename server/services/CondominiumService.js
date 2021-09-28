@@ -56,7 +56,7 @@ export default class CondominiumService {
     const exercise = await accounting.getCurrentExercise(condo._id);
     condo.refs = {};
     if (exercise !== undefined && exercise !== null) {
-      const condonumber = await accounting.findAccountingNumber(condo.region, 'financial', '51201', condo._id);
+      const condonumber = await accounting.findAccountingNumber(condo.region, 'financial', '512-01', condo._id);
       if (condonumber !== undefined && condonumber !== null) {
         condo.refs.account = await accounting.getAccountByAccountingNumber(condo._id, exercise._id, condonumber._id);
       }

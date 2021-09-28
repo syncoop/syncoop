@@ -1,12 +1,12 @@
 <template>
   <span :class="getColor()">
     <span v-if="dvalue > 0 && !nomark">+</span>
-    <span>{{ dvalue }} {{ locale.unit_money_acronym }}</span>
+    <span v-if="!nozero || dvalue != 0">{{ dvalue }} {{ locale.unit_money_acronym }}</span>
   </span>
 </template>
 <script>
 export default {
-  props: ['value', 'colored', 'nomark'],
+  props: ['value', 'colored', 'nomark', 'nozero'],
   data: () => ({
     dvalue: 0,
     locale: {}

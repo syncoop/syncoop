@@ -23,18 +23,12 @@ module.exports = function(app, container) {
     });
   });
 
-  app.get('/condominium/:condoid/accounting/account/:accountid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAllEntriesForAccount(req.params.condoid, req.params.accountid, req.query.fromdate, req.query.todate, req.query.state, req.query.type, req.query.withRefs).then(async (entries) => {
-      res.json(entries);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
-  });
-
   app.get('/condominium/:condoid/accounting/account/:accountid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAccount(req.params.condoid, req.params.accountid, req.query.withRefs).then(async (account) => {
+    let withEntries;
+    if (req.query.withEntries) {
+      withEntries = JSON.parse(req.query.withEntries);
+    }
+    accounting.getAccount(req.params.condoid, req.params.accountid, req.query.withRefs, withEntries).then(async (account) => {
       res.json(account);
     }).catch((error) => {
       console.log(error);

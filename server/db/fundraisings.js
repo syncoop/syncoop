@@ -13,7 +13,7 @@ const pubschema = Joi.object().keys({
     duedate: Joi.date().required(),
     entries: Joi.array().items(Joi.object().keys({
       estate: Joi.objectId().mongoid().required(),
-      accountingentry: Joi.objectId().mongoid().required(),
+      accountingentries: Joi.array().items(Joi.objectId().mongoid()).sparse().required(),
       document: Joi.objectId().mongoid()
     })).required(),
     amounts: Joi.array().items(Joi.number()).required()

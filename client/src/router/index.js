@@ -47,6 +47,8 @@ import CreateAccountingExercise from '../views/Condominium/CreateAccountingExerc
 import CreateAccountingEntry from '../views/Condominium/CreateAccountingEntry.vue'
 import AccountingEntry from '../views/Condominium/AccountingEntry.vue'
 import AccountingHistory from '../views/Condominium/AccountingHistory.vue'
+import AccountingExerciseLedgerPDF from '../views/Condominium/pdf/AccountingExerciseLedger.vue'
+import AccountingExerciseBalancePDF from '../views/Condominium/pdf/AccountingExerciseBalance.vue'
 import CondoTasks from '../views/Condominium/Tasks.vue'
 import AdminDashboard from '../views/Admin/Dashboard.vue'
 import AdminUsers from '../views/Admin/Users.vue'
@@ -366,6 +368,16 @@ const routes = [
         path: 'fundraising/:fundraisingid/:estateid',
         name: 'Fundraising Call',
         component: FundraisingCallPDF
+      },
+      {
+        path: 'accounting/exercise/:exerciseid/ledger',
+        name: 'Exercise Ledger',
+        component: AccountingExerciseLedgerPDF
+      },
+      {
+        path: 'accounting/exercise/:exerciseid/balance',
+        name: 'Exercise Balance',
+        component: AccountingExerciseBalancePDF
       }
     ],
     meta: {

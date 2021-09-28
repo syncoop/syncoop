@@ -42,15 +42,15 @@ export default class BudgetService {
     return budgets.removeById(monk.id(condoid.toString()), monk.id(budgetid.toString()));
   }
 
-  getAdvanceAccountNumber(budget) {
+  getFundraisingAccountNumber(budget) {
     const condominium = this.container.get('condominium');
     const accounting = this.container.get('accounting');
-    let code = '103';
+    let code = '701';
     if (budget.type === 'exceptional') {
-      code = '102';
+      code = '702';
     }
     return condominium.getById(budget.condo).then(async (condo) => {
-      return accounting.findAccountingNumber(condo.region, 'advance', code);
+      return accounting.findAccountingNumber(condo.region, 'income', code);
     });
   }
 }

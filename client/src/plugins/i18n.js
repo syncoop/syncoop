@@ -214,11 +214,14 @@ const messages = {
     accounting: {
       balance: {
         title: 'Balance',
+        initial: 'Initial Balance',
         current: 'Current Balance',
         forecast: 'Forecast Balance',
         description: 'Browse and manage the account history.'
       },
       entries: 'Entries',
+      sheets: 'Sheets',
+      ledger: 'Ledger',
       number: 'Accounting Number',
       class: 'Class',
       class_advance: 'Advance',
@@ -245,8 +248,10 @@ const messages = {
         }
       },
       splits: 'Splits',
+      sum: 'Sum',
       debit: 'Debit',
       credit: 'Credit',
+      total: 'Total',
       account: 'Account',
       accounts: 'Accounts',
       fromdate: 'From',
@@ -330,6 +335,8 @@ const messages = {
       requestdate: 'Request date',
       duedate: 'Due date',
       amount: 'Amount',
+      amountpdf: 'Fundraising amount',
+      refund: 'Refund',
       state: 'State',
       state_draft: 'Draft',
       state_published: 'Published'

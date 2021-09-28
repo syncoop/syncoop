@@ -101,27 +101,82 @@ export default class AccountingService {
     });
   }
 
-  getAccount(condoid, accountid, withRefs = false) {
+  getAccount(condoid, accountid, withRefs = false, withEntries = undefined) {
     return accountingaccounts.getById(monk.id(condoid.toString()), monk.id(accountid.toString())).then(async (account) => {
-      if (account && withRefs) {
+      if (account) {
+        await this.adjustAccountBalance(account, withEntries)
+        if (withRefs) {
+          await this.getAccountExtendedInfo(account);
+        }
+      }
+      return account;
+    });
+  }
+
+  getAccountByAccountingNumber(condoid, exerciseid, numberid, withRefs = false, withEntries = undefined) {
+    return accountingaccounts.getByAccountingNumber(monk.id(condoid.toString()), monk.id(exerciseid.toString()), monk.id(numberid.toString())).then(async (account) => {
+      if (!account) {
+        account = {
+          condo: condoid,
+          exercise: exerciseid,
+          number: numberid,
+          balance: {
+            initial: 0
+          }
+        };
+      }
+      await this.adjustAccountBalance(account, withEntries)
+
+      if (withRefs) {
         await this.getAccountExtendedInfo(account);
       }
       return account;
     });
   }
 
-  getAccountByAccountingNumber(condoid, exerciseid, numberid, withRefs = false) {
-    return accountingaccounts.getByAccountingNumber(monk.id(condoid.toString()), monk.id(exerciseid.toString()), monk.id(numberid.toString())).then(async (account) => {
-      if (account && withRefs) {
-        await this.getAccountExtendedInfo(account);
+  async adjustAccountBalance(account, withEntries) {
+    if (account.balance.sumdebit === undefined) {
+      account.balance.sumdebit = 0
+    }
+    if (account.balance.sumcredit === undefined) {
+      account.balance.sumcredit = 0
+    }
+    if (account.balance.forecast === undefined) {
+      account.balance.forecast = 0
+    }
+    if (withEntries) {
+      if (!account.refs) {
+        account.refs = {};
       }
-      return account;
-    });
+      account.refs.history = await this.getAllEntriesOnExercise(account.condo, account.exercise, account.number, withEntries.fromdate, withEntries.todate, withEntries.state, withEntries.type);
+      account.refs.history.forEach(entry => {
+        entry.splits.forEach(split => {
+          console.log(account.number + ' - ' + split.accountnumber);
+          if (split.accountnumber.toString() === account.number.toString()) {
+          console.log('matched');
+            if (split.debit) {
+              account.balance.sumdebit += split.debit;
+              if (entry.state === 'draft') {
+                account.balance.forecast -= split.debit;
+              }
+            }
+            if (split.credit) {
+              account.balance.sumcredit += split.credit;
+              if (entry.state === 'draft') {
+                account.balance.forecast += split.credit;
+              }
+            }
+          }
+        })
+      })
+    }
   }
 
   async getAccountExtendedInfo (account) {
     // TODO: use MongoDb aggregate/lookup instead...
-    account.refs = {};
+    if (!account.refs) {
+      account.refs = {};
+    }
     if (account.number) {
       account.refs.number = await this.getAccountingNumber(account.number, account.condo);
     }
@@ -362,12 +417,6 @@ export default class AccountingService {
       todate = new Date(todate);
     }
     return accountingentries.getAllByCondo(condoid, exerciseid, numberid, fromdate, todate, state, type);
-  }
-
-  getAllEntriesForAccount(condoid, accountid, fromdate = undefined, todate = undefined, state = undefined, type = undefined, withRefs = false) {
-    return this.getAccount(condoid, accountid).then((account) => {
-      return this.getAllEntriesOnExercise(condoid, account.exercise, account.number, fromdate, todate, state, type, withRefs);
-    });
   }
 
   createEntry(condoid, exerciseid, entry) {

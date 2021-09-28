@@ -21,7 +21,7 @@
         <v-date-picker v-model="todate" @input="refreshEntries"></v-date-picker>
       </v-menu>
     </v-card-title>
-    <v-card-subtitle v-if="account.balance">
+    <v-card-subtitle v-if="account && account.balance">
       <v-row>
         <v-col cols="3">
           <v-select v-model="selectedbalance" :label="$t('accounting.balance.title')"
@@ -31,49 +31,26 @@
           <MoneyValue :value="account.balance[selectedbalance]" colored=true />
         </v-col>
         <v-col cols="5">
-          <AccountChart :credit="sum.credit" :debit="sum.debit" />
+          <AccountChart :credit="account.balance.sumcredit" :debit="account.balance.sumdebit" />
         </v-col>
       </v-row>
     </v-card-subtitle>
     <v-card-text class="py-0">
-      <v-timeline align-top dense>
-        <template v-for="(entry, index) in entries">
-          <v-timeline-item class="mb-6" hide-dot :key="`${entry._id}-date`" v-if="index === 0 || entries[index - 1].date !== entry.date">
-            <span>{{ new Date(entry.date).toLocaleDateString() }}</span>
-          </v-timeline-item>
-          <v-timeline-item v-for="(split, splitindex) in getFilteredSplits(entry)" :key="`${entry._id}-${splitindex}`" :color="getTimelineColor(entry, split)" small>
-           <v-row class="pt-1">
-             <v-col cols="3">
-               <strong>
-                <MoneyValue :value="split.debit * -1" v-if="split.debit > 0" colored=true />
-                <MoneyValue :value="split.credit" v-if="split.credit > 0" colored=true />
-               </strong>
-             </v-col>
-             <v-col>
-               <AccountingEntryLabel :entry="entry" />
-               <div class="caption">
-                 {{ $t('accounting.entry.id') }} <v-btn x-small text @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + entry.exercise + '/entry/' + entry._id)">{{ entry._id }}</v-btn>
-               </div>
-             </v-col>
-           </v-row>
-         </v-timeline-item>
-       </template>
-      </v-timeline>
-      <label v-if="entries.length === 0">{{ $t('form.nodata') }}</label>
+      <AccountingAccountHistory :condoid="condoid" :account="account" v-if="account && account.refs && account.refs.history" />
       <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
     </v-card-text>
   </v-card>
 </template>
 <script>
 import MoneyValue from '@/components/MoneyValue.vue'
-import AccountingEntryLabel from '@/components/AccountingEntryLabel.vue'
+import AccountingAccountHistory from '@/components/AccountingAccountHistory.vue'
 import AccountChart from '@/components/AccountChart.vue'
 import CondominiumService from '@/services/CondominiumService'
 
 export default {
   components: {
     MoneyValue,
-    AccountingEntryLabel,
+    AccountingAccountHistory,
     AccountChart
   },
   props: ['condoid', 'exerciseid', 'numberid', 'accountid'],
@@ -85,15 +62,10 @@ export default {
     selectedaccount: undefined,
     fromdate: undefined,
     todate: undefined,
-    account: {},
+    account: undefined,
     accounts: [],
-    entries: [],
     balances: [],
-    selectedbalance: 'current',
-    sum: {
-      credit: 0,
-      debit: 0
-    }
+    selectedbalance: 'current'
   }),
   mounted: function () {
     this.balances = [
@@ -123,10 +95,9 @@ export default {
   },
   methods: {
     switchAccount () {
-      CondominiumService.getAccountingAccount(this.condoid, this.selectedaccount, true).then(
+      CondominiumService.getAccountingAccount(this.condoid, this.selectedaccount, true, this.getEntriesOptions()).then(
         (account) => {
           this.account = account
-          this.refreshEntries()
         },
         error => {
           this.showError = true
@@ -134,68 +105,24 @@ export default {
         }
       )
     },
-    refreshEntries () {
-      this.showMenuFromDate = false
-      this.showMenuToDate = false
-      if (this.account.balance) {
-        this.account.balance.forecast = this.account.balance.current
-      }
-      this.sum.credit = 0
-      this.sum.debit = 0
+    getEntriesOptions () {
       let statefilter = 'confirmed'
       if (this.selectedbalance === 'forecast') {
         statefilter = undefined
       }
-
-      if (this.selectedaccount) {
-        CondominiumService.getAccountingEntries(this.condoid, this.exerciseid, this.selectedaccount, this.fromdate, this.todate, statefilter).then(
-          (entries) => {
-            this.entries = entries
-
-            // Re-compute forecast balance
-            this.entries.forEach(entry => {
-              entry.splits.forEach(split => {
-                if (split.accountnumber === this.account.number) {
-                  if (split.debit) {
-                    this.sum.debit += split.debit
-                    if (entry.state === 'draft') {
-                      this.account.balance.forecast -= split.debit
-                    }
-                  }
-                  if (split.credit) {
-                    this.sum.credit += split.credit
-                    if (entry.state === 'draft') {
-                      this.account.balance.forecast += split.credit
-                    }
-                  }
-                }
-              })
-            })
-          },
-          error => {
-            this.showError = true
-            this.latestError = error
-          }
-        )
+      return {
+        fromdate: this.fromdate,
+        todate: this.todate,
+        state: statefilter
       }
     },
-    getFilteredSplits (entry) {
-      return entry.splits.filter(split => split.accountnumber === this.account.number)
+    refreshEntries () {
+      this.showMenuFromDate = false
+      this.showMenuToDate = false
+      this.switchAccount()
     },
     switchBalance () {
       this.refreshEntries()
-    },
-    getTimelineColor (entry, split) {
-      const colors = []
-      if (split.debit > 0) {
-        colors.push('pink')
-      } else if (split.credit > 0) {
-        colors.push('teal')
-        colors.push('lighten-3')
-      } else {
-        colors.push('grey')
-      }
-      return colors.join(' ')
     }
   }
 }

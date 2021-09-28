@@ -3,7 +3,7 @@ const monk = require('monk');
 const db = require('./connection');
 
 const statesentry = Joi.string().required().valid('draft', 'confirmed', 'canceled');
-const typesentry = Joi.string().valid('detail', 'payment', 'invoice', 'fundraising');
+const typesentry = Joi.string().valid('detail', 'payment', 'invoice', 'fundraising', 'closing');
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   date: Joi.date().required(),

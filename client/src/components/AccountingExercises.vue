@@ -14,7 +14,7 @@
         <v-card-actions>
           <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id)" text>{{ $t('form.browse') }}</v-btn>
           <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id + '/edit')" text>{{ $t('form.edit') }}</v-btn>
-          <AccountingExerciseStateButtons :condoid="condoid" :exercise="exercise" />
+          <AccountingExerciseStateButtons :condoid="condoid" :exercise="exercise" /><br />
         </v-card-actions>
       </v-card>
     </v-flex>

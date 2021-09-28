@@ -36,8 +36,22 @@ module.exports = function(app, container) {
   });
 
   app.get('/condominium/:condoid/accounting/exercise/:exerciseid/number/:numberid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAllEntriesForAccountingNumber(req.params.condoid, req.params.exerciseid, req.params.numberid, req.query.withRefs).then(async (entries) => {
+    accounting.getAllEntriesOnExercise(req.params.condoid, req.params.exerciseid, req.params.numberid, req.query.fromdate, req.query.todate, req.query.state, req.query.type, req.query.withRefs).then(async (entries) => {
       res.json(entries);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.get('/condominium/:condoid/accounting/exercise/:exerciseid/number/:numberid/account', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    let withEntries;
+    if (req.query.withEntries) {
+      withEntries = JSON.parse(req.query.withEntries);
+    }
+    accounting.getAccountByAccountingNumber(req.params.condoid, req.params.exerciseid, req.params.numberid, req.query.withRefs, withEntries).then(async (account) => {
+      res.json(account);
     }).catch((error) => {
       console.log(error);
       res.status(500);

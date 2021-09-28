@@ -16,6 +16,16 @@
         <AccountingEntries :condoid="$route.params.condoid" :exerciseid="exerciseid" />
       </v-tab-item>
 
+      <v-tab href="#sheets" v-if="exerciseid !== undefined">
+        {{ $t('accounting.sheets') }}
+      </v-tab>
+      <v-tab-item id="sheets" key="sheets">
+        <v-flex xs12>
+          <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/ledger')" text>{{ $t('accounting.ledger') }}</v-btn>
+          <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/balance')" text>{{ $t('accounting.balance.title') }}</v-btn>
+        </v-flex>
+      </v-tab-item>
+
       <v-tab href="#exercise">
         {{ $t('accounting.exercise.title') }}
       </v-tab>

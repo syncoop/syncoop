@@ -53,7 +53,7 @@
                     <v-col cols="4">
                       <v-virtual-scroll :bench="benched" :items="split.entries" height="200" item-height="64">
                       <template v-slot:default="{ item }">
-                        <FundraisingSplitEntry :condoid="fundraising.condo" :item="item" />
+                        <FundraisingSplitEntry :condoid="fundraising.condo" :fundraisingid="fundraising._id" :item="item" />
 
                         <v-divider></v-divider>
                       </template>
