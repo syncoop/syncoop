@@ -1,10 +1,11 @@
 module.exports = function(app, container) {
   const authService = container.get('authentication');
   const users = container.get('user');
+  const logger = container.get('logger');
 
   const track = function (req, user, action) {
     container.get('track').create({
-      user: req.user._id ? req.user._id : user,
+      user: (req.user && req.user._id) ? req.user._id : user,
       condo: req.params.condoid,
       action: action,
       objecttype: 'user',
@@ -122,7 +123,7 @@ module.exports = function(app, container) {
         });
       }
     }).catch((error) => {
-      console.log(error);
+      logger.error(error);
       res.status(500);
       res.json(error);
     });
@@ -171,9 +172,25 @@ module.exports = function(app, container) {
         res.json(user._id);
         track(req, user._id, 'created');
     }).catch((error) => {
-        console.log(error);
+        logger.error(error);
         res.status(500);
         res.json(error);
+    });
+  });
+
+  app.put('/auth/confirm/:username/:code', (req, res) => {
+    users.confirmUser(req.params.username, req.params.code).then((updated) => {
+      if (!updated) {
+        res.status(401);
+        res.json({ error: "Confirmation code invalid." });
+      } else {
+        res.json({ updated: updated });
+        //track(req, req.user._id, 'confirmed');
+      }
+    }).catch((error) => {
+      logger.error(error);
+      res.status(500);
+      res.json(error);
     });
   });
 
@@ -181,7 +198,7 @@ module.exports = function(app, container) {
     users.getByUsernameOrEmail(req.user.username).then((user) => {
       res.json(user);
     }).catch((error) => {
-      console.log(error);
+      logger.error(error);
       res.status(500);
       res.json(error);
     });
@@ -191,7 +208,7 @@ module.exports = function(app, container) {
     users.getById(req.params.userid).then((user) => {
       res.json(user);
     }).catch((error) => {
-      console.log(error);
+      logger.error(error);
       res.status(500);
       res.json(error);
     });
@@ -202,7 +219,7 @@ module.exports = function(app, container) {
       res.json(user);
       track(req, req.user._id, 'updated');
     }).catch((error) => {
-      console.log(error);
+      logger.error(error);
       res.status(500);
       res.json(error);
     });
@@ -213,7 +230,7 @@ module.exports = function(app, container) {
       res.json(user);
       track(req, req.user._id, 'updated');
     }).catch((error) => {
-      console.log(error);
+      logger.error(error);
       res.status(500);
       res.json(error);
     });
@@ -229,7 +246,7 @@ module.exports = function(app, container) {
         track(req, req.user._id, 'pwdchanged');
       }
     }).catch((error) => {
-      console.log(error);
+      logger.error(error);
       res.status(500);
       res.json(error);
     });
@@ -239,7 +256,7 @@ module.exports = function(app, container) {
     users.getAll(req.query.page, req.query.size, req.query.criteria).then((user) => {
       res.json(user);
     }).catch((error) => {
-      console.log(error);
+      logger.error(error);
       res.status(500);
       res.json(error);
     });

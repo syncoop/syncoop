@@ -28,6 +28,14 @@ class AuthService {
     user.language = store.state.language
     return axios.post(API_URL + 'register', user)
   }
+
+  confirm (username, code) {
+    return axios
+      .put(API_URL + 'confirm/' + encodeURIComponent(username) + '/' + encodeURIComponent(code))
+      .then(response => {
+        return response.data
+      })
+  }
 }
 
 export default new AuthService()

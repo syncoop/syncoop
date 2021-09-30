@@ -1,7 +1,7 @@
-export default class AutoConfirmationService {
-  constructor(container, logger) {
+export default class AutoExternalContactService {
+  constructor(container) {
     this.userService = container.get('user');
-    this.logger = logger;
+    this.logger = container.get('logger');
   }
 
   sendRegisterConfirmation(user) {
@@ -11,25 +11,25 @@ export default class AutoConfirmationService {
     });
   }
 
-  sendToUser(userid, model) {
+  sendToUser(userid, model, locals) {
     return new Promise((resolve, reject) => {
       resolve(true);
     });
   }
 
-  sendToEstate(condoid, estateid, model) {
+  sendToEstate(condoid, estateid, model, locals) {
     return new Promise((resolve, reject) => {
       resolve(true);
     });
   }
 
-  sendToAllOwners(condoid, model) {
+  sendToAllOwners(condoid, model, locals) {
     return new Promise((resolve, reject) => {
       resolve(true);
     });
   }
 
-  sendToContact(contact, model) {
+  sendToContact(contact, model, locals) {
     return new Promise((resolve, reject) => {
       resolve(true);
     });

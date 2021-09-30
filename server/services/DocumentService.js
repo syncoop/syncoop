@@ -28,9 +28,9 @@ var docstorage = multer.diskStorage({
 });
 
 export default class DocumentService {
-  constructor(container, logger) {
+  constructor(container) {
     this.container = container;
-    this.logger = logger;
+    this.logger = container.get('logger');
     this.docupload = multer({
       storage: docstorage,
       limits: {
@@ -55,6 +55,7 @@ export default class DocumentService {
         description: 'notif.newdoc_descr',
         condo: condoid,
         icon: 'file-document-multiple',
+        category: 'document',
         label: doc.name,
         route: '/condominium/' + condoid + '/document/' + ndoc._id // TODO: change this to something more generic to work on all clients
       });

@@ -4,9 +4,9 @@ const budgets = require('../db/budgets');
 export const DEFAULT_REGION = 'en';
 
 export default class BudgetService {
-  constructor(container, logger) {
+  constructor(container) {
     this.container = container;
-    this.logger = logger;
+    this.logger = container.get('logger');
   }
 
   getAll(condoid, type = undefined) {

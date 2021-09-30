@@ -7,10 +7,19 @@ const users = db.get('users');
 
 const pwdschema = Joi.string().required().min(4);
 const stateschema = Joi.string().valid('active', 'unconfirmed', 'blocked').required();
+const notificationentry = Joi.object().keys({
+  enabled: Joi.boolean().required(),
+  email: Joi.boolean()
+});
 const pubschema = Joi.object().keys({
   username: Joi.string().alphanum().min(3).max(30).required(),
   contact: models.contact.fork(['email'], (s) => s.required()),
-  language: Joi.string()
+  language: Joi.string(),
+  notifications: Joi.object().keys({
+    document: notificationentry,
+    message: notificationentry,
+    other: notificationentry
+  })
 });
 const restschema = pubschema.keys({
   state: stateschema,
@@ -19,7 +28,8 @@ const restschema = pubschema.keys({
 const schema = restschema.keys({
   password: pwdschema,
   created: Joi.date().required(),
-  salt: Joi.string()
+  salt: Joi.string(),
+  confirmcode: Joi.string()
 });
 
 users.createIndex('username', { unique: true });
@@ -29,7 +39,7 @@ users.createIndex( { 'contact.email': 'text', 'contact.firstname': 'text', 'cont
 function getAll(offset, limit, criteria) {
   let query = (criteria) ? { $text: { $search: criteria } } : { };
   return users.count(query).then((count) => {
-    return users.find(query, { projection: { 'password': 0, 'salt': 0 }, skip: offset, limit: limit }).then((results) => {
+    return users.find(query, { projection: { 'password': 0, 'salt': 0, 'confirmcode': 0 }, skip: offset, limit: limit }).then((results) => {
       return {
         totalDocs: count,
         docs: results

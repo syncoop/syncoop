@@ -3,9 +3,9 @@ const bcrypt = require('bcrypt');
 const users = require('../db/users');
 
 export default class UserService {
-  constructor(container, logger) {
+  constructor(container) {
     this.container = container;
-    this.logger = logger;
+    this.logger = container.get('logger');
   }
 
   create(user) {
@@ -19,13 +19,28 @@ export default class UserService {
       user.salt = bcrypt.genSaltSync(10);
       user.password = this.hashPassword(user.password, user.salt);
     }
+    user.confirmcode = bcrypt.genSaltSync(10);
     user.state = 'unconfirmed';
     user.roles = [ 'ROLE_USER' ];
     user.created = new Date();
+    user.notifications = {
+      document: {
+        enabled: true,
+        email: true
+      },
+      message: {
+        enabled: true,
+        email: true
+      },
+      other: {
+        enabled: true,
+        email: false
+      }
+    };
 
     return users.create(user).then((user) => {
-      this.sanitizeOutput(user);
       this.container.get('externalcontact').sendRegisterConfirmation(user);
+      this.sanitizeOutput(user);
       return user;
     });
   }
@@ -34,14 +49,20 @@ export default class UserService {
     return users.getById(monk.id(userid.toString()));
   }
 
-  getByUsernameOrEmail(username) {
-    return users.getByUsernameOrEmail(username);
+  getByUsernameOrEmail(username, sanitize = true) {
+    return users.getByUsernameOrEmail(username).then((user => {
+      if (user && sanitize) {
+        this.sanitizeOutput(user);
+      }
+      return user;
+    }));
   }
 
   sanitizeInput(user, isAdmin = false) {
     delete user._id;
     delete user.created;
     delete user.salt;
+    delete user.confirmcode;
     if (!isAdmin) {
       delete user.username;
       delete user.state;
@@ -52,6 +73,7 @@ export default class UserService {
   sanitizeOutput(user) {
     delete user.password;
     delete user.salt;
+    delete user.confirmcode;
   }
 
   getAll(page, size, criteria) {
@@ -119,6 +141,16 @@ export default class UserService {
   changeState(username, state) {
     return users.updateState(username, state).then(() => {
       return true;
+    })
+  }
+
+  confirmUser(username, code) {
+    return this.getByUsernameOrEmail(username, false).then((user) => {
+      if (user && user.state === 'unconfirmed' && user.confirmcode === code) {
+        return this.changeState(username, 'active');
+      }
+
+      return false;
     })
   }
 

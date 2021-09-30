@@ -2,9 +2,9 @@ const monk = require('monk');
 const messages = require('../db/messages');
 
 export default class MessageService {
-  constructor(container, logger) {
+  constructor(container) {
     this.container = container;
-    this.logger = logger;
+    this.logger = container.get('logger');
   }
 
   getAll(condoid, userid, withRefs = false, thread = undefined, limit = 50, privatemsg = true, globalmsg = true) {
@@ -42,6 +42,7 @@ export default class MessageService {
         description: 'notif.newmsg_descr',
         condo: condoid,
         icon: 'message',
+        category: 'message',
         label: nmessage.subject,
         route: '/condominium/' + condoid + '/message/' + nmessage.thread + "#" + nmessage._id // TODO: change this to something more generic to work on all clients
       };

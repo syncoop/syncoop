@@ -23,26 +23,27 @@ const logger = new Cabin();
 const config = require('./config.js');
 const Container = require("typedi").Container;
 
-Container.set('authentication', new AuthenticationService(Container, logger));
-Container.set('user', new UserService(Container, logger));
-Container.set('guest', new GuestService(Container, logger));
-Container.set('hoa', new HOAService(Container, logger));
-Container.set('condominium', new CondominiumService(Container, logger));
-Container.set('estateset', new EstatesetService(Container, logger));
-Container.set('estate', new EstateService(Container, logger));
-Container.set('document', new DocumentService(Container, logger));
-Container.set('notification', new NotificationService(Container, logger));
-Container.set('message', new MessageService(Container, logger));
-Container.set('assembly', new AssemblyService(Container, logger));
-Container.set('accounting', new AccountingService(Container, logger));
-Container.set('expense', new ExpenseService(Container, logger));
-Container.set('budget', new BudgetService(Container, logger));
-Container.set('fundraising', new FundraisingService(Container, logger));
-Container.set('track', new TrackService(Container, logger));
+Container.set('logger');
+Container.set('authentication', new AuthenticationService(Container));
+Container.set('user', new UserService(Container));
+Container.set('guest', new GuestService(Container));
+Container.set('hoa', new HOAService(Container));
+Container.set('condominium', new CondominiumService(Container));
+Container.set('estateset', new EstatesetService(Container));
+Container.set('estate', new EstateService(Container));
+Container.set('document', new DocumentService(Container));
+Container.set('notification', new NotificationService(Container));
+Container.set('message', new MessageService(Container));
+Container.set('assembly', new AssemblyService(Container));
+Container.set('accounting', new AccountingService(Container));
+Container.set('expense', new ExpenseService(Container));
+Container.set('budget', new BudgetService(Container));
+Container.set('fundraising', new FundraisingService(Container));
+Container.set('track', new TrackService(Container));
 if (config.email.enabled) {
-  Container.set('externalcontact', new EmailExternalContactService(Container, logger));
+  Container.set('externalcontact', new EmailExternalContactService(Container));
 } else {
-  Container.set('externalcontact', new AutoExternalContactService(Container, logger));
+  Container.set('externalcontact', new AutoExternalContactService(Container));
 }
 
 module.exports = Container

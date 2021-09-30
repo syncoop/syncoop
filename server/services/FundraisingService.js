@@ -2,9 +2,9 @@ const monk = require('monk');
 const fundraisings = require('../db/fundraisings');
 
 export default class FundraisingService {
-  constructor(container, logger) {
+  constructor(container) {
     this.container = container;
-    this.logger = logger;
+    this.logger = container.get('logger');
   }
 
   getAll(condoid) {

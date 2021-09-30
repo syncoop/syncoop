@@ -6,6 +6,7 @@ import CondoPDFLayout from '../views/Layout/CondoPDFLayout.vue'
 import HOALayout from '../views/Layout/HOALayout.vue'
 import Home from '../views/Home.vue'
 import Register from '../views/User/Register.vue'
+import UserConfirm from '../views/User/Confirm.vue'
 import Login from '../views/User/Login.vue'
 import UserDashboard from '../views/User/Dashboard.vue'
 import UserProfile from '../views/User/Profile.vue'
@@ -80,6 +81,11 @@ const routes = [
         path: 'register',
         name: 'Register',
         component: Register
+      },
+      {
+        path: 'confirm/:username/:code',
+        name: 'Confirm',
+        component: UserConfirm
       },
       {
         path: 'about',

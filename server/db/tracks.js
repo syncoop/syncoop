@@ -2,7 +2,7 @@ const Joi = require('joi').extend(require('./joi-objectid'));
 const db = require('./connection');
 
 const schema = Joi.object().keys({
-  user: Joi.objectId().mongoid().required(),
+  user: Joi.objectId().mongoid(),
   condo: Joi.objectId().mongoid(),
   hoa: Joi.objectId().mongoid(),
   created: Joi.date().required(),

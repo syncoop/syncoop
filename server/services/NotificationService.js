@@ -2,9 +2,9 @@ const monk = require('monk');
 const notifications = require('../db/notifications');
 
 export default class NotificationService {
-  constructor(container, logger) {
+  constructor(container) {
     this.container = container;
-    this.logger = logger;
+    this.logger = container.get('logger');
   }
 
   getAll(userid, condoid, readIncluded = false, limit = 50) {
@@ -12,12 +12,33 @@ export default class NotificationService {
   }
 
   pushNotificationToUser(notif) {
-    notif.created = new Date();
-    notif.read = false;
-    if (notif.condo) {
-      notif.condo = monk.id(notif.condo.toString());
-    }
-    return notifications.create(notif);
+    const users = this.container.get('user');
+    return users.getById(notif.user).then((user) => {
+      let unotif = {
+        enabled: true,
+        email: true
+      };
+      if (users.notifications) {
+        if (notif.category && users.notifications[notif.category]) {
+          unotif = users.notifications[notif.category];
+        } else {
+          unotif = users.notifications['other'];
+        }
+      }
+      if (unotif.enabled) {
+        notif.created = new Date();
+        notif.read = false;
+        if (notif.condo) {
+          notif.condo = monk.id(notif.condo.toString());
+        }
+        return notifications.create(notif).then(() => {
+          if (unotif.email) {
+            const contact = this.container.get('externalcontact');
+            contact.sendToUser(user._id, 'notification', notif);
+          }
+        });
+      }
+    });
   }
 
   pushNotificationToAllUsers(notif) {
@@ -26,17 +47,13 @@ export default class NotificationService {
     if (notif.condo) {
       notif.condo = monk.id(notif.condo.toString());
     }
-    return this.container.get('condominium').getCurrentOwners(notif.condo, true, false).then(async (owners) => {
-      let notifs = [];
+    return this.container.get('condominium').getCurrentOwners(notif.condo, true, false).then((owners) => {
+      let pushs = [];
       owners.forEach((owner) => {
         const copy = { user: monk.id(owner.owner) };
-        notifs.push(Object.assign(copy, notif));
+        pushs.push(this.pushNotificationToUser(Object.assign(copy, notif)));
       });
-      if (notifs.length > 0) {
-        return await notifications.create(notifs);
-      } else {
-        return [];
-      }
+      return Promise.all(pushs);
     });
   }
 

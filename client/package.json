@@ -7,6 +7,8 @@
     "build": "vue-cli-service build",
     "lint": "vue-cli-service lint"
   },
+  "author": "Syncoop",
+  "license": "AGPL-3.0",
   "dependencies": {
     "axios": "^0.21.1",
     "chart.js": "^3.5.1",

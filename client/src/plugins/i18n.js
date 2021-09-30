@@ -90,6 +90,11 @@ const messages = {
       register: 'Register',
       create: 'Create user',
       account: 'Account',
+      confirm: {
+        title: 'User email confirmation',
+        success: 'Your email has been successfully validated. Your account is now enabled.',
+        error: 'Email confirmation failed, please check the confirmation code.'
+      },
       profile: {
         title: 'Profile',
         description: 'Edit your user profile.'
@@ -102,7 +107,14 @@ const messages = {
         newpassword: 'New password'
       },
       roles: 'Roles',
-      notifications: 'User notifications',
+      notifications: {
+        title: 'User notifications',
+        enabled: 'Enable',
+        email: 'Email',
+        notif_message: 'Messages',
+        notif_document: 'Documents',
+        notif_other: 'Others'
+      },
       search: 'Search an user',
       role_user: 'User',
       role_admin: 'Admin',

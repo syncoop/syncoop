@@ -1,7 +1,8 @@
 module.exports = {
   tokenSecret: '00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF',
   email: {
-    enabled: false
+    enabled: true,
+    from: 'noreply@syncoop.org'
   },
   upload: {
     directory: 'uploads/',

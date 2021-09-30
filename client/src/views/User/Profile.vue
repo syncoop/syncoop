@@ -10,6 +10,19 @@
               <v-select v-model="form.state" :items="userstates" item-text="label" item-value="value" v-if="isAdminMode" :label="$t('user.state')"></v-select>
               <v-select v-model="form.roles" :items="userroles" item-text="label" item-value="value" v-if="isAdminMode" :label="$t('user.roles')" multiple chips></v-select>
               <Contact :contact="form.contact" :sending="sending" />
+              <v-subheader>{{ $t('user.notifications.title') }}</v-subheader>
+              <v-container>
+                <v-row>
+                  <v-col class="text-start"></v-col>
+                  <v-col class="text-start">{{ $t('user.notifications.enabled') }}</v-col>
+                  <v-col class="text-start">{{ $t('user.notifications.email') }}</v-col>
+                </v-row>
+                <v-row v-for="notif in notifs" :key="notif">
+                  <v-col>{{ $t('user.notifications.notif_' + notif) }}</v-col>
+                  <v-col><v-checkbox v-model="form.notifications[notif].enabled" /></v-col>
+                  <v-col><v-checkbox v-model="form.notifications[notif].email" :disabled="!form.notifications[notif].enabled" /></v-col>
+                </v-row>
+              </v-container>
           </v-card-text>
 
           <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -45,7 +58,8 @@ export default {
         address: {
           country: process.env.VUE_APP_DEFAULT_COUNTRY
         }
-      }
+      },
+      notifs: []
     },
     showSuccess: false,
     showError: false,
@@ -64,6 +78,7 @@ export default {
       { label: this.$t('user.state_unconfirmed'), value: 'unconfirmed' },
       { label: this.$t('user.state_blocked'), value: 'blocked' }
     ]
+    this.notifs = ['document', 'message', 'other']
 
     UserService.getProfile(this.$route.params.userid).then(
       (user) => {

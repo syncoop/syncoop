@@ -4,9 +4,9 @@ const hoas = require('../db/hoas');
 const condominiums = require('../db/condominiums');
 
 export default class HOAService {
-  constructor(container, logger) {
+  constructor(container) {
     this.container = container;
-    this.logger = logger;
+    this.logger = container.get('logger');
   }
 
   checkHOAPermissions(req, res, next, permission) {

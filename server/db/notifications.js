@@ -9,6 +9,7 @@ const schema = Joi.object().keys({
   created: Joi.date().required(),
   read: Joi.boolean(),
   icon: Joi.string(),
+  category: Joi.string(),
   label: Joi.string(),
   route: Joi.string()
 });

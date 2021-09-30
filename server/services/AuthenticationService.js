@@ -2,11 +2,11 @@ const jwt = require('jsonwebtoken');
 const config = require('../config.js');
 
 export default class AuthenticationService {
-  constructor(container, logger) {
+  constructor(container) {
     this.container = container;
-    this.logger = logger;
+    this.logger = container.get('logger');
   }
-  
+
   generateAccessToken(user) {
     return jwt.sign(user, config.tokenSecret, { expiresIn: '3600s' });
   }

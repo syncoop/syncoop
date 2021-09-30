@@ -1,42 +1,60 @@
+const Email = require('email-templates');
+const config = require('../config.js');
+
 export default class EmailConfirmationService {
-  constructor(container, logger) {
+  constructor(container) {
     this.condoService = container.get('condominium');
     this.estateService = container.get('estate');
     this.userService = container.get('user');
-    this.logger = logger;
+    this.logger = container.get('logger');
+    this.email = new Email({
+      message: {
+        from: config.email.from
+      },
+      // uncomment below to send emails in development/test env:
+      // send: true
+      transport: {
+        jsonTransport: true
+      },
+      i18n: {
+        logger: this.logger
+      }
+    });
   }
 
   sendRegisterConfirmation(user) {
-    return new Promise((resolve, reject) => {
-      resolve(true);
+    return this.sendToUser(user._id, 'confirmregister', {
+      locale: 'en',
+      firstname: user.contact.firstname,
+      link: process.env.WEBSITE_ROOT + '/confirm/' + encodeURIComponent(user.username) + '/' + encodeURIComponent(user.confirmcode)
     });
   }
 
-  sendToUser(userid, model) {
+  sendToUser(userid, model, locals) {
     return this.userService.getById(userid).then((user) => {
       if (user) {
-        return this.sendToContact(estate.owner.contact);
+        return this.send(user.contact.email, model, locals);
       }
 
       return false;
     });
   }
 
-  sendToEstate(condoid, estateid, model) {
+  sendToEstate(condoid, estateid, model, locals) {
     return this.estateService.getById(condoid, estateid, true).then((estate) => {
       if (estate && estate.owner) {
-        return this.sendToContact(estate.owner.contact, model);
+        return this.sendToContact(estate.owner.contact, model, locals);
       }
 
       return false;
     });
   }
 
-  sendToAllOwners(condoid, model) {
+  sendToAllOwners(condoid, model, locals) {
     return this.condoService.getAllEstates(condoid).then((estates) => {
       estates.forEach(async (estate) => {
         if (estate.owner) {
-          await this.sendToContact(estate.owner.contact, model);
+          await this.sendToContact(estate.owner.contact, model, locals);
         }
       });
 
@@ -44,7 +62,17 @@ export default class EmailConfirmationService {
     });
   }
 
-  sendToContact(contact, model) {
+  sendToContact(contact, model, locals) {
+    return this.send(contact.email, model, locals);
+  }
 
+  send(toemail, model, locals) {
+    return this.email.send({
+      template: model,
+      message: {
+        to: toemail
+      },
+      locals: locals
+    });
   }
 }

@@ -7,9 +7,9 @@ const accountingentries = require('../db/accountingentries');
 export const DEFAULT_REGION = 'en';
 
 export default class AccountingService {
-  constructor(container, logger) {
+  constructor(container) {
     this.container = container;
-    this.logger = logger;
+    this.logger = container.get('logger');
   }
 
   getAllExercises(condoid, states = undefined) {
