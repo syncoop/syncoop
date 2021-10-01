@@ -20,6 +20,8 @@
 
           <v-card-actions>
             <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('user.login') }}</v-btn>
+            <v-spacer></v-spacer>
+            <v-btn @click="$router.push('/lostpassword')" text>{{ $t('user.security.lostpassword') }}</v-btn>
           </v-card-actions>
         </v-card>
 

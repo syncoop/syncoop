@@ -24,12 +24,13 @@ const pubschema = Joi.object().keys({
 const restschema = pubschema.keys({
   state: stateschema,
   roles: Joi.array().items(Joi.string().valid('ROLE_USER', 'ROLE_ADMIN')).required(),
+  confirmcode: Joi.string(),
+  confirmexpire: Joi.date()
 });
 const schema = restschema.keys({
   password: pwdschema,
   created: Joi.date().required(),
-  salt: Joi.string(),
-  confirmcode: Joi.string()
+  salt: Joi.string()
 });
 
 users.createIndex('username', { unique: true });

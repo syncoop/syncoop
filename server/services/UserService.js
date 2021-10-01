@@ -20,6 +20,8 @@ export default class UserService {
       user.password = this.hashPassword(user.password, user.salt);
     }
     user.confirmcode = bcrypt.genSaltSync(10);
+    user.confirmexpire = new Date();
+    user.confirmexpire.setDate(user.confirmexpire.getDate() + 1);
     user.state = 'unconfirmed';
     user.roles = [ 'ROLE_USER' ];
     user.created = new Date();
@@ -63,6 +65,7 @@ export default class UserService {
     delete user.created;
     delete user.salt;
     delete user.confirmcode;
+    delete user.confirmexpire;
     if (!isAdmin) {
       delete user.username;
       delete user.state;
@@ -129,12 +132,19 @@ export default class UserService {
     });
   }
 
-  changePassword(username, password, newpassword) {
+  changePassword(username, password, newpassword, resetcode = false) {
     return users.getByUsernameOrEmail(username, true).then((user) => {
-      if (!user || user.state !== 'active' || user.password !== this.hashPassword(password, user.salt)) return false;
-        return users.updatePassword(username, this.hashPassword(newpassword, user.salt)).then(() => {
-          return true;
-        });
+      if (!user || user.state !== 'active' || (
+        (resetcode && user.confirmcode !== password) ||
+        (!resetcode && user.password !== this.hashPassword(password, user.salt))
+      )) {
+        return false;
+      }
+
+      return users.updatePassword(user.username, this.hashPassword(newpassword, user.salt)).then(() => {
+        this.container.get('externalcontact').sendPasswordChanged(user);
+        return true;
+      });
     });
   }
 
@@ -146,8 +156,27 @@ export default class UserService {
 
   confirmUser(username, code) {
     return this.getByUsernameOrEmail(username, false).then((user) => {
-      if (user && user.state === 'unconfirmed' && user.confirmcode === code) {
+      if (user && user.state === 'unconfirmed' && user.confirmcode === code && user.confirmexpire > new Date()) {
         return this.changeState(username, 'active');
+      }
+
+      return false;
+    })
+  }
+
+  lostPassword(email) {
+    return this.getByUsernameOrEmail(email).then((user) => {
+      if (user && user.state === 'active') {
+        const userid = user._id;
+        delete user._id;
+        delete user.created;
+        user.confirmcode = bcrypt.genSaltSync(10);
+        user.confirmexpire = new Date();
+        user.confirmexpire.setDate(user.confirmexpire.getDate() + 1);
+        return users.updateById(userid, user).then(() => {
+          this.container.get('externalcontact').sendLostPassword(user);
+          return true;
+        });
       }
 
       return false;

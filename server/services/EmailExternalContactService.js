@@ -23,21 +23,35 @@ export default class EmailConfirmationService {
   }
 
   sendRegisterConfirmation(user) {
-    return this.sendToUser(user._id, 'confirmregister', {
+    return this.sendToUser(user, 'confirmregister', {
       locale: 'en',
-      firstname: user.contact.firstname,
+      user: user,
       link: process.env.WEBSITE_ROOT + '/confirm/' + encodeURIComponent(user.username) + '/' + encodeURIComponent(user.confirmcode)
     });
   }
 
-  sendToUser(userid, model, locals) {
-    return this.userService.getById(userid).then((user) => {
-      if (user) {
-        return this.send(user.contact.email, model, locals);
-      }
-
-      return false;
+  sendLostPassword(user) {
+    return this.sendToUser(user, 'lostpassword', {
+      locale: 'en',
+      user: user,
+      link: process.env.WEBSITE_ROOT + '/resetpassword/' + encodeURIComponent(user.contact.email) + '/' + encodeURIComponent(user.confirmcode)
     });
+  }
+
+  sendPasswordChanged(user) {
+    return this.sendToUser(user, 'passwordchanged', {
+      locale: 'en',
+      user: user
+    });
+  }
+
+  sendToUser(user, model, locals) {
+    if (user) {
+      locals.user = user;
+      return this.send(user.contact.email, model, locals);
+    }
+
+    return false;
   }
 
   sendToEstate(condoid, estateid, model, locals) {

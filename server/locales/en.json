@@ -2,5 +2,9 @@
   "greetings": "Hi",
   "confirmation": "To confirm your account please click on the link below.",
   "confirmlink": "Follow this link",
-  "welcome": "Welcome to Syncoop"
+  "welcome": "Welcome to Syncoop",
+  "lostpassword": "Reset your password",
+  "lostpasswordtext": "Click on the link below to reset your Syncoop account's password.",
+  "passwordchanged": "Password changed",
+  "passwordchangedtext": "Your password has been changed successfully."
 }

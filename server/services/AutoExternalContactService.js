@@ -11,7 +11,19 @@ export default class AutoExternalContactService {
     });
   }
 
-  sendToUser(userid, model, locals) {
+  sendLostPassword(user) {
+    return new Promise((resolve, reject) => {
+      resolve(false);
+    });
+  }
+
+  sendPasswordChanged(user) {
+    return new Promise((resolve, reject) => {
+      resolve(false);
+    });
+  }
+
+  sendToUser(user, model, locals) {
     return new Promise((resolve, reject) => {
       resolve(true);
     });

@@ -18,11 +18,11 @@ export default class NotificationService {
         enabled: true,
         email: true
       };
-      if (users.notifications) {
-        if (notif.category && users.notifications[notif.category]) {
-          unotif = users.notifications[notif.category];
+      if (user.notifications) {
+        if (notif.category && user.notifications[notif.category]) {
+          unotif = user.notifications[notif.category];
         } else {
-          unotif = users.notifications['other'];
+          unotif = user.notifications['other'];
         }
       }
       if (unotif.enabled) {
@@ -34,7 +34,7 @@ export default class NotificationService {
         return notifications.create(notif).then(() => {
           if (unotif.email) {
             const contact = this.container.get('externalcontact');
-            contact.sendToUser(user._id, 'notification', notif);
+            contact.sendToUser(user, 'notification', notif);
           }
         });
       }

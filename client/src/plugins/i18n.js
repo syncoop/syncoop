@@ -56,6 +56,7 @@ const messages = {
       cancel: 'Cancel',
       confirm: 'Confirm',
       publish: 'Publish',
+      send: 'Send',
       delete: {
         title: 'Removal confirmation',
         button: 'Delete',
@@ -104,7 +105,9 @@ const messages = {
         description: 'Change your password and setup additional security parameters.',
         changepassword: 'Change password',
         currentpassword: 'Current password',
-        newpassword: 'New password'
+        newpassword: 'New password',
+        lostpassword: 'Lost password?',
+        resetsent: 'Password reset link has been sent to you by email.'
       },
       roles: 'Roles',
       notifications: {

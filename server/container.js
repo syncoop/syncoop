@@ -23,7 +23,7 @@ const logger = new Cabin();
 const config = require('./config.js');
 const Container = require("typedi").Container;
 
-Container.set('logger');
+Container.set('logger', logger);
 Container.set('authentication', new AuthenticationService(Container));
 Container.set('user', new UserService(Container));
 Container.set('guest', new GuestService(Container));

@@ -36,6 +36,24 @@ class AuthService {
         return response.data
       })
   }
+
+  lostPassword (email) {
+    return axios
+      .put(API_URL + 'lostpassword/' + encodeURIComponent(email))
+      .then(response => {
+        return response.data
+      })
+  }
+
+  resetPassword (email, code, newpassword) {
+    return axios
+      .post(API_URL + 'resetpassword/' + encodeURIComponent(email) + '/' + encodeURIComponent(code), {
+        newpassword: newpassword
+      })
+      .then(response => {
+        return response.data
+      })
+  }
 }
 
 export default new AuthService()

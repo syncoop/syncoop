@@ -8,6 +8,8 @@ import Home from '../views/Home.vue'
 import Register from '../views/User/Register.vue'
 import UserConfirm from '../views/User/Confirm.vue'
 import Login from '../views/User/Login.vue'
+import LostPassword from '../views/User/LostPassword.vue'
+import ResetPassword from '../views/User/ResetPassword.vue'
 import UserDashboard from '../views/User/Dashboard.vue'
 import UserProfile from '../views/User/Profile.vue'
 import UserSecurity from '../views/User/Security.vue'
@@ -76,6 +78,16 @@ const routes = [
         path: 'login',
         name: 'Login',
         component: Login
+      },
+      {
+        path: 'lostpassword',
+        name: 'LostPassword',
+        component: LostPassword
+      },
+      {
+        path: 'resetpassword/:email/:code',
+        name: 'ResetPassword',
+        component: ResetPassword
       },
       {
         path: 'register',

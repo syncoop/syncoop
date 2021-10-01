@@ -194,6 +194,35 @@ module.exports = function(app, container) {
     });
   });
 
+  app.put('/auth/lostpassword/:email', (req, res) => {
+    users.lostPassword(req.params.email).then((sent) => {
+      if (!sent) {
+        logger.warn("Cannot reset password for account " + req.params.email);
+      }
+      res.json({ sent: true });
+    }).catch((error) => {
+      logger.error(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.post('/auth/resetpassword/:email/:code', (req, res) => {
+    users.changePassword(req.params.email, req.params.code, req.body.newpassword, true).then((updated) => {
+      if (!updated) {
+        res.status(401);
+        res.json({ error: "Cannot reset the password, please check confirmation code." });
+      } else {
+        res.json({ updated: updated });
+        //track(req, req.user._id, 'confirmed');
+      }
+    }).catch((error) => {
+      logger.error(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
   app.get('/user/profile', authService.authenticateAccessToken, (req, res) => {
     users.getByUsernameOrEmail(req.user.username).then((user) => {
       res.json(user);
