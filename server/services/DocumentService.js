@@ -49,6 +49,7 @@ export default class DocumentService {
 
   create(condoid, docid, doc) {
     doc.condo = monk.id(condoid.toString());
+    this.logger.info('Creating new document for condominium #' + condoid);
     return documents.create(docid, doc).then((ndoc) => {
       this.container.get('notification').pushNotificationToAllUsers({
         title: 'notif.newdoc',
@@ -75,6 +76,7 @@ export default class DocumentService {
   }
 
   remove(condoid, docid) {
+    this.logger.info('Removing document #' + docid);
     return documents.removeById(monk.id(condoid.toString()), monk.id(docid.toString()));
   }
 }

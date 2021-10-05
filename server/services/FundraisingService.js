@@ -12,55 +12,60 @@ export default class FundraisingService {
   }
 
   async createFundraising(condoid, create) {
+    this.logger.info('Creating new fundraising for condominium #' + condoid, create);
     const accounting = this.container.get('accounting');
     const condominium = this.container.get('condominium');
     const budgets = this.container.get('budget');
     return accounting.getCurrentExercise(condoid).then(async (exercise) => {
-      let fundraising = {
-        condo: monk.id(condoid.toString()),
-        label: create.label,
-        budgets: [],
-        exercise: exercise._id,
-        state: 'draft',
-        splits: []
-      }
-
-      let splitamounts = [];
-      if (create.budgets) {
-        for (let i = 0; i < create.budgets.length; ++i) {
-          fundraising.budgets[i] = monk.id(create.budgets[i].toString());
-          const budget = await budgets.getBudget(condoid, fundraising.budgets[i]);
-          splitamounts.push(budget.amount / create.splits);
+      if (exercise) {
+        let fundraising = {
+          condo: monk.id(condoid.toString()),
+          label: create.label,
+          budgets: [],
+          exercise: exercise._id,
+          state: 'draft',
+          splits: []
         }
-      }
 
-      if (!create.duedate) {
-        create.duedate = exercise.todate;
-      }
-      const requestdelay = 14;
-      let splitdate = new Date();
-      // Total steps allowed (per month)
-      let splitstep = create.duedate.getMonth() - splitdate.getMonth() + (12 * (create.duedate.getFullYear() - splitdate.getFullYear()));
-      if (create.splits > splitstep) {
-        create.splits = splitstep;
-      }
-      // Step based on expected number of splits
-      splitstep = Math.floor(splitstep / create.splits);
-      for (let i = 0; i < create.splits; ++i) {
-        let split = {
-          requestdate: new Date(),
-          duedate: new Date(),
-          entries: [],
-          amounts: splitamounts
-        };
-        split.requestdate.setDate(splitdate.getDate());
-        split.duedate.setDate(splitdate.getDate() + requestdelay);
-        fundraising.splits.push(split);
+        let splitamounts = [];
+        if (create.budgets) {
+          for (let i = 0; i < create.budgets.length; ++i) {
+            fundraising.budgets[i] = monk.id(create.budgets[i].toString());
+            const budget = await budgets.getBudget(condoid, fundraising.budgets[i]);
+            splitamounts.push(budget.amount / create.splits);
+          }
+        }
 
-        splitdate.setMonth(splitdate.getMonth() + splitstep);
-      }
+        if (!create.duedate) {
+          create.duedate = exercise.todate;
+        }
+        const requestdelay = 14;
+        let splitdate = new Date();
+        // Total steps allowed (per month)
+        let splitstep = create.duedate.getMonth() - splitdate.getMonth() + (12 * (create.duedate.getFullYear() - splitdate.getFullYear()));
+        if (create.splits > splitstep) {
+          create.splits = splitstep;
+        }
+        // Step based on expected number of splits
+        splitstep = Math.floor(splitstep / create.splits);
+        for (let i = 0; i < create.splits; ++i) {
+          let split = {
+            requestdate: new Date(),
+            duedate: new Date(),
+            entries: [],
+            amounts: splitamounts
+          };
+          split.requestdate.setDate(splitdate.getDate());
+          split.duedate.setDate(splitdate.getDate() + requestdelay);
+          fundraising.splits.push(split);
 
-      return fundraisings.create(fundraising);
+          splitdate.setMonth(splitdate.getMonth() + splitstep);
+        }
+
+        return fundraisings.create(fundraising);
+      } else {
+        this.logger.error('Cannot retrieve current account exercise for condominium #' + condoid);
+      }
     })
   }
 
@@ -71,6 +76,7 @@ export default class FundraisingService {
     // Skip no state change
     if (prevstate === undefined || fundraising.state !== prevstate) {
       if (fundraising.state === 'published' && (prevstate === undefined || prevstate === 'draft')) {
+        this.logger.info('Changing fundraising #' + fundraising._id + ' state to published');
         const condo = await condominium.getById(fundraising.condo);
         let fundraisingAccountNumbers = [];
         for (let bindex = 0; bindex < fundraising.budgets.length; ++bindex) {
@@ -153,22 +159,29 @@ export default class FundraisingService {
         }
       })
     }
+    this.logger.info('Updating fundraising #' + fundraisingid, fundraising);
     return fundraisings.update(fundraising.condo, monk.id(fundraisingid.toString()), fundraising);
   }
 
   updateFundraisingState(condoid, fundraisingid, newstate) {
+    this.logger.info('Updating fundraising state #' + fundraisingid + ' with state `' + newstate + '`');
     return this.getFundraising(condoid, fundraisingid).then((fundraising) => {
-      let oldstate = fundraising.state;
-      return fundraisings.updateState(monk.id(condoid.toString()), monk.id(fundraisingid.toString()), newstate).then((state) => {
-        fundraising.state = newstate;
-        return this.handleFundraisingStateChange(fundraising, oldstate).then(() => {
-          return state;
-        })
-      });
+      if (fundraising) {
+        let oldstate = fundraising.state;
+        return fundraisings.updateState(monk.id(condoid.toString()), monk.id(fundraisingid.toString()), newstate).then((state) => {
+          fundraising.state = newstate;
+          return this.handleFundraisingStateChange(fundraising, oldstate).then(() => {
+            return state;
+          })
+        });
+      } else {
+        this.logger.error('Cannot found fundraising #' + fundraisingid);
+      }
     });
   }
 
   removeFundraising(condoid, fundraisingid) {
+    this.logger.info('Removing fundraising #' + fundraisingid);
     return fundraisings.removeById(monk.id(condoid.toString()), monk.id(fundraisingid.toString()));
   }
 }

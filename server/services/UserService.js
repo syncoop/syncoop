@@ -135,7 +135,7 @@ export default class UserService {
   changePassword(username, password, newpassword, resetcode = false) {
     return users.getByUsernameOrEmail(username, true).then((user) => {
       if (!user || user.state !== 'active' || (
-        (resetcode && user.confirmcode !== password) ||
+        (resetcode && user.confirmcode !== password && user.confirmexpire > new Date()) ||
         (!resetcode && user.password !== this.hashPassword(password, user.salt))
       )) {
         return false;

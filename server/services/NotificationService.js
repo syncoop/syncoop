@@ -12,36 +12,42 @@ export default class NotificationService {
   }
 
   pushNotificationToUser(notif) {
+    this.logger.info('Pusing notification to user #' + notif.user);
     const users = this.container.get('user');
     return users.getById(notif.user).then((user) => {
-      let unotif = {
-        enabled: true,
-        email: true
-      };
-      if (user.notifications) {
-        if (notif.category && user.notifications[notif.category]) {
-          unotif = user.notifications[notif.category];
-        } else {
-          unotif = user.notifications['other'];
-        }
-      }
-      if (unotif.enabled) {
-        notif.created = new Date();
-        notif.read = false;
-        if (notif.condo) {
-          notif.condo = monk.id(notif.condo.toString());
-        }
-        return notifications.create(notif).then(() => {
-          if (unotif.email) {
-            const contact = this.container.get('externalcontact');
-            contact.sendToUser(user, 'notification', notif);
+      if (user) {
+        let unotif = {
+          enabled: true,
+          email: true
+        };
+        if (user.notifications) {
+          if (notif.category && user.notifications[notif.category]) {
+            unotif = user.notifications[notif.category];
+          } else {
+            unotif = user.notifications['other'];
           }
-        });
+        }
+        if (unotif.enabled) {
+          notif.created = new Date();
+          notif.read = false;
+          if (notif.condo) {
+            notif.condo = monk.id(notif.condo.toString());
+          }
+          return notifications.create(notif).then(() => {
+            if (unotif.email) {
+              const contact = this.container.get('externalcontact');
+              contact.sendToUser(user, 'notification', notif);
+            }
+          });
+        }
+      } else {
+        this.logger.warn('Cannot found user #' + notif.user);
       }
     });
   }
 
   pushNotificationToAllUsers(notif) {
+    this.logger.info('Pusing notification to all users');
     notif.created = new Date();
     notif.read = false;
     if (notif.condo) {
@@ -62,10 +68,12 @@ export default class NotificationService {
   }
 
   remove(userid, notifid) {
+    this.logger.info('Removing notification #' + notifid);
     return notifications.removeById(monk.id(userid.toString()), monk.id(notifid.toString()));
   }
 
   markAsRead(userid, notifid) {
+    this.logger.info('Marking notification #' + notifid + ' as read.');
     return notifications.markAsRead(monk.id(userid.toString()), monk.id(notifid.toString()));
   }
 }

@@ -3,6 +3,16 @@ module.exports = function(app, container) {
   const condominiums = container.get('condominium');
   const budgets = container.get('budget');
 
+  const track = function (req, budget, action) {
+    container.get('track').create({
+      user: req.user._id,
+      condo: req.params.condoid,
+      action: action,
+      objecttype: 'budget',
+      objectid: budget
+    });
+  }
+
   app.get('/condominium/:condoid/budgets', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     budgets.getAll(req.params.condoid, req.query.type).then(async (budgets) => {
       res.json(budgets);

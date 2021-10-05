@@ -12,6 +12,7 @@ export default class TrackService {
   }
 
   create(track) {
+    this.logger.info('Creating new track', track);
     track.created = new Date();
     if (track.user) {
       track.user = monk.id(track.user.toString());
@@ -33,6 +34,7 @@ export default class TrackService {
   }
 
   remove(trackid) {
+    this.logger.info('Removing track #' + trackid);
     return tracks.removeById(monk.id(trackid.toString()));
   }
 }

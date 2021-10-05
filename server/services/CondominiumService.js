@@ -13,7 +13,10 @@ export default class CondominiumService {
 
   checkCondoPermissions(req, res, next, permission) {
     return condominiums.getById(monk.id(req.params.condoid)).then((condo) => {
-      if (condo == null) return res.sendStatus(404);
+      if (condo == null) {
+        this.logger.warn('Cannot found condominium #' + req.params.condoid);
+        return res.sendStatus(404);
+      }
 
       return hoas.getById(monk.id(condo.hoa)).then((hoa) => {
         let authorized = (hoa.owner.toString() === req.user._id.toString());
@@ -36,10 +39,12 @@ export default class CondominiumService {
                 req.hoa = hoa;
                 next();
               } else {
+                this.logger.warn('User #' + req.user._id + ' do not have `read` permission access on condominium #' + condo._id);
                 return res.sendStatus(401);
               }
             });
           } else {
+            this.logger.warn('User #' + req.user._id + ' do not have `' + permission + '` permission access on condominium #' + condo._id);
             return res.sendStatus(401);
           }
         }
@@ -65,6 +70,7 @@ export default class CondominiumService {
 
   update(condoid, condo) {
     delete condo.hoa;
+    this.logger.info('Updating condominium #' + condoid, condo);
     return condominiums.update(monk.id(condoid.toString()), condo);
   }
 
@@ -118,6 +124,7 @@ export default class CondominiumService {
   }
 
   remove(condoid) {
+    this.logger.info('Removing condominium #' + condoid);
     return condominiums.removeById(monk.id(condoid.toString()));
   }
 }

@@ -51,6 +51,7 @@ export default class AssemblyService {
           // TODO: populate default list of agenda items based on local regulation (using HOA country?)
         }
       }
+      this.logger.info('Creating new assembly for condominium #' + condoid, assembly);
       return assemblies.create(assembly);
     });
   }
@@ -61,6 +62,7 @@ export default class AssemblyService {
 
     agendaitem.votes = [];
 
+    this.logger.info('Creating new agenda item for assembly #' + assemblyid, agendaitem);
     return assemblies.createAgendaItem(condoid, assemblyid, agendaitem).then((_id) => {
       return { _id: _id };
     });
@@ -75,6 +77,7 @@ export default class AssemblyService {
     delete assembly.state;
     delete assembly.created;
     delete assembly.exercice;
+    this.logger.info('Updating assembly #' + assemblyid, assembly);
     return assemblies.update(monk.id(condoid.toString()), monk.id(assemblyid.toString()), assembly);
   }
 
@@ -90,6 +93,7 @@ export default class AssemblyService {
     delete agendaitem.votes;
     delete agendaitem._id;
 
+    this.logger.info('Updating agenda item #' + agendaitemid + ' on assembly #' + assemblyid, agendaitem);
     return assemblies.updateAgendaItem(condoid, assemblyid, agendaitemid, agendaitem);
   }
 
@@ -103,10 +107,12 @@ export default class AssemblyService {
   }
 
   remove(condoid, assemblyid) {
+    this.logger.info('Removing assembly #' + assemblyid);
     return assemblies.removeById(monk.id(condoid.toString()), monk.id(assemblyid.toString()));
   }
 
   removeAgendaItem(condoid, assemblyid, agendaitemid) {
+    this.logger.info('Removing agenda item #' + agendaitemid + ' on assembly #' + assemblyid);
     return assemblies.removeAgendaItem(monk.id(condoid.toString()), monk.id(assemblyid.toString()), monk.id(agendaitemid.toString()));
   }
 

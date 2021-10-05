@@ -23,6 +23,7 @@ export default class EstatesetService {
 
   create(condoid, estateset) {
     estateset.condo = monk.id(condoid.toString());
+    this.logger.info('Creating new estateSet for condominium #' + condoid, estateset);
     return estatesets.create(estateset);
   }
 
@@ -31,10 +32,12 @@ export default class EstatesetService {
     delete estateset._id;
     estateset.condo = condoid;
 
+    this.logger.info('Updating estateSet #' + estatesetid, estateset);
     return estatesets.update(condoid, monk.id(estatesetid.toString()), estateset);
   }
 
   remove(condoid, estatesetid) {
+    this.logger.info('Removing estateSet #' + estatesetid);
     return estatesets.removeById(monk.id(condoid.toString()), monk.id(estatesetid.toString()));
   }
 }

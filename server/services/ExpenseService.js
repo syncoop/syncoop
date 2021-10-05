@@ -33,7 +33,7 @@ export default class ExpenseService {
         expense.division.estates[i] = monk.id(estate.toString());
       })
     }
-
+    this.logger.info('Creating new expense for condominium #' + condoid, expense);
     return expenses.create(expense).then((res) => {
       this.updateExpenseEntries(condoid, res)
       return res;
@@ -47,6 +47,7 @@ export default class ExpenseService {
   updateExpense(condoid, expenseid, expense) {
     delete expense._id;
     expense.condo = monk.id(condoid.toString());
+    this.logger.info('Updating expense #' + expenseid, expense);
     return expenses.update(expense.condo, monk.id(expenseid.toString()), expense).then((res) => {
       this.updateExpenseEntries(condoid, expense)
       return res;
@@ -147,6 +148,7 @@ export default class ExpenseService {
   }
 
   removeExpense(condoid, expenseid) {
+    this.logger.info('Removing expense #' + expenseid);
     return expenses.removeById(monk.id(condoid.toString()), monk.id(expenseid.toString()));
   }
 
@@ -161,11 +163,13 @@ export default class ExpenseService {
     if (category.recommended === undefined) {
       category.recommended = false;
     }
+    this.logger.info('Creating expense category', categoy);
     return categories.create(category);
   }
 
   async createDefaultCategories() {
     const accounting = this.container.get('accounting');
+    this.logger.info('Creating default expense categories');
     return Promise.all([
       this.createCategory({
         label: 'Eau',
@@ -216,10 +220,12 @@ export default class ExpenseService {
 
   updateCategory(categoryid, category) {
     delete category._id;
+    this.logger.info('Updating expense category #' + categoryid, category);
     return categories.update(monk.id(categoryid), category);
   }
 
   removeCategory(categoryid) {
+    this.logger.info('Updating expense category #' + categoryid);
     return categories.removeById(monk.id(categoryid));
   }
 }

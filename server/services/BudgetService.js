@@ -23,6 +23,7 @@ export default class BudgetService {
       budget = 0.00;
     }
 
+    this.logger.info('Creating new budget for condominium #' + condoid, budget);
     return budgets.create(budget);
   }
 
@@ -35,10 +36,12 @@ export default class BudgetService {
     delete budget.history;
     delete budget.condo;
     delete budget.lastupdate;
+    this.logger.info('Updating budget #' + budgetid, budget);
     return budgets.update(monk.id(condoid.toString()), monk.id(budgetid.toString()), budget);
   }
 
   removeBudget(condoid, budgetid) {
+    this.logger.info('Removing budget #' + budgetid);
     return budgets.removeById(monk.id(condoid.toString()), monk.id(budgetid.toString()));
   }
 
@@ -50,7 +53,11 @@ export default class BudgetService {
       code = '702';
     }
     return condominium.getById(budget.condo).then(async (condo) => {
-      return accounting.findAccountingNumber(condo.region, 'income', code);
+      if (condo) {
+        return accounting.findAccountingNumber(condo.region, 'income', code);
+      } else {
+        this.logger.error('Cannot found condominium #' + budget.condo);
+      }
     });
   }
 }

@@ -57,8 +57,10 @@ export default class EstateService {
     if (estate.estateset) {
       estate.estateset = monk.id(estate.estateset.toString());
     }
+    this.logger.info('Creating new estate for condominium #' + condoid, estate);
     return estates.create(estate).then((res) => {
       const accounting = this.container.get('accounting');
+      this.logger.info('Creating default accounting for newly created estate #' + res._id);
       return accounting.findAccountingNumber(region, 'thirdparty', '450').then((number) => {
         if (number !== undefined && number !== null) {
           return accounting.createAccountingNumber({
@@ -68,6 +70,8 @@ export default class EstateService {
             code: number.code + '-' + res.num.toString(),
             parent: number._id
           }, condoid, res._id);
+        } else {
+          this.logger.error('Cannot found thirdparty accounting number 450 on region `' + region + '`');
         }
       }).then(() => { return res; });
     });
@@ -83,6 +87,7 @@ export default class EstateService {
       estate.estateset = monk.id(estate.estateset.toString());
     }
 
+    this.logger.info('Updating estate #' + estateid, estate);
     return estates.update(condoid, monk.id(estateid), estate);
   }
 
@@ -95,6 +100,7 @@ export default class EstateService {
     condoid = monk.id(condoid.toString());
     estateid = monk.id(estateid.toString());
 
+    this.logger.info('Changing owner for estate #' + estateid, owner);
     if (owner.type === 'user') {
       return userService.getByUsernameOrEmail(owner.user.email).then((user) => {
         if (!user) throw new Error("Unknown user/email address.");
@@ -110,6 +116,7 @@ export default class EstateService {
   }
 
   remove(condoid, estateid) {
+    this.logger.info('Removing estate #' + estateid);
     return estates.removeById(monk.id(condoid.toString()), monk.id(estateid.toString()));
   }
 

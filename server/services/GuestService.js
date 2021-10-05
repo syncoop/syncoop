@@ -8,6 +8,7 @@ export default class GuestService {
   }
 
   create(guest) {
+    this.logger.info('Creating new guest', guest);
     return new Promise((resolve, err) => {
       crypto.randomBytes(48, (ex, buffer) => {
         if (ex) {
@@ -22,6 +23,7 @@ export default class GuestService {
 
   update(guestid, guest) {
     guest._id = guestid;
+    this.logger.info('Updating guest #' + guestid, guest);
     return guests.update(guest);
   }
 

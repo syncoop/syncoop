@@ -11,7 +11,10 @@ export default class HOAService {
 
   checkHOAPermissions(req, res, next, permission) {
     return hoas.getById(monk.id(req.params.hoaid)).then((hoa) => {
-      if (hoa == null) return res.sendStatus(404);
+      if (hoa == null) {
+        this.logger.warn('Cannot found HOA #' + req.params.hoaid);
+        return res.sendStatus(404);
+      }
 
       let authorized = (hoa.owner.toString() === req.user._id.toString());
       if (!authorized && hoa.users && permission === 'read') {
@@ -26,6 +29,7 @@ export default class HOAService {
         req.hoa = hoa;
         next();
       } else {
+        this.logger.warn('User #' + req.user._id + ' do not have `' + permission + '` permission access on HOA #' + req.params.hoaid);
         return res.sendStatus(401);
       }
     });
@@ -44,6 +48,7 @@ export default class HOAService {
   }
 
   create(userid, hoa) {
+    this.logger.info('Creating new HOA for user #' + userid, hoa);
     return hoas.create(monk.id(userid.toString()), hoa);
   }
 
@@ -52,6 +57,7 @@ export default class HOAService {
     delete hoa.created;
     delete hoa.owner;
 
+    this.logger.info('Updating HOA #' + hoaid, hoa);
     return hoas.update(monk.id(hoaid.toString()), hoa);
   }
 
@@ -68,11 +74,14 @@ export default class HOAService {
   }
 
   remove(hoaid) {
+    this.logger.info('Removing HOA #' + hoaid);
     return hoas.removeById(monk.id(hoaid.toString()));
   }
 
   createCondominium(hoaid, create) {
+    this.logger.info('Creating new Condominium for HOA #' + hoaid, create);
     return condominiums.create(monk.id(hoaid), create.condo).then(async (condo) => {
+      this.logger.info('Condominium #' + condo._id + ' created, initializing default accounting...')
       const accounting = this.container.get('accounting');
       accounting.findAccountingNumber(condo.region, 'financial', '512').then((number) => {
         if (number !== undefined && number !== null) {
@@ -83,6 +92,8 @@ export default class HOAService {
             code: '512-01',
             parent: number._id
           }, condo._id);
+        } else {
+          this.logger.error('Cannout found financial accounting number 512 on region `' + condo.region + '`');
         }
       }).then(() => { return res; });
 
@@ -120,6 +131,7 @@ export default class HOAService {
       create.exercise.todate.setDate(create.exercise.todate.getDate() - 1);
       create.exercise.label = create.exercise.fromdate.getFullYear().toString();
       accounting.createExercise(condo._id, create.exercise, condo.region).then((exercise) => {
+        this.logger.info('Setting new accounting exercise #' + exercise._id + ' as opened.');
         accounting.updateExerciseState(condo._id, exercise._id, 'opened');
       });
 

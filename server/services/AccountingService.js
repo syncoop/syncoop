@@ -45,6 +45,7 @@ export default class AccountingService {
     }
     exercise.condo = monk.id(condoid.toString());
     exercise.state = 'draft';
+    this.logger.info('Creating new exercise for condominium #' + condoid, exercise);
     return accountingexercises.create(exercise).then((res) => {
       const accounts = [];
       this.getAllAccountingNumbers(region, undefined, undefined, condoid).then((numbers) => {
@@ -52,7 +53,7 @@ export default class AccountingService {
           accounts.push(this.initializeAccount(condoid, number._id, res._id));
         })
       }).then(() => {
-        console.log(accounts);
+        this.logger.info('Creating accounts for exercise #' + exercise._id, accounts);
         accountingaccounts.createList(accounts)
       })
       return res;
@@ -77,16 +78,19 @@ export default class AccountingService {
 
   updateExercise(condoid, exerciseid, exercise) {
     this.sanitizeInput(exercise);
+    this.logger.info('Updating exercise #' + exerciseid, exercise);
     return accountingexercises.update(monk.id(condoid.toString()), monk.id(exerciseid.toString()), exercise);
   }
 
   updateExerciseState(condoid, exerciseid, newstate) {
+    this.logger.info('Updating exercise #' + exerciseid + ' with state `' + newstate + '`');
     return accountingexercises.updateState(monk.id(condoid.toString()), monk.id(exerciseid.toString()), newstate);
   }
 
   removeExercise(condoid, exerciseid) {
     condoid = monk.id(condoid.toString());
     exerciseid = monk.id(exerciseid.toString());
+    this.logger.info('Removing exercise #' + exerciseid);
     return accountingexercises.removeById(condoid, exerciseid);
   }
 
@@ -183,6 +187,7 @@ export default class AccountingService {
   }
 
   updateAccountBalance(condoid, accountid, amount) {
+    this.logger.info('Update account #' + accountid + ' with balance `' + amount + '`');
     return accountingaccounts.updateAccountBalance(monk.id(condoid.toString()), monk.id(accountid.toString()), amount);
   }
 
@@ -208,10 +213,12 @@ export default class AccountingService {
     if (number.parent) {
       number.parent = monk.id(number.parent.toString());
     }
+    this.logger.info('Creating new accounting number', number);
     return accountingnumbers.create(number);
   }
 
   createDefaultAccountingNumbers() {
+    this.logger.info('Creating default accounting numbers');
     return Promise.all([
       /* Class 1*/
       this.createAccountingNumber({ label: 'Provisions et avances', nclass: 'advance', region: 'fr', code: '10' }).then((number) => {
@@ -383,10 +390,12 @@ export default class AccountingService {
   }
 
   updateAccountingNumber(numberid, number, condoid = undefined) {
+    this.logger.info('Updating accounting number #' + numberid, number);
     return accountingnumbers.update(monk.id(numberid), number, condoid ? monk.id(condoid) : undefined);
   }
 
   removeAccountingNumber(numberid, condoid = undefined) {
+    this.logger.info('Removing accounting number #' + numberid);
     return accountingnumbers.removeById(monk.id(numberid), condoid ? monk.id(condoid) : undefined);
   }
 
@@ -444,6 +453,7 @@ export default class AccountingService {
       });
     }
 
+    this.logger.info('Creating new accounting entry for exercise #' + exerciseid, entry);
     return accountingentries.create(entry).then((res) => {
       this.handleAccountingEntryStateChange(entry);
       return res;
@@ -451,6 +461,7 @@ export default class AccountingService {
   }
 
   createEntries(entries) {
+    this.logger.info('Creating new accounting entries', entries);
     return accountingentries.createList(entries);
   }
 
@@ -498,25 +509,33 @@ export default class AccountingService {
     delete entry.state;
     delete entry.condo;
 
+    this.logger.info('Updating accounting entry #' + entryid, entry);
     return accountingentries.update(monk.id(condoid.toString()), monk.id(entryid.toString()), entry);
   }
 
   updateEntryState(condoid, entryid, newstate) {
+    this.logger.info('Updating accounting entry #' + entryid + ' with state `' + newstate + '`');
     return this.getEntryById(condoid, entryid).then((entry) => {
-      let oldstate = entry.state;
-      return accountingentries.updateState(monk.id(condoid.toString()), monk.id(entryid.toString()), newstate).then((state) => {
-        entry.state = state;
-        this.handleAccountingEntryStateChange(entry, oldstate);
-        return state;
-      });
+      if (entry) {
+        let oldstate = entry.state;
+        return accountingentries.updateState(monk.id(condoid.toString()), monk.id(entryid.toString()), newstate).then((state) => {
+          entry.state = state;
+          this.handleAccountingEntryStateChange(entry, oldstate);
+          return state;
+        });
+      } else {
+        this.logger.error('Cannot found entry #' + entryid);
+      }
     });
   }
 
   removeEntry(condoid, entryid) {
+    this.logger.info('Removing accounting entry #' + entryid);
     return accountingentries.removeById(monk.id(condoid.toString()), monk.id(entryid.toString()));
   }
 
   removeExpenseEntries(condoid, expenseid, state = undefined, afterDate = undefined) {
+    this.logger.info('Removing accounting entries by expense #' + expenseid, { state: state, afterDate: afterDate });
     return accountingentries.removeByExpense(monk.id(condoid.toString()), monk.id(expenseid.toString()), state, afterDate);
   }
 

@@ -6,5 +6,9 @@
   "lostpassword": "Reset your password",
   "lostpasswordtext": "Click on the link below to reset your Syncoop account's password.",
   "passwordchanged": "Password changed",
-  "passwordchangedtext": "Your password has been changed successfully."
+  "passwordchangedtext": "Your password has been changed successfully.",
+  "notification": "You have a new notification",
+  "viewlink": "Click here to view",
+  "notif.newmsg_descr": "notif.newmsg_descr",
+  "notif.newmsg": "notif.newmsg"
 }

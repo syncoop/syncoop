@@ -26,6 +26,7 @@ export default class MessageService {
   }
 
   sendMessage(condoid, fromuser, message, foruser) {
+    this.logger.info('Sending message from ' + fromuser + ' to ' + foruser);
     message.created = new Date();
     message.condo = monk.id(condoid.toString());
     message.fromuser = monk.id(fromuser.toString());
@@ -61,6 +62,7 @@ export default class MessageService {
   }
 
   remove(userid, msgid) {
+    this.logger.info('Removing message #' + msgid);
     return messages.removeById(monk.id(userid.toString()), monk.id(msgid.toString()));
   }
 }
