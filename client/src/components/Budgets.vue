@@ -25,6 +25,7 @@
 <script>
 import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   components: {
@@ -32,8 +33,6 @@ export default {
   },
   props: ['condoid'],
   data: () => ({
-    showError: false,
-    latestError: null,
     headers: [],
     budgets: []
   }),
@@ -64,10 +63,7 @@ export default {
         (budgets) => {
           this.budgets = budgets
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     }
   }

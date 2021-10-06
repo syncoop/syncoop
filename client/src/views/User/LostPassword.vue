@@ -20,8 +20,6 @@
             <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.send') }}</v-btn>
           </v-card-actions>
         </v-card>
-
-        <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
     <div v-if="showSuccess">
@@ -32,14 +30,13 @@
 
 <script>
 import AuthService from '@/services/AuthService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'LostPassword',
   data: () => ({
     email: null,
-    showError: false,
     showSuccess: false,
-    latestError: null,
     sending: false
   }),
   methods: {
@@ -47,10 +44,7 @@ export default {
       AuthService.lostPassword(this.email).then(() => {
         this.showSuccess = true
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      })
+      UIService.showRestError)
     }
   }
 }

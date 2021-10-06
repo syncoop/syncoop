@@ -34,6 +34,7 @@
 
 <script>
 import CondominiumService from '../services/CondominiumService'
+import UIService from '@/services/UIService'
 import Address from './Address.vue'
 
 export default {
@@ -45,8 +46,6 @@ export default {
   data: () => ({
     estatesets: [],
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   mounted: function () {
@@ -54,10 +53,7 @@ export default {
       (estatesets) => {
         this.estatesets = estatesets
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

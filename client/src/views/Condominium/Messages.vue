@@ -22,14 +22,13 @@
         <Messages v-if="privatemsgs && privatemsgs.length > 0" :messages="privatemsgs" />
       </v-tab-item>
     </v-tabs>
-
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 <script>
 import Messages from '../../components/Messages.vue'
 import SendMessageDialog from '../../components/form/SendMessageDialog.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'CondoMessages',
@@ -40,28 +39,20 @@ export default {
   data: () => ({
     globalmsgs: [],
     privatemsgs: [],
-    showSendDialog: false,
-    showError: false,
-    latestError: null
+    showSendDialog: false
   }),
   mounted: function () {
     CondominiumService.getGlobalMessages(this.$route.params.condoid, true).then(
       (messages) => {
         this.globalmsgs = messages
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
     CondominiumService.getPrivateMessages(this.$route.params.condoid, true).then(
       (messages) => {
         this.privatemsgs = messages
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

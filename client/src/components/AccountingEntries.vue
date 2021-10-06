@@ -54,6 +54,7 @@
 <script>
 import CondominiumService from '@/services/CondominiumService'
 import MoneyValue from '@/components/MoneyValue.vue'
+import UIService from '@/services/UIService'
 
 export default {
   components: {
@@ -61,8 +62,6 @@ export default {
   },
   props: ['condoid', 'exerciseid'],
   data: () => ({
-    showError: false,
-    latestError: null,
     headers: [],
     entries: [],
     numbers: [],
@@ -93,10 +92,7 @@ export default {
       (entries) => {
         this.entries = entries
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   },
   methods: {
@@ -106,10 +102,7 @@ export default {
         (numbers) => {
           this.numbers = numbers
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     },
     getAccountingNumber (numberid) {

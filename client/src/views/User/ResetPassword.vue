@@ -21,8 +21,6 @@
             <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.update.button') }}</v-btn>
           </v-card-actions>
         </v-card>
-
-        <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
     <div v-if="showSuccess">
@@ -33,14 +31,13 @@
 
 <script>
 import AuthService from '@/services/AuthService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'ResetPassword',
   data: () => ({
     newpassword: null,
-    showError: false,
     showNewPassword: false,
-    latestError: null,
     sending: false
   }),
   methods: {
@@ -48,10 +45,7 @@ export default {
       AuthService.resetPassword(this.$route.params.email, this.$route.params.code, this.newpassword).then(() => {
         this.$router.push('/login')
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      })
+      UIService.showRestError)
     }
   }
 }

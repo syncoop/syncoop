@@ -47,14 +47,13 @@
 
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
     </v-card>
-
-    <v-snackbar v-model="showError">{{ $t('error.creation') }}<br />{{ latestError }}</v-snackbar>
   </v-flex>
 </template>
 
 <script>
 import BudgetSelection from '@/components/form/BudgetSelection.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'CreateFundraising',
@@ -67,8 +66,6 @@ export default {
       splits: 1
     },
     steppos: 1,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   mounted: function () {
@@ -84,7 +81,6 @@ export default {
       if (await obs.validate()) {
         if (this.steppos === 3) {
           this.showSuccess = false
-          this.showError = false
           this.sending = true
 
           CondominiumService.createFundraising(this.$route.params.condoid, this.fundraising).then(
@@ -93,8 +89,7 @@ export default {
               this.sending = false
             },
             error => {
-              this.showError = true
-              this.latestError = error
+              UIService.showRestError(error, this.$t('error.creation'))
               this.sending = false
             }
           )

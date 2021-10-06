@@ -35,6 +35,7 @@
 <script>
 import AssemblyAgendaItem from '@/components/AssemblyAgendaItem.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   props: ['assembly', 'readOnly'],
@@ -45,8 +46,6 @@ export default {
     latestsection: [0, 0],
     agendaindex: -1,
     deldiag: false,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   mounted: () => {
@@ -72,8 +71,7 @@ export default {
             this.assembly.agenda.splice(this.agendaindex, 1)
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error)
             this.sending = false
           }
         )
@@ -87,9 +85,6 @@ export default {
         majority: 'simple',
         state: 'open'
       }
-
-      this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       CondominiumService.createAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, agendaitem).then(
@@ -99,8 +94,7 @@ export default {
           this.assembly.agenda.push(agendaitem)
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )

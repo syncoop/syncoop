@@ -42,8 +42,6 @@ export default {
   props: ['estate'],
   data: () => ({
     showSuccess: false,
-    showError: false,
-    latestError: null,
     headers: []
   }),
   mounted: function () {

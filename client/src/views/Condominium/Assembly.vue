@@ -24,7 +24,6 @@
         <AssemblyForm :condoid="$route.params.condoid" :assembly="assembly" />
       </v-tab-item>
     </v-tabs>
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 
@@ -33,6 +32,7 @@ import AssemblyAgenda from '../../components/AssemblyAgenda.vue'
 import AssemblyParticipants from '../../components/AssemblyParticipants.vue'
 import AssemblyForm from '../../components/form/AssemblyForm.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'Assembly',
@@ -45,19 +45,14 @@ export default {
     assembly: {
       type: 'ordinary',
       refs: {}
-    },
-    showError: false,
-    latestError: null
+    }
   }),
   mounted: function () {
     CondominiumService.getAssembly(this.$route.params.condoid, this.$route.params.assemblyid, true).then(
       (assembly) => {
         this.assembly = assembly
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

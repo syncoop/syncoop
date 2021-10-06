@@ -33,7 +33,6 @@
         </v-card>
 
         <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
     <div v-if="category._id">
@@ -45,6 +44,7 @@
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import ExpenseService from '@/services/ExpenseService'
 import AccountingService from '@/services/AccountingService'
+import UIService from '@/services/UIService'
 
 export default {
   props: ['category'],
@@ -53,8 +53,6 @@ export default {
   },
   data: () => ({
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false,
     numbers: []
   }),
@@ -72,15 +70,11 @@ export default {
         (numbers) => {
           this.numbers = numbers
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     },
     onSubmit () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       if (this.category._id) {
@@ -91,8 +85,7 @@ export default {
             this.sending = false
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error, this.$t('error.form.update'))
             this.sending = false
           }
         )
@@ -102,8 +95,7 @@ export default {
             this.$emit('created', category)
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error)
             this.sending = false
           }
         )
@@ -111,7 +103,6 @@ export default {
     },
     onDelete () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       ExpenseService.deleteCategory(this.category._id).then(
@@ -119,8 +110,7 @@ export default {
           this.$emit('deleted', this.category._id)
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )

@@ -24,23 +24,22 @@ class AccountingService extends BaseService {
     }
     return this.api
       .get(apiurl)
-      .then(response => {
+      .then(this.returnResponse)
+      .then(data => {
         // Requires for the treeview
-        if (Array.isArray(response.data)) {
-          response.data.forEach((item) => {
+        if (Array.isArray(data)) {
+          data.forEach((item) => {
             item.children = []
           })
         }
-        return response.data
+        return data
       })
   }
 
   createAccountingNumber (number) {
     return this.api
       .post(API_URL + 'number', number)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createDefaultAccountingNumbers (region = undefined) {
@@ -50,33 +49,25 @@ class AccountingService extends BaseService {
     }
     return this.api
       .post(apiurl)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAccountingNumber (numberid) {
     return this.api
       .get(API_URL + 'number/' + numberid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateAccountingNumber (numberid, number) {
     return this.api
       .put(API_URL + 'number/' + numberid, number)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteAccountingNumber (numberid) {
     return this.api
       .delete(API_URL + 'number/' + numberid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 }
 

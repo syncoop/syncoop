@@ -51,6 +51,7 @@
 <script>
 import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'CondoDashboard',
@@ -60,8 +61,6 @@ export default {
   data: () => ({
     condo: {},
     estates: [],
-    showError: false,
-    latestError: null,
     sending: false
   }),
   mounted: function () {
@@ -78,10 +77,7 @@ export default {
           )
         })
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

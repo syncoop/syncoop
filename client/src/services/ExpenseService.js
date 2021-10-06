@@ -15,17 +15,13 @@ class ExpenseService extends BaseService {
 
     return this.api
       .get(apiurl)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createCategory (category) {
     return this.api
       .post(API_URL + 'category', category)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createDefaultCategories (region = undefined) {
@@ -35,33 +31,25 @@ class ExpenseService extends BaseService {
     }
     return this.api
       .post(apiurl)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getCategory (categoryid) {
     return this.api
       .get(API_URL + 'category/' + categoryid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateCategory (categoryid, category) {
     return this.api
       .put(API_URL + 'category/' + categoryid, category)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteCategory (categoryid) {
     return this.api
       .delete(API_URL + 'category/' + categoryid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 }
 

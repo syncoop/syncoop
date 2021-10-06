@@ -10,25 +10,19 @@ class UserService extends BaseService {
   getProfile (userid = undefined) {
     return this.api
       .get(API_URL + 'profile' + (userid ? ('/' + userid) : ''))
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateProfile (profile, userid = undefined) {
     return this.api
       .post(API_URL + 'profile' + (userid ? ('/' + userid) : ''), profile)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updatePassword (passwords) {
     return this.api
       .post(API_URL + 'password', passwords)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getUsers (page, size, criteria) {
@@ -45,9 +39,7 @@ class UserService extends BaseService {
     }
     return this.api
       .get(urlcall)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 }
 

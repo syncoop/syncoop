@@ -11,7 +11,7 @@ class AuthService {
         password: password
       })
       .then(response => {
-        if (response.data.accessToken) {
+        if (response && response.data.accessToken) {
           localStorage.setItem('user', JSON.stringify(response.data))
           return true
         }

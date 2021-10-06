@@ -20,12 +20,11 @@
 
 <script>
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   data: () => ({
-    condo: undefined,
-    showError: false,
-    latestError: null
+    condo: undefined
   }),
   mounted: function () {
     CondominiumService.getCondo(this.$route.params.condoid, true).then(
@@ -33,10 +32,7 @@ export default {
         this.condo = condo
         this.$store.dispatch('condo/changeCondo', { condo: condo })
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

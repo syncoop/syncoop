@@ -23,7 +23,6 @@
         </v-card>
 
         <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
     <GenericDeleteButton @delete="onDelete" />
@@ -34,6 +33,7 @@
 import Address from './Address.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import HOAService from '../../services/HOAService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'HOAProperties',
@@ -51,8 +51,6 @@ export default {
       users: []
     },
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   mounted: function () {
@@ -60,16 +58,12 @@ export default {
       (hoa) => {
         this.form = hoa
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   },
   methods: {
     onSubmit () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       HOAService.updateHOA(this.hoaid, this.form).then(
@@ -78,15 +72,13 @@ export default {
           this.sending = false
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error, this.$t('error.form.update'))
           this.sending = false
         }
       )
     },
     onDelete () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       HOAService.deleteHOA(this.hoaid).then(
@@ -94,8 +86,7 @@ export default {
           this.$router.push('/user/dashboard')
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )

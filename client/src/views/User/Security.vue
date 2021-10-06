@@ -26,7 +26,6 @@
         </v-card>
 
         <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
   </v-flex>
@@ -34,6 +33,7 @@
 
 <script>
 import UserService from '../../services/UserService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'Security',
@@ -45,8 +45,6 @@ export default {
     showCurrentPassword: false,
     showNewPassword: false,
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   methods: {
@@ -66,8 +64,7 @@ export default {
           this.sending = false
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error, this.$t('error.form.update'))
           this.sending = false
         }
       )

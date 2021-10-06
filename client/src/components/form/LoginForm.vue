@@ -24,13 +24,13 @@
             <v-btn @click="$router.push('/lostpassword')" text>{{ $t('user.security.lostpassword') }}</v-btn>
           </v-card-actions>
         </v-card>
-
-        <v-snackbar v-model="showError">{{ $t('error.user.authentication') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
 </template>
 
 <script>
+import UIService from '@/services/UIService'
+
 export default {
   data: () => ({
     form: {
@@ -38,8 +38,6 @@ export default {
       password: null
     },
     showPassword: false,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   computed: {
@@ -54,7 +52,6 @@ export default {
   },
   methods: {
     onSubmit () {
-      this.showError = false
       this.sending = true
 
       this.$store.dispatch('auth/login', this.form).then(
@@ -62,8 +59,7 @@ export default {
           this.$router.push('/user/dashboard')
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error, this.$t('error.user.authentication'))
           this.sending = false
         }
       )

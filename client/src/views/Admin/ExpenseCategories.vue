@@ -42,14 +42,13 @@
         </v-card-text>
       </v-col>
     </v-row>
-
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </v-card>
 </template>
 <script>
 import RegionSelection from '@/components/form/RegionSelection.vue'
 import ExpenseCategoryForm from '@/components/form/ExpenseCategoryForm.vue'
 import ExpenseService from '@/services/ExpenseService'
+import UIService from '@/services/UIService'
 
 export default {
   components: {
@@ -60,9 +59,7 @@ export default {
     region: 'en',
     catindex: -1,
     cat: undefined,
-    categories: [],
-    showError: false,
-    latestError: null
+    categories: []
   }),
   mounted: function () {
     this.getCategories()
@@ -77,10 +74,7 @@ export default {
         (categories) => {
           this.categories = categories
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     },
     created (category) {
@@ -100,10 +94,7 @@ export default {
         () => {
           window.location.reload()
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     }
   }

@@ -40,6 +40,7 @@
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import RegionSelection from './RegionSelection.vue'
 import AccountingService from '@/services/AccountingService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'AccountingNumber',
@@ -51,8 +52,6 @@ export default {
   data: () => ({
     parent: {},
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false,
     update: false,
     nclasses: []
@@ -82,10 +81,7 @@ export default {
           (number) => {
             this.parent = number
           },
-          error => {
-            this.showError = true
-            this.latestError = error
-          }
+          UIService.showRestError
         )
       }
     },
@@ -101,8 +97,7 @@ export default {
             this.sending = false
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error, this.$t('error.form.update'))
             this.sending = false
           }
         )
@@ -112,8 +107,7 @@ export default {
             this.$router.push('/admin/accountingnumbers')
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error)
             this.sending = false
           }
         )
@@ -129,8 +123,7 @@ export default {
           this.$router.push('/admin/accountingnumbers')
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )

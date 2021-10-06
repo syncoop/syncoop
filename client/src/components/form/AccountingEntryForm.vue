@@ -87,7 +87,6 @@
         </v-card>
 
         <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
     <GenericDeleteButton @delete="onDelete" v-if="update" :disabled="checkDisabled" />
@@ -97,6 +96,7 @@
 <script>
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'AccountingEntry',
@@ -107,8 +107,6 @@ export default {
   data: () => ({
     showMenuDate: false,
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false,
     numbers: [],
     panel: [0]
@@ -117,7 +115,8 @@ export default {
     CondominiumService.getAccountingNumbers(this.condoid).then(
       (numbers) => {
         this.numbers = numbers
-      }
+      },
+      UIService.showRestError
     )
   },
   computed: {
@@ -144,8 +143,7 @@ export default {
             this.sending = false
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error, this.$t('error.form.update'))
             this.sending = false
           }
         )
@@ -155,8 +153,7 @@ export default {
             this.$router.push('/condominium/' + this.condoid + '/accounting')
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error, this.$t('error.form.update'))
             this.sending = false
           }
         )
@@ -168,15 +165,12 @@ export default {
           this.entry.state = state
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error, this.$t('error.form.update'))
           this.sending = false
         }
       )
     },
     onDelete () {
-      this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       CondominiumService.deleteAccountingEntry(this.condoid, this.entry._id).then(
@@ -184,8 +178,7 @@ export default {
           this.$router.push('/condominium/' + this.condoid + '/accounting')
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )

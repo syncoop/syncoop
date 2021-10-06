@@ -71,6 +71,7 @@ import MoneyValue from '@/components/MoneyValue.vue'
 import AccountingAccountHistory from '@/components/AccountingAccountHistory.vue'
 import CondominiumService from '@/services/CondominiumService'
 import HOAService from '@/services/HOAService'
+import UIService from '@/services/UIService'
 
 export default {
   components: {
@@ -86,9 +87,7 @@ export default {
     entrysplits: [],
     estate: undefined,
     account: undefined,
-    headers: [],
-    showError: false,
-    latestError: null
+    headers: []
   }),
   mounted: function () {
     this.condo = this.$store.getters['condo/getCondo']
@@ -107,63 +106,45 @@ export default {
       sortable: false
     }]
 
-    HOAService.getHOA(this.condo.hoa).then(
-      (hoa) => {
-        this.hoa = hoa
-      }, error => {
-        this.showError = true
-        this.latestError = error
+    HOAService.getHOA(this.condo.hoa).then((hoa) => {
+      this.hoa = hoa
+    }, UIService.showRestError)
+
+    CondominiumService.getFundraising(this.$route.params.condoid, this.$route.params.fundraisingid).then((fundraising) => {
+      this.fundraising = fundraising
+
+      for (let b = 0; b < fundraising.budgets.length; ++b) {
+        CondominiumService.getBudget(this.$route.params.condoid, fundraising.budgets[b]).then((budget) => {
+          this.budgets[b] = budget
+        }, UIService.showRestError)
       }
-    )
 
-    CondominiumService.getFundraising(this.$route.params.condoid, this.$route.params.fundraisingid).then(
-      (fundraising) => {
-        this.fundraising = fundraising
+      let i = 0
+      let splitentry
+      do {
+        splitentry = fundraising.splits[i++].entries.find(e => e.estate === this.$route.params.estateid && !e.document)
+      } while (!splitentry && i < fundraising.splits.length)
 
-        for (let b = 0; b < fundraising.budgets.length; ++b) {
-          CondominiumService.getBudget(this.$route.params.condoid, fundraising.budgets[b]).then((budget) => {
-            this.budgets[b] = budget
-          }, error => {
-            this.showError = true
-            this.latestError = error
+      if (splitentry) {
+        this.fundraisingsplit = fundraising.splits[i - 1]
+        splitentry.accountingentries.forEach(accountingentry => {
+          CondominiumService.getAccountingEntry(this.$route.params.condoid, accountingentry).then((entry) => {
+            if (entry.type === 'fundraising') {
+              this.entrysplits = this.entrysplits.concat(entry.splits)
+            }
           })
-        }
-
-        let i = 0
-        let splitentry
-        do {
-          splitentry = fundraising.splits[i++].entries.find(e => e.estate === this.$route.params.estateid && !e.document)
-        } while (!splitentry && i < fundraising.splits.length)
-
-        if (splitentry) {
-          this.fundraisingsplit = fundraising.splits[i - 1]
-          splitentry.accountingentries.forEach(accountingentry => {
-            CondominiumService.getAccountingEntry(this.$route.params.condoid, accountingentry).then((entry) => {
-              if (entry.type === 'fundraising') {
-                this.entrysplits = this.entrysplits.concat(entry.splits)
-              }
-            })
-          })
-        }
-      }, error => {
-        this.showError = true
-        this.latestError = error
+        })
       }
-    )
+    }, UIService.showRestError)
 
-    CondominiumService.getEstate(this.$route.params.condoid, this.$route.params.estateid, true).then(
-      (estate) => {
-        this.estate = estate
-        if (estate) {
-          CondominiumService.getAccountingAccount(estate.condo, estate.refs.account._id, false, { state: 'confirmed' }).then((account) => {
-            this.account = account
-          })
-        }
-      }, error => {
-        this.showError = true
-        this.latestError = error
+    CondominiumService.getEstate(this.$route.params.condoid, this.$route.params.estateid, true).then((estate) => {
+      this.estate = estate
+      if (estate) {
+        CondominiumService.getAccountingAccount(estate.condo, estate.refs.account._id, false, { state: 'confirmed' }).then((account) => {
+          this.account = account
+        })
       }
-    )
+    }, UIService.showRestError)
   },
   computed: {
     getBudgetSplits () {

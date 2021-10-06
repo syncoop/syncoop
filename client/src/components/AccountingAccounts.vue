@@ -37,7 +37,6 @@
     </v-card-subtitle>
     <v-card-text class="py-0">
       <AccountingAccountHistory :condoid="condoid" :account="account" v-if="account && account.refs && account.refs.history" />
-      <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
     </v-card-text>
   </v-card>
 </template>
@@ -46,6 +45,7 @@ import MoneyValue from '@/components/MoneyValue.vue'
 import AccountingAccountHistory from '@/components/AccountingAccountHistory.vue'
 import AccountChart from '@/components/AccountChart.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   components: {
@@ -55,10 +55,8 @@ export default {
   },
   props: ['condoid', 'exerciseid', 'numberid', 'accountid'],
   data: () => ({
-    showError: false,
     showMenuFromDate: false,
     showMenuToDate: false,
-    latestError: null,
     selectedaccount: undefined,
     fromdate: undefined,
     todate: undefined,
@@ -86,10 +84,7 @@ export default {
             this.switchAccount()
           }
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     }
   },
@@ -99,10 +94,7 @@ export default {
         (account) => {
           this.account = account
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     },
     getEntriesOptions () {

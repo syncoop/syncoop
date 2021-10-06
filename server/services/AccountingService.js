@@ -82,9 +82,19 @@ export default class AccountingService {
     return accountingexercises.update(monk.id(condoid.toString()), monk.id(exerciseid.toString()), exercise);
   }
 
-  updateExerciseState(condoid, exerciseid, newstate) {
+  async updateExerciseState(condoid, exerciseid, newstate) {
     this.logger.info('Updating exercise #' + exerciseid + ' with state `' + newstate + '`');
-    return accountingexercises.updateState(monk.id(condoid.toString()), monk.id(exerciseid.toString()), newstate);
+    if (newstate === 'opened') {
+      const currentExercise = await this.getCurrentExercise(condoid);
+      if (currentExercise !== null) {
+        throw new Error('Cannot open two exercises at the same time. Please close the current one first.');
+      }
+    }
+    return accountingexercises.updateState(monk.id(condoid.toString()), monk.id(exerciseid.toString()), newstate).then(() => {
+      if (newstate === 'closed') {
+
+      }
+    });
   }
 
   removeExercise(condoid, exerciseid) {

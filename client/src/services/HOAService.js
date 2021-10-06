@@ -10,57 +10,43 @@ class HOAService extends BaseService {
   getHOAs () {
     return this.api
       .get(API_URL + 'list')
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getHOA (hoaid) {
     return this.api
       .get(API_URL + hoaid + '/properties')
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateHOA (hoaid, hoa) {
     return this.api
       .post(API_URL + hoaid + '/properties', hoa)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createHOA (hoa) {
     return this.api
       .post(API_URL, hoa)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteHOA (hoaid) {
     return this.api
       .delete(API_URL + hoaid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createCondo (hoaid, condo) {
     return this.api
       .post(API_URL + hoaid + '/condominium', condo)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getCondos (hoaid) {
     return this.api
       .get(API_URL + hoaid + '/condominiums')
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 }
 

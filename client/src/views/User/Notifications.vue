@@ -3,13 +3,12 @@
     <div class="md-title">{{ $t('user.notifications.title') }}</div>
 
     <Notifications :notifications="notifications" />
-
-    <md-snackbar :md-active.sync="showError">{{ latestError }}</md-snackbar>
   </div>
 </template>
 <script>
 import Notifications from '../../components/Notifications.vue'
 import NotificationService from '@/services/NotificationService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'UserNotifications',
@@ -17,19 +16,14 @@ export default {
     Notifications
   },
   data: () => ({
-    notifications: [],
-    showError: false,
-    latestError: null
+    notifications: []
   }),
   mounted: function () {
     NotificationService.getNotifications(true).then(
       (notifications) => {
         this.notifications = notifications
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

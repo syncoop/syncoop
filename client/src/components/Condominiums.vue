@@ -23,21 +23,18 @@
         </v-card>
       </v-flex>
     </v-layout>
-
-    <v-snackbar v-model="showError">{{ $t('error.dataloading') }}<br />{{ latestError }}</v-snackbar>
   </v-flex>
 </template>
 
 <script>
 import HOAService from '../services/HOAService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'Condominiums',
   props: ['hoaid'],
   data: () => ({
-    condos: [],
-    showError: false,
-    latestError: null
+    condos: []
   }),
   mounted: function () {
     HOAService.getCondos(this.hoaid).then(
@@ -45,8 +42,7 @@ export default {
         this.condos = condos
       },
       error => {
-        this.showError = true
-        this.latestError = error
+        UIService.showRestError(error, this.$t('error.dataloading'))
       }
     )
   }

@@ -8,13 +8,13 @@
         <AccountingExerciseForm :condoid="$route.params.condoid" :exercise="exercise" update="true" />
       </v-tab-item>
     </v-tabs>
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 
 <script>
 import AccountingExerciseForm from '../../components/form/AccountingExerciseForm.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'Estate',
@@ -22,19 +22,14 @@ export default {
     AccountingExerciseForm
   },
   data: () => ({
-    exercise: {},
-    showError: false,
-    latestError: null
+    exercise: {}
   }),
   mounted: function () {
     CondominiumService.getAccountingExercise(this.$route.params.condoid, this.$route.params.exerciseid).then(
       (exercise) => {
         this.exercise = exercise
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

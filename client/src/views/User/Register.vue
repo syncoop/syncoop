@@ -47,14 +47,14 @@
             <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('user.create') }}</v-btn>
           </v-card-actions>
         </v-card>
-
-        <v-snackbar v-model="showError">{{ $t('error.user.user_registration') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
   </v-flex>
 </template>
 
 <script>
+import UIService from '@/services/UIService'
+
 export default {
   name: 'Register',
   data: () => ({
@@ -68,8 +68,6 @@ export default {
       }
     },
     showPassword: false,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   methods: {
@@ -82,8 +80,7 @@ export default {
           this.$router.push('/login')
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error, this.$t('error.user.user_registration'))
           this.sending = false
         }
       )

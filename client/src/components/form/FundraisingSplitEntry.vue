@@ -33,8 +33,6 @@
          <span>{{ entry._id }}</span>
         </v-tooltip>
       </v-list-item-action>
-
-      <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
     </v-list-item>
   </div>
 </template>
@@ -43,6 +41,7 @@
 import MoneyValue from '@/components/MoneyValue.vue'
 import AccountingEntryLabel from '@/components/AccountingEntryLabel.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'FundraisingSplitEntry',
@@ -52,8 +51,6 @@ export default {
     AccountingEntryLabel
   },
   data: () => ({
-    showError: false,
-    latestError: null,
     entries: [],
     estate: {}
   }),
@@ -63,10 +60,7 @@ export default {
         (entry) => {
           this.entries.push(entry)
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     })
 
@@ -74,10 +68,7 @@ export default {
       (estate) => {
         this.estate = estate
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   },
   computed: {

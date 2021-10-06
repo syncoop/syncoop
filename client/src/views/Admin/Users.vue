@@ -36,12 +36,11 @@
 
       </v-card>
     </v-col>
-
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </v-row>
 </template>
 <script>
 import UserService from '../../services/UserService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'AdminUsers',
@@ -52,8 +51,6 @@ export default {
       itemsPerPage: 10
     },
     totalDocs: 0,
-    showError: false,
-    latestError: null,
     loading: false,
     users: [],
     headers: []
@@ -93,10 +90,7 @@ export default {
           this.totalDocs = users.totalDocs
           this.users = users.docs
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     },
     handlePageChange (value) {

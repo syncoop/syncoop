@@ -26,13 +26,13 @@ class BaseService {
 
     this.api.interceptors.response.use(
       response => {
-        if (response.status === 200 || response.status === 201) {
+        if (response && (response.status === 200 || response.status === 201)) {
           return Promise.resolve(response)
         } else {
           return Promise.reject(response)
         }
       }, error => {
-        if (error.response.status) {
+        if (error.response && error.response.status) {
           switch (error.response.status) {
             case 401:
             case 403:
@@ -49,6 +49,14 @@ class BaseService {
         }
       }
     )
+  }
+
+  returnResponse (response) {
+    if (!response) {
+      throw new Error('No response returned from the request.')
+    }
+
+    return response.data
   }
 }
 

@@ -25,8 +25,6 @@
 
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
     </v-card>
-
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 
@@ -34,6 +32,7 @@
 import UserOrGuestSelection from '../../components/form/UserOrGuestSelection.vue'
 import AssemblyAgenda from '../../components/AssemblyAgenda.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'AssemblyVote',
@@ -50,9 +49,7 @@ export default {
       first: false,
       second: false,
       last: false
-    },
-    showError: false,
-    latestError: null
+    }
   }),
   mounted: function () {
     CondominiumService.getAssemblyByParticipant(this.$route.params.condoid, this.$route.params.assemblyid, this.$route.params.code, true).then(
@@ -69,10 +66,7 @@ export default {
           this.steppers.active = 'last'
         }
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   },
   methods: {
@@ -92,8 +86,7 @@ export default {
             this.sending = false
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error)
             this.sending = false
           }
         )
@@ -110,8 +103,7 @@ export default {
           this.setDone('first', 'second')
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )

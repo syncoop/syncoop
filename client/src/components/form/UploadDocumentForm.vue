@@ -29,13 +29,13 @@
       </v-card>
 
       <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
     </form>
   </validation-observer>
 </template>
 
 <script>
 import CondominiumService from '../../services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'UploadDocument',
@@ -49,8 +49,6 @@ export default {
     categories: [],
     file: null,
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false,
     categoryOptions: []
   }),
@@ -64,10 +62,7 @@ export default {
         // TODO: move server side?
         this.categoryOptions.push({ value: 'misc', label: this.$t('docs.categories.misc') })
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   },
   methods: {
@@ -92,7 +87,6 @@ export default {
     },
     onSubmit () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       const formdata = new FormData()
@@ -107,8 +101,7 @@ export default {
           this.clearForm()
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error, this.$t('error.form.update'))
           this.sending = false
         }
       )

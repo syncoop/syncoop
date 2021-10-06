@@ -29,6 +29,7 @@
 <script>
 import LocalChanger from '@/components/LocalChanger.vue'
 import NotificationService from '@/services/NotificationService'
+import UIService from '@/services/UIService'
 
 export default {
   data: () => ({
@@ -45,7 +46,8 @@ export default {
   mounted: function () {
     NotificationService.getNotifications().then((notifs) => {
       this.notifscount = notifs.length
-    })
+    },
+    UIService.showRestError)
   },
   methods: {
     logOut () {

@@ -21,7 +21,6 @@
         </v-card>
 
         <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
     <GenericDeleteButton @delete="onDelete" />
@@ -32,6 +31,7 @@
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import RegionSelection from './RegionSelection.vue'
 import CondominiumService from '../../services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'CondoProperties',
@@ -47,8 +47,6 @@ export default {
       region: 'en'
     },
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   mounted: function () {
@@ -66,8 +64,7 @@ export default {
           this.sending = false
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error, this.$t('error.form.update'))
           this.sending = false
         }
       )
@@ -82,8 +79,7 @@ export default {
           this.$router.push('/user/dashboard')
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )

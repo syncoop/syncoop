@@ -14,7 +14,7 @@
       <v-container>
         <dashboard-content v-if="condo"> </dashboard-content>
       </v-container>
-      <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
+      <ErrorDisplay />
       <content-footer v-if="!$route.meta.hideFooter"></content-footer>
     </v-main>
   </v-app>
@@ -26,7 +26,9 @@ import TopLogo from './TopLogo.vue'
 import TopNavbar from './UserTopNavbar.vue'
 import ContentFooter from './ContentFooter.vue'
 import DashboardContent from './Content.vue'
+import ErrorDisplay from '@/components/ErrorDisplay.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   components: {
@@ -34,12 +36,11 @@ export default {
     TopLogo,
     TopNavbar,
     DashboardContent,
-    ContentFooter
+    ContentFooter,
+    ErrorDisplay
   },
   data: () => ({
-    condo: undefined,
-    showError: false,
-    latestError: null
+    condo: undefined
   }),
   mounted: function () {
     CondominiumService.getCondo(this.$route.params.condoid, true).then(
@@ -47,10 +48,7 @@ export default {
         this.condo = condo
         this.$store.dispatch('condo/changeCondo', { condo: condo })
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

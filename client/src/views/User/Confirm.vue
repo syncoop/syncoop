@@ -10,11 +10,10 @@
 </template>
 <script>
 import AuthService from '@/services/AuthService'
+import UIService from '@/services/UIService'
 
 export default {
   data: () => ({
-    showError: false,
-    latestError: '',
     confirmed: false
   }),
   mounted: function () {
@@ -26,10 +25,7 @@ export default {
           this.showError = true
         }
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

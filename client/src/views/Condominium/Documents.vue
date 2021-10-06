@@ -15,7 +15,6 @@
         <UploadDocumentForm :condoid="$route.params.condoid" />
       </v-tab-item>
     </v-tabs>
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 
@@ -23,13 +22,12 @@
 import Documents from '../../components/Documents.vue'
 import UploadDocumentForm from '../../components/form/UploadDocumentForm.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'CondoDocuments',
   data: () => ({
     documents: [],
-    showError: false,
-    latestError: null,
     sending: false
   }),
   components: {
@@ -41,10 +39,7 @@ export default {
       (documents) => {
         this.documents = documents
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

@@ -16,20 +16,17 @@
         <label>{{ $t('form.nodata') }}</label>
       </template>
     </v-data-table>
-
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 
 <script>
 import CondominiumService from '../services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'Documents',
   props: ['documents'],
   data: () => ({
-    showError: false,
-    latestError: null,
     sending: false,
     headers: []
   }),
@@ -63,10 +60,7 @@ export default {
           document.body.appendChild(fileLink)
           fileLink.click()
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
       return '/condominium/' + this.$route.params.condoid + '/documents/' + docid
     }

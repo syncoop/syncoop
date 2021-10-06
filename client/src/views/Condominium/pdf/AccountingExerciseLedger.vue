@@ -51,6 +51,7 @@
 <script>
 import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   components: {
@@ -61,9 +62,7 @@ export default {
     exercise: undefined,
     accountnumbers: [],
     headers: [],
-    expanded: [],
-    showError: false,
-    latestError: null
+    expanded: []
   }),
   mounted: function () {
     this.condo = this.$store.getters['condo/getCondo']
@@ -92,20 +91,14 @@ export default {
 
     CondominiumService.getAccountingExercise(this.$route.params.condoid, this.$route.params.exerciseid).then((exercise) => {
       this.exercise = exercise
-    }, error => {
-      this.showError = true
-      this.latestError = error
-    })
+    }, UIService.showRestError)
 
     CondominiumService.getAccountingNumbers(this.$route.params.condoid, undefined, this.condo.region).then(async (accountnumbers) => {
       for (let i = 0; i < accountnumbers.length; ++i) {
         accountnumbers[i].account = await CondominiumService.getAccountingAccountByNumber(this.$route.params.condoid, this.$route.params.exerciseid, accountnumbers[i]._id, undefined, { state: 'draft' })
       }
       this.accountnumbers = accountnumbers
-    }, error => {
-      this.showError = true
-      this.latestError = error
-    })
+    }, UIService.showRestError)
   },
   methods: {
     getSplitsForAccountNumber (accountnumber, splits) {

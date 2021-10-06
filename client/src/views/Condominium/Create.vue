@@ -76,8 +76,6 @@
 
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
     </v-card>
-
-    <v-snackbar v-model="showError">{{ $t('error.creation') }}<br />{{ latestError }}</v-snackbar>
   </v-flex>
 </template>
 
@@ -86,6 +84,7 @@ import Estateset from '../../components/form/Estateset.vue'
 import RegionSelection from '../../components/form/RegionSelection.vue'
 import HOAService from '../../services/HOAService'
 import UserService from '../../services/UserService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'CondoCreate',
@@ -110,8 +109,6 @@ export default {
     },
     steppos: 1,
     showMenuFromDate: false,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   methods: {
@@ -121,7 +118,6 @@ export default {
       if (await obs.validate()) {
         if (this.steppos === 3) {
           this.showSuccess = false
-          this.showError = false
           this.sending = true
 
           HOAService.createCondo(this.$route.params.hoaid, this.form).then(
@@ -130,8 +126,7 @@ export default {
               this.sending = false
             },
             error => {
-              this.showError = true
-              this.latestError = error
+              UIService.showRestError(error, this.$t('error.creation'))
               this.sending = false
             }
           )
@@ -154,10 +149,7 @@ export default {
         (user) => {
           this.form.estatesets[index].address = user.contact.address
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     },
     regionChanged (region) {

@@ -23,19 +23,16 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
-
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 <script>
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   props: ['condoid', 'exercise'],
   data: () => ({
     statediag: false,
-    showError: false,
-    latestError: null,
     newstate: undefined
   }),
   methods: {
@@ -49,10 +46,7 @@ export default {
           this.exercise.state = this.newstate
           this.statediag = false
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     }
   }

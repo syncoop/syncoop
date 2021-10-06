@@ -10,25 +10,19 @@ class CondominiumService extends BaseService {
   getCondo (condoid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/properties?withRefs=' + withRefs.toString())
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateCondo (condoid, condo) {
     return this.api
       .post(API_URL + condoid + '/properties', condo)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteCondo (condoid) {
     return this.api
       .delete(API_URL + condoid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getEstates (condoid, estatesetid = undefined, principalsOnly = false, owner = undefined) {
@@ -48,97 +42,73 @@ class CondominiumService extends BaseService {
 
     return this.api
       .get(apiurl)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getEstatesets (condoid) {
     return this.api
       .get(API_URL + condoid + '/estatesets')
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createEstateset (condoid, estateset) {
     return this.api
       .post(API_URL + condoid + '/estateset', estateset)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getEstateset (condoid, estatesetid) {
     return this.api
       .get(API_URL + condoid + '/estateset/' + estatesetid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateEstateset (condoid, estatesetid, estateset) {
     return this.api
       .post(API_URL + condoid + '/estateset/' + estatesetid, estateset)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteEstateset (condoid, estatesetid) {
     return this.api
       .delete(API_URL + condoid + '/estateset/' + estatesetid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getEstate (condoid, estateid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/estate/' + estateid + '?withRefs=' + withRefs.toString())
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createEstate (condoid, estate) {
     return this.api
       .post(API_URL + condoid + '/estate', estate)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateEstate (condoid, estateid, estate) {
     return this.api
       .post(API_URL + condoid + '/estate/' + estateid, estate)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   changeEstateOwner (condoid, estateid, estate) {
     return this.api
       .post(API_URL + condoid + '/estate/' + estateid + '/owner', estate)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteEstate (condoid, estateid) {
     return this.api
       .delete(API_URL + condoid + '/estate/' + estateid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getDocuments (condoid) {
     return this.api
       .get(API_URL + condoid + '/document')
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   uploadDocument (condoid, formData) {
@@ -148,17 +118,13 @@ class CondominiumService extends BaseService {
           'Content-Type': 'multipart/form-data'
         }
       })
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getDocument (condoid, docid) {
     return this.api
       .get(API_URL + condoid + '/document/' + docid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   downloadDocument (condoid, docid) {
@@ -166,40 +132,30 @@ class CondominiumService extends BaseService {
       .get(API_URL + condoid + '/document/' + docid + '/download', {
         responseType: 'arraybuffer'
       })
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteDocument (condoid, docid) {
     return this.api
       .delete(API_URL + condoid + '/document/' + docid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getDocumentsCategories (condoid) {
     return this.api
       .get(API_URL + condoid + '/document/categories')
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getOwnerDetails (condoid, userid, guestid) {
     if (userid) {
       return this.api
         .get(API_URL + condoid + '/owner/user/' + userid)
-        .then(response => {
-          return response.data
-        })
+        .then(this.returnResponse)
     } else {
       return this.api
         .get(API_URL + condoid + '/owner/guest/' + guestid)
-        .then(response => {
-          return response.data
-        })
+        .then(this.returnResponse)
     }
   }
 
@@ -215,15 +171,11 @@ class CondominiumService extends BaseService {
     if (thread) {
       return this.api
         .get(API_URL + condoid + '/message/' + thread + '?withRefs=' + withRefs + '&limit=' + limit + '&private=' + privatemsg + '&global=' + globalmsg)
-        .then(response => {
-          return response.data
-        })
+        .then(this.returnResponse)
     } else {
       return this.api
         .get(API_URL + condoid + '/message?withRefs=' + withRefs + '&limit=' + limit + '&private=' + privatemsg + '&global=' + globalmsg)
-        .then(response => {
-          return response.data
-        })
+        .then(this.returnResponse)
     }
   }
 
@@ -231,88 +183,66 @@ class CondominiumService extends BaseService {
     if (foruser) {
       return this.api
         .post(API_URL + condoid + '/message/' + foruser, message)
-        .then(response => {
-          return response.data
-        })
+        .then(this.returnResponse)
     } else {
       return this.api
         .post(API_URL + condoid + '/message', message)
-        .then(response => {
-          return response.data
-        })
+        .then(this.returnResponse)
     }
   }
 
   deleteMessage (condoid, msgid) {
     return this.api
       .delete(API_URL + condoid + '/message/' + msgid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createAssembly (condoid, assembly) {
     return this.api
       .post(API_URL + condoid + '/meeting/assembly', assembly)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAssemblies (condoid) {
     return this.api
       .get(API_URL + condoid + '/meeting/assemblies')
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateAssembly (condoid, assemblyid, assembly) {
     return this.api
       .post(API_URL + condoid + '/meeting/assembly/' + assemblyid, assembly)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAssembly (condoid, assemblyid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/meeting/assembly/' + assemblyid + '?withRefs=' + withRefs)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteAssembly (condoid, assemblyid) {
     return this.api
       .delete(API_URL + condoid + '/meeting/assembly/' + assemblyid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAssemblyByParticipant (condoid, assemblyid, code, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '?withRefs=' + withRefs)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   setAssemblyParticipantVote (condoid, assemblyid, code, vote, agendaindex = undefined) {
     return this.api
       .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/vote' + ((agendaindex !== undefined) ? '/' + agendaindex : ''), vote)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   setAssemblyParticipantAttendance (condoid, assemblyid, code, attendance) {
     return this.api
       .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/attendance', attendance)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createAssemblyAgendaItem (condoid, assemblyid, agendaitem) {
@@ -326,79 +256,63 @@ class CondominiumService extends BaseService {
   updateAssemblyAgendaItem (condoid, assemblyid, agendaitemid, agendaitem) {
     return this.api
       .put(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/agenda/' + agendaitemid, agendaitem)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteAssemblyAgendaItem (condoid, assemblyid, agendaitemid) {
     return this.api
       .delete(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/agenda/' + agendaitemid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createAccountingExercise (condoid, exercise) {
     return this.api
       .post(API_URL + condoid + '/accounting/exercise', exercise)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAccountingExercises (condoid) {
     return this.api
       .get(API_URL + condoid + '/accounting/exercises')
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getCurrentExercise (condoid) {
     return this.api
       .get(API_URL + condoid + '/accounting/exercise/current')
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAccountingExercise (condoid, exerciseid) {
     return this.api
       .get(API_URL + condoid + '/accounting/exercise/' + exerciseid)
-      .then(response => {
-        if (response.data.fromdate) {
-          response.data.fromdate = new Date(response.data.fromdate).toISOString().split('T')[0]
+      .then(this.returnResponse).then((data) => {
+        if (data.fromdate) {
+          data.fromdate = new Date(data.fromdate).toISOString().split('T')[0]
         }
-        if (response.data.todate) {
-          response.data.todate = new Date(response.data.todate).toISOString().split('T')[0]
+        if (data.todate) {
+          data.todate = new Date(data.todate).toISOString().split('T')[0]
         }
-        return response.data
+        return data
       })
   }
 
   updateAccountingExercise (condoid, exerciseid, exercise) {
     return this.api
       .put(API_URL + condoid + '/accounting/exercise/' + exerciseid, exercise)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateAccountingExerciseState (condoid, exerciseid, newstate) {
     return this.api
       .put(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/state', { state: newstate })
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteAccountingExercise (condoid, exerciseid) {
     return this.api
       .delete(API_URL + condoid + '/accounting/exercise/' + exerciseid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAccountingNumbers (condoid, estateid = undefined, region = undefined) {
@@ -411,25 +325,19 @@ class CondominiumService extends BaseService {
     }
     return this.api
       .get(apiurl)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAccountingNumber (condoid, numberid) {
     return this.api
       .get(API_URL + condoid + '/accounting/number/' + numberid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAccountingAccounts (condoid, exerciseid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/accounts' + '?withRefs=' + withRefs)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAccountingAccount (condoid, accountid, withRefs = false, withEntries = undefined) {
@@ -439,9 +347,7 @@ class CondominiumService extends BaseService {
     }
     return this.api
       .get(apiurl)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAccountingAccountByNumber (condoid, exerciseid, numberid, withRefs = false, withEntries = undefined) {
@@ -451,17 +357,13 @@ class CondominiumService extends BaseService {
     }
     return this.api
       .get(apiurl)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createAccountingEntry (condoid, exerciseid, entry) {
     return this.api
       .post(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/entry', entry)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAccountingEntries (condoid, exerciseid, accountnumber = undefined, fromdate = undefined, todate = undefined, state = undefined, type = undefined, withRefs = false) {
@@ -485,44 +387,36 @@ class CondominiumService extends BaseService {
     }
     return this.api
       .get(apiurl + query)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateAccountingEntry (condoid, entryid, entry) {
     return this.api
       .put(API_URL + condoid + '/accounting/entry/' + entryid, entry)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateAccountingEntryState (condoid, entryid, state) {
     return this.api
       .put(API_URL + condoid + '/accounting/entry/' + entryid + '/state', { state: state })
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getAccountingEntry (condoid, entryid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/accounting/entry/' + entryid + '?withRefs=' + withRefs)
-      .then(response => {
-        if (response.data.date) {
-          response.data.date = new Date(response.data.date).toISOString().split('T')[0]
+      .then(this.returnResponse).then(data => {
+        if (data.date) {
+          data.date = new Date(data.date).toISOString().split('T')[0]
         }
-        return response.data
+        return data
       })
   }
 
   deleteAccountingEntry (condoid, entryid) {
     return this.api
       .delete(API_URL + condoid + '/accounting/entry/' + entryid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getExpenses (condoid, fromdate = undefined, todate = undefined, withRefs = false) {
@@ -535,126 +429,100 @@ class CondominiumService extends BaseService {
     }
     return this.api
       .get(apiurl)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createExpense (condoid, expense) {
     return this.api
       .post(API_URL + condoid + '/expense', expense)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateExpense (condoid, expenseid, expense) {
     return this.api
       .put(API_URL + condoid + '/expense/' + expenseid, expense)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getExpense (condoid, expenseid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/expense/' + expenseid + '?withRefs=' + withRefs)
-      .then(response => {
-        if (response.data.fromdate) {
-          response.data.fromdate = new Date(response.data.fromdate).toISOString().split('T')[0]
+      .then(this.returnResponse).then(data => {
+        if (data.fromdate) {
+          data.fromdate = new Date(data.fromdate).toISOString().split('T')[0]
         }
-        if (response.data.todate) {
-          response.data.todate = new Date(response.data.fromdate).toISOString().split('T')[0]
+        if (data.todate) {
+          data.todate = new Date(data.fromdate).toISOString().split('T')[0]
         }
-        return response.data
+        return data
       })
   }
 
   deleteExpense (condoid, expenseid) {
     return this.api
       .delete(API_URL + condoid + '/expense/' + expenseid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getBudgets (condoid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/budgets?withRefs=' + withRefs)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createBudget (condoid, budget) {
     return this.api
       .post(API_URL + condoid + '/budget', budget)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateBudget (condoid, budgetid, budget) {
     return this.api
       .put(API_URL + condoid + '/budget/' + budgetid, budget)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getBudget (condoid, budgetid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/budget/' + budgetid + '?withRefs=' + withRefs)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   deleteBudget (condoid, budgetid) {
     return this.api
       .delete(API_URL + condoid + '/budget/' + budgetid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getFundraisings (condoid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/fundraisings?withRefs=' + withRefs)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   createFundraising (condoid, fundraising) {
     return this.api
       .post(API_URL + condoid + '/fundraising', fundraising)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateFundraising (condoid, fundraisingid, budget) {
     return this.api
       .put(API_URL + condoid + '/fundraising/' + fundraisingid, budget)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   updateFundraisingState (condoid, fundraisingid, state) {
     return this.api
       .put(API_URL + condoid + '/fundraising/' + fundraisingid + '/state', { state: state })
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 
   getFundraising (condoid, fundraisingid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/fundraising/' + fundraisingid + '?withRefs=' + withRefs)
-      .then(response => {
-        response.data.splits.forEach(split => {
+      .then(this.returnResponse).then(data => {
+        data.splits.forEach(split => {
           if (split.requestdate) {
             split.requestdate = new Date(split.requestdate).toISOString().split('T')[0]
           }
@@ -662,16 +530,14 @@ class CondominiumService extends BaseService {
             split.duedate = new Date(split.duedate).toISOString().split('T')[0]
           }
         })
-        return response.data
+        return data
       })
   }
 
   deleteFundraising (condoid, fundraisingid) {
     return this.api
       .delete(API_URL + condoid + '/fundraising/' + fundraisingid)
-      .then(response => {
-        return response.data
-      })
+      .then(this.returnResponse)
   }
 }
 

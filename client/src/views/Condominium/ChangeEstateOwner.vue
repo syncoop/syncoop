@@ -2,13 +2,13 @@
   <div>
     <UserOrGuestSelection :title="$t('estate.changeowner')" :btn_update="$t('form.update.button')" :confirmation="true" :sending="sending" @onSubmitConfirmed="onSubmitConfirmed" />
     <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-    <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
   </div>
 </template>
 
 <script>
 import UserOrGuestSelection from '../../components/form/UserOrGuestSelection.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'ChangeEstateOwner',
@@ -17,8 +17,6 @@ export default {
   },
   data: () => ({
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   methods: {
@@ -32,8 +30,7 @@ export default {
           this.$router.push('/condominium/' + this.$route.params.condoid + '/estate/' + this.$route.params.estateid)
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error, this.$t('error.form.update'))
           this.sending = false
         }
       )

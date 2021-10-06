@@ -8,17 +8,16 @@
       <v-select v-model="division.estates" :label="$t('expense.division.estates')" multiple chips clearable
         :items="estates" item-text="num" item-value="_id" :error-messages="errors"></v-select>
     </validation-provider>
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 
 <script>
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
+
 export default {
   props: ['condoid', 'division'],
   data: () => ({
-    showError: false,
-    latestError: null,
     divisionTypes: [],
     estates: []
   }),
@@ -27,10 +26,7 @@ export default {
       (estates) => {
         this.estates = estates
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
 
     this.divisionTypes = [

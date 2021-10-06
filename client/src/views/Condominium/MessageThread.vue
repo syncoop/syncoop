@@ -11,14 +11,13 @@
       <v-btn color="primary" @click="$refs.sendDialog.showDialog()">{{ $t('message.sendnew') }}</v-btn>
     </div>
     <SendMessageDialog ref="sendDialog" :condoid="$route.params.condoid" :thread="$route.params.thread" :userid="foruser" />
-
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 <script>
 import Messages from '../../components/Messages.vue'
 import SendMessageDialog from '../../components/form/SendMessageDialog.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'MessageThread',
@@ -28,8 +27,6 @@ export default {
   },
   data: () => ({
     messages: [],
-    showError: false,
-    latestError: null,
     foruser: ''
   }),
   mounted: function () {
@@ -41,10 +38,7 @@ export default {
         }
         this.messages = messages
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

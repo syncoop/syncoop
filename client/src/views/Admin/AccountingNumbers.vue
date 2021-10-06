@@ -89,13 +89,12 @@
         </v-card-text>
       </v-col>
     </v-row>
-
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </v-card>
 </template>
 <script>
 import RegionSelection from '@/components/form/RegionSelection.vue'
 import AccountingService from '../../services/AccountingService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'AdminAccountingNumbers',
@@ -103,8 +102,6 @@ export default {
     RegionSelection
   },
   data: () => ({
-    showError: false,
-    latestError: null,
     tree: [],
     loading: false,
     numbers: [],
@@ -128,10 +125,7 @@ export default {
         (numbers) => {
           parent.children.push(...numbers)
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     },
     createDefaultAccountingNumbers () {
@@ -139,10 +133,7 @@ export default {
         () => {
           window.location.reload()
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     }
   }

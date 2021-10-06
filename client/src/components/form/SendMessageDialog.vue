@@ -28,13 +28,13 @@
       </v-card>
 
       <v-snackbar v-model="showSuccess">{{ $t('message.sent') }}</v-snackbar>
-      <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
     </validation-observer>
   </v-dialog>
 </template>
 
 <script>
 import CondominiumService from '../../services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'MessageForm',
@@ -47,8 +47,6 @@ export default {
     },
     showSendDialog: false,
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false
   }),
   methods: {
@@ -60,7 +58,6 @@ export default {
     },
     onSubmit () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       if (this.thread) {
@@ -72,8 +69,7 @@ export default {
           this.$router.push('/condominium/' + this.condoid + '/message/' + msg.thread)
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )

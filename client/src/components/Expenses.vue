@@ -39,6 +39,7 @@
 import MoneyValue from '@/components/MoneyValue.vue'
 import ExpenseService from '@/services/ExpenseService'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   components: {
@@ -46,9 +47,7 @@ export default {
   },
   props: ['condoid'],
   data: () => ({
-    showError: false,
     showMenuFromDate: false,
-    latestError: null,
     fromdate: undefined,
     headers: [],
     expenses: [],
@@ -87,10 +86,7 @@ export default {
         (categories) => {
           this.categories = categories
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     },
     getCategoryLabel (categoryid) {
@@ -107,10 +103,7 @@ export default {
         (expenses) => {
           this.expenses = expenses
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     }
   }

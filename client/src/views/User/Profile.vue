@@ -33,7 +33,6 @@
         </v-card>
 
         <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
   </v-flex>
@@ -42,6 +41,7 @@
 <script>
 import Contact from '../../components/form/Contact.vue'
 import UserService from '../../services/UserService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'UserProfile',
@@ -62,8 +62,6 @@ export default {
       notifs: []
     },
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false,
     userroles: [],
     userstates: []
@@ -84,16 +82,12 @@ export default {
       (user) => {
         this.form = user
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   },
   methods: {
     onSubmit () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       UserService.updateProfile(this.form, this.$route.params.userid).then(
@@ -102,8 +96,7 @@ export default {
           this.sending = false
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error, this.$t('error.form.update'))
           this.sending = false
         }
       )

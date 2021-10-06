@@ -33,12 +33,12 @@
         </v-card-actions>
       </v-card>
     </v-flex>
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </v-layout>
 </template>
 <script>
 import AccountingExerciseStateButtons from '@/components/AccountingExerciseStateButtons.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   components: {
@@ -46,8 +46,6 @@ export default {
   },
   props: ['condoid'],
   data: () => ({
-    showError: false,
-    latestError: null,
     exercises: []
   }),
   mounted: function () {
@@ -55,10 +53,7 @@ export default {
       (exercises) => {
         this.exercises = exercises
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   },
   methods: {

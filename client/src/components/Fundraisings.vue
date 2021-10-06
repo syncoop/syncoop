@@ -24,12 +24,11 @@
 </template>
 <script>
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   props: ['condoid'],
   data: () => ({
-    showError: false,
-    latestError: null,
     headers: [],
     fundraisings: [],
     budgets: [],
@@ -64,10 +63,7 @@ export default {
         (budgets) => {
           this.budgets = budgets
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     },
     getBudgetTitle (budgetid) {
@@ -82,10 +78,7 @@ export default {
         (fundraisings) => {
           this.fundraisings = fundraisings
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     }
   }

@@ -72,7 +72,6 @@
         </v-card>
 
         <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
     <GenericDeleteButton @delete="onDelete" v-if="budgetid" />
@@ -83,6 +82,7 @@
 import Division from './Division.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'Budget',
@@ -93,8 +93,6 @@ export default {
   props: ['condoid', 'budgetid'],
   data: () => ({
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false,
     locale: {},
     panel: [0],
@@ -121,10 +119,7 @@ export default {
         (budget) => {
           this.budget = budget
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     }
   },
@@ -138,7 +133,6 @@ export default {
   methods: {
     onSubmit () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       if (this.budgetid) {
@@ -148,8 +142,7 @@ export default {
             this.sending = false
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error, this.$t('error.form.update'))
             this.sending = false
           }
         )
@@ -159,8 +152,7 @@ export default {
             this.$router.push('/condominium/' + this.condoid + '/expenses')
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error)
             this.sending = false
           }
         )
@@ -176,8 +168,7 @@ export default {
           this.$router.push('/condominium/' + this.condoid + '/expenses')
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )

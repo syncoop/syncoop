@@ -31,8 +31,6 @@
         </v-card-actions>
       </v-card>
     </validation-observer>
-
-    <v-snackbar v-model="showError">{{ $t('error.creation') }}<br />{{ latestError }}</v-snackbar>
   </v-flex>
 </template>
 
@@ -40,6 +38,7 @@
 import Address from '../../components/form/Address.vue'
 import HOAService from '../../services/HOAService'
 import UserService from '../../services/UserService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'HOACreate',
@@ -51,14 +50,11 @@ export default {
       name: null,
       address: {}
     },
-    showError: false,
-    latestError: null,
     sending: false
   }),
   methods: {
     onSubmit () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       HOAService.createHOA(this.form).then(
@@ -67,8 +63,7 @@ export default {
           this.sending = false
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error, this.$t('error.creation'))
           this.sending = false
         }
       )
@@ -78,10 +73,7 @@ export default {
         (user) => {
           this.form.address = user.contact.address
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     }
   }

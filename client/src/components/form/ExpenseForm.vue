@@ -95,7 +95,6 @@
         </v-card>
 
         <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
       </form>
     </validation-observer>
     <GenericDeleteButton @delete="onDelete" v-if="expenseid" />
@@ -107,6 +106,7 @@ import Division from './Division.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import ExpenseService from '@/services/ExpenseService'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'Expense',
@@ -119,8 +119,6 @@ export default {
     showMenuFromDate: false,
     showMenuToDate: false,
     showSuccess: false,
-    showError: false,
-    latestError: null,
     sending: false,
     locale: {},
     expense: {
@@ -144,20 +142,14 @@ export default {
       (categories) => {
         this.categories = categories
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
 
     CondominiumService.getBudgets(this.condoid).then(
       (budgets) => {
         this.budgets = budgets.filter(budget => budget.type === 'regular' || budget.history.length < 1)
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
 
     if (this.expenseid) {
@@ -165,17 +157,13 @@ export default {
         (expense) => {
           this.expense = expense
         },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
+        UIService.showRestError
       )
     }
   },
   methods: {
     onSubmit () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       if (this.expenseid) {
@@ -185,8 +173,7 @@ export default {
             this.sending = false
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error, this.$t('error.form.update'))
             this.sending = false
           }
         )
@@ -196,8 +183,7 @@ export default {
             this.$router.push('/condominium/' + this.condoid + '/expenses')
           },
           error => {
-            this.showError = true
-            this.latestError = error
+            UIService.showRestError(error)
             this.sending = false
           }
         )
@@ -205,7 +191,6 @@ export default {
     },
     onDelete () {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       CondominiumService.deleteExpense(this.condoid, this.expense._id).then(
@@ -213,8 +198,7 @@ export default {
           this.$router.push('/condominium/' + this.condoid + '/expenses')
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )

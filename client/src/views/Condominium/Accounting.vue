@@ -33,8 +33,6 @@
         <AccountingExercises :condoid="$route.params.condoid" />
       </v-tab-item>
     </v-tabs>
-
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 
@@ -43,6 +41,7 @@ import AccountingEntries from '../../components/AccountingEntries.vue'
 import AccountingAccounts from '../../components/AccountingAccounts.vue'
 import AccountingExercises from '../../components/AccountingExercises.vue'
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'Accounting',
@@ -53,9 +52,7 @@ export default {
   },
   data: () => ({
     exerciseid: undefined,
-    exercise: {},
-    showError: false,
-    latestError: null
+    exercise: {}
   }),
   beforeRouteUpdate (to, from, next) {
     this.updateExercise(to)
@@ -71,10 +68,7 @@ export default {
           (exercise) => {
             this.exercise = exercise
           },
-          error => {
-            this.showError = true
-            this.latestError = error
-          }
+          UIService.showRestError
         )
       } else {
         CondominiumService.getCurrentExercise(route.params.condoid).then(
@@ -82,10 +76,7 @@ export default {
             this.exercise = exercise
             this.exerciseid = exercise._id
           },
-          error => {
-            this.showError = true
-            this.latestError = error
-          }
+          UIService.showRestError
         )
       }
     }

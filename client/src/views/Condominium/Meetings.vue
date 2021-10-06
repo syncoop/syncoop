@@ -26,19 +26,17 @@
         </v-data-table>
       </v-tab-item>
     </v-tabs>
-    <v-snackbar v-model="showError">{{ latestError }}</v-snackbar>
   </div>
 </template>
 
 <script>
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'Meetings',
   data: () => ({
     assemblies: [],
-    showError: false,
-    latestError: null,
     headers: []
   }),
   mounted: function () {
@@ -67,10 +65,7 @@ export default {
       (assemblies) => {
         this.assemblies = assemblies
       },
-      error => {
-        this.showError = true
-        this.latestError = error
-      }
+      UIService.showRestError
     )
   }
 }

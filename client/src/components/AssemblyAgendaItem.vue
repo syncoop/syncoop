@@ -93,6 +93,7 @@
 </template>
 <script>
 import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 
 export default {
   props: ['section', 'agendaitem', 'meetingstate', 'canEdit'],
@@ -101,8 +102,6 @@ export default {
     showEditDialog: false,
     showMotionDialog: false,
     majorityTypes: [],
-    showError: false,
-    latestError: null,
     sending: false
   }),
   mounted: function () {
@@ -114,8 +113,6 @@ export default {
   },
   methods: {
     updateAgendaItem () {
-      this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       CondominiumService.updateAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, this.agendaitem._id, this.agendaitem).then(
@@ -124,8 +121,7 @@ export default {
           this.showEditDialog = false
         },
         error => {
-          this.showError = true
-          this.latestError = error
+          UIService.showRestError(error)
           this.sending = false
         }
       )
