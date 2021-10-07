@@ -16,7 +16,7 @@
         <label>{{ $t('form.nodata') }}</label>
       </template>
     </v-data-table>
-    <div class="md-layout md-alignment-bottom-right">
+    <div class="md-layout md-alignment-bottom-right" v-if="!readOnly">
       <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/estate/create')">{{ $t("form.add") }}</v-btn>
     </div>
   </div>
@@ -32,7 +32,7 @@ export default {
   components: {
     MoneyValue
   },
-  props: ['condoid', 'estatesetid'],
+  props: ['condoid', 'estatesetid', 'readOnly'],
   data: () => ({
     estates: [],
     headers: []

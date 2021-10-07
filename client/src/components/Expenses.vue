@@ -11,7 +11,7 @@
       </v-menu>
     </v-card-title>
     <v-card-text class="py-0">
-      <div class="text-center pt-2">
+      <div class="text-center pt-2" v-if="!readOnly">
         <v-btn color="primary" class="text--primary" @click="$router.push('/condominium/' + $route.params.condoid + '/expense/create')">
           {{ $t('expense.create') }}
         </v-btn>
@@ -45,7 +45,7 @@ export default {
   components: {
     MoneyValue
   },
-  props: ['condoid'],
+  props: ['condoid', 'readOnly'],
   data: () => ({
     showMenuFromDate: false,
     fromdate: undefined,

@@ -34,6 +34,12 @@ export const condo = {
   getters: {
     getCondo: state => {
       return JSON.parse(JSON.stringify(state.properties))
+    },
+    hasReadPermission: state => {
+      return state.properties.refs.permissions.includes('read')
+    },
+    hasWritePermission: state => {
+      return state.properties.refs.permissions.includes('write')
     }
   },
   mutations: {

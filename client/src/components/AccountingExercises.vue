@@ -13,12 +13,12 @@
         </div>
         <v-card-actions>
           <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id)" text>{{ $t('form.browse') }}</v-btn>
-          <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id + '/edit')" text>{{ $t('form.edit') }}</v-btn>
-          <AccountingExerciseStateButtons :condoid="condoid" :exercise="exercise" /><br />
+          <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id + '/edit')" text v-if="!readOnly">{{ $t('form.edit') }}</v-btn>
+          <AccountingExerciseStateButtons :condoid="condoid" :exercise="exercise" v-if="!readOnly" /><br />
         </v-card-actions>
       </v-card>
     </v-flex>
-    <v-flex xs12 sm5 class="ma-5">
+    <v-flex xs12 sm5 class="ma-5" v-if="!readOnly">
       <v-card height="100%">
         <div class="d-flex flex-no-wrap justify-space-between">
           <div>
@@ -44,7 +44,7 @@ export default {
   components: {
     AccountingExerciseStateButtons
   },
-  props: ['condoid'],
+  props: ['condoid', 'readOnly'],
   data: () => ({
     exercises: []
   }),

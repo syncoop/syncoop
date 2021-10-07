@@ -1,5 +1,6 @@
 <template>
   <div class="d-flex flex-column">
+    <Condominiums />
     <hoas />
 
     <h3 class="v-heading text-h3 mt-5 mb-5">{{ $t('user.account') }}</h3>
@@ -38,10 +39,12 @@
 
 <script>
 import Hoas from '../../components/HOAs.vue'
+import Condominiums from '../../components/Condominiums.vue'
 
 export default {
   components: {
-    Hoas
+    Hoas,
+    Condominiums
   }
 }
 </script>

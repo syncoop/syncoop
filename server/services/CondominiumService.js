@@ -12,43 +12,55 @@ export default class CondominiumService {
   }
 
   checkCondoPermissions(req, res, next, permission) {
-    return condominiums.getById(monk.id(req.params.condoid)).then((condo) => {
-      if (condo == null) {
-        this.logger.warn('Cannot found condominium #' + req.params.condoid);
+    const condoid = monk.id(req.params.condoid.toString());
+    return condominiums.getById(condoid).then((condo) => {
+      if (condo != null) {
+        return this.getCondoPermissionsForUser(condo, req.user._id).then(permissions => {
+          if (permissions && permissions.includes(permission)) {
+            req.condo = condo;
+            next();
+          } else {
+            this.logger.warn('User #' + req.user._id + ' do not have `' + permission + '` permission access on condominium #' + condoid);
+            return res.sendStatus(401);
+          }
+        });
+      } else {
+        this.logger.warn('Cannot found condominium #' + condoid);
         return res.sendStatus(404);
       }
+    });
+  }
 
-      return hoas.getById(monk.id(condo.hoa)).then((hoa) => {
-        let authorized = (hoa.owner.toString() === req.user._id.toString());
-        if (!authorized && hoa.users) {
+  getCondoPermissionsForUser(condo, userid) {
+    const condoid = monk.id(condo._id.toString());
+    userid = monk.id(userid.toString());
+    return hoas.getById(monk.id(condo.hoa)).then(async (hoa) => {
+      let permissions = [];
+      let authorized = (hoa.owner.toString() === userid.toString());
+      if (authorized) {
+        permissions.push('read');
+        permissions.push('write');
+      } else {
+        if (hoa.users) {
           hoa.users.forEach((u) => {
-            if (u.toString() === req.user._id.toString()) {
+            if (u.toString() === userid.toString()) {
+              permissions.push('read');
+              permissions.push('write');
               authorized = true;
             }
           });
         }
+      }
 
-        // Allow all co-owners in read-only
-        if (authorized) {
-          req.condo = condo;
-          next();
-        } else {
-          if (permission === 'read') {
-            return estates.getCurrentlyOwnedEstates(req.user._id, condo._id).then((estates) => {
-              if (estates.length > 0) {
-                req.hoa = hoa;
-                next();
-              } else {
-                this.logger.warn('User #' + req.user._id + ' do not have `read` permission access on condominium #' + condo._id);
-                return res.sendStatus(401);
-              }
-            });
-          } else {
-            this.logger.warn('User #' + req.user._id + ' do not have `' + permission + '` permission access on condominium #' + condo._id);
-            return res.sendStatus(401);
-          }
+      // Allow all co-owners in read-only
+      if (!authorized) {
+        const estatelist = await estates.getCurrentlyOwnedEstates(userid, condoid);
+        if (estatelist.length > 0) {
+          permissions.push('read');
         }
-      });
+      }
+
+      return permissions;
     });
   }
 
@@ -56,7 +68,22 @@ export default class CondominiumService {
     return condominiums.getById(monk.id(condoid.toString()));
   }
 
-  async getCondoExtendedInfo (condo) {
+  getAll(userid) {
+    return estates.getCurrentlyOwnedEstates(monk.id(userid.toString())).then(async (ownedestates) => {
+      let condos = [];
+      for (let i = 0; i < ownedestates.length; ++i) {
+        if (!condos.find(condo => condo._id === ownedestates[i].condo)) {
+          const condo = await condominiums.getById(ownedestates[i].condo);
+          if (condo !== null) {
+            condos.push(condo);
+          }
+        }
+      }
+      return condos;
+    });
+  }
+
+  async getCondoExtendedInfo (condo, userid = undefined) {
     let accounting = this.container.get('accounting');
     const exercise = await accounting.getCurrentExercise(condo._id);
     condo.refs = {};
@@ -65,6 +92,9 @@ export default class CondominiumService {
       if (condonumber !== undefined && condonumber !== null) {
         condo.refs.account = await accounting.getAccountByAccountingNumber(condo._id, exercise._id, condonumber._id);
       }
+    }
+    if (userid) {
+      condo.refs.permissions = await this.getCondoPermissionsForUser(condo, userid);
     }
   }
 

@@ -5,8 +5,10 @@
         {{ $t('meeting.assemblies') }}
       </v-tab>
       <v-tab-item id="summary" key="summary">
-        <v-btn color="primary" @click="$router.push('/condominium/' + $route.params.condoid + '/meeting/create/ordinary')">{{ $t('meeting.assembly.createordinary') }}</v-btn>
-        <v-btn>{{ $t('meeting.assembly.createextraordinary') }}</v-btn>
+        <div class="text-center pt-2" v-if="$store.getters['condo/hasWritePermission']">
+          <v-btn color="primary" @click="$router.push('/condominium/' + $route.params.condoid + '/meeting/create/ordinary')">{{ $t('meeting.assembly.createordinary') }}</v-btn>
+          <v-btn>{{ $t('meeting.assembly.createextraordinary') }}</v-btn>
+        </div>
 
         <v-data-table :headers="headers" :items="assemblies" sort-by="date">
           <template v-slot:item.v-date="{ item }">

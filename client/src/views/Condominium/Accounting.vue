@@ -13,7 +13,7 @@
         {{ $t('accounting.entries') }}
       </v-tab>
       <v-tab-item id="entries" key="entries">
-        <AccountingEntries :condoid="$route.params.condoid" :exerciseid="exerciseid" />
+        <AccountingEntries :condoid="$route.params.condoid" :exerciseid="exerciseid" :readOnly="!$store.getters['condo/hasWritePermission']" />
       </v-tab-item>
 
       <v-tab href="#sheets" v-if="exerciseid !== undefined">
@@ -30,7 +30,7 @@
         {{ $t('accounting.exercise.title') }}
       </v-tab>
       <v-tab-item id="exercise" key="exercise">
-        <AccountingExercises :condoid="$route.params.condoid" />
+        <AccountingExercises :condoid="$route.params.condoid" :readOnly="!$store.getters['condo/hasWritePermission']" />
       </v-tab-item>
     </v-tabs>
   </div>

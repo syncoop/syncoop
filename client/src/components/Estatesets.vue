@@ -17,7 +17,7 @@
         </v-card>
       </v-flex>
 
-      <v-flex xs12 sm5 class="ma-5">
+      <v-flex xs12 sm5 class="ma-5" v-if="!readOnly">
         <v-card height="100%">
           <v-card-title>{{ $t('estateset.new.title') }}</v-card-title>
           <v-card-text>
@@ -39,7 +39,7 @@ import Address from './Address.vue'
 
 export default {
   name: 'CondoEstatesetsProperties',
-  props: ['condoid'],
+  props: ['condoid', 'readOnly'],
   components: {
     Address
   },

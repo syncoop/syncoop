@@ -5,7 +5,7 @@
         {{ $t('estate.summary') }}
       </v-tab>
       <v-tab-item id="summary" key="summary">
-        <EstateSummary :estate="estate" />
+        <EstateSummary :estate="estate" :readOnly="!$store.getters['condo/hasWritePermission']" />
       </v-tab-item>
 
       <v-tab href="#history">
@@ -15,10 +15,10 @@
         <EstateHistory :estate="estate" />
       </v-tab-item>
 
-      <v-tab href="#properties">
+      <v-tab href="#properties" v-if="$store.getters['condo/hasWritePermission']">
         {{ $t('form.properties') }}
       </v-tab>
-      <v-tab-item id="properties" key="properties">
+      <v-tab-item id="properties" key="properties" v-if="$store.getters['condo/hasWritePermission']">
         <EstateForm :condoid="$route.params.condoid" :estate="estate" />
       </v-tab-item>
     </v-tabs>

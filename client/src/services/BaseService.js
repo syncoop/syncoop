@@ -43,7 +43,9 @@ class BaseService {
               if (error.response.config && !error.response.config.__isRetryRequest) {
                 store.dispatch('auth/logout')
               }
-              break
+              return Promise.reject(new Error('Unauthorized request'))
+            case 404:
+              return Promise.reject(new Error('Requested data cannot be found'))
           }
           return Promise.reject(error.response)
         }

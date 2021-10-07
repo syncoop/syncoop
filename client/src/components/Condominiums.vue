@@ -11,7 +11,7 @@
         </v-card>
       </v-flex>
 
-      <v-flex xs12 sm5 class="ma-5">
+      <v-flex xs12 sm5 class="ma-5" v-if="hoaid">
         <v-card height="100%">
           <v-card-title>{{ $t('condo.new.title') }}</v-card-title>
           <v-card-text>
@@ -28,6 +28,7 @@
 
 <script>
 import HOAService from '../services/HOAService'
+import CondominiumService from '../services/CondominiumService'
 import UIService from '@/services/UIService'
 
 export default {
@@ -37,14 +38,25 @@ export default {
     condos: []
   }),
   mounted: function () {
-    HOAService.getCondos(this.hoaid).then(
-      (condos) => {
-        this.condos = condos
-      },
-      error => {
-        UIService.showRestError(error, this.$t('error.dataloading'))
-      }
-    )
+    if (this.hoaid) {
+      HOAService.getCondos(this.hoaid).then(
+        (condos) => {
+          this.condos = condos
+        },
+        error => {
+          UIService.showRestError(error, this.$t('error.dataloading'))
+        }
+      )
+    } else {
+      CondominiumService.getAll().then(
+        (condos) => {
+          this.condos = condos
+        },
+        error => {
+          UIService.showRestError(error, this.$t('error.dataloading'))
+        }
+      )
+    }
   }
 }
 </script>

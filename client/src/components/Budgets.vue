@@ -1,7 +1,7 @@
 <template>
   <v-card>
     <v-card-text class="py-0">
-      <div class="text-center pt-2">
+      <div class="text-center pt-2" v-if="!readOnly">
         <v-btn color="primary" class="text--primary" @click="$router.push('/condominium/' + $route.params.condoid + '/budget/create')">
           {{ $t('budget.create') }}
         </v-btn>
@@ -13,7 +13,7 @@
         <template v-slot:item.v-type="{ item }">
           <label>{{ $t('budget.type_' + item.type) }}</label>
         </template>
-        <template v-slot:item.actions="{ item }">
+        <template v-slot:item.actions="{ item }" v-if="!readOnly">
           <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/budget/' + item._id)" icon>
             <v-icon class="mr-2">mdi-book-open</v-icon>
           </v-btn>
@@ -31,7 +31,7 @@ export default {
   components: {
     MoneyValue
   },
-  props: ['condoid'],
+  props: ['condoid', 'readOnly'],
   data: () => ({
     headers: [],
     budgets: []

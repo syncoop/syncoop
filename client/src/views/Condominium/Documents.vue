@@ -8,10 +8,10 @@
         <Documents :documents="documents" />
       </v-tab-item>
 
-      <v-tab href="#upload">
+      <v-tab href="#upload" v-if="$store.getters['condo/hasWritePermission']">
         {{ $t('docs.upload') }}
       </v-tab>
-      <v-tab-item id="upload" key="upload">
+      <v-tab-item id="upload" key="upload" v-if="$store.getters['condo/hasWritePermission']">
         <UploadDocumentForm :condoid="$route.params.condoid" />
       </v-tab-item>
     </v-tabs>

@@ -13,6 +13,12 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  getAll () {
+    return this.api
+      .get(API_URL + 'list')
+      .then(this.returnResponse)
+  }
+
   updateCondo (condoid, condo) {
     return this.api
       .post(API_URL + condoid + '/properties', condo)

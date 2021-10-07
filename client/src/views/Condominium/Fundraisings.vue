@@ -1,6 +1,6 @@
 <template>
   <div>
-      <Fundraisings :condoid="$route.params.condoid" />
+      <Fundraisings :condoid="$route.params.condoid" :readOnly="!$store.getters['condo/hasWritePermission']" />
   </div>
 </template>
 <script>

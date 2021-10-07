@@ -14,12 +14,22 @@ module.exports = function(app, container) {
 
   app.get('/condominium/:condoid/properties', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     if (req.query.withRefs) {
-      condominiums.getCondoExtendedInfo(req.condo).then(() => {
+      condominiums.getCondoExtendedInfo(req.condo, req.user._id).then(() => {
         res.json(req.condo);
       });
     } else {
       res.json(req.condo);
     }
+  });
+
+  app.get('/condominium/list', authService.authenticateAccessToken, (req, res) => {
+    condominiums.getAll(req.user._id).then((condos) => {
+      res.json(condos);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
   });
 
   app.post('/condominium/:condoid/properties', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {

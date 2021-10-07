@@ -11,7 +11,7 @@ module.exports = function(app, container) {
     });
   }
 
-  app.get('/expense/categories', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
+  app.get('/expense/categories', authService.authenticateAccessToken, (req, res) => {
     expense.getAllCategories(req.query.region).then(async (numbers) => {
       res.json(numbers);
     }).catch((error) => {

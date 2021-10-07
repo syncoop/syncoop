@@ -23,7 +23,7 @@
 
         <v-divider></v-divider>
       </div>
-      <div v-if="estate.refs.owner === undefined">
+      <div v-if="estate.refs.owner === undefined && !readOnly">
         <v-btn color="primary" @click="$router.push('/condominium/' + estate.condo + '/estate/' + estate._id + '/owner')">{{ $t('estate.changeowner') }}</v-btn>
       </div>
 
@@ -47,7 +47,7 @@ import ContactSheet from './ContactSheet.vue'
 
 export default {
   name: 'EstateSummary',
-  props: ['estate'],
+  props: ['estate', 'readOnly'],
   components: {
     ContactSheet
   }

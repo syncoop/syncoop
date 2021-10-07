@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="text-center pt-2">
+    <div class="text-center pt-2" v-if="!readOnly">
       <v-btn color="primary" class="text--primary" @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exerciseid + '/entry/create')">
         {{ $t('accounting.create') }}
       </v-btn>
@@ -60,7 +60,7 @@ export default {
   components: {
     MoneyValue
   },
-  props: ['condoid', 'exerciseid'],
+  props: ['condoid', 'exerciseid', 'readOnly'],
   data: () => ({
     headers: [],
     entries: [],
