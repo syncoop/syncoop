@@ -8,7 +8,7 @@
       </div>
       <v-data-table :headers="headers" :items="fundraisings" sort-by="lastupdate">
         <template v-slot:item.v-budget="{ item }">
-          <label>{{ getBudgetTitle(item.budget) }}</label>
+          <label v-for="(budget, index) in item.budgets" :key="budget"><span v-if="index > 0">, </span>{{ getBudgetTitle(budget) }}</label>
         </template>
         <template v-slot:item.v-state="{ item }">
           <label>{{ $t('fundraising.state_' + item.state) }}</label>
