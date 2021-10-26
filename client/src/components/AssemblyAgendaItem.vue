@@ -6,11 +6,11 @@
 
     <v-card-actions>
       <div>
-        <v-btn color="primary" v-if="meetingstate === 'open'" :disabled="sending">
+        <v-btn color="primary" v-if="meetingstate === 'opened' && canVote" @click="showVoteDialog = true" :disabled="sending">
           <v-icon>mdi-vote</v-icon>
           {{ $t('meeting.assembly.vote') }}
         </v-btn>
-        <v-btn v-if="(meetingstate === 'draft' || meetingstate === 'published' || meetingstate === 'open') && canEdit" @click="showMotionDialog = true" :disabled="sending">
+        <v-btn v-if="(meetingstate === 'draft' || meetingstate === 'published' || meetingstate === 'opened') && canEdit" @click="showMotionDialog = true" :disabled="sending">
           <v-icon>mdi-text-box</v-icon>
           {{ $t('meeting.assembly.addmention') }}
         </v-btn>
@@ -19,6 +19,25 @@
           {{ $t('form.edit') }}
         </v-btn>
       </div>
+
+      <v-dialog v-model="showVoteDialog" width="80vh">
+        <v-card>
+          <v-card-title>
+            <span class="headline">{{ $t('meeting.assembly.vote') }}</span>
+          </v-card-title>
+          <v-card-text>
+            <v-btn class="ma-2" @click="vote('voted')" color="primary" small>{{ $t('meeting.assembly.vote_voted') }}</v-btn>
+            <v-btn class="ma-2" @click="vote('skipped')" small>{{ $t('meeting.assembly.vote_skipped') }}</v-btn>
+            <v-btn class="ma-2" @click="vote('refused')" color="error" small>{{ $t('meeting.assembly.vote_refused') }}</v-btn>
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn color="primary" text @click="showVoteDialog = false">
+              {{ $t('form.cancel') }}
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
       <v-dialog v-model="showMotionDialog" width="80vh">
         <v-card>
@@ -96,9 +115,10 @@ import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
 
 export default {
-  props: ['section', 'agendaitem', 'meetingstate', 'canEdit'],
+  props: ['section', 'agendaitem', 'agendaindex', 'meetingstate', 'canEdit', 'canVote'],
   data: () => ({
     showExpand: false,
+    showVoteDialog: false,
     showEditDialog: false,
     showMotionDialog: false,
     majorityTypes: [],
@@ -119,6 +139,18 @@ export default {
         (updated) => {
           this.sending = false
           this.showEditDialog = false
+        },
+        error => {
+          UIService.showRestError(error)
+          this.sending = false
+        }
+      )
+    },
+    vote (vote) {
+      CondominiumService.setAssemblyParticipantVote(this.$route.params.condoid, this.$route.params.assemblyid, this.$route.params.code, true, this.agendaindex).then(
+        (condo) => {
+          this.sending = false
+          this.showVoteDialog = false
         },
         error => {
           UIService.showRestError(error)

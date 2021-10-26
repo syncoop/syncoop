@@ -2,25 +2,35 @@
   <div class="card-expansion">
     <v-card>
       <v-card-title>{{ $t('meeting.assembly.' + assembly.type) }}: {{ assembly.label }}</v-card-title>
-      <v-card-subtitle>{{ assembly.refs.participant.contact.firstname }} {{ assembly.refs.participant.contact.lastname }}</v-card-subtitle>
+      <v-card-subtitle>{{ assembly.participants[assembly.refs.participant].refs.owner.contact.firstname }} {{ assembly.participants[assembly.refs.participant].refs.owner.contact.lastname }}</v-card-subtitle>
 
       <v-card-text>
-        <md-steppers :md-active-step.sync="steppers.active" md-linear>
-          <md-step id="first" :md-label="$t('meeting.assembly.attendance')" :md-editable="false" :md-done.sync="steppers.first">
+        <v-stepper v-model="steppos">
+          <v-stepper-step :complete="steppos > 1" step="1">
+            {{ $t('meeting.assembly.attendance') }}
+          </v-stepper-step>
+          <v-stepper-content step="1">
             <UserOrGuestSelection :title="$t('meeting.assembly.attendance')" :btn_update="$t('form.continue')" :selfchoice="$t('meeting.assembly.selfparticipate')" :sending="sending" @onSubmitConfirmed="onAttendanceSubmit" />
-          </md-step>
-          <md-step id="second" :md-label="$t('meeting.assembly.vote')" :md-editable="false" :md-done.sync="steppers.second">
-            <ValidationObserver tag="form" ref="obs_second" @submit.prevent="setDone('second', 'last')">
-              <AssemblyAgenda :assembly="assembly" readOnly="true" />
-              <md-button type="submit" class="md-raised md-primary" :disabled="assembly.state === 'open'">{{ $t('form.continue') }}</md-button>
+          </v-stepper-content>
+          <v-stepper-step :complete="steppos > 2" step="2">
+            {{ $t('meeting.assembly.vote') }}
+          </v-stepper-step>
+          <v-stepper-content step="2">
+            <ValidationObserver tag="form" ref="obs_second" @submit.prevent="setDone()">
+              <AssemblyAgenda :assembly="assembly" readOnly="true" canVote="true" />
+              <br />
+              <v-btn type="submit" primary :disabled="assembly.state !== 'closed'">{{ $t('form.continue') }}</v-btn>
             </ValidationObserver>
-          </md-step>
-          <md-step id="last" :md-label="$t('meeting.assembly.stats')" :md-editable="false" :md-done.sync="steppers.last">
-            <ValidationObserver tag="form" ref="obs_last" @submit.prevent="setDone('last')">
+          </v-stepper-content>
+          <v-stepper-step :complete="steppos > 2" step="3">
+            {{ $t('meeting.assembly.stats') }}
+          </v-stepper-step>
+          <v-stepper-content step="3">
+            <ValidationObserver tag="form" ref="obs_last" @submit.prevent="setDone()">
               <label>Statistics will be available here.</label>
             </ValidationObserver>
-          </md-step>
-        </md-steppers>
+          </v-stepper-content>
+        </v-stepper>
       </v-card-text>
 
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -44,26 +54,20 @@ export default {
     assembly: {
       refs: {}
     },
-    steppers: {
-      active: 'first',
-      first: false,
-      second: false,
-      last: false
-    }
+    steppos: 1
   }),
   mounted: function () {
     CondominiumService.getAssemblyByParticipant(this.$route.params.condoid, this.$route.params.assemblyid, this.$route.params.code, true).then(
       (assembly) => {
         this.assembly = assembly
-        if (assembly.refs.participant.attend || assembly.refs.participant.procuration) {
-          this.steppers.first = true
-          this.steppers.active = 'second'
+        if (assembly.participants[assembly.refs.participant].procuration || assembly.participants[assembly.refs.participant].attend) {
+          this.steppos = 2
         }
         if (assembly.refs.participant.voted) {
           this.steppers.second = true
         }
         if (assembly.state === 'failed' || assembly.state === 'closed') {
-          this.steppers.active = 'last'
+          this.steppos = 3
         }
       },
       UIService.showRestError
@@ -71,14 +75,8 @@ export default {
   },
   methods: {
     async setDone (id, index) {
-      this.steppers[id] = true
-      if (index) {
-        this.steppers.active = index
-      }
-
-      if (id === 'second') {
+      if (this.steppos === 1) {
         this.showSuccess = false
-        this.showError = false
         this.sending = true
 
         CondominiumService.setAssemblyParticipantVote(this.$route.params.condoid, this.$route.params.assemblyid, this.$route.params.code, true).then(
@@ -91,16 +89,17 @@ export default {
           }
         )
       }
+
+      this.steppos++
     },
     onAttendanceSubmit (form) {
       this.showSuccess = false
-      this.showError = false
       this.sending = true
 
       CondominiumService.setAssemblyParticipantAttendance(this.$route.params.condoid, this.$route.params.assemblyid, this.$route.params.code, form).then(
         (assembly) => {
           this.sending = false
-          this.setDone('first', 'second')
+          this.setDone()
         },
         error => {
           UIService.showRestError(error)

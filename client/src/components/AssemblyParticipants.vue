@@ -7,7 +7,7 @@
       <template v-slot:item.v-procuration="{ item }">
         <span>
           <label v-if="item.refs.procuration">{{ item.refs.procuration.contact.firstname }} {{ item.refs.procuration.contact.lastname }}</label>
-          <v-btn v-if="!item.refs.procuration && !item.attend" @click="showProcurationDialog(item.code)">{{ $t('meeting.assembly.procuration_define') }}</v-btn>
+          <v-btn v-if="!item.refs.procuration && !item.attend" @click="showProcurationDialog(item)">{{ $t('meeting.assembly.procuration_define') }}</v-btn>
         </span>
       </template>
       <template v-slot:item.v-attend="{ item }">
@@ -18,7 +18,7 @@
       </template>
       <template v-slot:item.actions="{ item }">
         <v-btn color="primary" @click="$router.push('/condominium/' + assembly.condo + '/meeting/' + assembly._id + '/participant/' + item.code + '/vote')" icon>
-          <v-icon class="mr-2">mdi-book-open</v-icon>
+          <v-icon class="mr-2">how_to_vote</v-icon>
         </v-btn>
       </template>
       <template v-slot:no-data>
@@ -49,7 +49,7 @@ export default {
   props: ['assembly'],
   data: () => ({
     showProcurationDialogFlag: false,
-    participantCode: undefined,
+    participant: undefined,
     headers: []
   }),
   mounted: function () {
@@ -72,14 +72,16 @@ export default {
     }]
   },
   methods: {
-    showProcurationDialog (code) {
-      this.participantCode = code
+    showProcurationDialog (participant) {
+      this.participant = participant
       this.showProcurationDialogFlag = true
     },
-    attend (code) {
-      this.participantCode = code
+    attend (participant) {
+      this.participant = participant
       this.onAttendanceSubmit({
         type: 'self'
+      }).then(() => {
+        this.participant.attend = true
       })
     },
     onAttendanceSubmit (form) {
@@ -87,10 +89,9 @@ export default {
       this.showError = false
       this.sending = true
 
-      CondominiumService.setAssemblyParticipantAttendance(this.$route.params.condoid, this.$route.params.assemblyid, this.participantCode, form).then(
-        (assembly) => {
+      CondominiumService.setAssemblyParticipantAttendance(this.$route.params.condoid, this.$route.params.assemblyid, this.participant.code, form).then(
+        () => {
           this.sending = false
-          this.assembly = assembly
         },
         error => {
           this.showError = true

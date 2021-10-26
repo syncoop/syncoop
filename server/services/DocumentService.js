@@ -5,13 +5,25 @@ const documents = require('../db/documents');
 const multer  = require('multer');
 const path = require('path');
 const fs = require('fs');
+const puppeteer = require('puppeteer');
+
+function getUploadDirectory(condoid) {
+  const dir = path.join(config.upload.directory, condoid.toString());
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir);
+  }
+}
+
+function newDocument() {
+  return {
+    _id: monk.id(),
+    filetype: 'pdf'
+  };
+}
 
 var docstorage = multer.diskStorage({
   destination: function (req, file, cb) {
-    const dir = path.join(config.upload.directory, req.condo._id.toString());
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir);
-    }
+    const dir = getUploadDirectory(req.condo._id);
     cb(null, dir);
   },
   filename: function (req, file, cb) {
@@ -19,10 +31,7 @@ var docstorage = multer.diskStorage({
     if (!allowedTypes.includes(file.mimetype)) {
       return cb(new Error("Incorrect file."), false);
     }
-    req.doc = {
-      _id: monk.id(),
-      filetype: 'pdf'
-    }
+    req.doc = newDocument();
     cb(null, req.doc._id + '.' + req.doc.filetype);
   }
 });
@@ -78,5 +87,32 @@ export default class DocumentService {
   remove(condoid, docid) {
     this.logger.info('Removing document #' + docid);
     return documents.removeById(monk.id(condoid.toString()), monk.id(docid.toString()));
+  }
+
+  getPDFUrl(urlkey, parameters) {
+    if (!config.frontend.pdf[urlkey]) {
+      throw new Error('Cannot found frendend url for PDF key `' + urlkey + '`.');
+    }
+
+    let url = process.env.WEBSITE_ROOT + config.frontend.pdf[urlkey];
+    Object.keys(parameters).forEach(key => {
+      url.replace(':' + key, paremeters[key]);
+    });
+
+    return url;
+  }
+
+  async generatePDF(condoid, urlkey, parameters) {
+    const url = this.getPDFUrl(urlkey, parameters);
+    this.logger.info('Generating PDF from url `' + url + '`');
+    const browser = await puppeteer.launch({ headless: true });
+    const page = await browser.newPage();
+    await page.goto(url, { waitUntil: 'networkidle0' });
+    const doc = newDocument();
+    const pdfpath = path.join(getUploadDirectory(condoid), doc._id.toString() + '.pdf')
+    await page.pdf({ path: pdfpath, format: 'A4' });
+
+    await browser.close();
+    return doc;
   }
 }

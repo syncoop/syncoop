@@ -135,6 +135,22 @@ export default class FundraisingService {
     return fundraisings.getById(monk.id(condoid.toString()), monk.id(fundraisingid.toString()));
   }
 
+  getByAccountingEntry(condoid, entryid) {
+    return fundraisings.getByAccountingEntry(monk.id(condoid.toString()), monk.id(entryid.toString())).then((fundraising) => {
+      const result = {
+        fundraising: fundraising
+      };
+      fundraising.splits.forEach((split, index) => {
+        const entry = split.entries.find(entry => entry.accountingentries.includes(entryid));
+        if (entry) {
+          result.splitindex = index;
+          result.entry = entry;
+        }
+      });
+      return result;
+    });
+  }
+
   updateFundraising(condoid, fundraisingid, fundraising) {
     delete fundraising._id;
     fundraising.condo = monk.id(condoid.toString());
@@ -183,5 +199,21 @@ export default class FundraisingService {
   removeFundraising(condoid, fundraisingid) {
     this.logger.info('Removing fundraising #' + fundraisingid);
     return fundraisings.removeById(monk.id(condoid.toString()), monk.id(fundraisingid.toString()));
+  }
+
+  generateFundraisingDocument(fundraising, splitindex, entry) {
+    this.logger.info('Generating fundraising document for fundraising #' + fundraising._id + ' and estate #' + entry.estate);
+    const parameters = {
+      condoid: fundraising.condo,
+      fundraisingid: fundraising._id,
+      estateid: entry.estate
+    };
+    const documents = this.container.get('document');
+    return documents.generatePDF(fundraising.condo, 'fundraising', parameters).then((doc) => {
+      doc.name = split.label + ' ' + splitindex;
+      doc.condo = fundraising.condo;
+      doc.category = 'fundraisings';
+      return documents.create(fundraising.condo, doc._id, doc);
+    });
   }
 }

@@ -40,7 +40,7 @@ export default class AssemblyService {
                 label: item.label,
                 description: item.description,
                 majority: item.majority,
-                state: 'open',
+                state: 'opened',
                 votes: []
               });
             });
@@ -82,7 +82,8 @@ export default class AssemblyService {
   }
 
   updateState(condoid, assemblyid, state) {
-
+    this.logger.info('Updating assembly #' + assemblyid + ' state to `' + state + '`');
+    return assemblies.updateState(monk.id(condoid.toString()), monk.id(assemblyid.toString()), state);
   }
 
   updateAgendaItem(condoid, assemblyid, agendaitemid, agendaitem) {
@@ -104,6 +105,30 @@ export default class AssemblyService {
       }
       return assembly;
     });
+  }
+
+  updateParticipantAttendance(condoid, assemblyid, code, attendance) {
+    condoid = monk.id(condoid.toString());
+    assemblyid = monk.id(assemblyid.toString());
+    if (attendance.type === 'user') {
+      return this.container.get('user').getByUsernameOrEmail(attendance.user.email).then((user) => {
+        if (user) {
+          return assemblies.updateParticipantProcuration(condoid, assemblyid, code, user._id);
+        } else {
+          this.logger.warn('Cannot found user `' + attendance.user.email + '`');
+        }
+      });
+    } else if (attendance.type === 'guest') {
+      return this.container.get('guest').create(attendance.guest).then((guest) => {
+        if (guest) {
+          return assemblies.updateParticipantProcuration(condoid, assemblyid, code, guest._id);
+        } else {
+          this.logger.warn('Cannot create guest', attendance.guest);
+        }
+      });
+    } else {
+      return assemblies.updateParticipantAttend(condoid, assemblyid, code, true);
+    }
   }
 
   remove(condoid, assemblyid) {
@@ -137,15 +162,15 @@ export default class AssemblyService {
           if (estateowner.refs.owner === null) {
             estateowner.refs.owner = await this.container.get('guest').getById(estateowner.owner);
           }
-          if (code !== undefined && estateowner.code === code) {
-            assembly.refs.participant = estateowner.refs.owner;
-          }
         }
         if (estateowner.procuration) {
           estateowner.refs.procuration = await this.container.get('user').getById(estateowner.procuration);
           if (estateowner.refs.procuration === null) {
             estateowner.refs.procuration = await this.container.get('guest').getById(estateowner.procuration);
           }
+        }
+        if (code !== undefined && estateowner.code === code) {
+          assembly.refs.participant = i;
         }
       }
     }

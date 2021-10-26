@@ -3,13 +3,13 @@ const monk = require('monk');
 const db = require('./connection');
 const models = require('./models');
 
-const stateschema = Joi.string().required().valid('draft', 'published', 'open', 'failed', 'closed');
+const stateschema = Joi.string().required().valid('draft', 'published', 'opened', 'canceled', 'failed', 'closed');
 const agendaitemschema = Joi.object().keys({
   level: Joi.number().required(), // Determine the section 1.1.1., 2.2., 1. etc...
   label: Joi.string().required(),
   description: Joi.string().required(),
   majority: Joi.string().required().valid('none', 'simple', 'absolute'),
-  state: Joi.string().required('open', 'notapplicable', 'refused', 'voted'),
+  state: Joi.string().required('opened', 'notapplicable', 'refused', 'voted'),
   votes: Joi.array().items(Joi.object().keys({
     owner: Joi.objectId().mongoid().required(),
     vote: Joi.string().required().valid('skipped', 'refused', 'voted')
@@ -92,6 +92,14 @@ function updateState(condoid, assid, state) {
   }
 }
 
+function updateParticipantProcuration(condoid, assid, code, procurationid) {
+  return assemblies.update({ condo: condoid, _id: assid, 'participants.code': code }, { $set: { 'participants.$.procuration': procurationid } });
+}
+
+function updateParticipantAttend(condoid, assid, code, attend = true) {
+  return assemblies.update({ condo: condoid, _id: assid, 'participants.code': code }, { $set: { 'participants.$.attend': attend } });
+}
+
 function updateAgendaItem (condoid, assid, agendaitemid, agendaitem) {
   const result = agendaitemschema.validate(agendaitem);
   if (result.error == null) {
@@ -117,6 +125,8 @@ module.exports = {
   getById,
   getByParticipant,
   updateState,
+  updateParticipantProcuration,
+  updateParticipantAttend,
   update,
   updateAgendaItem,
   removeById,

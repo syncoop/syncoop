@@ -7,6 +7,13 @@ module.exports = {
   upload: {
     directory: 'uploads/',
     maxbytes: 10485760, // 10MB
-    categories: ['contracts','condominium_rules','sketches','immatriculation','diagnostics', 'general_assemblies']
+    categories: ['contracts','condominium_rules','sketches','immatriculation','diagnostics', 'general_assemblies', 'fundraisings']
+  },
+  frontend: {
+    pdf: {
+      fundraising: '/pdf/condominium/:condoid/fundraising/:fundraisingid/:estateid',
+      ledger: '/pdf/condominium/:condoid/accounting/exercise/:exerciseid/ledger',
+      balance: '/pdf/condominium/:condoid/accounting/exercise/:exerciseid/balance'
+    }
   }
 }

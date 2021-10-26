@@ -71,7 +71,8 @@ const messages = {
       search: 'Search',
       pagesize: 'Page Size',
       show: 'Show',
-      unknown: 'Unknown'
+      unknown: 'Unknown',
+      open: 'Open'
     },
     user: {
       title: 'User',
@@ -384,7 +385,6 @@ const messages = {
         date: 'Date',
         time: 'Time',
         type: 'Type',
-        state: 'State',
         createfrom: 'Create from',
         createfrom_blank: 'Blank',
         createfrom_previous: 'Previous Assembly',
@@ -397,7 +397,15 @@ const messages = {
         attend: 'Attend',
         attendance: 'Attendance',
         selfparticipate: 'I will participate',
-        stats: 'Statistics'
+        stats: 'Statistics',
+        state: {
+          title: 'State',
+          draft: 'Draft',
+          published: 'Published',
+          canceled: 'Canceled',
+          failed: 'Failed',
+          closed: 'Closed'
+        }
       }
     },
     notif: {

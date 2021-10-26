@@ -19,7 +19,10 @@
           </template>
           <template v-slot:item.actions="{ item }">
             <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/meeting/' + item._id)" icon>
-              <v-icon class="mr-2">mdi-eye</v-icon>
+              <v-icon class="mr-2">mdi-book-open</v-icon>
+            </v-btn>
+            <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/meeting/' + item._id + '/participant/' + getParticipantCodeForCurrentUser(item) + '/vote')" v-if="item.state == 'opened'" icon>
+              <v-icon class="mr-2">how_to_vote</v-icon>
             </v-btn>
           </template>
           <template v-slot:no-data>
@@ -55,7 +58,7 @@ export default {
       value: 'v-type',
       sortable: true
     }, {
-      text: this.$t('meeting.assembly.state'),
+      text: this.$t('meeting.assembly.state.title'),
       value: 'state',
       sortable: true
     }, {
@@ -69,6 +72,15 @@ export default {
       },
       UIService.showRestError
     )
+  },
+  methods: {
+    getParticipantCodeForCurrentUser (assembly) {
+      const participant = assembly.participants.find(p => p.owner.toString() === this.$store.state.auth.user._id.toString())
+      if (participant) {
+        return participant.code
+      }
+      return undefined
+    }
   }
 }
 </script>

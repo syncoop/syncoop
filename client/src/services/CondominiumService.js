@@ -221,6 +221,12 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  updateAssemblyState (condoid, assemblyid, state) {
+    return this.api
+      .put(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/state', { state: state })
+      .then(this.returnResponse)
+  }
+
   getAssembly (condoid, assemblyid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/meeting/assembly/' + assemblyid + '?withRefs=' + withRefs)
@@ -241,7 +247,7 @@ class CondominiumService extends BaseService {
 
   setAssemblyParticipantVote (condoid, assemblyid, code, vote, agendaindex = undefined) {
     return this.api
-      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/vote' + ((agendaindex !== undefined) ? '/' + agendaindex : ''), vote)
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/vote' + ((agendaindex !== undefined) ? '/' + agendaindex : ''), { vote: vote })
       .then(this.returnResponse)
   }
 

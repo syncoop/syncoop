@@ -58,7 +58,7 @@ module.exports = function(app, container) {
   });
 
   app.put('/condominium/:condoid/meeting/assembly/:assemblyid/state', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    assemblies.updateState(req.params.condoid, req.params.assemblyid, req.body).then((assembly) => {
+    assemblies.updateState(req.params.condoid, req.params.assemblyid, req.body.state).then((assembly) => {
       res.json(assembly);
       track(req, req.params.assemblyid, 'updated');
     }).catch((error) => {
@@ -81,6 +81,17 @@ module.exports = function(app, container) {
 
   app.get('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     assemblies.getByParticipant(req.params.condoid, req.params.assemblyid, req.params.code, req.query.withRefs).then(async (assembly) => {
+      if (assembly == null) return res.sendStatus(404);
+      res.json(assembly);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/attendance', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    assemblies.updateParticipantAttendance(req.params.condoid, req.params.assemblyid, req.params.code, req.body).then(async (assembly) => {
       if (assembly == null) return res.sendStatus(404);
       res.json(assembly);
     }).catch((error) => {

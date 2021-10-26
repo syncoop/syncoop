@@ -37,6 +37,11 @@ function getById(condoid, fundraisingid) {
   return fundraisings.findOne({ condo: condoid, _id: fundraisingid });
 }
 
+function getByAccountingEntry(condoid, entryid) {
+  return fundraisings.findOne({ condo: condoid, 'splits.entries.accountingentries': entryid });
+}
+
+
 function create(fundraising) {
   const result = schema.validate(fundraising);
   if (result.error == null) {

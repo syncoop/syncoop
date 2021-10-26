@@ -2,7 +2,7 @@
   <div class="d-flex flex-column">
     <div v-for="(item, index) in assembly.agenda" :key="index" :md-label="item.label" md-done.sync="agendaIsDone(item)">
       <div>
-        <AssemblyAgendaItem :section="getSection(index, item.level)" :agendaitem="item" :meetingstate="assembly.state" :canEdit="canEdit()" />
+        <AssemblyAgendaItem :section="getSection(index, item.level)" :agendaitem="item" :agendaindex="index" :meetingstate="assembly.state" :canEdit="canEdit()" :canVote="canVote" />
       </div>
       <div class="d-flex justify-end ma-5" v-if="canEdit()">
         <v-btn color="error" @click="removeAgendaItem(index)">{{ $t("form.remove") }}</v-btn>
@@ -38,7 +38,7 @@ import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
 
 export default {
-  props: ['assembly', 'readOnly'],
+  props: ['assembly', 'readOnly', 'canVote'],
   components: {
     AssemblyAgendaItem
   },
@@ -52,7 +52,7 @@ export default {
   },
   methods: {
     agendaIsDone (item) {
-      return (item.state !== 'open')
+      return (item.state !== 'opened')
     },
     removeAgendaItem (index) {
       this.agendaindex = index
@@ -83,7 +83,7 @@ export default {
         label: 'New Section',
         description: 'My new section description.',
         majority: 'simple',
-        state: 'open'
+        state: 'opened'
       }
       this.sending = true
 
