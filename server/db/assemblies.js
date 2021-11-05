@@ -10,10 +10,6 @@ const agendaitemschema = Joi.object().keys({
   description: Joi.string().required(),
   majority: Joi.string().required().valid('none', 'simple', 'absolute'),
   state: Joi.string().required('opened', 'notapplicable', 'refused', 'voted'),
-  votes: Joi.array().items(Joi.object().keys({
-    owner: Joi.objectId().mongoid().required(),
-    vote: Joi.string().required().valid('skipped', 'refused', 'voted')
-  })),
   mention: Joi.string()
 });
 const pubschema = Joi.object().keys({
@@ -21,6 +17,7 @@ const pubschema = Joi.object().keys({
   type: Joi.string().required().valid('ordinary', 'extraordinary'),
   date: Joi.date().required()
 });
+const voteschema = Joi.string().required().valid('skipped', 'refused', 'voted');
 const schema = pubschema.keys({
   condo: Joi.objectId().mongoid().required(),
   created: Joi.date().required(),
@@ -32,7 +29,11 @@ const schema = pubschema.keys({
     code: Joi.string().required(),
     procuration: Joi.objectId().mongoid(),
     attend: Joi.boolean(),
-    voted: Joi.boolean()
+    voted: Joi.boolean(),
+    votes: Joi.array().items(Joi.object().keys({
+      agendaitem: Joi.objectId().mongoid().required(),
+      vote: voteschema
+    }))
   })),
   agenda: Joi.array().items(agendaitemschema)
 });
@@ -100,6 +101,19 @@ function updateParticipantAttend(condoid, assid, code, attend = true) {
   return assemblies.update({ condo: condoid, _id: assid, 'participants.code': code }, { $set: { 'participants.$.attend': attend } });
 }
 
+function updateParticipantVote(condoid, assid, code, voted) {
+  return assemblies.update({ condo: condoid, _id: assid, 'participants.code': code }, { set: { 'participants.$.voted': voted } });
+}
+
+function updateParticipantAgendaItemVote(condoid, assid, code, agendaitemid, vote) {
+  const result = voteschema.validate(vote);
+  if (result.error == null) {
+    return assemblies.update({ condo: condoid, _id: assid, 'participants.code': code }, { $push: { 'participants.$.votes': { agendaitem: agendaitemid, vote: vote } } });
+  } else {
+    return Promise.reject(result.error);
+  }
+}
+
 function updateAgendaItem (condoid, assid, agendaitemid, agendaitem) {
   const result = agendaitemschema.validate(agendaitem);
   if (result.error == null) {
@@ -127,6 +141,8 @@ module.exports = {
   updateState,
   updateParticipantProcuration,
   updateParticipantAttend,
+  updateParticipantVote,
+  updateParticipantAgendaItemVote,
   update,
   updateAgendaItem,
   removeById,

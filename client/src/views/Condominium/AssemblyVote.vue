@@ -2,7 +2,7 @@
   <div class="card-expansion">
     <v-card>
       <v-card-title>{{ $t('meeting.assembly.' + assembly.type) }}: {{ assembly.label }}</v-card-title>
-      <v-card-subtitle>{{ assembly.participants[assembly.refs.participant].refs.owner.contact.firstname }} {{ assembly.participants[assembly.refs.participant].refs.owner.contact.lastname }}</v-card-subtitle>
+      <v-card-subtitle v-if="assembly.participants">{{ assembly.participants[assembly.refs.participant].refs.owner.contact.firstname }} {{ assembly.participants[assembly.refs.participant].refs.owner.contact.lastname }}</v-card-subtitle>
 
       <v-card-text>
         <v-stepper v-model="steppos">

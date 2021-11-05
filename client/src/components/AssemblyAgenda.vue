@@ -2,7 +2,7 @@
   <div class="d-flex flex-column">
     <div v-for="(item, index) in assembly.agenda" :key="index" :md-label="item.label" md-done.sync="agendaIsDone(item)">
       <div>
-        <AssemblyAgendaItem :section="getSection(index, item.level)" :agendaitem="item" :agendaindex="index" :meetingstate="assembly.state" :canEdit="canEdit()" :canVote="canVote" />
+        <AssemblyAgendaItem :section="getSection(index, item.level)" :agendaitem="item" :meetingstate="assembly.state" :canEdit="canEdit()" :canVote="canVote" />
       </div>
       <div class="d-flex justify-end ma-5" v-if="canEdit()">
         <v-btn color="error" @click="removeAgendaItem(index)">{{ $t("form.remove") }}</v-btn>

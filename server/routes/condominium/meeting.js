@@ -91,9 +91,20 @@ module.exports = function(app, container) {
   });
 
   app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/attendance', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    assemblies.updateParticipantAttendance(req.params.condoid, req.params.assemblyid, req.params.code, req.body).then(async (assembly) => {
-      if (assembly == null) return res.sendStatus(404);
-      res.json(assembly);
+    assemblies.updateParticipantAttendance(req.params.condoid, req.params.assemblyid, req.params.code, req.body).then(async (attendance) => {
+      if (!attendance) return res.sendStatus(403);
+      res.json(attendance);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/vote/:agendaitemid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    assemblies.updateParticipantAgendaItemVote(req.params.condoid, req.params.assemblyid, req.params.code, req.params.agendaitemid, req.body.vote).then(async (voted) => {
+      if (!voted) return res.sendStatus(403);
+      res.json(voted);
     }).catch((error) => {
       console.log(error);
       res.status(500);

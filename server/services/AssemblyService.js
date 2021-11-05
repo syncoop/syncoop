@@ -26,7 +26,8 @@ export default class AssemblyService {
         assembly.participants.push({
           owner: owner.owner,
           estate: owner.estate,
-          code: bcrypt.genSaltSync(10)
+          code: bcrypt.genSaltSync(10),
+          votes: []
         });
       });
       assembly.agenda = [];
@@ -60,8 +61,6 @@ export default class AssemblyService {
     condoid = monk.id(condoid);
     assemblyid = monk.id(assemblyid);
 
-    agendaitem.votes = [];
-
     this.logger.info('Creating new agenda item for assembly #' + assemblyid, agendaitem);
     return assemblies.createAgendaItem(condoid, assemblyid, agendaitem).then((_id) => {
       return { _id: _id };
@@ -91,7 +90,6 @@ export default class AssemblyService {
     assemblyid = monk.id(assemblyid);
     agendaitemid = monk.id(agendaitemid);
 
-    delete agendaitem.votes;
     delete agendaitem._id;
 
     this.logger.info('Updating agenda item #' + agendaitemid + ' on assembly #' + assemblyid, agendaitem);
@@ -110,6 +108,7 @@ export default class AssemblyService {
   updateParticipantAttendance(condoid, assemblyid, code, attendance) {
     condoid = monk.id(condoid.toString());
     assemblyid = monk.id(assemblyid.toString());
+    this.logger.info('Updating participant attendance for assembly #' + assemblyid + ' and participant code `' + code + '`');
     if (attendance.type === 'user') {
       return this.container.get('user').getByUsernameOrEmail(attendance.user.email).then((user) => {
         if (user) {
@@ -129,6 +128,21 @@ export default class AssemblyService {
     } else {
       return assemblies.updateParticipantAttend(condoid, assemblyid, code, true);
     }
+  }
+
+  updateParticipantAgendaItemVote(condoid, assemblyid, code, agendaitemid, vote) {
+    this.logger.info('Updating participant vote for assembly #' + assemblyid + ', agenda item #' + agendaitemid + ' and participant code `' + code + '`');
+    condoid = monk.id(condoid.toString());
+    assemblyid = monk.id(assemblyid.toString());
+    agendaitemid = monk.id(agendaitemid.toString());
+    return assemblies.updateParticipantAgendaItemVote(condoid, assemblyid, code, agendaitemid, vote);
+  }
+
+  updateParticipantVote(condoid, assemblyid, code, voted) {
+    this.logger.info('Updating participant vote global state for assembly #' + assemblyid + ' and participant code `' + code + '`');
+    condoid = monk.id(condoid.toString());
+    assemblyid = monk.id(assemblyid.toString());
+    return assemblies.updateParticipantVote(condoid, assemblyid, code, voted);
   }
 
   remove(condoid, assemblyid) {

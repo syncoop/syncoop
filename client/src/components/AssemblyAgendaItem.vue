@@ -147,7 +147,7 @@ export default {
       )
     },
     vote (vote) {
-      CondominiumService.setAssemblyParticipantVote(this.$route.params.condoid, this.$route.params.assemblyid, this.$route.params.code, true, this.agendaindex).then(
+      CondominiumService.setAssemblyParticipantVote(this.$route.params.condoid, this.$route.params.assemblyid, this.$route.params.code, vote, this.agendaitem._id).then(
         (condo) => {
           this.sending = false
           this.showVoteDialog = false

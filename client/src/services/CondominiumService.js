@@ -245,9 +245,9 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
-  setAssemblyParticipantVote (condoid, assemblyid, code, vote, agendaindex = undefined) {
+  setAssemblyParticipantVote (condoid, assemblyid, code, vote, agendaitemid = undefined) {
     return this.api
-      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/vote' + ((agendaindex !== undefined) ? '/' + agendaindex : ''), { vote: vote })
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/vote' + ((agendaitemid !== undefined) ? '/' + agendaitemid : ''), { vote: vote })
       .then(this.returnResponse)
   }
 
