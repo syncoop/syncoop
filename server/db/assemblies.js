@@ -102,13 +102,13 @@ function updateParticipantAttend(condoid, assid, code, attend = true) {
 }
 
 function updateParticipantVote(condoid, assid, code, voted) {
-  return assemblies.update({ condo: condoid, _id: assid, 'participants.code': code }, { set: { 'participants.$.voted': voted } });
+  return assemblies.update({ condo: condoid, _id: assid, state: 'opened', 'participants.code': code }, { $set: { 'participants.$.voted': voted } });
 }
 
 function updateParticipantAgendaItemVote(condoid, assid, code, agendaitemid, vote) {
   const result = voteschema.validate(vote);
   if (result.error == null) {
-    return assemblies.update({ condo: condoid, _id: assid, 'participants.code': code }, { $push: { 'participants.$.votes': { agendaitem: agendaitemid, vote: vote } } });
+    return assemblies.update({ condo: condoid, _id: assid, state: 'opened', 'participants.code': code }, { $push: { 'participants.$.votes': { agendaitem: agendaitemid, vote: vote } } });
   } else {
     return Promise.reject(result.error);
   }

@@ -375,6 +375,7 @@ const messages = {
         votefor: 'For',
         voteagainst: 'Against',
         voteabsent: 'Abstention',
+        voteconfirm: 'You\'re about to validate your votes. Are you sure?',
         agenda: 'Agenda',
         agenda_item: 'Agenda Item',
         participants: 'Participants',

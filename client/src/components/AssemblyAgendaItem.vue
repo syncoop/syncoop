@@ -6,7 +6,7 @@
 
     <v-card-actions>
       <div>
-        <v-btn color="primary" v-if="meetingstate === 'opened' && canVote" @click="showVoteDialog = true" :disabled="sending">
+        <v-btn color="primary" v-if="meetingstate === 'opened' && canVote" @click="showVoteDialog = true" :disabled="sending || voted">
           <v-icon>mdi-vote</v-icon>
           {{ $t('meeting.assembly.vote') }}
         </v-btn>
@@ -115,7 +115,7 @@ import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
 
 export default {
-  props: ['section', 'agendaitem', 'agendaindex', 'meetingstate', 'canEdit', 'canVote'],
+  props: ['section', 'agendaitem', 'agendaindex', 'meetingstate', 'canEdit', 'canVote', 'voted'],
   data: () => ({
     showExpand: false,
     showVoteDialog: false,
@@ -148,9 +148,10 @@ export default {
     },
     vote (vote) {
       CondominiumService.setAssemblyParticipantVote(this.$route.params.condoid, this.$route.params.assemblyid, this.$route.params.code, vote, this.agendaitem._id).then(
-        (condo) => {
+        (voted) => {
           this.sending = false
           this.showVoteDialog = false
+          this.voted = voted
         },
         error => {
           UIService.showRestError(error)

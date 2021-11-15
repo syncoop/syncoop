@@ -16,13 +16,32 @@
             {{ $t('meeting.assembly.vote') }}
           </v-stepper-step>
           <v-stepper-content step="2">
-            <ValidationObserver tag="form" ref="obs_second" @submit.prevent="setDone()">
+            <ValidationObserver tag="form" ref="obs_second" @submit.prevent="votediag = true">
               <AssemblyAgenda :assembly="assembly" readOnly="true" canVote="true" />
               <br />
-              <v-btn type="submit" primary :disabled="assembly.state !== 'closed'">{{ $t('form.continue') }}</v-btn>
+              <v-btn type="submit" primary :disabled="assembly.state !== 'opened'">{{ $t('form.continue') }}</v-btn>
             </ValidationObserver>
+            <v-dialog v-model="votediag" width="80vh">
+              <v-card>
+                <v-card-title>
+                  <span class="headline">{{ $t('meeting.assembly.vote') }}</span>
+                </v-card-title>
+                <v-card-text>
+                  <p v-html="$t('meeting.assembly.voteconfirm')"></p>
+                </v-card-text>
+                <v-card-actions>
+                  <v-spacer></v-spacer>
+                  <v-btn color="darken-1" text @click="votediag = false">
+                    {{ $t('form.no') }}
+                  </v-btn>
+                  <v-btn color="primary" text @click="setDone()">
+                    {{ $t('form.yes') }}
+                  </v-btn>
+                </v-card-actions>
+              </v-card>
+            </v-dialog>
           </v-stepper-content>
-          <v-stepper-step :complete="steppos > 2" step="3">
+          <v-stepper-step :complete="steppos > 3" step="3">
             {{ $t('meeting.assembly.stats') }}
           </v-stepper-step>
           <v-stepper-content step="3">
@@ -54,6 +73,8 @@ export default {
     assembly: {
       refs: {}
     },
+    sending: false,
+    votediag: false,
     steppos: 1
   }),
   mounted: function () {
@@ -63,10 +84,7 @@ export default {
         if (assembly.participants[assembly.refs.participant].procuration || assembly.participants[assembly.refs.participant].attend) {
           this.steppos = 2
         }
-        if (assembly.refs.participant.voted) {
-          this.steppers.second = true
-        }
-        if (assembly.state === 'failed' || assembly.state === 'closed') {
+        if (assembly.participants[assembly.refs.participant].voted || assembly.state === 'failed' || assembly.state === 'closed') {
           this.steppos = 3
         }
       },
@@ -75,22 +93,24 @@ export default {
   },
   methods: {
     async setDone (id, index) {
-      if (this.steppos === 1) {
+      if (this.steppos === 2) {
+        this.votediag = false
         this.showSuccess = false
         this.sending = true
 
         CondominiumService.setAssemblyParticipantVote(this.$route.params.condoid, this.$route.params.assemblyid, this.$route.params.code, true).then(
           (condo) => {
             this.sending = false
+            this.steppos++
           },
           error => {
             UIService.showRestError(error)
             this.sending = false
           }
         )
+      } else {
+        this.steppos++
       }
-
-      this.steppos++
     },
     onAttendanceSubmit (form) {
       this.showSuccess = false

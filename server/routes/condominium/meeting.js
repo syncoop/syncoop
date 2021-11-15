@@ -112,6 +112,17 @@ module.exports = function(app, container) {
     });
   });
 
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/vote', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    assemblies.updateParticipantVote(req.params.condoid, req.params.assemblyid, req.params.code, req.body.vote).then(async (voted) => {
+      if (!voted) return res.sendStatus(403);
+      res.json(voted);
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
+  });
+
   app.post('/condominium/:condoid/meeting/assembly/:assemblyid/agenda/create', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     assemblies.createAgendaItem(req.params.condoid, req.params.assemblyid, req.body).then((agendaitemid) => {
       res.json(agendaitemid);

@@ -2,7 +2,7 @@
   <div class="d-flex flex-column">
     <div v-for="(item, index) in assembly.agenda" :key="index" :md-label="item.label" md-done.sync="agendaIsDone(item)">
       <div>
-        <AssemblyAgendaItem :section="getSection(index, item.level)" :agendaitem="item" :meetingstate="assembly.state" :canEdit="canEdit()" :canVote="canVote" />
+        <AssemblyAgendaItem :section="getSection(index, item.level)" :agendaitem="item" :meetingstate="assembly.state" :canEdit="canEdit()" :canVote="canVote" :voted="hasVoted(item._id)"/>
       </div>
       <div class="d-flex justify-end ma-5" v-if="canEdit()">
         <v-btn color="error" @click="removeAgendaItem(index)">{{ $t("form.remove") }}</v-btn>
@@ -115,6 +115,16 @@ export default {
     },
     canEdit () {
       return !this.readOnly
+    },
+    hasVoted (agendaitemid) {
+      if (this.assembly && this.$route.params.code) {
+        const participant = this.assembly.participants.find(p => p.code === this.$route.params.code)
+        if (participant) {
+          return (participant.votes.find(v => v.agendaitem.toString() === agendaitemid.toString()) !== undefined)
+        }
+      }
+
+      return false
     }
   }
 }
