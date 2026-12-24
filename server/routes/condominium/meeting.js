@@ -32,7 +32,8 @@ export default function (app, container) {
         const isOwner = participant?.owner.toString() === req.user._id.toString();
         const isVoter = participant && assemblies.canVoteFor(participant, req.user._id);
         const allowed = { read: isOwner || isVoter, attendance: isOwner, vote: isVoter }[action];
-        if (!participant || !(allowed || await isManager(req))) {
+        req.manager = await isManager(req);
+        if (!participant || !(allowed || req.manager)) {
           return res.sendStatus(404);
         }
         req.assembly = assembly;
@@ -95,7 +96,7 @@ export default function (app, container) {
   });
 
   app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/attendance', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), checkParticipant('attendance'), (req, res) => {
-    assemblies.updateParticipantAttendance(req.assembly, req.participant, req.body).then((attendance) => {
+    assemblies.updateParticipantAttendance(req.assembly, req.participant, req.body, req.manager).then((attendance) => {
       res.json(attendance);
       track(req, req.params.assemblyid, 'attendance');
     }).catch((error) => sendError(res, error));
@@ -113,6 +114,68 @@ export default function (app, container) {
     assemblies.confirmParticipantVotes(req.assembly, req.participant).then((voted) => {
       res.json(voted);
       track(req, req.params.assemblyid, 'voteconfirmed');
+    }).catch((error) => sendError(res, error));
+  });
+
+  // The representatives without account have a link instead of a session
+  const checkLink = async function (req, res, next) {
+    try {
+      req.link = await assemblies.getByLink(req.get('Vote-Token'));
+      if (req.params.code) {
+        req.participant = req.link.participants.find(({ code }) => code === req.params.code);
+        if (!req.participant) {
+          return res.sendStatus(404);
+        }
+      }
+      next();
+    } catch (error) {
+      sendError(res, error);
+    }
+  }
+
+  const trackLink = function (req, action) {
+    const { condo, _id } = req.link.assembly;
+    container.get('track').create({ condo, action, objecttype: 'assembly', objectid: _id });
+  }
+
+  app.get('/vote', checkLink, (req, res) => {
+    assemblies.prepareForLink(req.link).then((ballot) => res.json(ballot)).catch((error) => sendError(res, error));
+  });
+
+  app.post('/vote/:code/item/:agendaitemid', checkLink, (req, res) => {
+    assemblies.updateParticipantAgendaItemVote(req.link.assembly, req.participant, req.params.agendaitemid, req.body?.vote).then((voted) => {
+      res.json(voted);
+      trackLink(req, 'voted');
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.post('/vote/:code', checkLink, (req, res) => {
+    assemblies.confirmParticipantVotes(req.link.assembly, req.participant).then((voted) => {
+      res.json(voted);
+      trackLink(req, 'voteconfirmed');
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/link', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), checkParticipant('attendance'), (req, res) => {
+    assemblies.resendLink(req.assembly, req.participant).then((result) => {
+      res.json(result);
+      track(req, req.params.assemblyid, 'linksent');
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/convocation', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    assemblies.generateConvocation(req.params.condoid, req.params.assemblyid).then((result) => {
+      if (result == null) return res.sendStatus(404);
+      res.json(result);
+      track(req, req.params.assemblyid, 'convocation');
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/attendancesheet', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    assemblies.generateAttendanceSheet(req.params.condoid, req.params.assemblyid).then((result) => {
+      if (result == null) return res.sendStatus(404);
+      res.json(result);
+      track(req, req.params.assemblyid, 'attendancesheet');
     }).catch((error) => sendError(res, error));
   });
 

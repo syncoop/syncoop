@@ -17,12 +17,15 @@ const agendaitemschema = Joi.object().keys({
 // Once the assembly is published, its agenda cannot change anymore: an item can only be commented or withdrawn
 const agendanoteschema = Joi.object().keys({
   state: itemstateschema.optional(),
-  mention: Joi.string().allow('')
+  mention: Joi.string().allow(''),
+  amended: Joi.boolean() // During the assembly
 }).min(1);
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   type: Joi.string().required().valid('ordinary', 'extraordinary'),
-  date: Joi.date().required()
+  date: Joi.date().required(),
+  place: Joi.string().allow('').max(500),
+  consultation: Joi.string().allow('').max(1000) // How to consult the supporting documents before the assembly
 });
 const voteschema = Joi.string().required().valid('skipped', 'refused', 'voted');
 // One participant by owner, whatever the number of their estates
@@ -34,6 +37,7 @@ const participantsschema = Joi.array().items(Joi.object().keys({
   code: Joi.string().required(),
   procuration: Joi.objectId().mongoid(),
   attend: Joi.boolean(),
+  correspondence: Joi.string().isoDate(), // Day the form to vote by correspondence was received
   confirmed: Joi.array().items(Joi.objectId().mongoid()), // Agenda items whose vote cannot change anymore
   votes: Joi.object().pattern(Joi.string().hex().length(24), voteschema).required() // By agenda item
 }));
@@ -49,11 +53,14 @@ const schema = pubschema.keys({
   agenda: Joi.array().items(agendaitemschema.keys({
     _id: Joi.objectId().mongoid().required(),
     ended: Joi.boolean(),
+    amended: Joi.boolean(),
     secondof: Joi.objectId().mongoid()
   }))
 });
 
 const assemblies = db.get('assemblies');
+
+const notGenerating = () => ({ $or: [{ generating: null }, { generating: { $lt: new Date(Date.now() - 3 * 60000) } }] });
 
 /** Most recent first */
 function getAllByCondo(condoid, type = undefined, limit = 0) {
@@ -66,6 +73,11 @@ function getAllByCondo(condoid, type = undefined, limit = 0) {
 
 function getById(condoid, assid) {
   return assemblies.findOne({ condo: condoid, _id: assid });
+}
+
+/** Whatever its condominium: only for the representatives, who have a link to the assembly. */
+function getByLink(assid) {
+  return assemblies.findOne({ _id: assid });
 }
 
 function getByParticipant(condoid, assid, code) {
@@ -84,9 +96,10 @@ async function createAgendaItem(condoid, assid, agendaitem) {
   return res.matched ? item._id : undefined;
 }
 
+/** Not once the convening letters exist, they would be wrong. */
 async function update(condoid, assid, assembly, states) {
   Joi.assert(assembly, pubschema);
-  return assemblies.update({ condo: condoid, _id: assid, state: { $in: states } }, { $set: assembly });
+  return assemblies.update({ condo: condoid, _id: assid, state: { $in: states }, convocation: null, ...notGenerating() }, { $set: assembly });
 }
 
 /** The state only changes if the assembly is still the given one, so nothing recorded in the meantime is lost. */
@@ -109,42 +122,56 @@ async function startSecondVote(assembly, agenda) {
   return assemblies.update({ condo, _id, state: 'opened', participants, agenda: previous }, { $set: { agenda } });
 }
 
-/** Only one generation of the minutes at a time, a failed one is forgotten after a few minutes. */
-function startMinutes(condoid, assid, bureau) {
-  return assemblies.update({
-    condo: condoid, _id: assid, state: 'closed', minutes: null, $or: [{ generating: null }, { generating: { $lt: new Date(Date.now() - 3 * 60000) } }]
-  }, { $set: { bureau, generating: new Date() } });
+/**
+ * Only one generation of a document at a time, a failed one is forgotten after a few minutes.
+ * The key is `convocation`, `attendancesheet` or `minutes`, and the previous document is the one to replace.
+ */
+function startDocument(condoid, assid, key, states, values, previous = null) {
+  return assemblies.update({ condo: condoid, _id: assid, state: { $in: states }, [key]: previous, ...notGenerating() }, { $set: { ...values, generating: new Date() } });
 }
 
-function endMinutes(condoid, assid, docid = undefined) {
-  return assemblies.update({ condo: condoid, _id: assid }, { $unset: { generating: '' }, ...(docid && { $set: { minutes: docid } }) });
+function endDocument(condoid, assid, key, docid = undefined) {
+  return assemblies.update({ condo: condoid, _id: assid }, { $unset: { generating: '' }, ...(docid && { $set: { [key]: docid } }) });
 }
 
-function unsetMinutes(condoid, docid) {
-  return assemblies.update({ condo: condoid, minutes: docid }, { $unset: { minutes: '' } });
+function unsetDocument(condoid, key, docid) {
+  return assemblies.update({ condo: condoid, [key]: docid }, { $unset: { [key]: '' } });
 }
 
-/** Until the participant confirmed some votes. */
-function updateParticipantAttendance(condoid, assid, code, { attend, procuration }, resetvotes) {
+/** Until the participant confirmed some votes, except for the ones received by correspondence. The votes of the ended items are final. */
+function updateParticipantAttendance({ condo, _id, agenda }, { code, votes }, { attend, ...values }, resetvotes) {
   const set = { 'participants.$.attend': attend };
-  const changes = { $set: set };
-  if (procuration) {
-    set['participants.$.procuration'] = procuration;
-  } else {
-    changes.$unset = { 'participants.$.procuration': '' };
-  }
+  const unset = {};
+  ['procuration', 'correspondence'].forEach((key) => {
+    if (values[key]) {
+      set['participants.$.' + key] = values[key];
+    } else {
+      unset['participants.$.' + key] = '';
+    }
+  });
+  const query = {
+    condo,
+    _id,
+    state: { $in: ['published', 'opened'] },
+    participants: { $elemMatch: { code, $or: [{ 'confirmed.0': { $exists: false } }, { correspondence: { $exists: true } }] } }
+  };
   if (resetvotes) {
-    set['participants.$.votes'] = {};
+    const ended = agenda.filter((item) => item.ended).map((item) => item._id);
+    set['participants.$.votes'] = Object.fromEntries(ended.map(String).filter((key) => votes[key]).map((key) => [key, votes[key]]));
+    set['participants.$.confirmed'] = [];
+    // Not if another item ended in the meantime
+    query.agenda = { $not: { $elemMatch: { ended: true, _id: { $nin: ended } } } };
   }
-  return assemblies.update({
-    condo: condoid, _id: assid, state: { $in: ['published', 'opened'] }, participants: { $elemMatch: { code, 'confirmed.0': { $exists: false } } }
-  }, changes);
+  return assemblies.update(query, { $set: set, $unset: unset });
 }
+
+/** The forms received by correspondence can be recorded before the assembly. */
+const votesOpened = (code) => ({ $or: [{ state: 'opened' }, { state: 'published', participants: { $elemMatch: { code, correspondence: { $exists: true } } } }] });
 
 /** The confirmed votes cannot change anymore. */
 function confirmParticipantVotes(condoid, assid, code, agendaitemids) {
   return assemblies.update({
-    condo: condoid, _id: assid, state: 'opened', 'participants.code': code
+    condo: condoid, _id: assid, ...votesOpened(code), 'participants.code': code
   }, { $addToSet: { 'participants.$.confirmed': { $each: agendaitemids } } });
 }
 
@@ -157,7 +184,7 @@ async function updateParticipantAgendaItemVote(condoid, assid, code, agendaitemi
   return assemblies.update({
     condo: condoid,
     _id: assid,
-    state: 'opened',
+    ...votesOpened(code),
     agenda: { $elemMatch: { _id: agendaitemid, state: 'opened', majority: { $ne: 'none' }, ended: { $ne: true } } },
     participants: { $elemMatch: { code, confirmed: { $ne: agendaitemid } } }
   }, (vote !== undefined) ? { $set: { [field]: vote } } : { $unset: { [field]: '' } }, {
@@ -170,7 +197,7 @@ async function updateAgendaItem(condoid, assid, agendaitemid, agendaitem, isDraf
   Joi.assert(agendaitem, isDraft ? agendaitemschema : agendanoteschema);
   const states = isDraft ? ['draft'] : ['published', 'opened'];
   // The result of an ended item is final
-  const query = { _id: agendaitemid, ...(agendaitem.state && { ended: { $ne: true } }) };
+  const query = { _id: agendaitemid, ...((agendaitem.state || agendaitem.amended !== undefined) && { ended: { $ne: true } }) };
   return assemblies.update(
     { condo: condoid, _id: assid, state: { $in: states }, agenda: { $elemMatch: query } },
     { $set: Object.fromEntries(Object.entries(agendaitem).map(([key, value]) => ['agenda.$.' + key, value])) }
@@ -192,11 +219,12 @@ export {
   getAllByCondo,
   getById,
   getByParticipant,
+  getByLink,
   updateState,
   startSecondVote,
-  startMinutes,
-  endMinutes,
-  unsetMinutes,
+  startDocument,
+  endDocument,
+  unsetDocument,
   updateParticipantAttendance,
   updateParticipantAgendaItemVote,
   confirmParticipantVotes,

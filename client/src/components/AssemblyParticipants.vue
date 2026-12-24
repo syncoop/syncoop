@@ -9,9 +9,11 @@
         <template v-if="canAttend(participant)">
           <v-btn v-if="!participant.attend" color="primary" size="small" class="ma-1" :disabled="sending" @click="attend(participant, { type: 'self' })">{{ $t('meeting.assembly.attend') }}</v-btn>
           <v-btn size="small" class="ma-1" :disabled="sending" @click="showProcurationDialog(participant)">{{ $t('meeting.assembly.procuration_define') }}</v-btn>
-          <v-btn v-if="participant.attend || participant.procuration" size="small" class="ma-1" :disabled="sending" @click="attend(participant, { type: 'absent' })">{{ $t('meeting.assembly.absent') }}</v-btn>
+          <v-btn v-if="participant.attend || participant.procuration || participant.correspondence" size="small" class="ma-1" :disabled="sending" @click="attend(participant, { type: 'absent' })">{{ $t('meeting.assembly.absent') }}</v-btn>
+          <v-btn v-if="condoStore.hasWritePermission && assembly.correspondencedeadline" size="small" class="ma-1" prepend-icon="mdi-email-check" :disabled="sending" @click="showCorrespondenceDialog(participant)">{{ $t('meeting.assembly.correspondence') }}</v-btn>
         </template>
-        <v-btn v-if="assembly.state === 'opened' && participant.canvote && participant.code" color="primary" @click="$router.push(getVoteLink(participant))" :title="$t('meeting.assembly.vote')" icon variant="text">
+        <v-btn v-if="canSendLink(participant)" size="small" class="ma-1" prepend-icon="mdi-email-fast" :disabled="sending" @click="sendLink(participant)">{{ $t('meeting.assembly.link_send') }}</v-btn>
+        <v-btn v-if="canVote(participant)" color="primary" @click="$router.push(getVoteLink(participant))" :title="$t('meeting.assembly.vote')" icon variant="text">
           <v-icon>mdi-vote</v-icon>
         </v-btn>
       </template>
@@ -21,14 +23,32 @@
     </v-data-table>
 
     <v-dialog v-model="showProcurationDialogFlag" max-width="800" scrollable>
-      <UserOrGuestSelection :title="$t('meeting.assembly.procuration')" :btn_update="$t('form.save')" :sending="sending" @onSubmitConfirmed="attend(participant, $event)" />
+      <UserOrGuestSelection :title="$t('meeting.assembly.procuration')" :hint="$t('meeting.assembly.link_hint')" :btn_update="$t('form.save')" :sending="sending" @onSubmitConfirmed="attend(participant, $event)" />
     </v-dialog>
+    <v-dialog v-model="showCorrespondenceDialogFlag" max-width="600">
+      <v-card>
+        <v-card-title>{{ $t('meeting.assembly.correspondence') }}: {{ getName(participant?.refs?.owner) }}</v-card-title>
+        <v-form @submit.prevent="$validated($event, saveCorrespondence)">
+          <v-card-text>
+            <p class="mb-4">{{ $t('meeting.assembly.correspondence_descr', { date: $date(assembly.correspondencedeadline + 'T00:00') }) }}</p>
+            <DateField v-model="received" :disabled="sending" :label="$t('meeting.assembly.correspondence_date')" :rules="$rules('required', $t('meeting.assembly.correspondence_date'))" />
+          </v-card-text>
+          <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn variant="text" :disabled="sending" @click="showCorrespondenceDialogFlag = false">{{ $t('form.cancel') }}</v-btn>
+            <v-btn color="primary" variant="text" type="submit" :disabled="sending">{{ $t('form.continue') }}</v-btn>
+          </v-card-actions>
+        </v-form>
+      </v-card>
+    </v-dialog>
+    <v-snackbar v-model="showSent">{{ $t('meeting.assembly.link_sent') }}</v-snackbar>
   </div>
 </template>
 <script>
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import { useCondoStore } from '@/store/condo'
+import DateField from '@/components/form/DateField.vue'
 import UserOrGuestSelection from '@/components/form/UserOrGuestSelection.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -36,13 +56,17 @@ import { getName } from '@/utils/assembly'
 
 export default {
   components: {
+    DateField,
     UserOrGuestSelection
   },
   props: ['assembly'],
   emits: ['changed'],
   data: () => ({
     showProcurationDialogFlag: false,
+    showCorrespondenceDialogFlag: false,
+    received: undefined,
     participant: undefined,
+    showSent: false,
     sending: false
   }),
   computed: {
@@ -65,15 +89,41 @@ export default {
     }
   },
   methods: {
+    getName,
     getAttendance (participant) {
       if (participant.procuration) {
         return this.$t('meeting.assembly.representedby', { name: getName(participant.refs?.procuration) })
       }
+      if (participant.correspondence) {
+        return this.$t('meeting.assembly.correspondence_received', { date: this.$date(participant.correspondence + 'T00:00') })
+      }
       return participant.attend ? this.$t('meeting.assembly.present') : ''
     },
     canAttend (participant) {
-      return ['published', 'opened'].includes(this.assembly.state) && participant.code && !participant.confirmed?.length &&
+      return ['published', 'opened'].includes(this.assembly.state) && participant.code && (!participant.confirmed?.length || !!participant.correspondence) &&
+        (this.condoStore.hasWritePermission || (participant.owner === this.authStore.user._id && !participant.correspondence))
+    },
+    /** The votes received by correspondence can be recorded before the assembly. */
+    canVote ({ canvote, code, correspondence }) {
+      return canvote && code && (this.assembly.state === 'opened' || (this.assembly.state === 'published' && !!correspondence))
+    },
+    /** The representatives without account vote with a link received by email. */
+    canSendLink (participant) {
+      const representative = participant.refs?.procuration
+      return ['published', 'opened'].includes(this.assembly.state) && participant.code && !participant.voted &&
+        representative && !representative.username && representative.contact?.email &&
         (this.condoStore.hasWritePermission || participant.owner === this.authStore.user._id)
+    },
+    async sendLink ({ code }) {
+      this.sending = true
+      try {
+        await CondominiumService.sendAssemblyLink(this.$route.params.condoid, this.$route.params.assemblyid, code)
+        this.showSent = true
+      } catch (error) {
+        UIService.showRestError(error)
+      } finally {
+        this.sending = false
+      }
     },
     getVoteLink (participant) {
       return '/condominium/' + this.assembly.condo + '/meeting/' + this.assembly._id + '/participant/' + encodeURIComponent(participant.code) + '/vote'
@@ -82,14 +132,28 @@ export default {
       this.participant = participant
       this.showProcurationDialogFlag = true
     },
+    showCorrespondenceDialog (participant) {
+      this.participant = participant
+      this.received = participant.correspondence
+      this.showCorrespondenceDialogFlag = true
+    },
+    /** Then the votes of the form are recorded in the page to vote. */
+    async saveCorrespondence () {
+      if (await this.attend(this.participant, { type: 'correspondence', date: this.received })) {
+        this.$router.push(this.getVoteLink(this.participant))
+      }
+    },
     async attend (participant, form) {
       this.sending = true
       try {
         await CondominiumService.setAssemblyParticipantAttendance(this.$route.params.condoid, this.$route.params.assemblyid, participant.code, form)
         this.showProcurationDialogFlag = false
+        this.showCorrespondenceDialogFlag = false
         this.$emit('changed')
+        return true
       } catch (error) {
         UIService.showRestError(error)
+        return false
       } finally {
         this.sending = false
       }

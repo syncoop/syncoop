@@ -88,6 +88,22 @@ export default class EmailExternalContactService {
     return this.sendToUser(user, 'passwordchanged', { link: config.websiteRoot + '/lostpassword' });
   }
 
+  /** Without SMTP server, the emails are only displayed, and not in production. */
+  canSend() {
+    return !!this.smtp || process.env.NODE_ENV !== 'production';
+  }
+
+  /** The representatives have no account, so no language: use the one of the region of the condominium. */
+  sendRepresentative(guest, { token, date, ...locals }, region) {
+    const language = LANGUAGES.includes(region) ? region : DEFAULT_LANGUAGE;
+    return this.send(guest.contact.email, 'representative', {
+      ...locals,
+      user: guest,
+      date: new Date(date).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: config.timeZone }),
+      link: config.websiteRoot + '/vote/' + token
+    }, language);
+  }
+
   sendToUser(user, model, locals) {
     if (user) {
       return this.send(user.contact.email, model, { ...locals, user }, user.language);

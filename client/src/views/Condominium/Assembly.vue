@@ -7,10 +7,13 @@
       <template v-if="canWrite">
         <v-btn v-for="action in actions" :key="action.state" class="ma-2" :color="action.color" :disabled="sending" size="small" @click="askState(action)">{{ $t(action.label) }}</v-btn>
       </template>
+      <v-btn v-if="canWrite && assembly.convocation" class="ma-2" color="primary" size="small" prepend-icon="mdi-email-open" @click="$router.push('/condominium/' + assembly.condo + '/document/' + assembly.convocation)">{{ $t('meeting.assembly.convocation') }}</v-btn>
+      <v-btn v-else-if="canWrite && assembly.state === 'published'" class="ma-2" color="primary" size="small" prepend-icon="mdi-email-plus" :loading="sending" @click="convocationdiag = true">{{ $t('meeting.assembly.convocation_generate') }}</v-btn>
+      <v-btn v-if="canWrite && ['published', 'opened', 'closed'].includes(assembly.state)" class="ma-2" color="primary" size="small" prepend-icon="mdi-draw" :loading="sending" @click="sheetdiag = true">{{ $t('meeting.assembly.attendancesheet') }}</v-btn>
       <v-btn v-if="assembly.minutes" class="ma-2" color="primary" size="small" prepend-icon="mdi-file-document" @click="$router.push('/condominium/' + assembly.condo + '/document/' + assembly.minutes)">{{ $t('meeting.assembly.minutes') }}</v-btn>
       <v-btn v-else-if="canWrite && assembly.state === 'closed'" class="ma-2" color="primary" size="small" prepend-icon="mdi-file-document-plus" :loading="sending" @click="openMinutes">{{ $t('meeting.assembly.minutes_generate') }}</v-btn>
     </v-card-title>
-    <v-card-subtitle v-if="assembly.date">{{ $datetime(assembly.date) }} - {{ $t('meeting.assembly.' + assembly.type + '_descr') }}</v-card-subtitle>
+    <v-card-subtitle v-if="assembly.date">{{ $datetime(assembly.date) }}<template v-if="assembly.place"> - {{ assembly.place }}</template> - {{ $t('meeting.assembly.' + assembly.type + '_descr') }}</v-card-subtitle>
     <v-card-text>
       <v-alert v-if="ownParticipants.length > 0" type="info" variant="tonal" class="mb-4">
         {{ $t(assembly.state === 'opened' ? 'meeting.assembly.vote_todo' : 'meeting.assembly.attendance_todo') }}
@@ -59,6 +62,39 @@
           <v-spacer></v-spacer>
           <v-btn variant="text" @click="statediag = false">{{ $t('form.no') }}</v-btn>
           <v-btn color="primary" variant="text" @click="changeState(action.state)">{{ $t('form.yes') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+    <v-dialog v-model="convocationdiag" max-width="600" persistent>
+      <v-card>
+        <v-card-title>{{ $t('meeting.assembly.convocation') }}</v-card-title>
+        <v-card-text>
+          <p>{{ $t('meeting.assembly.convocation_descr') }}</p>
+          <v-alert v-if="incomplete" type="warning" color="orange-darken-4" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_incomplete') }}</v-alert>
+          <v-alert v-if="withoutAddress" type="warning" color="orange-darken-4" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_noaddress', { names: withoutAddress }) }}</v-alert>
+          <v-alert v-if="assembly.region === 'fr'" type="info" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_fr') }}</v-alert>
+        </v-card-text>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" :disabled="sending" @click="convocationdiag = false">{{ $t('form.cancel') }}</v-btn>
+          <v-btn color="primary" variant="text" :disabled="sending" @click="generateConvocation">{{ $t('meeting.assembly.convocation_generate') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+    <v-dialog v-model="sheetdiag" max-width="600" persistent>
+      <v-card>
+        <v-card-title>{{ $t('meeting.assembly.attendancesheet') }}</v-card-title>
+        <v-card-text>
+          <p>{{ $t('meeting.assembly.attendancesheet_descr') }}</p>
+          <v-alert v-if="withoutAddress" type="warning" color="orange-darken-4" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_noaddress', { names: withoutAddress }) }}</v-alert>
+        </v-card-text>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" :disabled="sending" @click="sheetdiag = false">{{ $t('form.cancel') }}</v-btn>
+          <v-btn v-if="assembly.attendancesheet" variant="text" :disabled="sending" @click="openDocument(assembly.attendancesheet)">{{ $t('meeting.assembly.attendancesheet_view') }}</v-btn>
+          <v-btn color="primary" variant="text" :disabled="sending" @click="generateSheet">{{ $t(assembly.attendancesheet ? 'meeting.assembly.attendancesheet_replace' : 'meeting.assembly.attendancesheet_generate') }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -125,6 +161,8 @@ export default {
     sending: false,
     statediag: false,
     minutesdiag: false,
+    convocationdiag: false,
+    sheetdiag: false,
     bureau: {},
     action: { state: 'published', label: 'meeting.assembly.publish' },
     assembly: {
@@ -138,7 +176,13 @@ export default {
       return this.condoStore.hasWritePermission
     },
     canEdit () {
-      return this.canWrite && ['draft', 'published', 'canceled'].includes(this.assembly.state)
+      return this.canWrite && ['draft', 'published', 'canceled'].includes(this.assembly.state) && !this.assembly.convocation
+    },
+    withoutAddress () {
+      return (this.assembly.participants || []).filter(({ refs }) => !refs?.owner?.contact?.address?.street).map(({ refs }) => getName(refs?.owner)).join(', ')
+    },
+    incomplete () {
+      return !this.assembly.place || (this.assembly.region === 'fr' && !this.assembly.consultation)
     },
     actions () {
       return ACTIONS[this.assembly.state] || []
@@ -157,7 +201,7 @@ export default {
     /** The ones the user still has to answer for. */
     ownParticipants () {
       const userid = this.authStore.user?._id
-      return (this.assembly.participants || []).filter(({ owner, procuration, attend, voted }) => (procuration || owner) === userid &&
+      return (this.assembly.participants || []).filter(({ owner, procuration, correspondence, attend, voted }) => (procuration || owner) === userid && !correspondence &&
         ((this.assembly.state === 'opened' && !voted) || (this.assembly.state === 'published' && !attend && !procuration)))
     }
   },
@@ -181,14 +225,35 @@ export default {
       this.bureau = { ...this.assembly.bureau }
       this.minutesdiag = true
     },
-    async generateMinutes () {
+    generateMinutes () {
+      return this.generate('generateAssemblyMinutes', this.bureau)
+    },
+    generateConvocation () {
+      return this.generate('generateAssemblyConvocation')
+    },
+    openDocument (docid) {
+      this.$router.push('/condominium/' + this.assembly.condo + '/document/' + docid)
+    },
+    async generateSheet () {
+      if (await this.generate('generateAssemblyAttendanceSheet')) {
+        this.openDocument(this.assembly.attendancesheet)
+      }
+    },
+    async generate (method, ...params) {
       this.sending = true
       try {
-        await CondominiumService.generateAssemblyMinutes(this.$route.params.condoid, this.$route.params.assemblyid, this.bureau)
+        await CondominiumService[method](this.$route.params.condoid, this.$route.params.assemblyid, ...params)
         this.minutesdiag = false
+        this.convocationdiag = false
+        this.sheetdiag = false
+        if (this.tab === 'properties') {
+          this.tab = 'agenda'
+        }
         await this.refresh()
+        return true
       } catch (error) {
         UIService.showRestError(error, this.$t('error.creation'))
+        return false
       } finally {
         this.sending = false
       }

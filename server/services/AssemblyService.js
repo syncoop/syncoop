@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
+import config from '../config.js';
 import { id } from '../db/connection.js';
 import * as assemblies from '../db/assemblies.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { getRules } from './assemblyrules.js';
+import { getDay, getRules } from './assemblyrules.js';
 import { getTexts } from './texts.js';
 
 const TRANSITIONS = {
@@ -14,6 +15,9 @@ const TRANSITIONS = {
 const CHOICES = { voted: 'for', refused: 'against', skipped: 'abstention' };
 
 const NOTIFICATIONS = { published: 'newassembly', opened: 'voteopened', closed: 'voteclosed' };
+
+// The representatives without account are told about the votes they have to give
+const REPRESENTATIVE_NOTIFICATIONS = ['voteopened', 'secondvote'];
 
 const isSame = (a, b) => a !== undefined && a !== null && b !== undefined && b !== null && a.toString() === b.toString();
 
@@ -46,19 +50,35 @@ function isAdopted(majority, votes, total) {
   }
 }
 
+/** The law ignores a vote for a resolution amended during the assembly, when it was given by correspondence. */
+const isIgnored = (participant, item) => !!item.amended && !!participant.correspondence && participant.votes[item._id.toString()] === 'voted';
+
+/** Without a date, or without law about the votes by correspondence, there is no deadline. */
+const getDeadline = ({ date, region }) => date ? getRules(region).getCorrespondenceDeadline(date) : undefined;
+
+const getAttendance = ({ procuration, correspondence, attend }) => {
+  if (procuration) {
+    return 'represented';
+  }
+  if (correspondence) {
+    return 'correspondence';
+  }
+  return attend ? 'present' : 'absent';
+};
+
 /** Each participant has the votes of their estates. The results are provisional until the assembly is closed. */
 export function getResults(assembly) {
   const total = { weight: assembly.totalweight, count: assembly.participants.length };
-  const attendance = { present: none(), represented: none(), absent: none() };
+  const attendance = { present: none(), represented: none(), correspondence: none(), absent: none() };
   assembly.participants.forEach((participant) => {
-    const key = participant.procuration ? 'represented' : (participant.attend ? 'present' : 'absent');
+    const key = getAttendance(participant);
     attendance[key] = add(attendance[key], participant);
   });
   const items = assembly.agenda.filter(isVotable).map((item) => {
     const votes = { for: none(), against: none(), abstention: none() };
     assembly.participants.forEach((participant) => {
       const choice = CHOICES[participant.votes[item._id.toString()]];
-      if (choice) {
+      if (choice && !isIgnored(participant, item)) {
         votes[choice] = add(votes[choice], participant);
       }
     });
@@ -107,13 +127,15 @@ export default class AssemblyService {
     return { estates, ...getRules(region).getWeights([...participants.values()], total) };
   }
 
-  async create(condoid, { label, type, date }, createfrom = undefined) {
+  async create(condoid, { label, type, date, place, consultation }, createfrom = undefined) {
     const { region = 'en' } = await this.container.get('condominium').getById(condoid);
     const assembly = {
       region,
       label,
       type,
       date: date ? new Date(date) : undefined,
+      place: place ?? '',
+      consultation: consultation ?? '',
       condo: id(condoid.toString()),
       created: new Date(),
       state: 'draft',
@@ -140,9 +162,12 @@ export default class AssemblyService {
     return assemblies.create({ ...assembly, participants, totalweight });
   }
 
-  /** The participants without account can only vote with a manager. */
+  /**
+   * The representatives without account vote with their own link, see getByLink. The votes received by correspondence are recorded by the
+   * managers: their owner cannot change them.
+   */
   canVoteFor(participant, userid) {
-    return isSame(participant.procuration || participant.owner, userid);
+    return !participant.correspondence && isSame(participant.procuration || participant.owner, userid);
   }
 
   /**
@@ -153,9 +178,10 @@ export default class AssemblyService {
     if (assembly.state === 'closed' || (isManager && assembly.state === 'opened')) {
       assembly.results = getResults(assembly);
     }
+    assembly.correspondencedeadline = getDeadline(assembly);
     assembly.participants.forEach((participant) => {
       const concerned = isSame(participant.owner, userid) || isSame(participant.procuration, userid);
-      participant.voted = assembly.state !== 'published' && assembly.state !== 'draft' && hasVoted(assembly, participant);
+      participant.voted = (!!participant.correspondence || !['draft', 'published'].includes(assembly.state)) && hasVoted(assembly, participant);
       participant.canvote = isManager || this.canVoteFor(participant, userid);
       if (!isManager && !concerned) {
         delete participant.code;
@@ -177,12 +203,16 @@ export default class AssemblyService {
     return { _id };
   }
 
-  async update(condoid, assemblyid, { label, type, date }) {
+  async update(condoid, assemblyid, { label, type, date, place, consultation }) {
     this.logger.info('Updating assembly #' + assemblyid);
     const res = await assemblies.update(
-      id(condoid.toString()), id(assemblyid.toString()), { label, type, date: new Date(date) }, ['draft', 'published']
+      id(condoid.toString()), id(assemblyid.toString()), { label, type, date: new Date(date), place: place ?? '', consultation: consultation ?? '' }, ['draft', 'published']
     );
     if (!res.matched) {
+      const assembly = await this.getById(condoid, assemblyid);
+      if (assembly?.convocation || assembly?.generating) {
+        throw new RuleError('convocation_exists', 'The convening letters are already generated.');
+      }
       throw new RuleError('assembly_state', 'The assembly cannot change anymore.');
     }
     return res;
@@ -265,36 +295,156 @@ export default class AssemblyService {
       return null;
     }
     const names = Object.fromEntries(['president', 'secretary', 'scrutineers'].map((key) => [key, String(bureau?.[key] ?? '').trim().slice(0, 200)]));
-    const res = await assemblies.startMinutes(assembly.condo, assembly._id, names);
-    if (!res.matched) {
-      throw new RuleError('minutes_refused', 'The assembly is not closed, or it already has its minutes.');
+    return this.generateDocument(assembly, 'minutes', ['closed'], await this.getSyndic(assembly.condo), { bureau: names });
+  }
+
+  /**
+   * Generate the convening letters of a published assembly, with one letter by co-owner. The document is to be printed or sent by the
+   * managers: they are the only ones to see it, as it contains the addresses.
+   */
+  async generateConvocation(condoid, assemblyid) {
+    const assembly = await this.getById(condoid, assemblyid);
+    if (!assembly) {
+      return null;
     }
-    this.logger.info('Generating the minutes of assembly #' + assemblyid);
+    const user = await this.getSyndic(assembly.condo);
+    return this.generateDocument(assembly, 'convocation', ['published'], user, { organizer: user.contact.email }, { forusers: [] });
+  }
+
+  /**
+   * Generate the sheet signed by the participants, only for the managers as it contains the addresses. The attendance and the votes change
+   * until the assembly is closed: a new sheet replaces the previous one.
+   */
+  async generateAttendanceSheet(condoid, assemblyid) {
+    const assembly = await this.getById(condoid, assemblyid);
+    if (!assembly) {
+      return null;
+    }
+    const previous = assembly.attendancesheet;
+    const result = await this.generateDocument(
+      assembly, 'attendancesheet', ['published', 'opened', 'closed'], await this.getSyndic(assembly.condo), {}, { forusers: [] }, previous
+    );
+    if (previous) {
+      await this.container.get('document').remove(assembly.condo, previous);
+    }
+    return result;
+  }
+
+  /** The user who owns the association, on whose behalf the documents are generated. */
+  async getSyndic(condoid) {
+    const condo = await this.container.get('condominium').getById(condoid);
+    const hoa = await this.container.get('hoa').getById(condo.hoa);
+    return this.container.get('user').getById(hoa.owner);
+  }
+
+  /** The key is the one of the page, of the name of the document, and of the assembly field with the identifier of the document. */
+  async generateDocument(assembly, key, states, user, values, options = {}, previous = undefined) {
+    const res = await assemblies.startDocument(assembly.condo, assembly._id, key, states, values, previous);
+    if (!res.matched) {
+      throw new RuleError(key + '_refused', 'The assembly is not in the state `' + states.join('` or `') + '`, or it already has this document.');
+    }
+    this.logger.info('Generating the document `' + key + '` of assembly #' + assembly._id);
     let docid;
     try {
-      const condo = await this.container.get('condominium').getById(condoid);
-      const hoa = await this.container.get('hoa').getById(condo.hoa);
-      const user = await this.container.get('user').getById(hoa.owner);
       const documents = this.container.get('document');
-      const doc = await documents.generatePDF(assembly.condo, 'minutes', { condoid: assembly.condo, assemblyid: assembly._id }, user, '#minutes');
+      const doc = await documents.generatePDF(assembly.condo, key, { condoid: assembly.condo, assemblyid: assembly._id }, user, '#' + key);
       await documents.create(assembly.condo, doc._id, {
-        name: getTexts(user).minutes + ' - ' + assembly.label,
+        name: getTexts(user)[key] + ' - ' + assembly.label,
         filetype: doc.filetype,
-        category: 'general_assemblies'
+        category: 'general_assemblies',
+        ...options
       });
       docid = doc._id;
     } finally {
-      await assemblies.endMinutes(assembly.condo, assembly._id, docid);
+      await assemblies.endDocument(assembly.condo, assembly._id, key, docid);
     }
-    return { minutes: docid };
+    return { [key]: docid };
   }
 
-  /** The document of the minutes was removed: they can be generated again. */
-  forgetMinutes(condoid, docid) {
-    return assemblies.unsetMinutes(id(condoid.toString()), id(docid.toString()));
+  /** The document was removed: it can be generated again. */
+  async forgetDocument(condoid, docid) {
+    for (const key of ['convocation', 'attendancesheet', 'minutes']) {
+      await assemblies.unsetDocument(id(condoid.toString()), key, id(docid.toString()));
+    }
+  }
+
+  /**
+   * Token of the link given to a representative without account. It is not stored, and only works as long as this person represents
+   * somebody for this assembly.
+   */
+  getLinkToken(assemblyid, guestid) {
+    const signature = crypto.createHmac('sha256', config.tokenSecret).update('representative:' + assemblyid + ':' + guestid).digest('hex');
+    return [assemblyid, guestid, signature].join('-');
+  }
+
+  /** The assembly and the participants represented with the given token. */
+  async getByLink(token) {
+    const [assemblyid, guestid] = String(token ?? '').match(/^([0-9a-f]{24})-([0-9a-f]{24})-[0-9a-f]{64}$/)?.slice(1) || [];
+    const valid = assemblyid && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(this.getLinkToken(assemblyid, guestid)));
+    const assembly = valid ? await assemblies.getByLink(id(assemblyid)) : null;
+    const participants = assembly ? assembly.participants.filter(({ procuration }) => isSame(procuration, guestid)) : [];
+    if (participants.length === 0) {
+      throw new RuleError('link_invalid', 'This link is not valid anymore.');
+    }
+    return { assembly, participants, guest: await this.container.get('guest').getById(id(guestid)) };
+  }
+
+  /** What a representative needs to vote, without anything about the other participants. */
+  async prepareForLink({ assembly, participants, guest }) {
+    const condo = await this.container.get('condominium').getById(assembly.condo);
+    const { label, type, date, place, state, totalweight, agenda } = assembly;
+    const represented = [];
+    for (const participant of participants) {
+      const { code, weight, votes, confirmed } = participant;
+      const { firstname, lastname } = (await this.findPerson(participant.owner))?.contact || {};
+      represented.push({ code, weight, votes, confirmed, voted: state !== 'published' && hasVoted(assembly, participant), refs: { owner: { contact: { firstname, lastname } } } });
+    }
+    return {
+      condo: condo.name,
+      representative: { contact: { firstname: guest.contact.firstname, lastname: guest.contact.lastname } },
+      assembly: { label, type, date, place, state, totalweight, agenda },
+      participants: represented
+    };
+  }
+
+  /** Send their link to a representative without account. Returns undefined when it is not possible. */
+  async sendLink(assembly, guestid, key) {
+    const guest = await this.container.get('guest').getById(guestid);
+    const externalcontact = this.container.get('externalcontact');
+    if (!guest?.contact.email || !externalcontact.canSend()) {
+      return undefined;
+    }
+    const condo = await this.container.get('condominium').getById(assembly.condo);
+    const owners = [];
+    for (const { owner, procuration } of assembly.participants) {
+      if (isSame(procuration, guestid)) {
+        const contact = (await this.findPerson(owner))?.contact;
+        owners.push([contact?.firstname, contact?.lastname].filter(Boolean).join(' '));
+      }
+    }
+    return externalcontact.sendRepresentative(guest, {
+      key, owners, label: assembly.label, date: assembly.date, place: assembly.place, condoname: condo.name, token: this.getLinkToken(assembly._id, guestid)
+    }, assembly.region);
+  }
+
+  /** Send again the link of the representative of a participant. */
+  async resendLink(assembly, participant) {
+    if (!['published', 'opened'].includes(assembly.state) || !participant.procuration || !await this.sendLink(assembly, participant.procuration, 'representative')) {
+      throw new RuleError('link_unsent', 'The link cannot be sent.');
+    }
+    return { sent: true };
+  }
+
+  async findPerson(personid) {
+    return await this.container.get('user').getById(personid) || this.container.get('guest').getById(personid);
   }
 
   async notifyParticipants(assembly, key) {
+    if (REPRESENTATIVE_NOTIFICATIONS.includes(key)) {
+      for (const guestid of new Set(assembly.participants.filter(({ procuration }) => procuration).map(({ procuration }) => procuration.toString()))) {
+        this.sendLink(assembly, id(guestid), key).catch((error) => this.logger.error(error));
+      }
+    }
     const users = [];
     for (const userid of assembly.participants.flatMap(({ owner, procuration }) => [owner, procuration]).filter(Boolean)) {
       // The guests have no account
@@ -313,13 +463,13 @@ export default class AssemblyService {
     });
   }
 
-  async updateAgendaItem(condoid, assemblyid, agendaitemid, { level, label, description, majority, state, mention }) {
+  async updateAgendaItem(condoid, assemblyid, agendaitemid, { level, label, description, majority, state, mention, amended }) {
     const assembly = await this.getById(condoid, assemblyid);
     if (!assembly) {
       return null;
     }
     const isDraft = assembly.state === 'draft';
-    const values = isDraft ? { level, label, description, majority, state, mention } : { state, mention };
+    const values = isDraft ? { level, label, description, majority, state, mention } : { state, mention, amended };
     Object.keys(values).forEach((key) => {
       if (values[key] === undefined || values[key] === null) {
         delete values[key];
@@ -342,8 +492,32 @@ export default class AssemblyService {
     });
   }
 
-  /** A co-owner attends the assembly themselves, gives a procuration to somebody else, or is absent. */
-  async updateParticipantAttendance(assembly, participant, attendance) {
+  /** The day a form was received, checked with the deadline of the law. */
+  checkCorrespondence(assembly, participant, date) {
+    const deadline = getDeadline(assembly);
+    if (!deadline) {
+      throw new RuleError('correspondence_refused', 'The votes by correspondence are not possible for this assembly.');
+    }
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || date > getDay(new Date())) {
+      throw new RuleError('correspondence_date', 'The reception date is missing or in the future.');
+    }
+    if (date > deadline) {
+      throw new RuleError('correspondence_late', 'The form was received after ' + deadline + '.');
+    }
+    if (!participant.correspondence && Object.keys(participant.votes).length > 0) {
+      throw new RuleError('correspondence_voted', 'This co-owner already votes during the assembly.');
+    }
+    return date;
+  }
+
+  /**
+   * A co-owner attends the assembly themselves, gives a procuration to somebody else, or is absent. Only the managers record the forms
+   * received by correspondence. They are not taken into account anymore if the co-owner or their representative finally attends.
+   */
+  async updateParticipantAttendance(assembly, participant, attendance, isManager = false) {
+    if (!isManager && (participant.correspondence || attendance?.type === 'correspondence')) {
+      throw new RuleError('correspondence_manager', 'Only a manager can change a vote by correspondence.');
+    }
     this.logger.info('Updating the attendance of participant #' + participant.owner + ' for assembly #' + assembly._id);
     const values = { attend: attendance?.type === 'self' };
     if (attendance?.type === 'user') {
@@ -358,6 +532,8 @@ export default class AssemblyService {
       values.procuration = user._id;
     } else if (attendance?.type === 'guest') {
       values.procuration = await this.findRepresentative(assembly, attendance.guest) || (await this.container.get('guest').create(attendance.guest))._id;
+    } else if (attendance?.type === 'correspondence') {
+      values.correspondence = this.checkCorrespondence(assembly, participant, attendance.date);
     } else if (!['self', 'absent'].includes(attendance?.type)) {
       throw new InvalidRequestError('Unknown attendance.');
     }
@@ -367,17 +543,27 @@ export default class AssemblyService {
       });
     }
     // Nobody inherits the votes of another person
-    const resetvotes = attendance.type === 'absent' || !isSame(participant.procuration || participant.owner, values.procuration || participant.owner);
-    const res = await assemblies.updateParticipantAttendance(assembly.condo, assembly._id, participant.code, values, resetvotes);
+    const resetvotes = attendance.type === 'absent' || !!participant.correspondence !== !!values.correspondence ||
+      !isSame(participant.procuration || participant.owner, values.procuration || participant.owner);
+    const res = await assemblies.updateParticipantAttendance(assembly, participant, values, resetvotes);
     if (!res.matched) {
       throw new RuleError('attendance_closed', 'The attendance cannot change anymore.');
+    }
+    if (attendance.type === 'guest' && !isSame(participant.procuration, values.procuration)) {
+      // In the background: the attendance is saved, whatever happens to the email
+      this.getById(assembly.condo, assembly._id)
+        .then((updated) => this.sendLink(updated, values.procuration, 'representative'))
+        .catch((error) => this.logger.error(error));
     }
     return res;
   }
 
-  /** The same person can represent several co-owners: use the guest already known with this name for this assembly. */
+  /**
+   * The same person can represent several co-owners: use the guest already known for this assembly. Their name is not enough, as the link
+   * to vote for all the represented co-owners is sent to a single email address.
+   */
   async findRepresentative(assembly, guest) {
-    const getKey = (contact) => [contact?.firstname, contact?.lastname].map((name) => String(name ?? '').trim().toLowerCase()).join(' ');
+    const getKey = (contact) => [contact?.firstname, contact?.lastname, contact?.email].map((name) => String(name ?? '').trim().toLowerCase()).join('\n');
     const key = getKey(guest?.contact);
     for (const { procuration } of assembly.participants) {
       const known = procuration && await this.container.get('guest').getById(procuration);
@@ -394,7 +580,7 @@ export default class AssemblyService {
     if (vote !== undefined && !Object.hasOwn(CHOICES, vote)) {
       throw new InvalidRequestError('Unknown vote.');
     }
-    if (vote !== undefined && !participant.attend && !participant.procuration) {
+    if (vote !== undefined && getAttendance(participant) === 'absent') {
       await this.updateParticipantAttendance(assembly, participant, { type: 'self' });
     }
     const res = await assemblies.updateParticipantAgendaItemVote(assembly.condo, assembly._id, participant.code, id(agendaitemid.toString()), vote);
@@ -469,11 +655,10 @@ export default class AssemblyService {
   async getAssemblyExtendedInfo (assembly, code = undefined) {
     // TODO: use MongoDb aggregate/lookup instead...
     assembly.refs = {};
-    const find = async (personid) => await this.container.get('user').getById(personid) || this.container.get('guest').getById(personid);
     for (const [index, participant] of assembly.participants.entries()) {
-      participant.refs = { owner: await find(participant.owner) };
+      participant.refs = { owner: await this.findPerson(participant.owner) };
       if (participant.procuration) {
-        participant.refs.procuration = await find(participant.procuration);
+        participant.refs.procuration = await this.findPerson(participant.procuration);
       }
       if (code !== undefined && participant.code === code) {
         assembly.refs.participant = index;

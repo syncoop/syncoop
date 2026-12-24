@@ -31,6 +31,14 @@ export default class AutoExternalContactService {
     });
   }
 
+  canSend() {
+    return false;
+  }
+
+  sendRepresentative() {
+    return Promise.resolve(undefined);
+  }
+
   sendToUser(user, model, locals) {
     return new Promise((resolve, reject) => {
       resolve(true);

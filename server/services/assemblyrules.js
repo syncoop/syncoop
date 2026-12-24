@@ -1,6 +1,10 @@
+import config from '../config.js';
 import { RuleError } from './errors.js';
 
 const MAX_PROCURATIONS = 3;
+
+/** Day of a date as `YYYY-MM-DD`, where the condominiums are. */
+export const getDay = (date) => new Date(date).toLocaleDateString('en-CA', { timeZone: config.timeZone });
 
 /** Without specific law: each co-owner has the votes of their estates. */
 const defaultRules = {
@@ -9,7 +13,9 @@ const defaultRules = {
     totalweight: total
   }),
   checkProcurations: () => {},
-  getSecondMajority: () => undefined
+  getSecondMajority: () => undefined,
+  /** The votes by correspondence are not possible. */
+  getCorrespondenceDeadline: () => undefined
 };
 
 /** French law of July 10th, 1965. */
@@ -53,17 +59,24 @@ const frenchRules = {
   /**
    * Majority of the second vote, for an item rejected with:
    * - absolute (article 25-1): at least one third of all the votes
-   * - double (article 26-1): at least half of the present and represented co-owners, with one third of all the votes
+   * - double (article 26-1): at least half of the co-owners present, represented or voting by correspondence, with one third of all the votes
    */
   getSecondMajority(majority, votes, total, attendance) {
     const hasThird = total.weight > 0 && votes.for.weight * 3 >= total.weight;
     if (majority === 'absolute' && hasThird) {
       return 'simple';
     }
-    if (majority === 'double' && hasThird && votes.for.count * 2 >= attendance.present.count + attendance.represented.count) {
+    if (majority === 'double' && hasThird && votes.for.count * 2 >= attendance.present.count + attendance.represented.count + attendance.correspondence.count) {
       return 'absolute';
     }
     return undefined;
+  },
+
+  /** Decree of March 17th, 1967, article 9 bis: the form is received at least three full days before the day of the assembly. */
+  getCorrespondenceDeadline(date) {
+    const deadline = new Date(getDay(date));
+    deadline.setUTCDate(deadline.getUTCDate() - 4);
+    return deadline.toISOString().slice(0, 10);
   }
 };
 

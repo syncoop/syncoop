@@ -31,5 +31,16 @@
   "linkexpire": "This link is valid for 24 hours.",
   "linkfallback": "If the button does not work, copy this link into your browser:",
   "footer": "You receive this email because you have an account on Syncoop.",
-  "notificationsettings": "Choose the emails I receive"
+  "notificationsettings": "Choose the emails I receive",
+  "convocation": "Convening letters",
+  "attendancesheet": "Attendance sheet",
+  "representative": "You represent a co-owner",
+  "representative_text": "A co-owner gave you a procuration for a general assembly. You will be able to vote with this link once the votes are open, and you can already read the agenda.",
+  "voteopened_text": "The votes are open: you can now vote for the co-owners you represent.",
+  "secondvote_text": "An item is voted again, with another majority: please vote again on it for the co-owners you represent.",
+  "represented": "You represent:",
+  "representativelink": "See the agenda",
+  "votelink": "Vote",
+  "personallink": "This link is personal: anybody who has it can vote in your place. Do not forward this email.",
+  "representativefooter": "You receive this email because a co-owner chose you as their representative on Syncoop."
 }

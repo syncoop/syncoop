@@ -13,7 +13,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="key in ['present', 'represented', 'absent']" :key="key">
+        <tr v-for="key in attendances" :key="key">
           <td>{{ $t('meeting.assembly.' + key) }}</td>
           <td class="text-right">{{ results.attendance[key].count }}</td>
           <td class="text-right">{{ results.attendance[key].weight }}</td>
@@ -78,6 +78,9 @@ export default {
   computed: {
     results () {
       return this.assembly.results
+    },
+    attendances () {
+      return ['present', 'represented', ...(this.assembly.correspondencedeadline ? ['correspondence'] : []), 'absent']
     },
     /** Nobody can vote for these estates, but the absolute and double majorities depend on all the votes. */
     unowned () {

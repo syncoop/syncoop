@@ -31,5 +31,16 @@
   "linkexpire": "Ce lien est valable 24 heures.",
   "linkfallback": "Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :",
   "footer": "Vous recevez cet e-mail car vous avez un compte sur Syncoop.",
-  "notificationsettings": "Choisir les e-mails que je reçois"
+  "notificationsettings": "Choisir les e-mails que je reçois",
+  "convocation": "Convocations",
+  "attendancesheet": "Feuille de présence",
+  "representative": "Vous représentez un copropriétaire",
+  "representative_text": "Un copropriétaire vous a donné procuration pour une assemblée générale. Ce lien vous permettra de voter dès l'ouverture des votes, et vous pouvez déjà consulter l'ordre du jour.",
+  "voteopened_text": "Les votes sont ouverts : vous pouvez maintenant voter pour les copropriétaires que vous représentez.",
+  "secondvote_text": "Un point est soumis à un second vote, avec une autre majorité : merci de voter à nouveau sur ce point pour les copropriétaires que vous représentez.",
+  "represented": "Vous représentez :",
+  "representativelink": "Voir l'ordre du jour",
+  "votelink": "Voter",
+  "personallink": "Ce lien est personnel : toute personne qui le possède peut voter à votre place. Ne transférez pas cet e-mail.",
+  "representativefooter": "Vous recevez cet e-mail car un copropriétaire vous a choisi comme représentant sur Syncoop."
 }

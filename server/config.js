@@ -21,6 +21,7 @@ export function getSmtpSettings(env) {
 export default {
   websiteRoot: process.env.WEBSITE_ROOT || 'http://localhost:8080',
   tokenSecret: tokenSecret,
+  timeZone: process.env.TIME_ZONE || 'Europe/Paris', // Of the dates written in the emails
   email: {
     enabled: true,
     from: process.env.EMAIL_FROM || 'noreply@syncoop.org',
@@ -36,7 +37,9 @@ export default {
       fundraising: '/pdf/condominium/:condoid/fundraising/:fundraisingid/:estateid?split=:splitindex',
       ledger: '/pdf/condominium/:condoid/accounting/exercise/:exerciseid/ledger',
       balance: '/pdf/condominium/:condoid/accounting/exercise/:exerciseid/balance',
-      minutes: '/pdf/condominium/:condoid/meeting/:assemblyid/minutes'
+      minutes: '/pdf/condominium/:condoid/meeting/:assemblyid/minutes',
+      convocation: '/pdf/condominium/:condoid/meeting/:assemblyid/convocation',
+      attendancesheet: '/pdf/condominium/:condoid/meeting/:assemblyid/attendance'
     }
   }
 }

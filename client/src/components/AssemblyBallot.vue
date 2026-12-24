@@ -1,0 +1,74 @@
+<template>
+  <div>
+    <p class="mb-4">{{ $t('meeting.assembly.vote_descr') }}</p>
+    <v-card v-for="{ item, section } in items" :key="item._id" variant="outlined" class="mb-4">
+      <v-card-title class="text-wrap">{{ section }} {{ item.label }}<template v-if="item.secondof"> - {{ $t('meeting.assembly.secondvote') }}</template></v-card-title>
+      <v-card-subtitle>{{ $t('meeting.assembly.majority_' + item.majority) }}</v-card-subtitle>
+      <v-card-text>
+        <p class="ballot-description mb-3">{{ item.description }}</p>
+        <VoteChoice v-if="isVotable(item)" :model-value="participant.votes[item._id] || null" :disabled="sending || isConfirmed(participant, item)" @update:model-value="vote(item, $event)" />
+        <span v-else class="text-medium-emphasis">{{ $t('meeting.assembly.novote_item') }}</span>
+      </v-card-text>
+    </v-card>
+    <v-btn color="primary" :disabled="sending || missing > 0" @click="votediag = true">{{ $t('meeting.assembly.confirmvotes') }}</v-btn>
+    <span v-if="missing > 0" class="ml-4">{{ $t('meeting.assembly.votes_missing', { count: missing }) }}</span>
+
+    <v-dialog v-model="votediag" max-width="600">
+      <v-card>
+        <v-card-title>{{ $t('meeting.assembly.confirmvotes') }}</v-card-title>
+        <v-card-text>{{ $t('meeting.assembly.voteconfirm') }}</v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="votediag = false">{{ $t('form.no') }}</v-btn>
+          <v-btn color="primary" variant="text" @click="confirm">{{ $t('form.yes') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+  </div>
+</template>
+
+<script>
+import VoteChoice from './form/VoteChoice.vue'
+import { getSections, isConfirmed, isVotable } from '@/utils/assembly'
+
+/** Votes of one participant. */
+export default {
+  name: 'AssemblyBallot',
+  components: {
+    VoteChoice
+  },
+  props: ['assembly', 'participant', 'sending'],
+  emits: ['vote', 'confirm'],
+  data: () => ({
+    votediag: false
+  }),
+  computed: {
+    items () {
+      const sections = getSections(this.assembly.agenda)
+      return this.assembly.agenda.map((item, index) => ({ item, section: sections[index] })).filter(({ item }) => item.state === 'opened' && !item.ended)
+    },
+    missing () {
+      return this.assembly.agenda.filter(item => isVotable(item) && !this.participant.votes[item._id]).length
+    }
+  },
+  methods: {
+    isConfirmed,
+    isVotable,
+    vote (item, value) {
+      // Selecting the same choice again keeps it
+      if (value) {
+        this.$emit('vote', item, value)
+      }
+    },
+    confirm () {
+      this.votediag = false
+      this.$emit('confirm')
+    }
+  }
+}
+</script>
+<style scoped>
+.ballot-description {
+  white-space: pre-line;
+}
+</style>

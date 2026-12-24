@@ -4,6 +4,7 @@
     <v-card-title class="d-flex align-center">
       {{ section }} {{ agendaitem.label }}<template v-if="agendaitem.secondof">&nbsp;- {{ $t('meeting.assembly.secondvote') }}</template>
       <v-spacer></v-spacer>
+      <v-chip v-if="agendaitem.amended" size="small" class="mr-2">{{ $t('meeting.assembly.amended') }}</v-chip>
       <v-chip v-if="withdrawn" size="small">{{ $t('meeting.assembly.withdrawn') }}</v-chip>
       <v-chip v-else-if="agendaitem.ended" size="small">{{ $t('meeting.assembly.ended') }}</v-chip>
       <v-chip v-else-if="result && meetingstate === 'closed'" :color="result.adopted ? 'success' : 'error'" size="small">{{ $t(result.adopted ? 'meeting.assembly.adopted' : 'meeting.assembly.rejected') }}</v-chip>
@@ -23,6 +24,9 @@
       <v-btn v-if="running && !agendaitem.ended" @click="update({ state: withdrawn ? 'opened' : 'notapplicable' })" :disabled="sending" variant="text">
         {{ $t(withdrawn ? 'meeting.assembly.restore' : 'meeting.assembly.withdraw') }}
       </v-btn>
+      <v-btn v-if="meetingstate === 'opened' && votable && correspondence" @click="update({ amended: !agendaitem.amended })" :disabled="sending" :title="$t('meeting.assembly.amended_descr')" variant="text">
+        {{ $t(agendaitem.amended ? 'meeting.assembly.amend_undo' : 'meeting.assembly.amend') }}
+      </v-btn>
       <v-btn v-if="meetingstate === 'draft'" @click="openEdit(false)" :disabled="sending" variant="elevated" prepend-icon="mdi-pencil">
         {{ $t('form.edit') }}
       </v-btn>
@@ -30,6 +34,7 @@
 
     <v-card-text>
       <div class="agenda-description">{{ agendaitem.description }}</div>
+      <p v-if="agendaitem.amended" class="mt-3">{{ $t('meeting.assembly.amended_descr') }}</p>
       <p v-if="agendaitem.mention" class="mt-3"><strong>{{ $t('meeting.assembly.mention') }}:</strong> {{ agendaitem.mention }}</p>
     </v-card-text>
   </v-card>
@@ -81,6 +86,7 @@
               <td>
                 {{ getName(participant.refs?.owner) }} ({{ participant.weight }})
                 <div v-if="participant.procuration" class="text-medium-emphasis">{{ $t('meeting.assembly.representedby', { name: getName(participant.refs?.procuration) }) }}</div>
+                <div v-else-if="participant.correspondence" class="text-medium-emphasis">{{ $t('meeting.assembly.correspondence_received', { date: $date(participant.correspondence + 'T00:00') }) }}</div>
               </td>
               <td class="text-right">
                 <VoteChoice v-model="votes[participant.owner]" :disabled="sending || isConfirmed(participant, agendaitem)" />
@@ -125,6 +131,10 @@ export default {
     },
     votable () {
       return isVotable(this.agendaitem)
+    },
+    /** An amendment only matters for the votes given before the assembly. */
+    correspondence () {
+      return (this.participants || []).some(({ correspondence }) => correspondence)
     },
     running () {
       return this.meetingstate === 'published' || this.meetingstate === 'opened'

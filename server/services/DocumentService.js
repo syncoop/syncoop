@@ -97,7 +97,7 @@ export default class DocumentService {
     this.logger.info('Removing document #' + docid);
     const removal = await documents.removeById(id(condoid.toString()), id(docid.toString()));
     await this.container.get('fundraising').forgetDocument(condoid, docid);
-    await this.container.get('assembly').forgetMinutes(condoid, docid);
+    await this.container.get('assembly').forgetDocument(condoid, docid);
     return removal;
   }
 

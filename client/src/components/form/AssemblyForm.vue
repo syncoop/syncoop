@@ -16,6 +16,9 @@
             </template>
             <v-time-picker v-if="showMenuTime" v-model="time" format="24hr" @update:minute="showMenuTime = false"></v-time-picker>
           </v-menu>
+          <v-text-field v-model="form.place" maxlength="500" :disabled="sending" :label="$t('meeting.assembly.place')" prepend-icon="mdi-map-marker"></v-text-field>
+          <v-textarea v-model="form.consultation" maxlength="1000" rows="2" auto-grow :disabled="sending" :label="$t('meeting.assembly.consultation')"
+            :hint="$t('meeting.assembly.consultation_descr')" persistent-hint prepend-icon="mdi-folder-eye" class="mb-4"></v-textarea>
           <v-select v-if="!assembly" v-model="createfrom" :label="$t('meeting.assembly.createfrom')"
             :items="createOptions" item-title="label" item-value="value" :rules="$rules('required', $t('meeting.assembly.createfrom'))"></v-select>
         </v-card-text>

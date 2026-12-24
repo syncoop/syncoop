@@ -8,6 +8,11 @@ export function isConfirmed (participant, item) {
   return !!participant.confirmed?.includes(item._id)
 }
 
+/** The law ignores a vote for a resolution amended during the assembly, when it was given by correspondence. */
+export function isIgnored (participant, item) {
+  return !!item.amended && !!participant.correspondence && participant.votes?.[item._id] === 'voted'
+}
+
 export function getName (person) {
   return person?.contact ? person.contact.firstname + ' ' + person.contact.lastname : ''
 }

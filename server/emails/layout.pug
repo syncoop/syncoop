@@ -41,5 +41,6 @@ html(lang=locale)
             tr
               td(align='center', style='padding: 20px 32px;')
                 p(style=small)
-                  = t('footer')
+                  block footertext
+                    = t('footer')
                   block footer

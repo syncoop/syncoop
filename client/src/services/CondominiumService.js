@@ -283,6 +283,25 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  generateAssemblyConvocation (condoid, assemblyid) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/convocation')
+      .then(this.returnResponse)
+  }
+
+  generateAssemblyAttendanceSheet (condoid, assemblyid) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/attendancesheet')
+      .then(this.returnResponse)
+  }
+
+  /** Send again their link to the representative of a participant. */
+  sendAssemblyLink (condoid, assemblyid, code) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/link')
+      .then(this.returnResponse)
+  }
+
   /** Votes by owner, null to remove one. */
   updateAssemblyAgendaItemVotes (condoid, assemblyid, agendaitemid, votes) {
     return this.api

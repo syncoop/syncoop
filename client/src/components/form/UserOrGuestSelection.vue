@@ -16,6 +16,7 @@
             <v-text-field v-model="form.user.email" :disabled="sending" :label="$t('user.email')"
             :rules="$rules('required|email', $t('user.email'))" required></v-text-field>
           </div>
+          <v-alert v-if="hint && form.type === 'guest'" type="info" variant="tonal" density="compact" class="mb-4">{{ hint }}</v-alert>
           <Contact v-if="form.type === 'guest'" :contact="form.guest.contact" />
         </v-card-text>
 
@@ -54,7 +55,7 @@ export default {
   components: {
     Contact
   },
-  props: ['title', 'btn_update', 'selfchoice', 'confirmation', 'sending'],
+  props: ['title', 'hint', 'btn_update', 'selfchoice', 'confirmation', 'sending'],
   emits: ['onSubmitConfirmed'],
   data: () => ({
     form: {

@@ -49,6 +49,8 @@ import CreateAccountingExercise from '../views/Condominium/CreateAccountingExerc
 import CreateAccountingEntry from '../views/Condominium/CreateAccountingEntry.vue'
 import AccountingEntry from '../views/Condominium/AccountingEntry.vue'
 import AccountingHistory from '../views/Condominium/AccountingHistory.vue'
+import AssemblyAttendanceSheetPDF from '../views/Condominium/pdf/AssemblyAttendanceSheet.vue'
+import AssemblyConvocationPDF from '../views/Condominium/pdf/AssemblyConvocation.vue'
 import AssemblyMinutesPDF from '../views/Condominium/pdf/AssemblyMinutes.vue'
 import AccountingExerciseLedgerPDF from '../views/Condominium/pdf/AccountingExerciseLedger.vue'
 import AccountingExerciseBalancePDF from '../views/Condominium/pdf/AccountingExerciseBalance.vue'
@@ -102,6 +104,12 @@ const routes = [
         name: 'Confirm',
         meta: { breadCrumb: 'user.confirm.title' },
         component: UserConfirm
+      },
+      {
+        path: 'vote/:token',
+        name: 'Representative Vote',
+        meta: { breadCrumb: 'meeting.assembly.vote' },
+        component: () => import('../views/RepresentativeVote.vue')
       },
       {
         path: 'about',
@@ -459,6 +467,16 @@ const routes = [
         path: 'meeting/:assemblyid/minutes',
         name: 'Assembly Minutes',
         component: AssemblyMinutesPDF
+      },
+      {
+        path: 'meeting/:assemblyid/convocation',
+        name: 'Assembly Convocation',
+        component: AssemblyConvocationPDF
+      },
+      {
+        path: 'meeting/:assemblyid/attendance',
+        name: 'Assembly Attendance Sheet',
+        component: AssemblyAttendanceSheetPDF
       }
     ],
     meta: {

@@ -11,7 +11,7 @@
     </v-row>
 
     <h1 class="text-headline-medium text-center my-6">{{ $t('meeting.assembly.minutes') }}<br />{{ assembly.label }}</h1>
-    <p>{{ $t('meeting.assembly.' + assembly.type) }}, {{ $datetime(assembly.date) }}</p>
+    <p>{{ $t('meeting.assembly.' + assembly.type) }}, {{ $datetime(assembly.date) }}<template v-if="assembly.place">, {{ assembly.place }}</template></p>
     <p v-if="assembly.opendate">{{ $t('meeting.assembly.minutes_votes', { from: $datetime(assembly.opendate), to: $datetime(assembly.closedate) }) }}</p>
     <p v-for="key in signatories" :key="key">{{ $t('meeting.assembly.' + key) }}: {{ assembly.bureau?.[key] || blank }}</p>
 
@@ -37,7 +37,7 @@
 
     <h2 class="text-title-large mt-8 mb-2">{{ $t('meeting.assembly.agenda') }}</h2>
     <div v-for="{ item, section, result } in items" :key="item._id" class="minutes-item mb-6">
-      <h3 class="text-title-medium">{{ section }} {{ item.label }}<template v-if="item.secondof"> - {{ $t('meeting.assembly.secondvote') }}</template></h3>
+      <h3 class="text-title-medium">{{ section }} {{ item.label }}<template v-if="item.secondof"> - {{ $t('meeting.assembly.secondvote') }}</template><template v-if="item.amended"> ({{ $t('meeting.assembly.amended').toLowerCase() }})</template></h3>
       <p class="minutes-text">{{ item.description }}</p>
       <p v-if="item.state === 'notapplicable'"><em>{{ $t('meeting.assembly.withdrawn') }}</em></p>
       <template v-else-if="result">
@@ -46,6 +46,7 @@
           {{ $t(choice.label) }}: {{ $t('meeting.assembly.votecount', { count: result[choice.key].weight, total: assembly.totalweight }) }}
           <template v-if="choice.named && getVoters(item, choice.vote)">({{ getVoters(item, choice.vote) }})</template>
         </p>
+        <p v-if="getIgnored(item)">{{ $t('meeting.assembly.amended_ignored') }}: {{ getIgnored(item) }}</p>
         <p><strong>{{ $t(result.adopted ? 'meeting.assembly.adopted' : 'meeting.assembly.rejected') }}</strong><template v-if="item.ended">, {{ $t('meeting.assembly.ended').toLowerCase() }}</template></p>
       </template>
       <p v-else><em>{{ $t('meeting.assembly.novote_item') }}</em></p>
@@ -68,7 +69,7 @@ import { useCondoStore } from '@/store/condo'
 import AssemblyResults from '@/components/AssemblyResults.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
-import { getName, getSections } from '@/utils/assembly'
+import { getName, getSections, isIgnored } from '@/utils/assembly'
 
 export default {
   name: 'AssemblyMinutes',
@@ -115,15 +116,24 @@ export default {
   },
   methods: {
     getName,
-    getAttendance ({ procuration, attend, refs }) {
+    getAttendance ({ procuration, correspondence, attend, refs }) {
       if (procuration) {
         return this.$t('meeting.assembly.representedby', { name: getName(refs.procuration) })
+      }
+      if (correspondence) {
+        return this.$t('meeting.assembly.correspondence_received', { date: this.$date(correspondence + 'T00:00') })
       }
       return this.$t(attend ? 'meeting.assembly.present' : 'meeting.assembly.absent')
     },
     getVoters (item, vote) {
-      return this.participants
-        .filter(({ votes }) => votes?.[item._id] === vote)
+      return this.getNames(this.participants.filter(({ votes }) => votes?.[item._id] === vote))
+    },
+    /** The law considers them as absent for this item, and requires their names. */
+    getIgnored (item) {
+      return this.getNames(this.participants.filter(participant => isIgnored(participant, item)))
+    },
+    getNames (participants) {
+      return participants
         .map(({ refs, weight }) => getName(refs.owner) + ': ' + weight)
         .join(', ')
     }
