@@ -1,35 +1,35 @@
 <template>
-  <v-flex xs12>
-    <v-layout row wrap child-flex justify-space-around>
-      <v-flex xs12 sm5 v-for="estateset in estatesets" :key="estateset._id" class="ma-5">
+  <div class="w-100">
+    <v-row justify="space-around">
+      <v-col cols="12" sm="5" v-for="estateset in estatesets" :key="estateset._id">
         <v-card height="100%">
-          <div class="d-flex flex-no-wrap justify-space-between">
+          <div class="d-flex flex-nowrap justify-space-between">
             <div>
               <v-card-title><Address :address="estateset.address" /></v-card-title>
             </div>
-            <v-icon color="primary" size="15vh" v-if="estateset.type === 'house'">house</v-icon>
-            <v-icon color="primary" size="15vh" v-else-if="estateset.type === 'parking'">direction_car</v-icon>
-            <v-icon color="primary" size="15vh" v-else>business</v-icon>
+            <v-icon color="primary" size="15vh" v-if="estateset.type === 'house'">mdi-home</v-icon>
+            <v-icon color="primary" size="15vh" v-else-if="estateset.type === 'parking'">mdi-car</v-icon>
+            <v-icon color="primary" size="15vh" v-else>mdi-office-building</v-icon>
           </div>
           <v-card-actions>
-            <v-btn @click="$router.push('/condominium/' + condoid + '/estateset/' + estateset._id)" text>{{ $t('form.view') }}</v-btn>
+            <v-btn @click="$router.push('/condominium/' + condoid + '/estateset/' + estateset._id)" variant="text">{{ $t('form.view') }}</v-btn>
           </v-card-actions>
         </v-card>
-      </v-flex>
+      </v-col>
 
-      <v-flex xs12 sm5 class="ma-5" v-if="!readOnly">
+      <v-col cols="12" sm="5" v-if="!readOnly">
         <v-card height="100%">
           <v-card-title>{{ $t('estateset.new.title') }}</v-card-title>
           <v-card-text>
             {{ $t('estateset.new.description') }}
           </v-card-text>
           <v-card-actions>
-            <v-btn @click="$router.push('/condominium/' + condoid + '/estateset/create')" text>{{ $t('form.create') }}</v-btn>
+            <v-btn @click="$router.push('/condominium/' + condoid + '/estateset/create')" variant="text">{{ $t('form.create') }}</v-btn>
           </v-card-actions>
         </v-card>
-      </v-flex>
-    </v-layout>
-  </v-flex>
+      </v-col>
+    </v-row>
+  </div>
 </template>
 
 <script>

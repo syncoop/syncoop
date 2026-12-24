@@ -3,11 +3,11 @@
     <Condominiums />
     <hoas />
 
-    <h3 class="v-heading text-h3 mt-5 mb-5">{{ $t('user.account') }}</h3>
-    <v-layout row wrap child-flex justify-space-around>
-      <v-flex xs12 sm5 class="ma-5">
+    <h3 class="text-display-small mt-5 mb-5">{{ $t('user.account') }}</h3>
+    <v-row justify="space-around">
+      <v-col cols="12" sm="5">
         <v-card height="100%">
-          <div class="d-flex flex-no-wrap justify-space-between">
+          <div class="d-flex flex-nowrap justify-space-between">
             <div>
               <v-card-title>{{ $t('user.profile.title') }}</v-card-title>
               <v-card-subtitle>{{ $t('user.profile.description') }}</v-card-subtitle>
@@ -15,13 +15,13 @@
             <v-icon color="primary" size="15vh">mdi-account</v-icon>
           </div>
           <v-card-actions>
-            <v-btn @click="$router.push('/user/profile')" text>{{ $t('form.edit') }}</v-btn>
+            <v-btn @click="$router.push('/user/profile')" variant="text">{{ $t('form.edit') }}</v-btn>
           </v-card-actions>
         </v-card>
-      </v-flex>
-      <v-flex xs12 sm5 class="ma-5">
+      </v-col>
+      <v-col cols="12" sm="5">
         <v-card height="100%">
-          <div class="d-flex flex-no-wrap justify-space-between">
+          <div class="d-flex flex-nowrap justify-space-between">
             <div>
               <v-card-title>{{ $t('user.security.title') }}</v-card-title>
               <v-card-subtitle>{{ $t('user.security.description') }}</v-card-subtitle>
@@ -29,11 +29,11 @@
             <v-icon color="primary" size="15vh">mdi-security</v-icon>
           </div>
           <v-card-actions>
-            <v-btn @click="$router.push('/user/security')" text>{{ $t('form.setup') }}</v-btn>
+            <v-btn @click="$router.push('/user/security')" variant="text">{{ $t('form.setup') }}</v-btn>
           </v-card-actions>
         </v-card>
-      </v-flex>
-    </v-layout>
+      </v-col>
+    </v-row>
   </div>
 </template>
 

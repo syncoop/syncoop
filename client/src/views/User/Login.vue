@@ -1,7 +1,7 @@
 <template>
-  <v-flex xs12>
+  <div class="w-100">
     <LoginForm />
-  </v-flex>
+  </div>
 </template>
 
 <script>

@@ -1,8 +1,46 @@
-const monk = require('monk');
-const expenses = require('../db/expenses');
-const categories = require('../db/expensecategories');
+import { id } from '../db/connection.js';
+import * as expenses from '../db/expenses.js';
+import * as categories from '../db/expensecategories.js';
 
 export const DEFAULT_REGION = 'en';
+
+// Dates are compared by day, a payment is not always recorded at the same time as its invoice
+const getDay = (date) => new Date(date).toISOString().slice(0, 10);
+
+// The date of an entry can be modified, unlike its period
+const getPeriod = (entry) => entry.period || entry.date;
+
+/** Date of the nth occurrence of an expense, in UTC as the dates are stored without time. */
+export function getOccurrence(expense, n) {
+  const date = new Date(expense.fromdate);
+  const count = n * Math.max(1, Math.floor(Number(expense.frequency.factor)) || 1);
+  if (expense.frequency.type === 'daily' || expense.frequency.type === 'weekly') {
+    date.setUTCDate(date.getUTCDate() + count * (expense.frequency.type === 'weekly' ? 7 : 1));
+  } else {
+    const day = date.getUTCDate();
+    date.setUTCDate(1);
+    date.setUTCMonth(date.getUTCMonth() + count * (expense.frequency.type === 'yearly' ? 12 : 1));
+    // Use the last day of the shorter months
+    const lastday = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+    date.setUTCDate(Math.min(day, lastday));
+  }
+  return date;
+}
+
+/** First occurrence from the given day, undefined when the expense is over. */
+export function getNextDate(expense, from = new Date()) {
+  const day = new Date(from);
+  day.setUTCHours(0, 0, 0, 0);
+  const once = !expense.frequency || !expense.frequency.type || expense.frequency.type === 'once';
+  let date = new Date(expense.fromdate);
+  for (let n = 1; date < day; ++n) {
+    if (once) {
+      return undefined;
+    }
+    date = getOccurrence(expense, n);
+  }
+  return (!once && expense.todate && date > new Date(expense.todate)) ? undefined : date;
+}
 
 export default class ExpenseService {
   constructor(container) {
@@ -10,146 +48,194 @@ export default class ExpenseService {
     this.logger = container.get('logger');
   }
 
-  getAllExpenses(condoid) {
-    return expenses.getAll(monk.id(condoid.toString()));
+  /** The expenses with their next date, or only the ones with a date from the given day. */
+  async getAllExpenses(condoid, fromdate = undefined) {
+    const from = fromdate ? new Date(fromdate) : new Date();
+    const all = (await expenses.getAll(id(condoid.toString()))).map((expense) => ({ ...expense, nextdate: getNextDate(expense, from) }));
+    return fromdate ? all.filter((expense) => expense.nextdate !== undefined) : all;
   }
 
-  createExpense(condoid, expense) {
-    expense.condo = monk.id(condoid.toString());
-    if (expense.category) {
-      expense.category = monk.id(expense.category.toString());
-    }
-    if (expense.fromdate) {
-      expense.fromdate = new Date(expense.fromdate);
-    }
-    if (expense.todate) {
-      expense.todate = new Date(expense.todate);
-    }
-    if (expense.amount !== undefined) {
-      expense.amount = parseFloat(expense.amount).toFixed(2);
-    }
-    if (expense.division !== undefined && expense.division.estates !== undefined) {
-      expense.division.estates.forEach((estate, i) => {
-        expense.division.estates[i] = monk.id(estate.toString());
-      })
-    }
-    this.logger.info('Creating new expense for condominium #' + condoid, expense);
-    return expenses.create(expense).then((res) => {
-      this.updateExpenseEntries(condoid, res)
-      return res;
+  sanitizeExpense(condoid, expense) {
+    delete expense._id;
+    expense.condo = id(condoid.toString());
+    // A cleared field is sent as an empty value
+    ['todate', 'budget', 'note'].forEach((field) => {
+      if (expense[field] === null || expense[field] === '') {
+        delete expense[field];
+      }
     });
+    ['category', 'budget'].forEach((field) => {
+      if (expense[field]) {
+        expense[field] = id(expense[field].toString());
+      }
+    });
+    ['fromdate', 'todate'].forEach((field) => {
+      if (expense[field]) {
+        expense[field] = new Date(expense[field]);
+      }
+    });
+    if (expense.amount !== undefined) {
+      expense.amount = Math.round(parseFloat(expense.amount) * 100) / 100;
+    }
+    if (expense.frequency && expense.frequency.factor !== undefined) {
+      expense.frequency.factor = Number(expense.frequency.factor);
+    }
+    if (expense.division && expense.division.estates) {
+      expense.division.estates = expense.division.estates.map(estate => id(estate.toString()));
+    }
+  }
+
+  async createExpense(condoid, expense) {
+    this.sanitizeExpense(condoid, expense);
+    expenses.validate(expense);
+    const entries = await this.buildExpenseEntries(expense);
+
+    this.logger.info('Creating new expense for condominium #' + condoid, expense);
+    const created = await expenses.create(expense);
+    await this.container.get('accounting').createExpenseEntries(condoid, created._id, entries);
+    return created;
   }
 
   getExpense(condoid, expenseid) {
-    return expenses.getById(monk.id(condoid.toString()), monk.id(expenseid));
+    return expenses.getById(id(condoid.toString()), id(expenseid));
   }
 
-  updateExpense(condoid, expenseid, expense) {
-    delete expense._id;
-    expense.condo = monk.id(condoid.toString());
+  /**
+   * The entries are kept until the last paid period, and created again after it.
+   */
+  async updateExpense(condoid, expenseid, expense) {
+    const accounting = this.container.get('accounting');
+    this.sanitizeExpense(condoid, expense);
+    expenses.validate(expense);
+    // Prepare everything first, so nothing is changed in case of failure
+    const existing = await accounting.getExpenseEntries(condoid, expenseid);
+    const lastpaidday = [...this.getPaidDays(existing)].sort().at(-1);
+    const isReplaceable = (date) => lastpaidday === undefined || getDay(date) > lastpaidday;
+    const entries = await this.buildExpenseEntries(expense, isReplaceable);
+    const replaced = (await this.getRemovableEntries(condoid, existing)).filter(entry => isReplaceable(getPeriod(entry)));
+
     this.logger.info('Updating expense #' + expenseid, expense);
-    return expenses.update(expense.condo, monk.id(expenseid.toString()), expense).then((res) => {
-      this.updateExpenseEntries(condoid, expense)
-      return res;
-    });
+    const res = await expenses.update(expense.condo, id(expenseid.toString()), expense);
+    if (res.matched > 0) {
+      await accounting.removeEntries(condoid, replaced.map(entry => entry._id));
+      await accounting.createExpenseEntries(condoid, expenseid, entries);
+    }
+    return res;
   }
 
-  async updateExpenseEntries(condoid, expense) {
-    condoid = monk.id(condoid.toString());
+  /** Exclude the canceled entries, kept as history, and the ones of a closed exercise. */
+  async getRemovableEntries(condoid, entries) {
+    const exercises = await this.container.get('accounting').getAllExercises(condoid, ['draft', 'opened']);
+    return entries.filter(entry =>
+      entry.state !== 'canceled' && exercises.some(exercise => exercise._id.equals(entry.exercise))
+    );
+  }
+
+  getPaidDays(entries) {
+    const getPeriodDay = (entry) => getDay(getPeriod(entry));
+    const invoiced = new Set(entries.filter(entry => entry.type === 'invoice').map(getPeriodDay));
+    const today = getDay(new Date());
+    return new Set(entries
+      .filter(entry => entry.type === 'payment' && entry.state === 'confirmed')
+      .map(getPeriodDay)
+      // Without invoice, the payment is directly created as confirmed: it isn't paid yet if it's in the future
+      .filter(period => invoiced.has(period) || period <= today));
+  }
+
+  /**
+   * Build the accounting entries of an expense on the draft and opened exercises: an invoice and its payment (or only the payment
+   * when the expense is directly paid), then the part of each estate.
+   */
+  async buildExpenseEntries(expense, filter = () => true) {
     const accounting = this.container.get('accounting');
     const condominium = this.container.get('condominium');
-    return condominium.getById(condoid).then(async (condo) => {
-      const latestCompletedEntry = await accounting.getLatestExpenseEntry(condoid, expense._id, 'payment', 'confirmed');
-      return accounting.removeExpenseEntries(condoid, expense._id, 'draft', (latestCompletedEntry) ? latestCompletedEntry.date : undefined).then(() => {
-        return this.getCategory(expense.category).then((category) => {
-          return accounting.getAllExercises(condoid, ['draft', 'opened']).then(async (exercises) => {
-            let exercise;
-            let entrydate = expense.fromdate;
-            const entries = [];
-            let estates = await condominium.getAllEstates(condoid, true);
-            if (expense.division.estates !== undefined && expense.division.estates.length > 0) {
-              estates = estates.filter(estate => expense.division.estates.indexOf(estate._id) > -1);
-            }
+    const condoid = expense.condo;
 
-            do {
-              exercise = exercises.find(exercise => entrydate >= exercise.fromdate && entrydate <= exercise.todate);
-              if (exercise !== undefined) {
-                const debitnumber = await accounting.getAccountingNumberOrCondoChild(category.accountnumber.debit, condoid);
-                const creditnumber = await accounting.getAccountingNumberOrCondoChild(category.accountnumber.credit, condoid);
-                const isCreditFinancialAccount = (creditnumber.nclass === 'financial');
-                const entry = {
-                  label: expense.label,
-                  date: entrydate,
-                  type: isCreditFinancialAccount ? 'payment' : 'invoice',
-                  state: 'confirmed',
-                  expense: monk.id(expense._id.toString()),
-                  splits: [
-                    { accountnumber: debitnumber._id, debit: expense.amount },
-                    { accountnumber: creditnumber._id, credit: expense.amount }
-                  ]
-                }
-                accounting.createEntry(condoid, exercise._id, entry);
-                if (!isCreditFinancialAccount) {
-                  const banknumber = await accounting.findAccountingNumberCondoChild(condo.region, 'financial', '512', condoid);
-                  const pentry = {
-                    label: expense.label,
-                    date: entrydate,
-                    type: 'payment',
-                    state: 'draft',
-                    expense: monk.id(expense._id.toString()),
-                    splits: [
-                      { accountnumber: creditnumber._id, debit: expense.amount },
-                      { accountnumber: banknumber._id, credit: expense.amount }
-                    ]
-                  }
-                  accounting.createEntry(condoid, exercise._id, pentry);
-                }
+    const exercises = await accounting.getAllExercises(condoid, ['draft', 'opened']);
+    const lastdate = new Date(Math.min(
+      Math.max(...exercises.map(exercise => exercise.todate.getTime())),
+      expense.todate ? expense.todate.getTime() : Infinity
+    ));
+    const periods = [];
+    if (expense.frequency.type === 'once') {
+      periods.push(expense.fromdate);
+    } else {
+      for (let n = 0, date = getOccurrence(expense, 0); date <= lastdate; date = getOccurrence(expense, ++n)) {
+        periods.push(date);
+      }
+    }
+    const dues = periods.filter(filter).map(date => ({
+      date,
+      exercise: exercises.find(exercise => date >= exercise.fromdate && date <= exercise.todate)
+    })).filter(due => due.exercise !== undefined);
+    if (dues.length === 0) {
+      return [];
+    }
 
-                const total = condominium.getEstatesTotal(estates);
-
-                estates.forEach(async (estate) => {
-                  const estatenumber = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condoid, estate._id);
-                  const estateamount = accounting.calculateEstateAmount(expense, estate, total);
-                  const pentry = {
-                    label: expense.label,
-                    date: entrydate,
-                    type: 'detail',
-                    state: 'confirmed',
-                    expense: monk.id(expense._id.toString()),
-                    splits: [
-                      { accountnumber: estatenumber._id, debit: estateamount },
-                      { accountnumber: debitnumber._id, credit: estateamount }
-                    ]
-                  }
-                  accounting.createEntry(condoid, exercise._id, pentry);
-                });
-
-                switch (expense.frequency.type) {
-                  case 'daily':
-                    entrydate.setDate(entrydate.getDate() + expense.frequency.factor);
-                    break;
-                  case 'weekly':
-                    entrydate.setDate(entrydate.getDate() + (7 * expense.frequency.factor));
-                    break;
-                  case 'monthly':
-                    entrydate.setMonth(entrydate.getMonth() + expense.frequency.factor);
-                    break;
-                  case 'yearly':
-                    entrydate.setFullYear(entrydate.getFullYear() + expense.frequency.factor);
-                    break;
-                }
-              }
-            }
-            while (exercise !== undefined && expense.frequency.type !== 'once' && (expense.todate === undefined || entrydate <= expense.todate));
-          });
-        });
+    const condo = await condominium.getById(condoid);
+    const category = await this.getCategory(expense.category);
+    const debitnumber = await accounting.getAccountingNumberOrCondoChild(category.accountnumber.debit, condoid);
+    const creditnumber = await accounting.getAccountingNumberOrCondoChild(category.accountnumber.credit, condoid);
+    const isDirectPayment = (creditnumber.nclass === 'financial');
+    const models = [{
+      type: isDirectPayment ? 'payment' : 'invoice',
+      state: 'confirmed',
+      debit: debitnumber,
+      credit: creditnumber,
+      amount: expense.amount
+    }];
+    if (!isDirectPayment) {
+      models.push({
+        type: 'payment',
+        state: 'draft',
+        debit: creditnumber,
+        credit: await accounting.findAccountingNumberCondoChild(condo.region, 'financial', '512', condoid),
+        amount: expense.amount
       });
-    });
+    }
+
+    let estates = await condominium.getAllEstates(condoid);
+    if (expense.division?.estates?.length > 0) {
+      estates = estates.filter(estate => expense.division.estates.some(selected => selected.equals(estate._id)));
+    }
+    estates.sort((a, b) => a.num - b.num);
+    const parts = accounting.divideBetweenEstates(expense.amount, expense.division, estates);
+    for (const [index, estate] of estates.entries()) {
+      models.push({
+        type: 'detail',
+        state: 'confirmed',
+        debit: await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condoid, estate._id),
+        credit: debitnumber,
+        amount: parts[index]
+      });
+    }
+
+    return dues.flatMap(({ date, exercise }) => models.map(({ type, state, debit, credit, amount }) => ({
+      exercise: exercise._id,
+      label: expense.label,
+      date,
+      period: date,
+      type,
+      state,
+      splits: [
+        { accountnumber: debit._id, debit: amount },
+        { accountnumber: credit._id, credit: amount }
+      ]
+    })));
   }
 
-  removeExpense(condoid, expenseid) {
+  /**
+   * The periods already paid stay in the accounts, the other ones are removed with the expense.
+   */
+  async removeExpense(condoid, expenseid) {
+    const accounting = this.container.get('accounting');
+    const existing = await accounting.getExpenseEntries(condoid, expenseid);
+    const paiddays = this.getPaidDays(existing);
+    const unpaid = (await this.getRemovableEntries(condoid, existing)).filter(entry => !paiddays.has(getDay(getPeriod(entry))));
+
     this.logger.info('Removing expense #' + expenseid);
-    return expenses.removeById(monk.id(condoid.toString()), monk.id(expenseid.toString()));
+    await accounting.removeEntries(condoid, unpaid.map(entry => entry._id));
+    return expenses.removeById(id(condoid.toString()), id(expenseid.toString()));
   }
 
   getAllCategories(region = undefined) {
@@ -163,7 +249,7 @@ export default class ExpenseService {
     if (category.recommended === undefined) {
       category.recommended = false;
     }
-    this.logger.info('Creating expense category', categoy);
+    this.logger.info('Creating expense category', category);
     return categories.create(category);
   }
 
@@ -215,17 +301,17 @@ export default class ExpenseService {
   }
 
   getCategory(categoryid) {
-    return categories.getById(monk.id(categoryid));
+    return categories.getById(id(categoryid));
   }
 
   updateCategory(categoryid, category) {
     delete category._id;
     this.logger.info('Updating expense category #' + categoryid, category);
-    return categories.update(monk.id(categoryid), category);
+    return categories.update(id(categoryid), category);
   }
 
   removeCategory(categoryid) {
     this.logger.info('Updating expense category #' + categoryid);
-    return categories.removeById(monk.id(categoryid));
+    return categories.removeById(id(categoryid));
   }
 }

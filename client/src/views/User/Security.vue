@@ -1,34 +1,28 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('user.security.changepassword') }}</v-card-title>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('user.security.changepassword') }}</v-card-title>
 
-          <v-card-text>
-            <validation-provider v-slot="{ errors }" :name="$t('user.security.currentpassword')" rules="required|min:4">
-              <v-text-field v-model="form.password" autocomplete="password" :disabled="sending" :label="$t('user.security.currentpassword')"
-              :append-icon="showCurrentPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append="showCurrentPassword = !showCurrentPassword"
-              :type="showCurrentPassword ? 'text' : 'password'" :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <validation-provider v-slot="{ errors }" :name="$t('user.security.newpassword')" rules="required|min:4">
-              <v-text-field v-model="form.newpassword" autocomplete="password" :disabled="sending" :label="$t('user.security.newpassword')"
-              :append-icon="showNewPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append="showNewPassword = !showNewPassword"
-              :type="showNewPassword ? 'text' : 'password'" :error-messages="errors" required></v-text-field>
-            </validation-provider>
-          </v-card-text>
+        <v-card-text>
+          <v-text-field v-model="form.password" autocomplete="password" :disabled="sending" :label="$t('user.security.currentpassword')"
+          :append-inner-icon="showCurrentPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append-inner="showCurrentPassword = !showCurrentPassword"
+          :type="showCurrentPassword ? 'text' : 'password'" :rules="$rules('required|min:4', $t('user.security.currentpassword'))" required></v-text-field>
+          <v-text-field v-model="form.newpassword" autocomplete="password" :disabled="sending" :label="$t('user.security.newpassword')"
+          :append-inner-icon="showNewPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append-inner="showNewPassword = !showNewPassword"
+          :type="showNewPassword ? 'text' : 'password'" :rules="$rules('required|min:4', $t('user.security.newpassword'))" required></v-text-field>
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
-  </v-flex>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
+  </div>
 </template>
 
 <script>

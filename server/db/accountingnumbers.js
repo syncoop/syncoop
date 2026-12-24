@@ -1,6 +1,8 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const monk = require('monk');
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const accountclasses = Joi.string().required().valid('advance' /* Class 1 */, 'thirdparty' /* Class 4 */, 'financial'  /* Class 5 */, 'expense'  /* Class 6 */, 'income'  /* Class 7 */);
 const pubschema = Joi.object().keys({
@@ -85,7 +87,7 @@ function removeById(numberid, condoid = undefined) {
   return numbers.remove({ condo: (condoid) ? condoid : { $exists: false }, _id: numberid });
 }
 
-module.exports = {
+export {
   schema,
   accountclasses,
   create,

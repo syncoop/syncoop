@@ -1,34 +1,28 @@
 <template>
-  <v-flex xs12>
-    <v-flex xs6>
-      <validation-provider :name="$t('user.firstname')" rules="required|alpha|min:2" v-slot="{ errors }">
-        <v-text-field v-model="contact.firstname" autocomplete="given-name" :disabled="sending" :label="$t('user.firstname')"
-        :error-messages="errors" required></v-text-field>
-      </validation-provider>
-    </v-flex>
-    <v-flex xs6>
-      <validation-provider :name="$t('user.lastname')" rules="required|alpha|min:2" v-slot="{ errors }">
-        <v-text-field v-model="contact.lastname" autocomplete="family-name" :disabled="sending" :label="$t('user.lastname')"
-        :error-messages="errors" required></v-text-field>
-      </validation-provider>
-    </v-flex>
-    <v-flex xs12>
-      <validation-provider :name="$t('user.email')" autocomplete="email" rules="required|email" v-slot="{ errors }">
-        <v-text-field v-model="contact.email" :disabled="sending" :label="$t('user.email')"
-        :error-messages="errors" required></v-text-field>
-      </validation-provider>
-    </v-flex>
+  <div class="w-100">
+    <div class="w-50">
+      <v-text-field v-model="contact.firstname" autocomplete="given-name" :disabled="sending" :label="$t('user.firstname')"
+      :rules="$rules('required|alpha|min:2', $t('user.firstname'))" required></v-text-field>
+    </div>
+    <div class="w-50">
+      <v-text-field v-model="contact.lastname" autocomplete="family-name" :disabled="sending" :label="$t('user.lastname')"
+      :rules="$rules('required|alpha|min:2', $t('user.lastname'))" required></v-text-field>
+    </div>
+    <div class="w-100">
+      <v-text-field autocomplete="email" v-model="contact.email" :disabled="sending" :label="$t('user.email')"
+      :rules="$rules('required|email', $t('user.email'))" required></v-text-field>
+    </div>
 
-    <v-subheader>{{ $t("address.title") }}</v-subheader>
-    <Address :address="contact.address" :sending="sending" />
-  </v-flex>
+    <v-list-subheader>{{ $t("address.title") }}</v-list-subheader>
+    <Address :address="contact.address" :sending="sending" :optional="optionalAddress" />
+  </div>
 </template>
 <script>
 import Address from '../../components/form/Address.vue'
 
 export default {
   name: 'Contact',
-  props: ['contact', 'sending'],
+  props: ['contact', 'sending', 'optionalAddress'],
   components: {
     Address
   }

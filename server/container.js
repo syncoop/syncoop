@@ -1,27 +1,26 @@
-import AuthenticationService from './services/AuthenticationService'
-import UserService from './services/UserService';
-import GuestService from './services/GuestService';
-import AutoExternalContactService from './services/AutoExternalContactService';
-import EmailExternalContactService from './services/EmailExternalContactService';
-import HOAService from './services/HOAService'
-import CondominiumService from './services/CondominiumService'
-import EstatesetService from './services/EstatesetService'
-import EstateService from './services/EstateService'
-import DocumentService from './services/DocumentService'
-import NotificationService from './services/NotificationService'
-import MessageService from './services/MessageService'
-import AssemblyService from './services/AssemblyService'
-import AccountingService from './services/AccountingService'
-import ExpenseService from './services/ExpenseService'
-import BudgetService from './services/BudgetService'
-import FundraisingService from './services/FundraisingService'
-import TrackService from './services/TrackService'
+import { Container } from 'typedi';
+import AuthenticationService from './services/AuthenticationService.js'
+import UserService from './services/UserService.js';
+import GuestService from './services/GuestService.js';
+import AutoExternalContactService from './services/AutoExternalContactService.js';
+import EmailExternalContactService from './services/EmailExternalContactService.js';
+import HOAService from './services/HOAService.js'
+import CondominiumService from './services/CondominiumService.js'
+import EstatesetService from './services/EstatesetService.js'
+import EstateService from './services/EstateService.js'
+import DocumentService from './services/DocumentService.js'
+import NotificationService from './services/NotificationService.js'
+import MessageService from './services/MessageService.js'
+import AssemblyService from './services/AssemblyService.js'
+import AccountingService from './services/AccountingService.js'
+import ExpenseService from './services/ExpenseService.js'
+import BudgetService from './services/BudgetService.js'
+import FundraisingService from './services/FundraisingService.js'
+import TaskService from './services/TaskService.js'
+import TrackService from './services/TrackService.js'
+import config from './config.js';
+import logger from './logger.js';
 
-const Cabin = require('cabin');
-const logger = new Cabin();
-
-const config = require('./config.js');
-const Container = require("typedi").Container;
 
 Container.set('logger', logger);
 Container.set('authentication', new AuthenticationService(Container));
@@ -39,6 +38,7 @@ Container.set('accounting', new AccountingService(Container));
 Container.set('expense', new ExpenseService(Container));
 Container.set('budget', new BudgetService(Container));
 Container.set('fundraising', new FundraisingService(Container));
+Container.set('task', new TaskService(Container));
 Container.set('track', new TrackService(Container));
 if (config.email.enabled) {
   Container.set('externalcontact', new EmailExternalContactService(Container));
@@ -46,4 +46,4 @@ if (config.email.enabled) {
   Container.set('externalcontact', new AutoExternalContactService(Container));
 }
 
-module.exports = Container
+export default Container

@@ -1,58 +1,66 @@
 <template>
   <div class="d-flex flex-column">
-    <div v-for="(item, index) in assembly.agenda" :key="index" :md-label="item.label" md-done.sync="agendaIsDone(item)">
-      <div>
-        <AssemblyAgendaItem :section="getSection(index, item.level)" :agendaitem="item" :meetingstate="assembly.state" :canEdit="canEdit()" :canVote="canVote" :voted="hasVoted(item._id)"/>
-      </div>
-      <div class="d-flex justify-end ma-5" v-if="canEdit()">
+    <div v-for="(item, index) in assembly.agenda" :key="item._id">
+      <AssemblyAgendaItem :section="sections[index]" :agendaitem="item" :meetingstate="assembly.state" :canEdit="!readOnly"
+        :result="getResult(item)" :participants="assembly.participants" @changed="$emit('changed')" />
+      <div class="d-flex justify-end ma-5" v-if="isDraft">
         <v-btn color="error" @click="removeAgendaItem(index)">{{ $t("form.remove") }}</v-btn>
-        <v-dialog v-model="deldiag" width="80vh">
-          <v-card>
-            <v-card-title>
-              <span class="headline">{{ $t('form.delete.title') }}</span>
-            </v-card-title>
-            <v-card-text>
-              <p v-html="$t('form.delete.description')"></p>
-            </v-card-text>
-            <v-card-actions>
-              <v-spacer></v-spacer>
-              <v-btn color="darken-1" text @click="deldiag = false">
-                {{ $t('form.no') }}
-              </v-btn>
-              <v-btn color="red" text @click="removeAgendaItemConfirm">
-                {{ $t('form.yes') }}
-              </v-btn>
-            </v-card-actions>
-          </v-card>
-        </v-dialog>
       </div>
     </div>
+    <p v-if="assembly.agenda?.length === 0" class="ma-4">{{ $t('meeting.assembly.agenda_empty') }}</p>
     <div>
-      <v-btn color="primary" @click="createAgendaItem" v-if="canEdit()">{{ $t("form.add") }}</v-btn>
+      <v-btn color="primary" @click="createAgendaItem" :disabled="sending" v-if="isDraft">{{ $t("form.add") }}</v-btn>
     </div>
+    <v-dialog v-model="deldiag" width="80vh">
+      <v-card>
+        <v-card-title>
+          <span class="text-headline-small">{{ $t('form.delete.title') }}</span>
+        </v-card-title>
+        <v-card-text>
+          <p v-html="$t('form.delete.description')"></p>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="deldiag = false">
+            {{ $t('form.no') }}
+          </v-btn>
+          <v-btn color="red" variant="text" @click="removeAgendaItemConfirm">
+            {{ $t('form.yes') }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 <script>
 import AssemblyAgendaItem from '@/components/AssemblyAgendaItem.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
+import { getSections } from '@/utils/assembly'
 
 export default {
-  props: ['assembly', 'readOnly', 'canVote'],
+  props: ['assembly', 'readOnly'],
+  emits: ['changed'],
   components: {
     AssemblyAgendaItem
   },
   data: () => ({
-    latestsection: [0, 0],
     agendaindex: -1,
     deldiag: false,
     sending: false
   }),
-  mounted: () => {
+  computed: {
+    // The agenda cannot change anymore once the co-owners received it
+    isDraft () {
+      return !this.readOnly && this.assembly.state === 'draft'
+    },
+    sections () {
+      return getSections(this.assembly.agenda)
+    }
   },
   methods: {
-    agendaIsDone (item) {
-      return (item.state !== 'opened')
+    getResult (item) {
+      return this.assembly.results?.items.find(result => result.agendaitem === item._id)
     },
     removeAgendaItem (index) {
       this.agendaindex = index
@@ -60,71 +68,27 @@ export default {
     },
     removeAgendaItemConfirm () {
       this.deldiag = false
-      this.showSuccess = false
-      this.showError = false
-      this.sending = true
-
-      if (this.agendaindex > -1) {
-        CondominiumService.deleteAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, this.assembly.agenda[this.agendaindex]._id).then(
-          (assembly) => {
-            this.sending = false
-            this.assembly.agenda.splice(this.agendaindex, 1)
-          },
-          error => {
-            UIService.showRestError(error)
-            this.sending = false
-          }
-        )
-      }
+      return this.send(CondominiumService.deleteAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, this.assembly.agenda[this.agendaindex]._id))
     },
     createAgendaItem () {
-      const agendaitem = {
+      return this.send(CondominiumService.createAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, {
         level: 0,
-        label: 'New Section',
-        description: 'My new section description.',
+        label: this.$t('meeting.assembly.newitem'),
+        description: this.$t('meeting.assembly.newitem_descr'),
         majority: 'simple',
         state: 'opened'
-      }
+      }))
+    },
+    async send (request) {
       this.sending = true
-
-      CondominiumService.createAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, agendaitem).then(
-        (item) => {
-          this.sending = false
-          agendaitem._id = item._id
-          this.assembly.agenda.push(agendaitem)
-        },
-        error => {
-          UIService.showRestError(error)
-          this.sending = false
-        }
-      )
-    },
-    getSection (index, level) {
-      if (index === 0 && level === 0) {
-        this.latestsection[level] = 0
+      try {
+        await request
+        this.$emit('changed')
+      } catch (error) {
+        UIService.showRestError(error)
+      } finally {
+        this.sending = false
       }
-      this.latestsection[level]++
-      let section = this.latestsection[0]
-      for (let i = 1; i <= level; ++i) {
-        section += '.' + this.latestsection[i]
-      }
-      for (let i = level + 1; i < this.latestsection.length; ++i) {
-        this.latestsection[i] = 0
-      }
-      return section
-    },
-    canEdit () {
-      return !this.readOnly
-    },
-    hasVoted (agendaitemid) {
-      if (this.assembly && this.$route.params.code) {
-        const participant = this.assembly.participants.find(p => p.code === this.$route.params.code)
-        if (participant) {
-          return (participant.votes.find(v => v.agendaitem.toString() === agendaitemid.toString()) !== undefined)
-        }
-      }
-
-      return false
     }
   }
 }

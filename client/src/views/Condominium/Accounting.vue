@@ -1,42 +1,43 @@
 <template>
   <div>
-    <h5 class="v-heading text-h5 mb-5">{{ $t('menu.accounting') }} - {{ exercise.label }}</h5>
-    <v-tabs>
-      <v-tab href="#accounts" v-if="exerciseid !== undefined">
+    <h5 class="text-headline-small mb-5">{{ $t('menu.accounting') }} - {{ exercise.label }}</h5>
+    <v-tabs v-model="tab">
+      <v-tab value="accounts" v-if="exerciseid !== undefined">
         {{ $t('accounting.accounts') }}
       </v-tab>
-      <v-tab-item id="accounts" key="accounts">
-        <AccountingAccounts :condoid="$route.params.condoid" :exerciseid="exerciseid" />
-      </v-tab-item>
-
-      <v-tab href="#entries" v-if="exerciseid !== undefined">
+      <v-tab value="entries" v-if="exerciseid !== undefined">
         {{ $t('accounting.entries') }}
       </v-tab>
-      <v-tab-item id="entries" key="entries">
-        <AccountingEntries :condoid="$route.params.condoid" :exerciseid="exerciseid" :readOnly="!$store.getters['condo/hasWritePermission']" />
-      </v-tab-item>
-
-      <v-tab href="#sheets" v-if="exerciseid !== undefined">
+      <v-tab value="sheets" v-if="exerciseid !== undefined">
         {{ $t('accounting.sheets') }}
       </v-tab>
-      <v-tab-item id="sheets" key="sheets">
-        <v-flex xs12>
-          <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/ledger')" text>{{ $t('accounting.ledger') }}</v-btn>
-          <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/balance')" text>{{ $t('accounting.balance.title') }}</v-btn>
-        </v-flex>
-      </v-tab-item>
-
-      <v-tab href="#exercise">
+      <v-tab value="exercise">
         {{ $t('accounting.exercise.title') }}
       </v-tab>
-      <v-tab-item id="exercise" key="exercise">
-        <AccountingExercises :condoid="$route.params.condoid" :readOnly="!$store.getters['condo/hasWritePermission']" />
-      </v-tab-item>
     </v-tabs>
+    <v-tabs-window v-model="tab">
+      <v-tabs-window-item value="accounts" v-if="exerciseid !== undefined">
+        <AccountingAccounts :key="exerciseid" :condoid="$route.params.condoid" :exerciseid="exerciseid" />
+      </v-tabs-window-item>
+      <v-tabs-window-item value="entries" v-if="exerciseid !== undefined">
+        <AccountingEntries :key="exerciseid" :condoid="$route.params.condoid" :exerciseid="exerciseid" :readOnly="!condoStore.hasWritePermission" />
+      </v-tabs-window-item>
+      <v-tabs-window-item value="sheets" v-if="exerciseid !== undefined">
+        <div class="w-100">
+          <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/ledger')" variant="text">{{ $t('accounting.ledger') }}</v-btn>
+          <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/balance')" variant="text">{{ $t('accounting.trialbalance') }}</v-btn>
+        </div>
+      </v-tabs-window-item>
+      <v-tabs-window-item value="exercise">
+        <AccountingExercises :condoid="$route.params.condoid" :readOnly="!condoStore.hasWritePermission" />
+      </v-tabs-window-item>
+    </v-tabs-window>
   </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import AccountingEntries from '../../components/AccountingEntries.vue'
 import AccountingAccounts from '../../components/AccountingAccounts.vue'
 import AccountingExercises from '../../components/AccountingExercises.vue'
@@ -51,11 +52,12 @@ export default {
     AccountingExercises
   },
   data: () => ({
+    tab: undefined,
     exerciseid: undefined,
     exercise: {}
   }),
-  beforeRouteUpdate (to, from, next) {
-    this.updateExercise(to)
+  computed: {
+    ...mapStores(useCondoStore)
   },
   mounted: function () {
     this.updateExercise(this.$route)
@@ -64,7 +66,8 @@ export default {
     updateExercise (route) {
       this.exerciseid = route.params.exerciseid
       if (this.exerciseid) {
-        CondominiumService.getExercise(this.exerciseid).then(
+        this.tab = 'accounts'
+        CondominiumService.getAccountingExercise(route.params.condoid, this.exerciseid).then(
           (exercise) => {
             this.exercise = exercise
           },
@@ -75,6 +78,7 @@ export default {
           (exercise) => {
             this.exercise = exercise
             this.exerciseid = exercise._id
+            this.tab = 'accounts'
           },
           UIService.showRestError
         )

@@ -1,12 +1,11 @@
 <template>
   <v-list-item>
-    <v-list-item-avatar>
+    <template v-slot:prepend>
       <v-avatar color="primary" size="56" v-if="message.refs">
         {{ message.refs.fromuser.contact.firstname[0] }}{{ message.refs.fromuser.contact.lastname[0] }}
       </v-avatar>
-    </v-list-item-avatar>
+    </template>
 
-    <v-list-item-content>
       <v-list-item-title @click="messageFocus()">
         <v-icon :class="getIconClass()">mdi-message</v-icon>
         <span><strong>{{ message.subject }}</strong></span>
@@ -22,49 +21,54 @@
           <label v-if="message.foruser">{{ $t('message.me') }}</label>
           <label v-if="!message.foruser">{{ $t('condo.title') }}</label>
         </span>
-        <p>{{ new Date(message.created).toLocaleString() }}</p>
+        <p>{{ $datetime(message.created) }}</p>
         <div v-if="showText">{{ message.text }}</div>
       </v-list-item-subtitle>
-    </v-list-item-content>
 
-    <v-list-item-action>
-      <v-btn @click="deldiag = true" v-if="$store.state.auth.user._id === message.fromuser" icon>
+    <template v-slot:append>
+      <v-btn @click="deldiag = true" v-if="authStore.user._id === message.fromuser" icon variant="text">
         <v-icon>mdi-delete-sweep</v-icon>
       </v-btn>
       <v-dialog v-model="deldiag" width="80vh">
         <v-card>
           <v-card-title>
-            <span class="headline">{{ $t('form.delete.title') }}</span>
+            <span class="text-headline-small">{{ $t('form.delete.title') }}</span>
           </v-card-title>
           <v-card-text>
             <p v-html="$t('form.delete.description')"></p>
           </v-card-text>
           <v-card-actions>
             <v-spacer></v-spacer>
-            <v-btn color="darken-1" text @click="deldiag = false">
+            <v-btn variant="text" @click="deldiag = false">
               {{ $t('form.no') }}
             </v-btn>
-            <v-btn color="red" text @click="remove">
+            <v-btn color="red" variant="text" @click="remove">
               {{ $t('form.yes') }}
             </v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>
-    </v-list-item-action>
+    </template>
   </v-list-item>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useAuthStore } from '@/store/auth'
 import CondominiumService from '@/services/CondominiumService'
 
 export default {
-  name: 'Messages',
+  name: 'Message',
   props: ['message', 'showText'],
+  emits: ['messageRemoved'],
   data: () => ({
     deldiag: false
   }),
+  computed: {
+    ...mapStores(useAuthStore)
+  },
   methods: {
     getIconClass () {
-      if (this.$store.state.auth.user._id === this.message.fromuser) {
+      if (this.authStore.user._id === this.message.fromuser) {
         return 'reverse-icon'
       }
       return ''

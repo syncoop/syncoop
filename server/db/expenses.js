@@ -1,7 +1,9 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const monk = require('monk');
-const db = require('./connection');
-const models = require('./models');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+import * as models from './models.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const pubschema = Joi.object().keys({
   category: Joi.objectId().mongoid().required(),
@@ -24,22 +26,17 @@ const schema = pubschema.keys({
 
 const expenses = db.get('expenses');
 
-function getAll(condoid, fromdate = undefined, todate = undefined) {
-  let filters = { condo: condoid };
-  if (fromdate || todate) {
-    filters['date'] = {};
-    if (fromdate) {
-      filters['date']['$gte'] = fromdate;
-    }
-    if (todate) {
-      filters['date']['$lte'] = todate;
-    }
-  }
-  return expenses.find(filters);
+function getAll(condoid) {
+  return expenses.find({ condo: condoid });
 }
 
 function getById(condoid, expenseid) {
   return expenses.findOne({ condo: condoid, _id: expenseid });
+}
+
+/** Throw an error if the expense is invalid. */
+function validate(expense) {
+  Joi.assert(expense, schema.fork(['lastupdate'], (s) => s.optional()));
 }
 
 function create(expense) {
@@ -56,7 +53,10 @@ function update(condoid, expenseid, expense) {
   expense.lastupdate = new Date();
   const result = schema.validate(expense);
   if (result.error == null) {
-    return expenses.update({ condo: condoid, _id: expenseid }, { $set: expense });
+    // The whole expense is given: remove the optional values which are not there anymore
+    const missing = ['todate', 'budget', 'note'].filter((field) => expense[field] === undefined);
+    const unset = (missing.length > 0) ? { $unset: Object.fromEntries(missing.map((field) => [field, ''])) } : {};
+    return expenses.update({ condo: condoid, _id: expenseid }, { $set: expense, ...unset });
   } else {
     return Promise.reject(result.error);
   }
@@ -66,8 +66,9 @@ function removeById(condoid, expenseid) {
   return expenses.remove({ condo: condoid, _id: expenseid });
 }
 
-module.exports = {
+export {
   schema,
+  validate,
   create,
   getAll,
   getById,

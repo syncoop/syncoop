@@ -1,25 +1,15 @@
 <template>
   <div>
-    <validation-provider :name="$t('estate.num')" rules="required" v-slot="{ errors }">
-      <v-text-field v-model="estate.num" :disabled="sending" :label="$t('estate.num')"
-        :error-messages="errors" required></v-text-field>
-    </validation-provider>
-    <validation-provider :name="$t('estate.type')" rules="required" v-slot="{ errors }">
-      <v-select v-model="estate.type" :label="$t('estate.type')"
-        :items="estateTypes" item-text="label" item-value="value" :error-messages="errors"></v-select>
-    </validation-provider>
-    <validation-provider :name="$t('estate.surface')" rules="required" v-slot="{ errors }">
-      <v-text-field type="number" min="0" v-model="estate.area" :disabled="sending" :label="$t('estate.area')"
-        :error-messages="errors" required></v-text-field>
-    </validation-provider>
-    <validation-provider :name="$t('estate.fraction')" rules="required" v-slot="{ errors }">
-      <v-text-field type="number" min="0" v-model="estate.fraction" :disabled="sending" :label="$t('estate.fraction')"
-        :error-messages="errors" required></v-text-field>
-    </validation-provider>
-    <validation-provider :name="$t('estate.resident')" rules="required" v-slot="{ errors }">
-      <v-text-field type="number" min="0" v-model="estate.resident" :disabled="sending" :label="$t('estate.resident')"
-        :error-messages="errors" required></v-text-field>
-    </validation-provider>
+    <v-text-field v-model="estate.num" :disabled="sending" :label="$t('estate.num')"
+      :rules="$rules('required', $t('estate.num'))" required></v-text-field>
+    <v-select v-model="estate.type" :label="$t('estate.type')"
+      :items="estateTypes" item-title="label" item-value="value" :rules="$rules('required', $t('estate.type'))"></v-select>
+    <v-text-field type="number" min="0" v-model="estate.area" :disabled="sending" :label="$t('estate.area')"
+      :rules="$rules('required', $t('estate.surface'))" required></v-text-field>
+    <v-text-field type="number" min="0" v-model="estate.fraction" :disabled="sending" :label="$t('estate.fraction')"
+      :rules="$rules('required', $t('estate.fraction'))" required></v-text-field>
+    <v-text-field type="number" min="0" v-model="estate.resident" :disabled="sending" :label="$t('estate.resident')"
+      :rules="$rules('required', $t('estate.resident'))" required></v-text-field>
     <EstatesetSelection :condoid="condoid" :estate="estate" />
   </div>
 </template>
@@ -29,7 +19,7 @@ import EstatesetSelection from './EstatesetSelection.vue'
 
 export default {
   name: 'Estate',
-  props: ['condoid', 'estate'],
+  props: ['condoid', 'estate', 'sending'],
   components: {
     EstatesetSelection
   },

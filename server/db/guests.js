@@ -1,16 +1,16 @@
-const Joi = require('joi');
-const db = require('./connection');
-const models = require('./models');
+import Joi from 'joi';
+import db from './connection.js';
+import * as models from './models.js';
 
 const guests = db.get('guests');
 
 const schema = Joi.object().keys({
-  contact: models.contact,
+  contact: models.contact.required(),
   invitcode: Joi.string()
 });
 
 function getById(guestid) {
-  return guests.findOne({ _id: guestid });
+  return guests.findOne({ _id: guestid }, { projection: { invitcode: 0 } });
 }
 
 function create(guest) {
@@ -31,7 +31,7 @@ function update (guestid, guest) {
   }
 }
 
-module.exports = {
+export {
   schema,
   create,
   update,

@@ -1,6 +1,8 @@
+import { useLangStore } from '@/store/lang'
+import config from '../config'
 import BaseService from './BaseService'
 
-const API_URL = process.env.VUE_APP_API_BASE + '/user/'
+const API_URL = config.VITE_API_BASE + '/user/'
 
 class UserService extends BaseService {
   constructor () {
@@ -14,6 +16,10 @@ class UserService extends BaseService {
   }
 
   updateProfile (profile, userid = undefined) {
+    if (!userid) {
+      // Language of the emails
+      profile.language = useLangStore().language
+    }
     return this.api
       .post(API_URL + 'profile' + (userid ? ('/' + userid) : ''), profile)
       .then(this.returnResponse)

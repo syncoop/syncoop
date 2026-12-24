@@ -1,5 +1,8 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   title: Joi.string().required(),
@@ -54,7 +57,7 @@ function markAsRead(userid, notifid) {
   return notifications.update({ user: userid, _id: notifid }, { '$set': { read: true } });
 }
 
-module.exports = {
+export {
   schema,
   create,
   getById,

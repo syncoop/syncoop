@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="v-heading text-h3 mb-5" v-if="documents && documents.length > 0">{{ documents[0].name }}</h3>
+    <h3 class="text-display-small mb-5" v-if="documents && documents.length > 0">{{ documents[0].name }}</h3>
     <br />
     <Documents :documents="documents" />
   </div>

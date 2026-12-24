@@ -5,16 +5,16 @@
     </v-col>
 
     <v-col cols="12" sm="4">
-      <v-btn small @click="page = 1; retrieveUsers();">
+      <v-btn size="small" @click="options.page = 1; retrieveUsers()">
         {{ $t('form.search') }}
       </v-btn>
     </v-col>
 
     <v-col cols="12" sm="12">
-      <v-card class="mx-auto" tile>
+      <v-card class="mx-auto" rounded="0">
         <v-card-title>{{ $t('admin.users') }}</v-card-title>
 
-        <v-data-table :headers="headers" :items="users" :options.sync="options" :server-items-length="totalDocs" :loading="loading">
+        <v-data-table-server :headers="headers" :items="users" v-model:page="options.page" v-model:items-per-page="options.itemsPerPage" :items-length="totalDocs" :loading="loading">
           <template v-slot:item.fullname="{ item }">
             <label>{{ item.contact.firstname }} {{ item.contact.lastname }}</label>
           </template>
@@ -25,14 +25,14 @@
             <label>{{ $t('user.state_' + item.state) }}</label>
           </template>
           <template v-slot:item.actions="{ item }">
-            <v-btn color="primary" @click="$router.push('/admin/user/' + item._id)" icon>
+            <v-btn color="primary" @click="$router.push('/admin/user/' + item._id)" icon variant="text">
               <v-icon class="mr-2">mdi-book-open</v-icon>
             </v-btn>
           </template>
           <template v-slot:no-data>
             <label>{{ $t('form.nodata') }}</label>
           </template>
-        </v-data-table>
+        </v-data-table-server>
 
       </v-card>
     </v-col>
@@ -57,20 +57,20 @@ export default {
   }),
   mounted: function () {
     this.headers = [{
-      text: this.$t('user.fullname'),
-      value: 'fullname',
+      title: this.$t('user.fullname'),
+      key: 'fullname',
       sortable: false
     }, {
-      text: this.$t('user.email'),
-      value: 'email',
+      title: this.$t('user.email'),
+      key: 'email',
       sortable: false
     }, {
-      text: this.$t('user.state'),
-      value: 'v-state',
+      title: this.$t('user.state'),
+      key: 'v-state',
       sortable: false
     }, {
-      text: this.$t('form.actions'),
-      value: 'actions',
+      title: this.$t('form.actions'),
+      key: 'actions',
       sortable: false
     }]
     this.retrieveUsers()
@@ -92,15 +92,6 @@ export default {
         },
         UIService.showRestError
       )
-    },
-    handlePageChange (value) {
-      this.currentPage = value
-      this.retrieveUsers()
-    },
-    handlePageSizeChange (size) {
-      this.pageSize = size
-      this.currentPage = 1
-      this.retrieveUsers()
     }
   }
 }

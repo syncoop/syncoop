@@ -1,24 +1,24 @@
 <template>
-  <v-flex xs12>
-    <h3 class="v-heading text-h3 mb-5">{{ $t('hoa.title') }}</h3>
-    <v-layout row wrap child-flex justify-space-around>
-      <v-flex xs12 sm5 v-for="hoa in hoas" :key="hoa._id" class="ma-5">
+  <div class="w-100">
+    <h3 class="text-display-small mb-5">{{ $t('hoa.title') }}</h3>
+    <v-row justify="space-around">
+      <v-col cols="12" sm="5" v-for="hoa in hoas" :key="hoa._id">
         <v-card height="100%">
-          <div class="d-flex flex-no-wrap justify-space-between">
+          <div class="d-flex flex-nowrap justify-space-between">
             <div>
               <v-card-title>{{ hoa.name }}</v-card-title>
               <v-card-subtitle>{{ hoa.name }}</v-card-subtitle>
             </div>
           </div>
           <v-card-actions>
-            <v-btn @click="$router.push('/hoa/' + hoa._id + '/dashboard')" text>{{ $t('form.view') }}</v-btn>
+            <v-btn @click="$router.push('/hoa/' + hoa._id + '/dashboard')" variant="text">{{ $t('form.view') }}</v-btn>
           </v-card-actions>
         </v-card>
-      </v-flex>
+      </v-col>
 
-      <v-flex xs12 sm5 class="ma-5">
+      <v-col cols="12" sm="5">
         <v-card height="100%">
-          <div class="d-flex flex-no-wrap justify-space-between">
+          <div class="d-flex flex-nowrap justify-space-between">
             <div>
               <v-card-title>{{ $t('hoa.new.title') }}</v-card-title>
             </div>
@@ -27,12 +27,12 @@
             {{ $t('hoa.new.description') }}
           </v-card-text>
           <v-card-actions>
-            <v-btn @click="$router.push('/user/create/hoa')" text>{{ $t('form.create') }}</v-btn>
+            <v-btn @click="$router.push('/user/create/hoa')" variant="text">{{ $t('form.create') }}</v-btn>
           </v-card-actions>
         </v-card>
-      </v-flex>
-    </v-layout>
-  </v-flex>
+      </v-col>
+    </v-row>
+  </div>
 </template>
 
 <script>

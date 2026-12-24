@@ -1,7 +1,7 @@
-const monk = require('monk');
-const config = require('../config.js');
-const hoas = require('../db/hoas');
-const condominiums = require('../db/condominiums');
+import { id } from '../db/connection.js';
+import * as hoas from '../db/hoas.js';
+import * as condominiums from '../db/condominiums.js';
+import { InvalidRequestError, RuleError } from './errors.js';
 
 export default class HOAService {
   constructor(container) {
@@ -10,7 +10,7 @@ export default class HOAService {
   }
 
   checkHOAPermissions(req, res, next, permission) {
-    return hoas.getById(monk.id(req.params.hoaid)).then((hoa) => {
+    return hoas.getById(id(req.params.hoaid)).then((hoa) => {
       if (hoa == null) {
         this.logger.warn('Cannot found HOA #' + req.params.hoaid);
         return res.sendStatus(404);
@@ -44,43 +44,89 @@ export default class HOAService {
   }
 
   getAllByUser(userid) {
-    return hoas.getAllByUser(monk.id(userid.toString()));
+    return hoas.getAllByUser(id(userid.toString()));
   }
 
   create(userid, hoa) {
+    // The managers are added afterwards, from their email address
+    delete hoa.users;
+
     this.logger.info('Creating new HOA for user #' + userid, hoa);
-    return hoas.create(monk.id(userid.toString()), hoa);
+    return hoas.create(id(userid.toString()), hoa);
   }
 
   update(hoaid, hoa) {
     delete hoa._id;
     delete hoa.created;
     delete hoa.owner;
+    delete hoa.users;
 
     this.logger.info('Updating HOA #' + hoaid, hoa);
-    return hoas.update(monk.id(hoaid.toString()), hoa);
+    return hoas.update(id(hoaid.toString()), hoa);
   }
 
   getById(hoaid) {
-    return hoas.getById(monk.id(hoaid.toString()));
+    return hoas.getById(id(hoaid.toString()));
+  }
+
+  /** The owner of the association first, then the other managers. */
+  async getManagers(hoaid) {
+    const hoa = await this.getById(hoaid);
+    const managers = await Promise.all([hoa.owner, ...(hoa.users || [])].map((userid) => this.container.get('user').getById(userid)));
+    return managers.filter((manager) => manager != null).map(({ _id, contact }) => ({
+      _id,
+      contact: { firstname: contact.firstname, lastname: contact.lastname, email: contact.email },
+      owner: _id.toString() === hoa.owner.toString()
+    }));
+  }
+
+  /** Only the users who confirmed their email address can manage an association. */
+  async addManager(hoa, email) {
+    if (typeof email !== 'string' || !email.includes('@')) {
+      throw new InvalidRequestError('An email address is required.');
+    }
+    const user = await this.container.get('user').getByUsernameOrEmail(email.trim().toLowerCase());
+    if (!user || user.state !== 'active') {
+      throw new RuleError('manager_unknown', 'No active user has this email address.');
+    }
+    if ([hoa.owner, ...(hoa.users || [])].some((userid) => userid.toString() === user._id.toString())) {
+      throw new RuleError('manager_exists', 'This user is already a manager.');
+    }
+    this.logger.info('Adding manager #' + user._id + ' to HOA #' + hoa._id);
+    await hoas.addUser(hoa._id, user._id);
+    return this.getManagers(hoa._id);
+  }
+
+  async removeManager(hoa, userid) {
+    const manager = (hoa.users || []).find((user) => user.toString() === userid);
+    if (!manager) {
+      return null;
+    }
+    this.logger.info('Removing manager #' + userid + ' from HOA #' + hoa._id);
+    await hoas.removeUser(hoa._id, manager);
+    return this.getManagers(hoa._id);
   }
 
   getByIdPublic(hoaid) {
-    return hoas.getById(monk.id(hoaid.toString())).then((hoa) => {
+    return hoas.getById(id(hoaid.toString())).then((hoa) => {
       delete hoa.owner;
       delete hoa.users;
       return hoa;
     })
   }
 
-  remove(hoaid) {
+  /** The accounting and the documents of its condominiums depend on the association. */
+  async remove(hoaid) {
+    if ((await this.getAllCondominiums(hoaid)).length > 0) {
+      throw new RuleError('hoa_not_empty', 'The association still has condominiums.');
+    }
     this.logger.info('Removing HOA #' + hoaid);
-    return hoas.removeById(monk.id(hoaid.toString()));
+    return hoas.removeById(id(hoaid.toString()));
   }
 
   createCondominium(hoaid, create) {
     this.logger.info('Creating new Condominium for HOA #' + hoaid, create);
-    return condominiums.create(monk.id(hoaid), create.condo).then(async (condo) => {
+    return condominiums.create(id(hoaid), create.condo).then(async (condo) => {
       this.logger.info('Condominium #' + condo._id + ' created, initializing default accounting...')
       const accounting = this.container.get('accounting');
       accounting.findAccountingNumber(condo.region, 'financial', '512').then((number) => {
@@ -95,7 +141,7 @@ export default class HOAService {
         } else {
           this.logger.error('Cannout found financial accounting number 512 on region `' + condo.region + '`');
         }
-      }).then(() => { return res; });
+      });
 
       // Following data creation shouldn't fail but could be silently ignored in case of failure
       if (create.estatesets && create.estatesets.length > 0) {
@@ -104,12 +150,13 @@ export default class HOAService {
         }
         const nbestates = create.nbestates;
         const step = Math.floor(nbestates / create.estatesets.length);
-        const laststep = nbestates % create.estatesets.length
+        const remainder = nbestates % create.estatesets.length;
         let countestates = 0;
         for (let i = 0; i < create.estatesets.length; ++i) {
           const estateset = await this.container.get('estateset').create(condo._id, create.estatesets[i]);
           if (nbestates > 0) {
-            let cstep = (i === create.estatesets.length - 1 && laststep > 0) ? laststep : step;
+            // The first estate sets take the remaining estates
+            const cstep = step + (i < remainder ? 1 : 0);
             for (let j = 0; j < cstep; ++j) {
               const estateService = this.container.get('estate');
               await estateService.create(condo._id, {
@@ -117,6 +164,7 @@ export default class HOAService {
                 num: ++countestates,
                 area: 0,
                 fraction: 0,
+                resident: 0,
                 owners: [],
                 estateset: estateset._id
               }, condo.region);
@@ -140,6 +188,6 @@ export default class HOAService {
   }
 
   getAllCondominiums(hoaid) {
-    return condominiums.getAllByHOA(monk.id(hoaid.toString()));
+    return condominiums.getAllByHOA(id(hoaid.toString()));
   }
 }

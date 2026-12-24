@@ -1,38 +1,29 @@
 <template>
-  <span :class="getColor()">
-    <span v-if="dvalue > 0 && !nomark">+</span>
-    <span v-if="!nozero || dvalue != 0">{{ dvalue }} {{ locale.unit_money_acronym }}</span>
+  <span :class="{ 'text-red': colored && amount < 0 }">
+    <span v-if="amount > 0 && !nomark">+</span>
+    <span v-if="!nozero || amount !== 0">{{ text }}<template v-if="!nounit"> {{ condoStore.locale.unit_money_acronym }}</template></span>
   </span>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
+import { formatAmount } from '@/plugins/format'
+
 export default {
-  props: ['value', 'colored', 'nomark', 'nozero'],
-  data: () => ({
-    dvalue: 0,
-    locale: {}
-  }),
-  mounted: function () {
-    this.setDValue(this.value)
-    this.locale = this.$store.state.condo.locale
+  props: {
+    value: { type: [Number, String], default: undefined },
+    colored: Boolean,
+    nomark: Boolean,
+    nozero: Boolean,
+    nounit: Boolean
   },
-  watch: {
-    value: function (newVal, oldVal) {
-      this.setDValue(newVal)
-    }
-  },
-  methods: {
-    setDValue (value) {
-      if (value === undefined) {
-        this.dvalue = 0
-      } else {
-        this.dvalue = parseFloat(value).toFixed(2)
-      }
+  computed: {
+    ...mapStores(useCondoStore),
+    amount () {
+      return Math.round((Number(this.value) || 0) * 100) / 100
     },
-    getColor () {
-      if (this.colored && this.dvalue < 0) {
-        return 'red--text'
-      }
-      return ''
+    text () {
+      return formatAmount(this.value)
     }
   }
 }

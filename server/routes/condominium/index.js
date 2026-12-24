@@ -1,4 +1,16 @@
-module.exports = function(app, container) {
+import estatesetRoutes from './estateset.js';
+import estateRoutes from './estate.js';
+import documentRoutes from './document.js';
+import userRoutes from './user.js';
+import messageRoutes from './message.js';
+import meetingRoutes from './meeting.js';
+import accountingRoutes from './accounting/index.js';
+import expenseRoutes from './expense.js';
+import budgetRoutes from './budget.js';
+import fundraisingRoutes from './fundraising.js';
+import taskRoutes from './task.js';
+
+export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
 
@@ -20,6 +32,19 @@ module.exports = function(app, container) {
     } else {
       res.json(req.condo);
     }
+  });
+
+  // The co-owners can't access the association itself, but its address is on their fundraising calls
+  app.get('/condominium/:condoid/hoa', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    container.get('hoa').getById(req.condo.hoa).then((hoa) => {
+      if (hoa == null) return res.sendStatus(404);
+      const { _id, name, address } = hoa;
+      res.json({ _id, name, address });
+    }).catch((error) => {
+      console.log(error);
+      res.status(500);
+      res.json(error);
+    });
   });
 
   app.get('/condominium/list', authService.authenticateAccessToken, (req, res) => {
@@ -56,14 +81,15 @@ module.exports = function(app, container) {
     });
   });
 
-  require('./estateset')(app, container);
-  require('./estate')(app, container);
-  require('./document')(app, container);
-  require('./user')(app, container);
-  require('./message')(app, container);
-  require('./meeting')(app, container);
-  require('./accounting')(app, container);
-  require('./expense')(app, container);
-  require('./budget')(app, container);
-  require('./fundraising')(app, container);
+  estatesetRoutes(app, container);
+  estateRoutes(app, container);
+  documentRoutes(app, container);
+  userRoutes(app, container);
+  messageRoutes(app, container);
+  meetingRoutes(app, container);
+  accountingRoutes(app, container);
+  expenseRoutes(app, container);
+  budgetRoutes(app, container);
+  fundraisingRoutes(app, container);
+  taskRoutes(app, container);
 }

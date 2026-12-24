@@ -1,4 +1,4 @@
-module.exports = function(app, container) {
+export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const accounting = container.get('accounting');
@@ -46,7 +46,7 @@ module.exports = function(app, container) {
   app.post('/condominium/:condoid/accounting/exercise', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     accounting.createExercise(req.params.condoid, req.body, req.condo.region).then((exercise) => {
       res.json(exercise);
-      track(req, entry._id, 'created');
+      track(req, exercise._id, 'created');
     }).catch((error) => {
       console.log(error);
       res.status(500);

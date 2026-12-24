@@ -1,29 +1,27 @@
 <template>
-  <v-list three-line>
+  <v-list lines="three">
     <div v-for="notif in notifications" :key="notif._id">
       <v-list-item>
-        <v-list-item-avatar>
-          <v-icon color="primary">
-            mdi-{{ notif.icon }}
-          </v-icon>
-        </v-list-item-avatar>
+        <template v-slot:prepend>
+          <v-icon color="primary" :icon="'mdi-' + notif.icon"></v-icon>
+        </template>
 
-        <v-list-item-content @click="markAsRead(notif._id, notif.route)">
+        <div @click="markAsRead(notif._id, notif.route)">
           <v-list-item-title>
             <span v-if="!notif.read"><strong>{{ $t(notif.title) }}</strong></span>
             <span v-if="notif.read">{{ $t(notif.title) }}</span>
             <span> - {{ notif.label }}</span>
           </v-list-item-title>
           <v-list-item-subtitle>
-            <p>{{ new Date(notif.created).toLocaleString() }}<br />{{ $t(notif.description) }}</p>
+            <p>{{ $datetime(notif.created) }}<br />{{ $t(notif.description) }}</p>
           </v-list-item-subtitle>
-        </v-list-item-content>
+        </div>
 
-        <v-list-item-action>
-          <v-btn @click="remove(notif)" icon>
+        <template v-slot:append>
+          <v-btn @click="remove(notif)" icon variant="text">
             <v-icon>mdi-delete-sweep</v-icon>
           </v-btn>
-        </v-list-item-action>
+        </template>
       </v-list-item>
       <v-divider inset></v-divider>
     </div>

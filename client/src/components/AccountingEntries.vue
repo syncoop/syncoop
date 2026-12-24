@@ -1,47 +1,41 @@
 <template>
   <div>
     <div class="text-center pt-2" v-if="!readOnly">
-      <v-btn color="primary" class="text--primary" @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exerciseid + '/entry/create')">
+      <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exerciseid + '/entry/create')">
         {{ $t('accounting.create') }}
       </v-btn>
     </div>
-    <v-data-table :headers="headers" :items="entries" item-key="_id" sort-by="date" :expanded.sync="expanded" single-expand show-expand>
+    <v-data-table :headers="headers" :items="entries" item-value="_id" :sort-by="[{ key: 'date' }]" v-model:expanded="expanded" expand-strategy="single" show-expand>
       <template v-slot:item.date="{ item }">
-        <label>{{ new Date(item.date).toLocaleDateString() }}</label>
+        <label>{{ $date(item.date) }}</label>
       </template>
       <template v-slot:item.value="{ item }">
-        <label><MoneyValue :value="getEntrySum(item)" nomark=true /></label>
+        <label><MoneyValue :value="getEntrySum(item)" nomark /></label>
       </template>
-      <template v-slot:expanded-item="{ headers, item }">
-          <td :colspan="headers.length - 1">
-            <v-simple-table dense>
-              <template v-slot:default>
-                <thead>
-                  <tr>
-                    <th class="text-left">
-                      {{ $t('accounting.account') }}
-                    </th>
-                    <th class="text-left">
-                      {{ $t('accounting.debit') }}
-                    </th>
-                    <th class="text-left">
-                      {{ $t('accounting.credit') }}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="split in item.splits" :key="split._id">
-                    <td>{{ getAccountingNumber(split.accountnumber).code }} {{ getAccountingNumber(split.accountnumber).label }}</td>
-                    <td>{{ split.credit }}</td>
-                    <td>{{ split.debit }}</td>
-                  </tr>
-                </tbody>
-              </template>
-            </v-simple-table>
+      <template v-slot:expanded-row="{ columns, item }">
+        <tr>
+          <td :colspan="columns.length">
+            <v-table density="compact">
+              <thead>
+                <tr>
+                  <th class="text-left">{{ $t('accounting.account') }}</th>
+                  <th class="text-left">{{ $t('accounting.debit') }}</th>
+                  <th class="text-left">{{ $t('accounting.credit') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(split, index) in item.splits" :key="index">
+                  <td>{{ getAccountingNumber(split.accountnumber)?.code }} {{ getAccountingNumber(split.accountnumber)?.label }}</td>
+                  <td>{{ split.debit }}</td>
+                  <td>{{ split.credit }}</td>
+                </tr>
+              </tbody>
+            </v-table>
           </td>
+        </tr>
       </template>
       <template v-slot:item.actions="{ item }">
-        <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exerciseid + '/entry/' + item._id)" icon>
+        <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exerciseid + '/entry/' + item._id)" icon variant="text">
           <v-icon class="mr-2">mdi-book-open</v-icon>
         </v-btn>
       </template>
@@ -52,6 +46,8 @@
   </div>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import CondominiumService from '@/services/CondominiumService'
 import MoneyValue from '@/components/MoneyValue.vue'
 import UIService from '@/services/UIService'
@@ -67,22 +63,28 @@ export default {
     numbers: [],
     expanded: []
   }),
+  computed: {
+    ...mapStores(useCondoStore)
+  },
   mounted: function () {
     this.headers = [{
-      text: this.$t('accounting.date'),
-      value: 'date',
+      title: '',
+      key: 'data-table-expand'
+    }, {
+      title: this.$t('accounting.date'),
+      key: 'date',
       sortable: true
     }, {
-      text: this.$t('accounting.label'),
-      value: 'label',
+      title: this.$t('accounting.label'),
+      key: 'label',
       sortable: true
     }, {
-      text: this.$t('accounting.value'),
-      value: 'value',
+      title: this.$t('accounting.value'),
+      key: 'value',
       sortable: true
     }, {
-      text: this.$t('form.actions'),
-      value: 'actions',
+      title: this.$t('form.actions'),
+      key: 'actions',
       sortable: false
     }]
 
@@ -97,7 +99,7 @@ export default {
   },
   methods: {
     getAccountingNumbers () {
-      const locale = this.$store.state.condo.locale
+      const locale = this.condoStore.locale
       CondominiumService.getAccountingNumbers(this.$route.params.condoid, undefined, locale.region).then(
         (numbers) => {
           this.numbers = numbers

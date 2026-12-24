@@ -1,30 +1,29 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('estateset.title') }}</v-card-title>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('estateset.title') }}</v-card-title>
 
-          <v-card-text>
-            <Estateset :estateset="form" />
-          </v-card-text>
+        <v-card-text>
+          <Estateset :estateset="form" />
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="!update" text>{{ $t('form.create') }}</v-btn>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="update" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="!update" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="update" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
     <GenericDeleteButton @delete="onDelete" v-if="update" />
-  </v-flex>
+  </div>
 </template>
 
 <script>
+import config from '@/config'
 import Estateset from './Estateset.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import CondominiumService from '../../services/CondominiumService'
@@ -41,7 +40,7 @@ export default {
     form: {
       type: null,
       address: {
-        country: process.env.VUE_APP_DEFAULT_COUNTRY
+        country: config.VITE_DEFAULT_COUNTRY
       }
     },
     showSuccess: false,

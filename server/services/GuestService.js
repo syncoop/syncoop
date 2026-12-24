@@ -1,5 +1,6 @@
-const guests = require('../db/guests');
-const crypto = require('crypto');
+import { id } from '../db/connection.js';
+import * as guests from '../db/guests.js';
+import crypto from 'node:crypto';
 
 export default class GuestService {
   constructor(container) {
@@ -9,25 +10,16 @@ export default class GuestService {
 
   create(guest) {
     this.logger.info('Creating new guest', guest);
-    return new Promise((resolve, err) => {
-      crypto.randomBytes(48, (ex, buffer) => {
-        if (ex) {
-          err(ex);
-        } else {
-          guest.invitcode = buffer.toString('base64')
-          resolve(guest);
-        }
-      });
-    }).then(guests.create);
+    return guests.create({ ...guest, invitcode: crypto.randomBytes(48).toString('base64') });
   }
 
   update(guestid, guest) {
-    guest._id = guestid;
+    delete guest._id;
     this.logger.info('Updating guest #' + guestid, guest);
-    return guests.update(guest);
+    return guests.update(id(guestid.toString()), guest);
   }
 
   getById(guestid) {
-    return guests.getById(guestid);
+    return guests.getById(id(guestid.toString()));
   }
 }

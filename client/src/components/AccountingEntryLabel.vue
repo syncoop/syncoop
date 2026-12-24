@@ -1,9 +1,9 @@
 <template>
   <span>
     <strong>{{ entry.label }}</strong>
-    <v-tooltip bottom>
-     <template v-slot:activator="{ on, attrs }">
-       <v-icon small v-bind="attrs" v-on="on">{{ getEntryIcon(entry) }}</v-icon>
+    <v-tooltip location="bottom">
+     <template v-slot:activator="{ props }">
+       <v-icon size="small" v-bind="props">{{ getEntryIcon(entry) }}</v-icon>
      </template>
      <span>{{ $t('accounting.entry.lastupdate') }} {{ entry.lastupdate }}</span>
     </v-tooltip>
@@ -17,11 +17,11 @@ export default {
     getEntryIcon (entry) {
       let icon
       if (entry.state === 'confirmed') {
-        icon = 'done'
+        icon = 'mdi-check'
       } else if (entry.state === 'canceled') {
-        icon = 'close'
+        icon = 'mdi-close'
       } else {
-        icon = 'schedule'
+        icon = 'mdi-clock-outline'
       }
       return icon
     }

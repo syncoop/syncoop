@@ -1,16 +1,16 @@
 <template>
   <v-app id="syncoop">
-    <v-app-bar app color="primary" flat>
+    <v-app-bar color="primary" flat>
       <v-container class="py-0 fill-height">
         <top-logo></top-logo>
 
         <v-spacer></v-spacer>
 
-        <top-navbar v-if="$store.state.auth.status.loggedIn"></top-navbar>
+        <top-navbar v-if="authStore.status.loggedIn"></top-navbar>
       </v-container>
     </v-app-bar>
     <sidebar></sidebar>
-    <v-main class="grey lighten-3">
+    <v-main class="bg-grey-lighten-3">
       <v-container>
         <dashboard-content v-if="condo"> </dashboard-content>
       </v-container>
@@ -21,6 +21,9 @@
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useAuthStore } from '@/store/auth'
+import { useCondoStore } from '@/store/condo'
 import Sidebar from './CondoSidebar.vue'
 import TopLogo from './TopLogo.vue'
 import TopNavbar from './UserTopNavbar.vue'
@@ -42,11 +45,14 @@ export default {
   data: () => ({
     condo: undefined
   }),
+  computed: {
+    ...mapStores(useAuthStore, useCondoStore)
+  },
   mounted: function () {
     CondominiumService.getCondo(this.$route.params.condoid, true).then(
       (condo) => {
         this.condo = condo
-        this.$store.dispatch('condo/changeCondo', { condo: condo })
+        this.condoStore.changeCondo(condo)
       },
       UIService.showRestError
     )

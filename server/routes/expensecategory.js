@@ -1,4 +1,4 @@
-module.exports = function(app, container) {
+export default function (app, container) {
   const authService = container.get('authentication');
   const expense = container.get('expense');
 
@@ -33,8 +33,8 @@ module.exports = function(app, container) {
   });
 
   app.post('/expense/category/defaults', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
-    expense.createDefaultCategories().then((res) => {
-      res.json(res);
+    expense.createDefaultCategories().then((created) => {
+      res.json(created);
     }).catch((error) => {
       console.log(error);
       res.status(500);

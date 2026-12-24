@@ -1,4 +1,8 @@
-const Joi = require('joi').extend(require('joi-phone-number')).extend(require('./joi-objectid'));
+import BaseJoi from 'joi';
+import joiPhoneNumber from 'joi-phone-number';
+import joiObjectId from './joi-objectid.js';
+
+const Joi = BaseJoi.extend(joiPhoneNumber).extend(joiObjectId);
 
 const address = Joi.object().keys({
   street: Joi.string().required(),
@@ -40,7 +44,7 @@ function mongoflatten (obj, prefix = undefined) {
   return flat;
 }
 
-module.exports = {
+export {
   address,
   contact,
   division,

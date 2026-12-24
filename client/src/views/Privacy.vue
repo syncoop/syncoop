@@ -1,5 +1,5 @@
 <template>
-  <div class="md-layout-item md-size-60 md-small-size-100">
+  <div>
     <h1>Privacy Policy</h1>
 
     <p>This privacy policy has been compiled to better serve those who are concerned with how their 'Personally Identifiable Information' (PII) is being used online. PII, is information that can be used on its own or with other information to identify, contact, or locate a single person, or to identify an individual in context. Please read our privacy policy carefully to get a clear understanding of how we collect, use, protect or otherwise handle your Personally Identifiable Information in accordance with our website.</p>
@@ -77,15 +77,15 @@
       <li>Follow the instructions at the bottom of each email and we will promptly remove you from ALL correspondence.</li>
     </ul>
 
-    <div v-if="envconfig.VUE_APP_LEGAL_CNIL">
+    <div v-if="envconfig.VITE_LEGAL_CNIL">
       <h2>CNIL</h2>
-      <p>{{ envconfig.VUE_APP_LEGAL_SERVICE }} is registered to the CNIL (Commission Nationale de l'Informatique et des Libertés) under the number {{ envconfig.VUE_APP_LEGAL_CNIL }}.</p>
+      <p>{{ envconfig.VITE_LEGAL_SERVICE }} is registered to the CNIL (Commission Nationale de l'Informatique et des Libertés) under the number {{ envconfig.VITE_LEGAL_CNIL }}.</p>
     </div>
 
     <h2>Contacting Us</h2>
     <p>If there are any questions regarding this privacy policy, you may contact us using the information below.</p>
-    <p>{{ envconfig.VUE_APP_LEGAL_COMPANY}}, {{ envconfig.VUE_APP_LEGAL_ADDRESS}}</p>
-    <p>{{ envconfig.VUE_APP_LEGAL_EMAIL}}</p>
+    <p>{{ envconfig.VITE_LEGAL_COMPANY}}, {{ envconfig.VITE_LEGAL_ADDRESS}}</p>
+    <p>{{ envconfig.VITE_LEGAL_EMAIL}}</p>
     <p>&nbsp;</p>
     <p>Last Edited on 2020-07-01</p>
   </div>

@@ -1,40 +1,30 @@
 <template>
   <div>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('expense.category.title') }}</v-card-title>
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('expense.category.title') }}</v-card-title>
 
-          <v-card-text>
-            <validation-provider :name="$t('expense.category.code')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="category.code" :disabled="sending" :label="$t('expense.category.code')"
-              :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <validation-provider :name="$t('expense.category.label')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="category.label" :disabled="sending" :label="$t('expense.category.label')"
-              :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <validation-provider :name="$t('expense.category.debit')" rules="required" v-slot="{ errors }">
-              <v-select v-model="category.accountnumber.debit" :label="$t('expense.category.debit')" required
-                :items="numbers" item-text="label" item-value="_id"  :disabled="sending" :error-messages="errors"></v-select>
-            </validation-provider>
-            <validation-provider :name="$t('expense.category.credit')" rules="required" v-slot="{ errors }">
-              <v-select v-model="category.accountnumber.credit" :label="$t('expense.category.credit')" required
-                :items="numbers" item-text="label" item-value="_id"  :disabled="sending" :error-messages="errors"></v-select>
-            </validation-provider>
-          </v-card-text>
+        <v-card-text>
+          <v-text-field v-model="category.code" :disabled="sending" :label="$t('expense.category.code')"
+          :rules="$rules('required', $t('expense.category.code'))" required></v-text-field>
+          <v-text-field v-model="category.label" :disabled="sending" :label="$t('expense.category.label')"
+          :rules="$rules('required', $t('expense.category.label'))" required></v-text-field>
+          <v-select v-model="category.accountnumber.debit" :label="$t('expense.category.debit')" required
+            :items="numbers" item-title="label" item-value="_id"  :disabled="sending" :rules="$rules('required', $t('expense.category.debit'))"></v-select>
+          <v-select v-model="category.accountnumber.credit" :label="$t('expense.category.credit')" required
+            :items="numbers" item-title="label" item-value="_id"  :disabled="sending" :rules="$rules('required', $t('expense.category.credit'))"></v-select>
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="!category._id" text>{{ $t('form.create') }}</v-btn>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="category._id" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="!category._id" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="category._id" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
     <div v-if="category._id">
       <GenericDeleteButton @delete="onDelete" />
     </div>
@@ -48,6 +38,7 @@ import UIService from '@/services/UIService'
 
 export default {
   props: ['category'],
+  emits: ['created', 'deleted', 'updated'],
   components: {
     GenericDeleteButton
   },

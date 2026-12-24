@@ -1,14 +1,14 @@
 <template>
   <span>
-    <v-btn @click="$router.push('/')" text>
+    <v-btn @click="$router.push('/')" variant="text">
       {{ $t('menu.home') }}
     </v-btn>
 
-    <v-btn @click="$router.push('/login')" text>
+    <v-btn @click="$router.push('/login')" variant="text">
       {{ $t('menu.login') }}
     </v-btn>
 
-    <v-btn @click="$router.push('/register')" text>
+    <v-btn @click="$router.push('/register')" variant="text">
       {{ $t('menu.register') }}
     </v-btn>
 
@@ -17,12 +17,17 @@
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useAuthStore } from '@/store/auth'
 import LocalChanger from '@/components/LocalChanger.vue'
 
 export default {
+  computed: {
+    ...mapStores(useAuthStore)
+  },
   methods: {
     logOut () {
-      this.$store.dispatch('auth/logout')
+      this.authStore.logout()
       this.$router.push('/login')
     }
   },

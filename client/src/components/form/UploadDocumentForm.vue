@@ -1,36 +1,28 @@
 <template>
-  <validation-observer v-slot="{ handleSubmit }">
-    <form @submit.prevent="handleSubmit(onSubmit)" enctype="multipart/form-data">
-      <v-card>
-        <v-card-title>{{ $t('docs.upload_title') }}</v-card-title>
+  <v-form @submit.prevent="$validated($event, onSubmit)">
+    <v-card>
+      <v-card-title>{{ $t('docs.upload_title') }}</v-card-title>
 
-        <v-card-text>
-          <validation-provider :name="$t('docs.name')" rules="required" v-slot="{ errors }">
-            <v-text-field v-model="form.name" :disabled="sending" :label="$t('docs.name')"
-              :error-messages="errors" required></v-text-field>
-          </validation-provider>
+      <v-card-text>
+        <v-text-field v-model="form.name" :disabled="sending" :label="$t('docs.name')"
+          :rules="$rules('required', $t('docs.name'))" required></v-text-field>
 
-          <validation-provider :name="$t('docs.file')" rules="required" v-slot="{ errors }">
-            <v-file-input v-model="form.file" accept=".pdf" :label="$t('docs.file')" :disabled="sending"
-              :error-messages="errors" required @change="handleFileSelection"></v-file-input>
-          </validation-provider>
+        <v-file-input v-model="form.file" accept=".pdf" :label="$t('docs.file')" :disabled="sending"
+          :rules="$rules('required', $t('docs.file'))" required @update:model-value="handleFileSelection"></v-file-input>
 
-          <validation-provider :name="$t('docs.category')" rules="required" v-slot="{ errors }">
-            <v-select v-model="form.category" :label="$t('docs.category')"
-              :items="categoryOptions" item-text="label" item-value="value" :error-messages="errors"></v-select>
-          </validation-provider>
-        </v-card-text>
+        <v-select v-model="form.category" :label="$t('docs.category')"
+          :items="categoryOptions" item-title="label" item-value="value" :rules="$rules('required', $t('docs.category'))"></v-select>
+      </v-card-text>
 
-        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+      <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-        <v-card-actions>
-          <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('docs.upload') }}</v-btn>
-        </v-card-actions>
-      </v-card>
+      <v-card-actions>
+        <v-btn type="submit" :disabled="sending" color="primary" variant="text">{{ $t('docs.upload') }}</v-btn>
+      </v-card-actions>
+    </v-card>
 
-      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-    </form>
-  </validation-observer>
+    <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+  </v-form>
 </template>
 
 <script>
@@ -67,17 +59,9 @@ export default {
   },
   methods: {
     handleFileSelection (files) {
-      if (Array.isArray()) {
-        if (files.length > 0) {
-          this.file = files[0]
-          if (!this.form.name) {
-            this.form.name = this.file.name
-          }
-        } else {
-          this.file = null
-        }
-      } else {
-        this.file = files
+      this.file = (Array.isArray(files) ? files[0] : files) || null
+      if (this.file && !this.form.name) {
+        this.form.name = this.file.name
       }
     },
     clearForm () {

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="md-title">{{ $t('condo.notifications') }}</div>
+    <div class="text-title-large">{{ $t('condo.notifications') }}</div>
 
     <Notifications v-if="notifications && notifications.length > 0" :notifications="notifications" />
   </div>

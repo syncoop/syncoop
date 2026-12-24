@@ -1,4 +1,4 @@
-module.exports = function(app, container) {
+export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const accounting = container.get('accounting');
@@ -14,10 +14,12 @@ module.exports = function(app, container) {
   }
 
   app.get('/condominium/:condoid/accounting/numbers', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    accounting.getAllAccountingNumbers(req.condo.region).then(async (numbers) => {
-      accounting.getAllAccountingNumbers(req.condo.region, undefined, undefined, req.params.condoid).then(async (condonumbers) => {
-        res.json(numbers.concat(condonumbers));
-      });
+    // The numbers shared by all condominiums of the region, then the ones of this condominium
+    Promise.all([
+      accounting.getAllAccountingNumbers(req.condo.region, undefined, undefined, null),
+      accounting.getAllAccountingNumbers(req.condo.region, undefined, undefined, req.params.condoid)
+    ]).then(([numbers, condonumbers]) => {
+      res.json(numbers.concat(condonumbers));
     }).catch((error) => {
       console.log(error);
       res.status(500);

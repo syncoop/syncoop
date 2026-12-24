@@ -1,5 +1,5 @@
-const monk = require('monk');
-const notifications = require('../db/notifications');
+import { id } from '../db/connection.js';
+import * as notifications from '../db/notifications.js';
 
 export default class NotificationService {
   constructor(container) {
@@ -8,7 +8,7 @@ export default class NotificationService {
   }
 
   getAll(userid, condoid, readIncluded = false, limit = 50) {
-    return notifications.getAll(monk.id(userid.toString()), (condoid) ? monk.id(condoid.toString()) : undefined, readIncluded, limit);
+    return notifications.getAll(id(userid.toString()), (condoid) ? id(condoid.toString()) : undefined, readIncluded, limit);
   }
 
   pushNotificationToUser(notif) {
@@ -31,12 +31,13 @@ export default class NotificationService {
           notif.created = new Date();
           notif.read = false;
           if (notif.condo) {
-            notif.condo = monk.id(notif.condo.toString());
+            notif.condo = id(notif.condo.toString());
           }
-          return notifications.create(notif).then(() => {
+          return notifications.create(notif).then(async () => {
             if (unotif.email) {
               const contact = this.container.get('externalcontact');
-              contact.sendToUser(user, 'notification', notif);
+              const condo = notif.condo && await this.container.get('condominium').getById(notif.condo);
+              contact.sendToUser(user, 'notification', { ...notif, condoname: condo?.name });
             }
           });
         }
@@ -46,17 +47,23 @@ export default class NotificationService {
     });
   }
 
+  /** Each user is only notified once. */
+  pushNotificationToUsers(userids, notif) {
+    const users = [...new Set(userids.map((userid) => userid.toString()))];
+    return Promise.all(users.map((userid) => this.pushNotificationToUser({ ...notif, user: id(userid) })));
+  }
+
   pushNotificationToAllUsers(notif) {
     this.logger.info('Pusing notification to all users');
     notif.created = new Date();
     notif.read = false;
     if (notif.condo) {
-      notif.condo = monk.id(notif.condo.toString());
+      notif.condo = id(notif.condo.toString());
     }
     return this.container.get('condominium').getCurrentOwners(notif.condo, true, false).then((owners) => {
       let pushs = [];
       owners.forEach((owner) => {
-        const copy = { user: monk.id(owner.owner) };
+        const copy = { user: id(owner.owner) };
         pushs.push(this.pushNotificationToUser(Object.assign(copy, notif)));
       });
       return Promise.all(pushs);
@@ -64,16 +71,16 @@ export default class NotificationService {
   }
 
   getById(userid, notifid) {
-    return notifications.getById(monk.id(userid.toString()), monk.id(notifid.toString()));
+    return notifications.getById(id(userid.toString()), id(notifid.toString()));
   }
 
   remove(userid, notifid) {
     this.logger.info('Removing notification #' + notifid);
-    return notifications.removeById(monk.id(userid.toString()), monk.id(notifid.toString()));
+    return notifications.removeById(id(userid.toString()), id(notifid.toString()));
   }
 
   markAsRead(userid, notifid) {
     this.logger.info('Marking notification #' + notifid + ' as read.');
-    return notifications.markAsRead(monk.id(userid.toString()), monk.id(notifid.toString()));
+    return notifications.markAsRead(id(userid.toString()), id(notifid.toString()));
   }
 }

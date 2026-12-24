@@ -1,32 +1,34 @@
 <template>
-  <v-flex xs12>
-    <v-layout row wrap child-flex justify-space-around>
-      <v-flex xs12 sm5 v-for="condo in condos" :key="condo._id" class="ma-5">
+  <div class="w-100">
+    <v-row justify="space-around">
+      <v-col cols="12" sm="5" v-for="condo in condos" :key="condo._id">
         <v-card height="100%">
           <v-card-title>{{ condo.name }}</v-card-title>
           <v-card-subtitle>{{ condo.name }}</v-card-subtitle>
           <v-card-actions>
-            <v-btn @click="$router.push('/condominium/' + condo._id)" text>{{ $t('form.view') }}</v-btn>
+            <v-btn @click="$router.push('/condominium/' + condo._id)" variant="text">{{ $t('form.view') }}</v-btn>
           </v-card-actions>
         </v-card>
-      </v-flex>
+      </v-col>
 
-      <v-flex xs12 sm5 class="ma-5" v-if="hoaid">
+      <v-col cols="12" sm="5" v-if="isOwner">
         <v-card height="100%">
           <v-card-title>{{ $t('condo.new.title') }}</v-card-title>
           <v-card-text>
             {{ $t('condo.new.description') }}
           </v-card-text>
           <v-card-actions>
-            <v-btn @click="$router.push('/hoa/' + hoaid + '/create')" text>{{ $t('form.create') }}</v-btn>
+            <v-btn @click="$router.push('/hoa/' + hoaid + '/create')" variant="text">{{ $t('form.create') }}</v-btn>
           </v-card-actions>
         </v-card>
-      </v-flex>
-    </v-layout>
-  </v-flex>
+      </v-col>
+    </v-row>
+  </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useAuthStore } from '@/store/auth'
 import HOAService from '../services/HOAService'
 import CondominiumService from '../services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -35,10 +37,26 @@ export default {
   name: 'Condominiums',
   props: ['hoaid'],
   data: () => ({
-    condos: []
+    condos: [],
+    hoa: null
   }),
+  computed: {
+    ...mapStores(useAuthStore),
+    // Only the owner of the association can add a condominium
+    isOwner () {
+      return !!this.hoa && this.hoa.owner === this.authStore.user?._id
+    }
+  },
   mounted: function () {
     if (this.hoaid) {
+      HOAService.getHOA(this.hoaid).then(
+        (hoa) => {
+          this.hoa = hoa
+        },
+        error => {
+          UIService.showRestError(error, this.$t('error.dataloading'))
+        }
+      )
       HOAService.getCondos(this.hoaid).then(
         (condos) => {
           this.condos = condos

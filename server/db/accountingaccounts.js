@@ -1,18 +1,21 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const monk = require('monk');
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   condo: Joi.objectId().mongoid().required(),
   number: Joi.objectId().mongoid().required(),
   exercise: Joi.objectId().mongoid().required(),
   balance: Joi.object().keys({
-    initial: Joi.number().required(),
-    current: Joi.number().required()
+    initial: Joi.number().required()
   })
 });
 
 const accounts = db.get('accountingaccounts');
+
+accounts.createIndex({ condo: 1, exercise: 1, number: 1 }, { unique: true });
 
 function getAll(condoid, exerciseid = undefined) {
   const filters = { condo: condoid };
@@ -30,24 +33,21 @@ function getByAccountingNumber(condoid, exerciseid, numberid) {
   return accounts.findOne({ condo: condoid, exercise: exerciseid, number: numberid });
 }
 
-function createList(accountlist) {
-  const result = Joi.array().items(schema).validate(accountlist);
+function createIfMissing(condoid, exerciseid, numberid) {
+  const account = { condo: condoid, exercise: exerciseid, number: numberid };
+  const balance = { initial: 0 };
+  const result = schema.validate({ ...account, balance });
   if (result.error == null) {
-    return accounts.insert(accountlist);
+    return accounts.insertIfMissing(account, { balance });
   } else {
     return Promise.reject(result.error);
   }
 }
 
-function updateAccountBalance(condoid, accountid, amount) {
-  return accounts.update({ condo: condoid, _id: accountid }, { $set: { 'balance.current': amount } });
-}
-
-module.exports = {
+export {
   schema,
   getAll,
   getById,
   getByAccountingNumber,
-  createList,
-  updateAccountBalance
+  createIfMissing
 };

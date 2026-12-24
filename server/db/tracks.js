@@ -1,5 +1,8 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   user: Joi.objectId().mongoid(),
@@ -27,14 +30,14 @@ function create(track) {
 }
 
 function getAll(hoaid, condoid, limit) {
-  return notifications.find({ hoa: hoaid, condo: condoid }, { limit: limit, sort: { created: -1 } });
+  return tracks.find({ hoa: hoaid, condo: condoid }, { limit: limit, sort: { created: -1 } });
 }
 
 function removeById(trackid) {
   return tracks.remove({ _id: trackid });
 }
 
-module.exports = {
+export {
   schema,
   create,
   getById,

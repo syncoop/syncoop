@@ -1,27 +1,28 @@
 import 'roboto-fontface/css/roboto/roboto-fontface.css'
 import '@mdi/font/css/materialdesignicons.css'
-import Vue from 'vue'
-import Vuetify from 'vuetify/lib/framework'
+import 'vuetify/styles'
+import { createVuetify } from 'vuetify'
+import { en, fr } from 'vuetify/locale'
 
-Vue.use(Vuetify)
-
-export default new Vuetify({
+export default createVuetify({
+  locale: {
+    locale: 'en',
+    fallback: 'en',
+    messages: { en, fr }
+  },
   theme: {
-    options: {
-      customProperties: true
-    },
-    icons: {
-      iconfont: 'mdi'
-    },
+    defaultTheme: 'light',
     themes: {
       light: {
-        primary: '#2196F3',
-        secondary: '#424242',
-        accent: '#82B1FF',
-        error: '#FF5252',
-        info: '#2196F3',
-        success: '#4CAF50',
-        warning: '#FFC107'
+        colors: {
+          primary: '#2196F3',
+          secondary: '#424242',
+          accent: '#82B1FF',
+          error: '#FF5252',
+          info: '#2196F3',
+          success: '#4CAF50',
+          warning: '#FFC107'
+        }
       }
     }
   }

@@ -1,7 +1,7 @@
-const Joi = require('joi');
-const db = require('./connection');
-const models = require('./models');
-const config = require('../config');
+import Joi from 'joi';
+import db from './connection.js';
+import * as models from './models.js';
+import config from '../config.js';
 
 const users = db.get('users');
 
@@ -21,7 +21,11 @@ const pubschema = Joi.object().keys({
     other: notificationentry
   })
 });
+// An administrator can update a user who did not fill the address yet
 const restschema = pubschema.keys({
+  contact: models.contact.keys({
+    address: Joi.alternatives(Joi.object().max(0), models.address)
+  }).fork(['email'], (s) => s.required()),
   state: stateschema,
   roles: Joi.array().items(Joi.string().valid('ROLE_USER', 'ROLE_ADMIN')).required(),
   confirmcode: Joi.string(),
@@ -33,6 +37,9 @@ const schema = restschema.keys({
   salt: Joi.string()
 });
 
+// Never returned unless explicitly requested: the confirmation code allows to reset the password
+const secretfields = { password: 0, salt: 0, confirmcode: 0, confirmexpire: 0 };
+
 users.createIndex('username', { unique: true });
 users.createIndex('contact.email', { unique: true });
 users.createIndex( { 'contact.email': 'text', 'contact.firstname': 'text', 'contact.lastname': 'text' });
@@ -40,7 +47,7 @@ users.createIndex( { 'contact.email': 'text', 'contact.firstname': 'text', 'cont
 function getAll(offset, limit, criteria) {
   let query = (criteria) ? { $text: { $search: criteria } } : { };
   return users.count(query).then((count) => {
-    return users.find(query, { projection: { 'password': 0, 'salt': 0, 'confirmcode': 0 }, skip: offset, limit: limit }).then((results) => {
+    return users.find(query, { projection: secretfields, skip: offset, limit: limit }).then((results) => {
       return {
         totalDocs: count,
         docs: results
@@ -51,11 +58,11 @@ function getAll(offset, limit, criteria) {
 
 function getByUsernameOrEmail(username, secrets = false) {
   // This is safe because @ character is not allowed on username
-  return users.findOne({ $or: [ { username: username }, { 'contact.email': username } ] }, (!secrets) ? { projection: { 'password': 0 } } : undefined);
+  return users.findOne({ $or: [ { username: username }, { 'contact.email': username } ] }, (!secrets) ? { projection: secretfields } : undefined);
 }
 
 function getById(userid, secrets = false) {
-  return users.findOne({ _id: userid }, (!secrets) ? { projection: { 'password': 0 } } : undefined);
+  return users.findOne({ _id: userid }, (!secrets) ? { projection: secretfields } : undefined);
 }
 
 function create(user) {
@@ -86,13 +93,24 @@ function updateById (userid, user) {
   }
 }
 
+/** To be used on the password itself, before it is hashed. */
+function validatePassword(password) {
+  const result = pwdschema.validate(password);
+  return (result.error == null) ? Promise.resolve() : Promise.reject(result.error);
+}
+
 function updatePassword(username, newpassword) {
   const result = pwdschema.validate(newpassword);
   if (result.error == null) {
-    return users.update({ username: username }, { $set: { password: newpassword } })
+    // A confirmation code cannot be used anymore once the password changed
+    return users.update({ username: username }, { $set: { password: newpassword }, $unset: { confirmcode: '', confirmexpire: '' } });
   } else {
     return Promise.reject(result.error);
   }
+}
+
+function updateConfirmCode(userid, code, expire) {
+  return users.update({ _id: userid }, { $set: { confirmcode: code, confirmexpire: expire } });
 }
 
 function updateState (username, state) {
@@ -108,7 +126,7 @@ function removeAll () {
   return users.remove({});
 }
 
-module.exports = {
+export {
   schema,
   pubschema,
   create,
@@ -117,7 +135,9 @@ module.exports = {
   getAll,
   getByUsernameOrEmail,
   getById,
+  validatePassword,
   updatePassword,
+  updateConfirmCode,
   updateState,
   removeAll
 };

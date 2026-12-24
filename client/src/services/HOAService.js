@@ -1,6 +1,7 @@
+import config from '../config'
 import BaseService from './BaseService'
 
-const API_URL = process.env.VUE_APP_API_BASE + '/hoa/'
+const API_URL = config.VITE_API_BASE + '/hoa/'
 
 class HOAService extends BaseService {
   constructor () {
@@ -34,6 +35,24 @@ class HOAService extends BaseService {
   deleteHOA (hoaid) {
     return this.api
       .delete(API_URL + hoaid)
+      .then(this.returnResponse)
+  }
+
+  getManagers (hoaid) {
+    return this.api
+      .get(API_URL + hoaid + '/managers')
+      .then(this.returnResponse)
+  }
+
+  addManager (hoaid, email) {
+    return this.api
+      .post(API_URL + hoaid + '/manager', { email })
+      .then(this.returnResponse)
+  }
+
+  removeManager (hoaid, userid) {
+    return this.api
+      .delete(API_URL + hoaid + '/manager/' + userid)
       .then(this.returnResponse)
   }
 

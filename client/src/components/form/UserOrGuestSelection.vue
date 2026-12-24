@@ -1,55 +1,52 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ title }}</v-card-title>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title v-if="title">{{ title }}</v-card-title>
 
-          <v-card-text>
-            <div>
-              <v-radio-group v-model="form.type" :disabled="sending">
-                <v-radio :label="selfchoice" value="self" v-if="selfchoice"></v-radio>
-                <v-radio :label="$t('estate.registereduser')" value="user"></v-radio>
-                <v-radio :label="$t('estate.guest')" value="guest"></v-radio>
-              </v-radio-group>
-            </div>
-            <div v-if="form.type === 'user'">
-              <validation-provider :name="$t('user.email')" rules="required|email" v-slot="{ errors }">
-                <v-text-field v-model="form.user.email" :disabled="sending" :label="$t('user.email')"
-                :error-messages="errors" required></v-text-field>
-              </validation-provider>
-            </div>
-            <Contact v-if="form.type === 'guest'" :contact="form.guest.contact" />
-          </v-card-text>
+        <v-card-text>
+          <div>
+            <v-radio-group v-model="form.type" :disabled="sending">
+              <v-radio :label="selfchoice" value="self" v-if="selfchoice"></v-radio>
+              <v-radio :label="$t('estate.registereduser')" value="user"></v-radio>
+              <v-radio :label="$t('estate.guest')" value="guest"></v-radio>
+            </v-radio-group>
+          </div>
+          <div v-if="form.type === 'user'">
+            <v-text-field v-model="form.user.email" :disabled="sending" :label="$t('user.email')"
+            :rules="$rules('required|email', $t('user.email'))" required></v-text-field>
+          </div>
+          <Contact v-if="form.type === 'guest'" :contact="form.guest.contact" />
+        </v-card-text>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="btn_update" text>{{ btn_update }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </form>
-    </validation-observer>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="btn_update" variant="text">{{ btn_update }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-form>
     <v-dialog v-model="confirmdiag" width="80vh">
       <v-card>
         <v-card-title>
-          <span class="headline">{{ $t('form.update.title') }}</span>
+          <span class="text-headline-small">{{ $t('form.update.title') }}</span>
         </v-card-title>
         <v-card-text>
           <p v-html="$t('form.update.description')"></p>
         </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
-          <v-btn color="darken-1" text @click="confirmdiag = false">
+          <v-btn variant="text" @click="confirmdiag = false">
             {{ $t('form.no') }}
           </v-btn>
-          <v-btn color="primary" text @click="onSubmitConfirmed">
+          <v-btn color="primary" variant="text" @click="onSubmitConfirmed">
             {{ $t('form.yes') }}
           </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
-  </v-flex>
+  </div>
 </template>
 <script>
+import config from '@/config'
 import Contact from '../../components/form/Contact.vue'
 
 export default {
@@ -58,6 +55,7 @@ export default {
     Contact
   },
   props: ['title', 'btn_update', 'selfchoice', 'confirmation', 'sending'],
+  emits: ['onSubmitConfirmed'],
   data: () => ({
     form: {
       type: 'user',
@@ -70,13 +68,18 @@ export default {
           lastname: null,
           email: null,
           address: {
-            country: process.env.VUE_APP_DEFAULT_COUNTRY
+            country: config.VITE_DEFAULT_COUNTRY
           }
         }
       }
     },
     confirmdiag: false
   }),
+  created: function () {
+    if (this.selfchoice) {
+      this.form.type = 'self'
+    }
+  },
   methods: {
     onSubmit () {
       if (this.confirmation) {

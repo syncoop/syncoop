@@ -1,15 +1,14 @@
 <template>
-    <validation-provider :name="$t('budget.title')" rules="required" v-slot="{ errors }">
-      <v-select v-model="budgets" :label="$t('budget.title')" @change="onSelectionChanged"
-        :items="allbudgets" item-text="label" item-value="_id" :disabled="disabled"
-        chips multiple :error-messages="errors"></v-select>
-    </validation-provider>
+    <v-select :model-value="budgets" :label="$t('budget.title')" @update:model-value="onSelectionChanged"
+      :items="allbudgets" item-title="label" item-value="_id" :disabled="disabled"
+      chips multiple :rules="$rules('required', $t('budget.title'))"></v-select>
 </template>
 <script>
 import CondominiumService from '../../services/CondominiumService'
 export default {
   name: 'BudgetSelection',
   props: ['condoid', 'budgets', 'disabled'],
+  emits: ['onSelectionChanged'],
   data: () => ({
     allbudgets: []
   }),

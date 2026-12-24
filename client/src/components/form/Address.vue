@@ -1,49 +1,48 @@
 <template>
   <div class="d-flex flex-wrap justify-space-between">
-    <v-flex xs12>
-      <validation-provider :name="$t('address.street')" rules="required" v-slot="{ errors }">
-        <v-text-field v-model="address.street" :disabled="sending" :label="$t('address.street')"
-        :error-messages="errors" required></v-text-field>
-      </validation-provider>
-    </v-flex>
+    <div class="w-100">
+      <v-text-field v-model="address.street" :disabled="sending" :label="$t('address.street')"
+      :rules="required($t('address.street'))"></v-text-field>
+    </div>
 
-    <v-flex xs6>
-      <validation-provider :name="$t('address.postalcode')" rules="required" v-slot="{ errors }">
-        <v-text-field v-model="address.postalcode" :disabled="sending" :label="$t('address.postalcode')"
-        :error-messages="errors" required></v-text-field>
-      </validation-provider>
-    </v-flex>
-    <v-flex xs6>
-      <validation-provider :name="$t('address.city')" rules="required" v-slot="{ errors }">
-        <v-text-field v-model="address.city" :disabled="sending" :label="$t('address.city')"
-        :error-messages="errors" required></v-text-field>
-      </validation-provider>
-    </v-flex>
+    <div class="w-50">
+      <v-text-field v-model="address.postalcode" :disabled="sending" :label="$t('address.postalcode')"
+      :rules="required($t('address.postalcode'))"></v-text-field>
+    </div>
+    <div class="w-50">
+      <v-text-field v-model="address.city" :disabled="sending" :label="$t('address.city')"
+      :rules="required($t('address.city'))"></v-text-field>
+    </div>
 
-    <v-flex xs6>
-      <validation-provider :name="$t('address.state')" rules="" v-slot="{ errors }">
-        <v-text-field v-model="address.state" :disabled="sending" :label="$t('address.state')"
-        :error-messages="errors"></v-text-field>
-      </validation-provider>
-    </v-flex>
-    <v-flex xs6>
-      <validation-provider :name="$t('address.country')" rules="required" v-slot="{ errors }">
+    <div class="w-50">
+      <v-text-field v-model="address.state" :disabled="sending" :label="$t('address.state')"></v-text-field>
+    </div>
+    <div class="w-50">
       <v-select v-model="address.country" :disabled="sending" :label="$t('address.country')"
-        :items="getCountries()" item-text="[1]" item-value="[0]" :error-messages="errors"></v-select>
-      </validation-provider>
-    </v-flex>
+      :items="getCountries()" item-title="name" item-value="code" :rules="required($t('address.country'))"></v-select>
+    </div>
   </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useLangStore } from '@/store/lang'
 import countries from 'i18n-iso-countries'
 
 export default {
   name: 'Address',
-  props: ['address', 'sending'],
+  props: ['address', 'sending', 'optional'],
+  computed: {
+    ...mapStores(useLangStore)
+  },
   methods: {
+    required (label) {
+      // An optional address can be left empty, but not incomplete
+      const { street, postalcode, city } = this.address
+      return this.optional && !street && !postalcode && !city ? [] : this.$rules('required', label)
+    },
     getCountries () {
-      return Object.entries(countries.getNames(this.$store.state.lang.language))
+      return Object.entries(countries.getNames(this.langStore.language)).map(([code, name]) => ({ code, name }))
     }
   }
 }

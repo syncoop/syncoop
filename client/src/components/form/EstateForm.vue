@@ -1,28 +1,26 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('estate.title') }}</v-card-title>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('estate.title') }}</v-card-title>
 
-          <v-card-text>
-            <Estate :condoid="condoid" :estate="estate" />
-          </v-card-text>
+        <v-card-text>
+          <Estate :condoid="condoid" :estate="form" :sending="sending" />
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn :disabled="sending" v-if="update" @click="$router.push('/condominium/' + condoid + '/estate/' + estate._id + '/owner')" text>{{ $t('estate.changeowner') }}</v-btn>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="!update" text>{{ $t('form.create') }}</v-btn>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="update" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn :disabled="sending" v-if="estate" @click="$router.push('/condominium/' + condoid + '/estate/' + form._id + '/owner')" variant="text">{{ $t('estate.changeowner') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="!estate" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="estate" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
-    <GenericDeleteButton @delete="onDelete" v-if="update" />
-  </v-flex>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
+    <GenericDeleteButton @delete="onDelete" v-if="estate" />
+  </div>
 </template>
 
 <script>
@@ -41,14 +39,13 @@ export default {
   data: () => ({
     showSuccess: false,
     sending: false,
-    update: true
+    newEstate: {
+      type: null
+    }
   }),
-  mounted: function () {
-    if (!this.estate) {
-      this.estate = {
-        type: null
-      }
-      this.update = false
+  computed: {
+    form () {
+      return this.estate || this.newEstate
     }
   },
   methods: {
@@ -56,8 +53,8 @@ export default {
       this.showSuccess = false
       this.sending = true
 
-      if (this.update) {
-        CondominiumService.updateEstate(this.condoid, this.estate._id, this.estate).then(
+      if (this.estate) {
+        CondominiumService.updateEstate(this.condoid, this.form._id, this.form).then(
           () => {
             this.showSuccess = true
             this.sending = false
@@ -68,7 +65,7 @@ export default {
           }
         )
       } else {
-        CondominiumService.createEstate(this.condoid, this.estate).then(
+        CondominiumService.createEstate(this.condoid, this.form).then(
           (estate) => {
             this.$router.push('/condominium/' + this.condoid + '/estate/' + estate._id)
           },

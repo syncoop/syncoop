@@ -1,108 +1,75 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('expense.title') }}</v-card-title>
-          <v-card-text>
-            <validation-provider :name="$t('expense.category.title')" rules="required" v-slot="{ errors }">
-              <v-select v-model="expense.category" :label="$t('expense.category.title')" required clearable
-                :items="categories" item-text="label" item-value="_id" :error-messages="errors"></v-select>
-            </validation-provider>
-            <validation-provider :name="$t('expense.label')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="expense.label" :disabled="sending" :label="$t('expense.label')"
-              required :error-messages="errors"></v-text-field>
-            </validation-provider>
-            <validation-provider :name="$t('expense.value')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="expense.amount" :disabled="sending" :label="$t('expense.value')"
-              required :prefix="locale.unit_money_acronym" :error-messages="errors"></v-text-field>
-            </validation-provider>
-            <validation-provider :name="$t('budget.title')" v-slot="{ errors }">
-              <v-select v-model="expense.budget" :label="$t('budget.title')" clearable
-                :items="budgets" item-text="label" item-value="_id" :error-messages="errors"></v-select>
-            </validation-provider>
-            <validation-provider :name="$t('expense.fromdate')" rules="required" v-slot="{ errors }">
-              <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
-                transition="scale-transition" offset-y min-width="auto">
-                <template v-slot:activator="{ on, attrs }">
-                  <v-text-field v-model="expense.fromdate" :disabled="sending" :label="$t('expense.fromdate')"
-                    :error-messages="errors" required prepend-icon="mdi-calendar"
-                    readonly v-bind="attrs" v-on="on"></v-text-field>
-                </template>
-                <v-date-picker v-model="expense.fromdate" @input="showMenuFromDate = false"></v-date-picker>
-              </v-menu>
-            </validation-provider>
-            <validation-provider :name="$t('expense.todate')" v-slot="{ errors }">
-              <v-menu v-model="showMenuToDate" :close-on-content-click="false" :nudge-right="40"
-                transition="scale-transition" offset-y min-width="auto">
-                <template v-slot:activator="{ on, attrs }">
-                  <v-text-field v-model="expense.todate" :disabled="sending" :label="$t('expense.todate')"
-                    :error-messages="errors" prepend-icon="mdi-calendar"
-                    readonly v-bind="attrs" v-on="on"></v-text-field>
-                </template>
-                <v-date-picker v-model="expense.todate" @input="showMenuToDate = false"></v-date-picker>
-              </v-menu>
-            </validation-provider>
-            <v-expansion-panels multiple v-model="panel">
-              <v-expansion-panel key="0">
-                <v-expansion-panel-header>{{ $t('expense.frequency.title') }}</v-expansion-panel-header>
-                <v-expansion-panel-content>
-                  <validation-provider :name="$t('expense.frequency.type')" rules="required" v-slot="{ errors }">
-                    <v-radio-group v-model="expense.frequency.type" :error-messages="errors" @change="changeFrequency" row>
-                      <template v-slot:label>
-                        <label>{{ $t('expense.frequency.type') }}</label>
-                      </template>
-                      <v-radio :label="$t('expense.frequency.type_once')" value="once"></v-radio>
-                      <v-radio :label="$t('expense.frequency.type_daily')" value="daily"></v-radio>
-                      <v-radio :label="$t('expense.frequency.type_weekly')" value="weekly"></v-radio>
-                      <v-radio :label="$t('expense.frequency.type_monthly')" value="monthly"></v-radio>
-                      <v-radio :label="$t('expense.frequency.type_yearly')" value="yearly"></v-radio>
-                    </v-radio-group>
-                  </validation-provider>
-                  <validation-provider :name="$t('expense.frequency.factor')" v-if="frequencyUnit" v-slot="{ errors }">
-                    <v-text-field type="number" v-model="expense.frequency.factor" :disabled="sending" :label="$t('expense.frequency.factor')"
-                    min="1" :suffix="frequencyUnit" :error-messages="errors"></v-text-field>
-                  </validation-provider>
-                </v-expansion-panel-content>
-              </v-expansion-panel>
-              <v-expansion-panel key="1" v-if="!expense.budget">
-                <v-expansion-panel-header>{{ $t('expense.division.title') }}</v-expansion-panel-header>
-                <v-expansion-panel-content>
-                  <Division :condoid="condoid" :division="expense.division" />
-                </v-expansion-panel-content>
-              </v-expansion-panel>
-              <v-expansion-panel key="2" v-if="expenseid">
-                <v-expansion-panel-header>{{ $t('expense.entries') }}</v-expansion-panel-header>
-                <v-expansion-panel-content>
-                </v-expansion-panel-content>
-              </v-expansion-panel>
-              <v-expansion-panel key="3">
-                <v-expansion-panel-header>{{ $t('expense.note') }}</v-expansion-panel-header>
-                <v-expansion-panel-content>
-                  <validation-provider :name="$t('expense.note')" rules="" v-slot="{ errors }">
-                    <v-textarea v-model="expense.note" :disabled="sending" :label="$t('expense.note')"
-                    :error-messages="errors"></v-textarea>
-                  </validation-provider>
-                </v-expansion-panel-content>
-              </v-expansion-panel>
-            </v-expansion-panels>
-          </v-card-text>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('expense.title') }}</v-card-title>
+        <v-card-text>
+          <v-select v-model="expense.category" :label="$t('expense.category.title')" required clearable
+            :items="categories" item-title="label" item-value="_id" :rules="$rules('required', $t('expense.category.title'))"></v-select>
+          <v-text-field v-model="expense.label" :disabled="sending" :label="$t('expense.label')"
+          required :rules="$rules('required', $t('expense.label'))"></v-text-field>
+          <v-text-field v-model="expense.amount" :disabled="sending" :label="$t('expense.value')"
+          required :prefix="locale.unit_money_acronym" :rules="$rules('required', $t('expense.value'))"></v-text-field>
+          <v-select v-model="expense.budget" :label="$t('budget.title')" clearable
+            :items="budgets" item-title="label" item-value="_id"></v-select>
+          <DateField v-model="expense.fromdate" :disabled="sending" :label="$t('expense.fromdate')" :rules="$rules('required', $t('expense.fromdate'))"></DateField>
+          <DateField v-model="expense.todate" :disabled="sending" :label="$t('expense.todate')"></DateField>
+          <v-expansion-panels multiple v-model="panel">
+            <v-expansion-panel key="0">
+              <v-expansion-panel-title>{{ $t('expense.frequency.title') }}</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <v-radio-group v-model="expense.frequency.type" :rules="$rules('required', $t('expense.frequency.type'))" @update:model-value="changeFrequency" inline>
+                  <template v-slot:label>
+                    <label>{{ $t('expense.frequency.type') }}</label>
+                  </template>
+                  <v-radio :label="$t('expense.frequency.type_once')" value="once"></v-radio>
+                  <v-radio :label="$t('expense.frequency.type_daily')" value="daily"></v-radio>
+                  <v-radio :label="$t('expense.frequency.type_weekly')" value="weekly"></v-radio>
+                  <v-radio :label="$t('expense.frequency.type_monthly')" value="monthly"></v-radio>
+                  <v-radio :label="$t('expense.frequency.type_yearly')" value="yearly"></v-radio>
+                </v-radio-group>
+                <v-text-field v-if="frequencyUnit" type="number" v-model="expense.frequency.factor" :disabled="sending" :label="$t('expense.frequency.factor')"
+                min="1" :suffix="frequencyUnit"></v-text-field>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+            <v-expansion-panel key="1" v-if="!expense.budget">
+              <v-expansion-panel-title>{{ $t('expense.division.title') }}</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <Division :condoid="condoid" :division="expense.division" />
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+            <v-expansion-panel key="2" v-if="expenseid">
+              <v-expansion-panel-title>{{ $t('expense.entries') }}</v-expansion-panel-title>
+              <v-expansion-panel-text>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+            <v-expansion-panel key="3">
+              <v-expansion-panel-title>{{ $t('expense.note') }}</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <v-textarea v-model="expense.note" :disabled="sending" :label="$t('expense.note')"></v-textarea>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
+        </v-card-text>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="!expenseid" text>{{ $t('form.create') }}</v-btn>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="expenseid" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="!expenseid" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="expenseid" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
     <GenericDeleteButton @delete="onDelete" v-if="expenseid" />
-  </v-flex>
+    <EstateSharesDialog ref="shares" :condoid="condoid" @saved="onSubmit" />
+  </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import Division from './Division.vue'
+import EstateSharesDialog from './EstateSharesDialog.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import ExpenseService from '@/services/ExpenseService'
 import CondominiumService from '@/services/CondominiumService'
@@ -113,11 +80,10 @@ export default {
   props: ['condoid', 'expenseid'],
   components: {
     Division,
+    EstateSharesDialog,
     GenericDeleteButton
   },
   data: () => ({
-    showMenuFromDate: false,
-    showMenuToDate: false,
     showSuccess: false,
     sending: false,
     locale: {},
@@ -136,8 +102,11 @@ export default {
     panel: [0, 1],
     frequencyUnit: undefined
   }),
+  computed: {
+    ...mapStores(useCondoStore)
+  },
   mounted: function () {
-    this.locale = this.$store.state.condo.locale
+    this.locale = this.condoStore.locale
     ExpenseService.getCategories(this.locale.region).then(
       (categories) => {
         this.categories = categories
@@ -156,6 +125,7 @@ export default {
       CondominiumService.getExpense(this.condoid, this.expenseid).then(
         (expense) => {
           this.expense = expense
+          this.changeFrequency()
         },
         UIService.showRestError
       )
@@ -172,21 +142,24 @@ export default {
             this.showSuccess = true
             this.sending = false
           },
-          error => {
-            UIService.showRestError(error, this.$t('error.form.update'))
-            this.sending = false
-          }
+          error => this.onSubmitError(error, this.$t('error.form.update'))
         )
       } else {
         CondominiumService.createExpense(this.condoid, this.expense).then(
           (number) => {
             this.$router.push('/condominium/' + this.condoid + '/expenses')
           },
-          error => {
-            UIService.showRestError(error)
-            this.sending = false
-          }
+          error => this.onSubmitError(error)
         )
+      }
+    },
+    onSubmitError (error, title = undefined) {
+      this.sending = false
+      if (UIService.isMissingShares(error)) {
+        // The expense is submitted again once the shares are saved
+        this.$refs.shares.open(error.data)
+      } else {
+        UIService.showRestError(error, title)
       }
     },
     onDelete () {

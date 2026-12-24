@@ -1,100 +1,79 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>
-            {{ $t('fundraising.title') }}
-            <v-spacer></v-spacer>
-            <v-chip class="ma-2" small>{{ $t('fundraising.state_' + fundraising.state) }}</v-chip>
-            <v-btn class="ma-2" v-if="fundraisingid && fundraising.state === 'draft'" @click="changeState('published')" color="primary" small>{{ $t('form.publish') }}</v-btn>
-            <v-btn class="ma-2" v-if="fundraisingid && fundraising.state === 'draft'" @click="changeState('canceled')" color="error" small>{{ $t('form.cancel') }}</v-btn>
-          </v-card-title>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          {{ $t('fundraising.title') }}
+          <v-spacer></v-spacer>
+          <v-chip class="ma-2" size="small">{{ $t('fundraising.state_' + fundraising.state) }}</v-chip>
+          <v-btn class="ma-2" v-if="fundraisingid && fundraising.state === 'draft'" @click="changeState('published')" :disabled="sending" color="primary" size="small">{{ $t('form.publish') }}</v-btn>
+          <v-btn class="ma-2" v-if="fundraisingid && fundraising.state === 'draft'" @click="changeState('canceled')" :disabled="sending" color="error" size="small">{{ $t('form.cancel') }}</v-btn>
+        </v-card-title>
 
-          <v-card-text>
-            <validation-provider :name="$t('fundraising.label')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="fundraising.label" :disabled="checkDisabled" :label="$t('fundraising.label')"
-                :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <BudgetSelection :condoid="condoid" :budgets="fundraising.budgets" :disabled="checkDisabled" @onSelectionChanged="budgetSelectionChanged" />
-            <v-expansion-panels multiple v-model="panel">
-              <v-expansion-panel key="0">
-                <v-expansion-panel-header>{{ $t('fundraising.splits') }}</v-expansion-panel-header>
-                <v-expansion-panel-content>
-                  <v-row v-for="(split, index) in fundraising.splits" :key="index">
-                    <v-col>
-                      <validation-provider :name="$t('fundraising.requestdate')" rules="required" v-slot="{ errors }">
-                        <v-menu v-model="showMenuRequestDate[index]" :close-on-content-click="false" :nudge-right="40"
-                          transition="scale-transition" offset-y min-width="auto">
-                          <template v-slot:activator="{ on, attrs }">
-                            <v-text-field v-model="split.requestdate" :disabled="checkDisabled" :label="$t('fundraising.requestdate')"
-                              :error-messages="errors" required prepend-icon="mdi-calendar"
-                              readonly v-bind="attrs" v-on="on"></v-text-field>
-                          </template>
-                          <v-date-picker v-model="split.requestdate" @input="showMenuRequestDate[index] = false"></v-date-picker>
-                        </v-menu>
-                      </validation-provider>
-                      <validation-provider :name="$t('fundraising.duedate')" rules="required" v-slot="{ errors }">
-                        <v-menu v-model="showMenuDueDate[index]" :close-on-content-click="false" :nudge-right="40"
-                          transition="scale-transition" offset-y min-width="auto">
-                          <template v-slot:activator="{ on, attrs }">
-                            <v-text-field v-model="split.duedate" :disabled="checkDisabled" :label="$t('fundraising.duedate')"
-                              :error-messages="errors" required prepend-icon="mdi-calendar"
-                              readonly v-bind="attrs" v-on="on"></v-text-field>
-                          </template>
-                          <v-date-picker v-model="split.duedate" @input="showMenuDueDate[index] = false"></v-date-picker>
-                        </v-menu>
-                      </validation-provider>
-                      <validation-provider v-for="(amount, aindex) in split.amounts" :key="aindex" :name="$t('fundraising.amount')" rules="required" v-slot="{ errors }">
-                        <v-text-field type="number" min="0" v-model="split.amounts[aindex]" :disabled="checkDisabled" :label="$t('fundraising.amount')"
-                        :error-messages="errors" required :prefix="locale.unit_money_acronym"></v-text-field>
-                      </validation-provider>
-                    </v-col>
-                    <v-col cols="4">
-                      <v-virtual-scroll :bench="benched" :items="split.entries" height="200" item-height="64">
-                      <template v-slot:default="{ item }">
-                        <FundraisingSplitEntry :condoid="fundraising.condo" :fundraisingid="fundraising._id" :item="item" />
+        <v-card-text>
+          <v-text-field v-model="fundraising.label" :disabled="checkDisabled" :label="$t('fundraising.label')"
+            :rules="$rules('required', $t('fundraising.label'))" required></v-text-field>
+          <BudgetSelection :condoid="condoid" :budgets="fundraising.budgets" :disabled="checkDisabled" @onSelectionChanged="budgetSelectionChanged" />
+          <v-expansion-panels multiple v-model="panel">
+            <v-expansion-panel key="0">
+              <v-expansion-panel-title>{{ $t('fundraising.splits') }}</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <v-row v-for="(split, index) in fundraising.splits" :key="index">
+                  <v-col>
+                    <DateField v-model="split.requestdate" :disabled="checkDisabled" :label="$t('fundraising.requestdate')" :rules="$rules('required', $t('fundraising.requestdate'))"></DateField>
+                    <DateField v-model="split.duedate" :disabled="checkDisabled" :label="$t('fundraising.duedate')" :rules="$rules('required', $t('fundraising.duedate'))"></DateField>
+                    <v-text-field v-for="(amount, aindex) in split.amounts" :key="aindex" type="number" min="0" v-model="split.amounts[aindex]" :disabled="checkDisabled" :label="$t('fundraising.amount')"
+                    :rules="$rules('required', $t('fundraising.amount'))" required :prefix="locale.unit_money_acronym"></v-text-field>
+                  </v-col>
+                  <v-col cols="4">
+                    <v-virtual-scroll :items="split.entries" height="200" item-height="64">
+                    <template v-slot:default="{ item }">
+                      <FundraisingSplitEntry :condoid="fundraising.condo" :fundraisingid="fundraising._id" :splitindex="index" :key="item.accountingentries[0]" :item="item" />
 
-                        <v-divider></v-divider>
-                      </template>
-                      </v-virtual-scroll>
-                    </v-col>
-                    <v-col cols="1">
-                      <v-btn color="error" class="text--primary" :disabled="checkDisabled" fab small @click="removeSplit(index)">
-                        <v-icon>mdi-minus</v-icon>
-                      </v-btn>
-                    </v-col>
-                  </v-row>
-                  <v-row>
-                    <v-col>
-                      <v-btn color="primary" class="text--primary" :disabled="checkDisabled" fab small @click="addSplit">
-                        <v-icon>mdi-plus</v-icon>
-                      </v-btn>
-                    </v-col>
-                  </v-row>
-                </v-expansion-panel-content>
-              </v-expansion-panel>
-            </v-expansion-panels>
-          </v-card-text>
+                      <v-divider></v-divider>
+                    </template>
+                    </v-virtual-scroll>
+                  </v-col>
+                  <v-col cols="1">
+                    <v-btn color="error" :disabled="checkDisabled" icon size="small" @click="removeSplit(index)">
+                      <v-icon>mdi-minus</v-icon>
+                    </v-btn>
+                  </v-col>
+                </v-row>
+                <v-row>
+                  <v-col>
+                    <v-btn color="primary" :disabled="checkDisabled" icon size="small" @click="addSplit">
+                      <v-icon>mdi-plus</v-icon>
+                    </v-btn>
+                  </v-col>
+                </v-row>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="checkDisabled" color="primary" v-if="!fundraisingid" text>{{ $t('form.create') }}</v-btn>
-            <v-btn type="submit" :disabled="checkDisabled" color="primary" v-if="fundraisingid" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="checkDisabled" color="primary" v-if="!fundraisingid" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn type="submit" :disabled="checkDisabled" color="primary" v-if="fundraisingid" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+      <v-snackbar v-model="showKept">{{ $t('fundraising.kept') }}</v-snackbar>
+    </v-form>
+    <EstateSharesDialog ref="shares" :condoid="condoid" @saved="changeState('published')" />
     <GenericDeleteButton @delete="onDelete" v-if="fundraisingid" />
-  </v-flex>
+  </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import BudgetSelection from './BudgetSelection.vue'
 import FundraisingSplitEntry from './FundraisingSplitEntry.vue'
+import EstateSharesDialog from './EstateSharesDialog.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -103,58 +82,74 @@ export default {
   name: 'Fundraising',
   components: {
     BudgetSelection,
+    EstateSharesDialog,
     FundraisingSplitEntry,
     GenericDeleteButton
   },
   props: ['condoid', 'fundraisingid'],
   data: () => ({
     showSuccess: false,
+    showKept: false,
     sending: false,
     locale: {},
-    fundraising: {},
-    showMenuRequestDate: [],
-    showMenuDueDate: [],
-    panel: [0],
-    benched: 0
+    fundraising: {
+      state: 'draft',
+      splits: []
+    },
+    panel: [0]
   }),
   mounted: function () {
-    this.locale = this.$store.state.condo.locale
+    this.locale = this.condoStore.locale
 
     if (this.fundraisingid) {
-      CondominiumService.getFundraising(this.condoid, this.fundraisingid).then(
-        (fundraising) => {
-          this.fundraising = fundraising
-        },
-        error => {
-          this.showError = true
-          this.latestError = error
-        }
-      )
+      this.loadFundraising()
     }
   },
   computed: {
+    ...mapStores(useCondoStore),
     checkDisabled () {
       return (this.sending || (this.fundraisingid && this.fundraising.state !== 'draft'))
     }
   },
   methods: {
+    loadFundraising () {
+      return CondominiumService.getFundraising(this.condoid, this.fundraisingid).then(
+        (fundraising) => {
+          this.fundraising = fundraising
+        },
+        UIService.showRestError
+      )
+    },
     budgetSelectionChanged (budgets) {
+      // Each call has one amount by budget: keep the ones of the budgets still selected
+      const previous = this.fundraising.budgets || []
+      this.fundraising.splits.forEach(split => {
+        split.amounts = budgets.map(budget => split.amounts[previous.indexOf(budget)] ?? 0)
+      })
       this.fundraising.budgets = budgets
     },
     addSplit () {
-      this.fundraising.splits.push({})
+      this.fundraising.splits.push({ requestdate: undefined, duedate: undefined, entries: [], amounts: (this.fundraising.budgets || []).map(() => 0) })
     },
     removeSplit (index) {
       this.fundraising.splits.splice(index, 1)
     },
     changeState (state) {
+      this.sending = true
       CondominiumService.updateFundraisingState(this.condoid, this.fundraising._id, state).then(
-        () => {
-          this.fundraising.state = state
+        async () => {
+          // With the entries created when it is published
+          await this.loadFundraising()
+          this.sending = false
         },
         error => {
-          UIService.showRestError(error, this.$t('error.form.update'))
           this.sending = false
+          if (UIService.isMissingShares(error)) {
+            // It is published once the shares are saved
+            this.$refs.shares.open(error.data)
+          } else {
+            UIService.showRestError(error, this.$t('error.form.update'))
+          }
         }
       )
     },
@@ -187,11 +182,19 @@ export default {
     },
     onDelete () {
       this.showSuccess = false
+      this.showKept = false
       this.sending = true
 
       CondominiumService.deleteFundraising(this.condoid, this.fundraising._id).then(
-        () => {
-          this.$router.push('/condominium/' + this.condoid + '/fundraisings')
+        async ({ kept }) => {
+          if (kept > 0) {
+            // The confirmed calls never change
+            await this.loadFundraising()
+            this.showKept = true
+            this.sending = false
+          } else {
+            this.$router.push('/condominium/' + this.condoid + '/fundraisings')
+          }
         },
         error => {
           UIService.showRestError(error)

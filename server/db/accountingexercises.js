@@ -1,6 +1,8 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const monk = require('monk');
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const statesexercise = Joi.string().required().valid('draft', 'opened', 'closed', 'canceled');
 const pubschema = Joi.object().keys({
@@ -62,7 +64,7 @@ function removeById(condoid, exerciseid) {
   return exercises.remove({ condo: condoid, _id: exerciseid });
 }
 
-module.exports = {
+export {
   schema,
   statesexercise,
   create,

@@ -6,18 +6,15 @@
       <v-col>
         <v-card-text>
           <v-treeview
-            :active.sync="tree"
+            v-model:activated="tree"
             :load-children="retrieveNumbers"
             :items="numbers"
-            item-key="_id"
-            item-text="label"
+            item-value="_id"
+            item-title="label"
             selected-color="indigo"
             activatable
             return-object
             expand-icon="mdi-chevron-down"
-            on-icon="mdi-bookmark"
-            off-icon="mdi-bookmark-outline"
-            indeterminate-icon="mdi-bookmark-minus"
           >
           </v-treeview>
         </v-card-text>
@@ -30,7 +27,7 @@
           <div
             v-if="tree.length === 0"
             key="title"
-            class="title font-weight-light grey--text pa-4 text-center"
+            class="text-title-large font-weight-light text-grey pa-4 text-center"
           >
             <div>{{ $t('admin.accounting_numbers_description') }}</div>
             <div>
@@ -38,51 +35,38 @@
             </div>
           </div>
 
-          <v-scroll-x-transition
-            group
-            hide-on-leave
-          >
-            <v-list two-line v-for="(number, i) in tree" :key="i">
+          <v-scroll-x-transition group hide-on-leave>
+            <v-list lines="two" v-for="(number, i) in tree" :key="i">
               <v-list-item>
-                <v-list-item-content>
-                  <v-list-item-title v-text="$t('accounting.class')"></v-list-item-title>
+                  <v-list-item-title>{{ $t('accounting.class') }}</v-list-item-title>
                   <v-list-item-subtitle>{{ $t('accounting.class_' + number.nclass) }}</v-list-item-subtitle>
-                </v-list-item-content>
               </v-list-item>
               <v-list-item>
-                <v-list-item-content>
-                  <v-list-item-title v-text="$t('accounting.label')"></v-list-item-title>
-                  <v-list-item-subtitle v-text="number.label"></v-list-item-subtitle>
-                </v-list-item-content>
+                  <v-list-item-title>{{ $t('accounting.label') }}</v-list-item-title>
+                  <v-list-item-subtitle>{{ number.label }}</v-list-item-subtitle>
               </v-list-item>
               <v-list-item v-if="number.code">
-                <v-list-item-content>
-                  <v-list-item-title v-text="$t('accounting.code')"></v-list-item-title>
-                  <v-list-item-subtitle v-text="number.code"></v-list-item-subtitle>
-                </v-list-item-content>
+                  <v-list-item-title>{{ $t('accounting.code') }}</v-list-item-title>
+                  <v-list-item-subtitle>{{ number.code }}</v-list-item-subtitle>
               </v-list-item>
 
               <v-divider></v-divider>
 
               <v-list-item link v-if="!number.computed" @click="$router.push('/admin/accountingnumber/' + number._id)">
-                <v-list-item-content>
-                  <v-list-item-title v-text="$t('form.edit')"></v-list-item-title>
-                </v-list-item-content>
-                <v-list-item-action>
-                  <v-btn class="text--primary" fab small>
+                  <v-list-item-title>{{ $t('form.edit') }}</v-list-item-title>
+                <template v-slot:append>
+                  <v-btn icon size="small">
                     <v-icon>mdi-pencil-outline</v-icon>
                   </v-btn>
-                </v-list-item-action>
+                </template>
               </v-list-item>
               <v-list-item link @click="$router.push({ path: '/admin/accountingnumber/create', query: { nclass: number.nclass, parent: (number.computed ? undefined : number._id) } })">
-                <v-list-item-content>
-                  <v-list-item-title v-text="$t('form.create')"></v-list-item-title>
-                </v-list-item-content>
-                <v-list-item-action>
-                  <v-btn color="primary" class="text--primary" fab small>
+                  <v-list-item-title>{{ $t('form.create') }}</v-list-item-title>
+                <template v-slot:append>
+                  <v-btn color="primary" icon size="small">
                     <v-icon>mdi-plus</v-icon>
                   </v-btn>
-                </v-list-item-action>
+                </template>
               </v-list-item>
             </v-list>
           </v-scroll-x-transition>

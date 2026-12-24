@@ -1,8 +1,10 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const monk = require('monk');
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
 
-const fundraisingstate = Joi.string().required().valid('draft', 'published');
+const Joi = BaseJoi.extend(joiObjectId);
+
+const fundraisingstate = Joi.string().required().valid('draft', 'published', 'canceled');
 const pubschema = Joi.object().keys({
   label: Joi.string(),
   budgets: Joi.array().items(Joi.objectId().mongoid()).sparse(),
@@ -51,13 +53,39 @@ function create(fundraising) {
   }
 }
 
-function update(condoid, fundraisingid, fundraising) {
+/** Only a draft can be modified: once published, the calls are recorded in the accounting. */
+function updateDraft(condoid, fundraisingid, fundraising) {
   const result = schema.validate(fundraising);
   if (result.error == null) {
-    return fundraisings.update({ condo: condoid, _id: fundraisingid }, { $set: fundraising });
+    return fundraisings.update({ condo: condoid, _id: fundraisingid, state: 'draft' }, { $set: fundraising });
   } else {
     return Promise.reject(result.error);
   }
+}
+
+function updateSplits(condoid, fundraisingid, splits) {
+  const result = schema.extract('splits').validate(splits);
+  if (result.error == null) {
+    return fundraisings.update({ condo: condoid, _id: fundraisingid }, { $set: { splits } });
+  } else {
+    return Promise.reject(result.error);
+  }
+}
+
+function setDocument(condoid, fundraisingid, entryid, docid) {
+  return fundraisings.update(
+    { condo: condoid, _id: fundraisingid },
+    { $set: { 'splits.$[].entries.$[entry].document': docid } },
+    { arrayFilters: [{ 'entry.accountingentries': entryid }] }
+  );
+}
+
+function unsetDocument(condoid, docid) {
+  return fundraisings.update(
+    { condo: condoid, 'splits.entries.document': docid },
+    { $unset: { 'splits.$[].entries.$[entry].document': '' } },
+    { arrayFilters: [{ 'entry.document': docid }] }
+  );
 }
 
 function updateState(condoid, fundraisingid, state) {
@@ -75,12 +103,16 @@ function removeById(condoid, fundraisingid) {
   return fundraisings.remove({ condo: condoid, _id: fundraisingid });
 }
 
-module.exports = {
+export {
   schema,
   create,
   getAll,
   getById,
-  update,
+  getByAccountingEntry,
+  updateDraft,
+  updateSplits,
+  setDocument,
+  unsetDocument,
   updateState,
   removeById
 };

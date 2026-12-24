@@ -1,13 +1,8 @@
-const Container = require('@/container');
-const accounting = Container.get('accounting');
-const fundraising = Container.get('fundraising');
+import Container from '../container.js';
+import db from '../db/connection.js';
 
-accounting.getAllEntries(new Date(), undefined, 'draft', 'fundraising').then((entries) => {
-  entries.forEach(entry => {
-    updateEntryState(entry.condo, entry._id, 'confirmed').then(() => {
-      return fundraising.getByAccountingEntry(entry.condo, entry._id).then((fr) => {
-        return fundraising.generateFundraisingDocument(fr.fundraising, fr.splitindex, fr.entry);
-      })
-    });
-  });
-});
+await Container.get('fundraising').confirmDueCalls();
+
+// The owners and the managers are notified of the new documents
+await Container.get('externalcontact').close();
+await db.close();

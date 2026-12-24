@@ -1,34 +1,24 @@
 <template>
   <v-dialog v-model="showSendDialog" width="80vh">
-    <validation-observer v-slot="{ invalid }">
+    <v-form v-model="valid" @submit.prevent="$validated($event, onSubmit)">
       <v-card>
-        <v-card-title>
-          <span class="headline">{{ $t('message.sendnew') }}</span>
-        </v-card-title>
+        <v-card-title>{{ $t('message.sendnew') }}</v-card-title>
         <v-card-text>
-          <form @submit.prevent="onSubmit">
-            <div class="md-layout md-gutter">
-              <validation-provider :name="$t('message.subject')" rules="required" v-slot="{ errors }">
-                <v-text-field v-model="form.subject" :disabled="sending" :label="$t('message.subject')"
-                :error-messages="errors" required></v-text-field>
-              </validation-provider>
-              <validation-provider :name="$t('message.text')" rules="required" v-slot="{ errors }">
-                <v-textarea v-model="form.text" :disabled="sending" :label="$t('message.text')"
-                :error-messages="errors" required></v-textarea>
-              </validation-provider>
-            </div>
+          <v-text-field v-model="form.subject" :disabled="sending" :label="$t('message.subject')"
+            :rules="$rules('required', $t('message.subject'))" required></v-text-field>
+          <v-textarea v-model="form.text" :disabled="sending" :label="$t('message.text')"
+            :rules="$rules('required', $t('message.text'))" required></v-textarea>
 
-            <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
-          </form>
+          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
         </v-card-text>
         <v-card-actions>
-          <v-btn @click="showSendDialog = false">{{ $t('form.close') }}</v-btn>
-          <v-btn color="primary" @click="onSubmit" :disabled="invalid">{{ $t('message.send') }}</v-btn>
+          <v-btn @click="showSendDialog = false" variant="elevated">{{ $t('form.close') }}</v-btn>
+          <v-btn type="submit" color="primary" :disabled="!valid || sending" variant="elevated">{{ $t('message.send') }}</v-btn>
         </v-card-actions>
       </v-card>
 
       <v-snackbar v-model="showSuccess">{{ $t('message.sent') }}</v-snackbar>
-    </validation-observer>
+    </v-form>
   </v-dialog>
 </template>
 
@@ -46,6 +36,7 @@ export default {
       thread: null
     },
     showSendDialog: false,
+    valid: false,
     showSuccess: false,
     sending: false
   }),
@@ -65,6 +56,7 @@ export default {
       }
       CondominiumService.sendMessage(this.condoid, this.form, this.userid).then(
         (msg) => {
+          this.sending = false
           this.showSendDialog = false
           this.$router.push('/condominium/' + this.condoid + '/message/' + msg.thread)
         },

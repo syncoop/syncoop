@@ -1,14 +1,20 @@
 <template>
   <div>
-    <v-data-table :headers="headers" :items="estates" sort-by="fullname">
+    <v-alert v-if="!readOnly && missingShares.length > 0" type="warning" color="orange-darken-4" variant="tonal" class="ma-2">
+      {{ $t('estate.shares.missing', { nums: missingShares.join(', ') }) }}
+      <template v-slot:append>
+        <v-btn color="primary" size="small" @click="$refs.shares.open()">{{ $t('estate.shares.fill') }}</v-btn>
+      </template>
+    </v-alert>
+    <v-data-table :headers="headers" :items="estates" :sort-by="[{ key: 'fullname' }]">
       <template v-slot:item.fullname="{ item }">
         <label v-if="item.refs.owner && item.refs.owner.contact">{{ item.refs.owner.contact.firstname }} {{ item.refs.owner.contact.lastname }}</label>
       </template>
       <template v-slot:item.balance="{ item }">
-        <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + item.refs.account.exercise + '/account/' + item.refs.account._id)" text><MoneyValue :value="item.refs.account.balance.current" v-if="item.refs.account" /></v-btn>
+        <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + item.refs.account.exercise + '/account/' + item.refs.account._id)" variant="text"><MoneyValue :value="item.refs.account.balance.current" v-if="item.refs.account" /></v-btn>
       </template>
       <template v-slot:item.actions="{ item }">
-        <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/estate/' + item._id)" icon>
+        <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/estate/' + item._id)" icon variant="text">
           <v-icon class="mr-2">mdi-eye</v-icon>
         </v-btn>
       </template>
@@ -16,13 +22,16 @@
         <label>{{ $t('form.nodata') }}</label>
       </template>
     </v-data-table>
-    <div class="md-layout md-alignment-bottom-right" v-if="!readOnly">
+    <div v-if="!readOnly">
       <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/estate/create')">{{ $t("form.add") }}</v-btn>
+      <v-btn class="ml-2" v-if="estates.length > 0" @click="$refs.shares.open()">{{ $t('estate.shares.title') }}</v-btn>
+      <EstateSharesDialog ref="shares" :condoid="condoid" @saved="getEstates" />
     </div>
   </div>
 </template>
 
 <script>
+import EstateSharesDialog from '@/components/form/EstateSharesDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '../services/CondominiumService'
 import UIService from '../services/UIService'
@@ -30,6 +39,7 @@ import UIService from '../services/UIService'
 export default {
   name: 'Estates',
   components: {
+    EstateSharesDialog,
     MoneyValue
   },
   props: ['condoid', 'estatesetid', 'readOnly'],
@@ -39,38 +49,46 @@ export default {
   }),
   mounted: function () {
     this.headers = [{
-      text: this.$t('estate.num'),
-      value: 'num',
+      title: this.$t('estate.num'),
+      key: 'num',
       sortable: true
     }, {
-      text: this.$t('user.name'),
-      value: 'fullname',
+      title: this.$t('user.name'),
+      key: 'fullname',
       sortable: true
     }, {
-      text: this.$t('accounting.balance.title'),
-      value: 'balance',
+      title: this.$t('accounting.balance.title'),
+      key: 'balance',
       sortable: true
     }, {
-      text: this.$t('user.email'),
-      value: 'refs.owner.contact.email',
+      title: this.$t('user.email'),
+      key: 'refs.owner.contact.email',
       sortable: true
     }, {
-      text: this.$t('user.mobile'),
-      value: 'refs.owner.contact.mobile',
+      title: this.$t('user.mobile'),
+      key: 'refs.owner.contact.mobile',
       sortable: true
     }, {
-      text: this.$t('form.actions'),
-      value: 'actions',
+      title: this.$t('form.actions'),
+      key: 'actions',
       sortable: false
     }]
-    CondominiumService.getEstates(this.condoid, this.estatesetid).then(
-      (estates) => {
-        this.estates = estates
-      },
-      UIService.showRestError
-    )
+    this.getEstates()
+  },
+  computed: {
+    missingShares () {
+      return this.estates.filter(estate => !(Number(estate.fraction) > 0)).map(estate => estate.num).sort((a, b) => a - b)
+    }
   },
   methods: {
+    getEstates () {
+      CondominiumService.getEstates(this.condoid, this.estatesetid).then(
+        (estates) => {
+          this.estates = estates
+        },
+        UIService.showRestError
+      )
+    },
     getEstateLink (estateid) {
       return '/condominium/' + this.condoid + '/estate/' + estateid
     }

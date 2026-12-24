@@ -1,18 +1,27 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   name: Joi.string().required(),
   filetype: Joi.string().valid('pdf').required(),
   category: Joi.string(),
   condo: Joi.objectId().mongoid().required(),
-  foruser: Joi.objectId().mongoid()
+  // The managers and only these users can see the document, or every co-owner without it
+  forusers: Joi.array().items(Joi.objectId().mongoid())
 });
 
 const documents = db.get('documents');
 
-function getById(condoid, docid) {
-  return documents.findOne({ condo: condoid, _id: docid});
+/** The reader is the user who asks for the documents: { userid, manager } */
+function getReaderFilter({ userid, manager }) {
+  return manager ? {} : { $or: [{ forusers: { $exists: false } }, { forusers: userid }] };
+}
+
+function getById(condoid, docid, reader) {
+  return documents.findOne({ condo: condoid, _id: docid, ...getReaderFilter(reader) });
 }
 
 function create(docid, doc) {
@@ -26,16 +35,16 @@ function create(docid, doc) {
   }
 }
 
-function getAll(condoid, userid) {
+function getAll(condoid, reader) {
   // For year filter: { '$expr': { '$eq': [{ '$year': '$created' }, year] } }
-  return documents.find({ $or: [ { 'condo': condoid, 'foruser': undefined }, { 'condo': condoid, 'foruser': userid } ] });
+  return documents.find({ condo: condoid, ...getReaderFilter(reader) });
 }
 
 function removeById(condoid, docid) {
   return documents.remove({ condo: condoid, _id: docid });
 }
 
-module.exports = {
+export {
   schema,
   create,
   getById,

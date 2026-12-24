@@ -1,14 +1,13 @@
 <template>
-  <validation-provider :name="$t('condo.region')" rules="" v-slot="{ errors }">
-    <v-select v-model="newregion" :label="$t('condo.region')"
-      :items="regions" :error-messages="errors" @change="regionChanged"></v-select>
-  </validation-provider>
+  <v-select v-model="newregion" :label="$t('condo.region')"
+    :items="regions" @update:model-value="regionChanged"></v-select>
 </template>
 <script>
 import LangService from '@/services/LangService.js'
 
 export default {
   props: ['region'],
+  emits: ['change'],
   data: () => ({
     newregion: 'en'
   }),

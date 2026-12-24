@@ -2,20 +2,20 @@
   <canvas ref="accountBar" />
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import { Chart, registerables } from 'chart.js'
 
 export default {
   name: 'AccountChart',
   props: ['label', 'credit', 'debit'],
-  data () {
-    return {
-      chart: null,
-      data: null
-    }
+  computed: {
+    ...mapStores(useCondoStore)
   },
   created () {
     Chart.register(...registerables)
   },
+  // The chart is kept out of the reactive data: Chart.js doesn't support proxies
   mounted () {
     const ctx = this.$refs.accountBar.getContext('2d')
     this.data = {
@@ -36,7 +36,7 @@ export default {
       }]
     }
 
-    const locale = this.$store.state.condo.locale
+    const locale = this.condoStore.locale
     this.chart = new Chart(ctx, {
       type: 'bar',
       data: this.data,

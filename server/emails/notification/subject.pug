@@ -1,1 +1,2 @@
-= `${t('notification')}: ${t(title)}`
+//- Plain text: escaping would display &amp; in the subject
+!= [t(title), label].filter(Boolean).join(': ')

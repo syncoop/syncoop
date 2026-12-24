@@ -1,33 +1,31 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('condo.title') }}</v-card-title>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('condo.title') }}</v-card-title>
 
-          <v-card-text>
-            <validation-provider :name="$t('condo.name')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="form.name" :disabled="sending" :label="$t('condo.name')"
-                :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <RegionSelection :region="form.region" :disabled="sending" @change="regionChanged" />
-          </v-card-text>
+        <v-card-text>
+          <v-text-field v-model="form.name" :disabled="sending" :label="$t('condo.name')"
+            :rules="$rules('required', $t('condo.name'))" required></v-text-field>
+          <RegionSelection :region="form.region" :disabled="sending" @change="regionChanged" />
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
     <GenericDeleteButton @delete="onDelete" />
-  </v-flex>
+  </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import RegionSelection from './RegionSelection.vue'
 import CondominiumService from '../../services/CondominiumService'
@@ -49,8 +47,11 @@ export default {
     showSuccess: false,
     sending: false
   }),
+  computed: {
+    ...mapStores(useCondoStore)
+  },
   mounted: function () {
-    this.form = this.$store.getters['condo/getCondo']
+    this.form = this.condoStore.getCondo
   },
   methods: {
     onSubmit () {

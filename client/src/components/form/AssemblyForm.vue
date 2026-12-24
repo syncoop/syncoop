@@ -1,64 +1,49 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <md-card-header>
-            <div class="md-title">{{ $t('meeting.assembly.' + assembly.type) }}</div>
-          </md-card-header>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('meeting.assembly.' + form.type) }}</v-card-title>
 
-          <v-card-text>
-            <validation-provider :name="$t('meeting.assembly.label')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="assembly.label" :disabled="sending" :label="$t('meeting.assembly.label')"
-                :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <validation-provider :name="$t('meeting.assembly.date')" rules="required" v-slot="{ errors }">
-              <v-menu v-model="showMenuDate" :close-on-content-click="false" :nudge-right="40"
-                transition="scale-transition" offset-y min-width="auto">
-                <template v-slot:activator="{ on, attrs }">
-                  <v-text-field v-model="date" :disabled="sending" :label="$t('meeting.assembly.date')"
-                    :error-messages="errors" required prepend-icon="mdi-calendar"
-                    readonly v-bind="attrs" v-on="on"></v-text-field>
-                </template>
-                <v-date-picker v-model="date" @input="showMenuDate = false"></v-date-picker>
-              </v-menu>
-            </validation-provider>
-            <validation-provider :name="$t('meeting.assembly.time')" rules="required" v-slot="{ errors }">
-              <v-menu ref="menuTime" v-model="showMenuTime" :close-on-content-click="false" :nudge-right="40"
-                transition="scale-transition" offset-y min-width="auto" :return-value.sync="time">
-                <template v-slot:activator="{ on, attrs }">
-                  <v-text-field v-model="time" :disabled="sending" :label="$t('meeting.assembly.time')"
-                    :error-messages="errors" required prepend-icon="mdi-clock-time-four-outline"
-                    readonly v-bind="attrs" v-on="on"></v-text-field>
-                </template>
-                <v-time-picker v-if="showMenuTime" v-model="time" @click:minute="$refs.menuTime.save(time)"></v-time-picker>
-              </v-menu>
-            </validation-provider>
-            <validation-provider :name="$t('meeting.assembly.createfrom')" rules="required" v-slot="{ errors }" v-if="!update">
-              <v-select v-model="createfrom" :label="$t('meeting.assembly.createfrom')"
-                :items="createOptions" item-text="label" item-value="value" :error-messages="errors"></v-select>
-            </validation-provider>
-          </v-card-text>
+        <v-card-text>
+          <v-text-field v-model="form.label" :disabled="sending" :label="$t('meeting.assembly.label')"
+            :rules="$rules('required', $t('meeting.assembly.label'))" required></v-text-field>
+          <DateField v-model="date" :disabled="sending" :label="$t('meeting.assembly.date')" :rules="$rules('required', $t('meeting.assembly.date'))"></DateField>
+          <v-menu v-model="showMenuTime" :close-on-content-click="false" min-width="auto">
+            <template v-slot:activator="{ props }">
+              <v-text-field v-model="time" :disabled="sending" :label="$t('meeting.assembly.time')"
+                :rules="$rules('required', $t('meeting.assembly.time'))" required prepend-icon="mdi-clock-time-four-outline"
+                readonly v-bind="props"></v-text-field>
+            </template>
+            <v-time-picker v-if="showMenuTime" v-model="time" format="24hr" @update:minute="showMenuTime = false"></v-time-picker>
+          </v-menu>
+          <v-select v-if="!assembly" v-model="createfrom" :label="$t('meeting.assembly.createfrom')"
+            :items="createOptions" item-title="label" item-value="value" :rules="$rules('required', $t('meeting.assembly.createfrom'))"></v-select>
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="!update" text>{{ $t('form.create') }}</v-btn>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="update" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="!assembly" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="assembly && assembly.state !== 'canceled'" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
-    <GenericDeleteButton @delete="onDelete" v-if="update" />
-  </v-flex>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
+    <!-- What was decided by an assembly stays available -->
+    <GenericDeleteButton @delete="onDelete" v-if="assembly && ['draft', 'canceled'].includes(assembly.state)" />
+  </div>
 </template>
 
 <script>
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
+
+/** Day in the local time, as the time is */
+function getLocalDay (date) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-')
+}
 
 export default {
   name: 'AssemblyProperties',
@@ -67,30 +52,33 @@ export default {
     GenericDeleteButton
   },
   data: () => ({
-    showMenuDate: false,
     showMenuTime: false,
     showSuccess: false,
     sending: false,
-    update: true,
+    newAssembly: {},
     createfrom: 'blank',
     createOptions: [],
-    date: new Date().toISOString().split('T')[0],
+    date: getLocalDay(new Date()),
     time: '14:00'
   }),
-  mounted: function () {
+  created: function () {
     this.createOptions = [
       { label: this.$t('meeting.assembly.createfrom_blank'), value: 'blank' },
       { label: this.$t('meeting.assembly.createfrom_previous'), value: 'previous' }
     ]
     if (this.assembly) {
-      this.date = new Date(this.assembly.date).toISOString().split('T')[0]
-      this.time = new Date(this.assembly.date).toTimeString().split(' ')[0]
+      this.date = getLocalDay(new Date(this.assembly.date))
+      this.time = new Date(this.assembly.date).toTimeString().substring(0, 5)
     } else {
-      this.assembly = {
+      this.newAssembly = {
         type: this.$route.params.type,
         label: this.$t('meeting.assembly.' + this.$route.params.type) + ' ' + new Date().getFullYear()
       }
-      this.update = false
+    }
+  },
+  computed: {
+    form () {
+      return this.assembly || this.newAssembly
     }
   },
   methods: {
@@ -98,10 +86,10 @@ export default {
       this.showSuccess = false
       this.sending = true
 
-      this.assembly.date = new Date(this.date + 'T' + this.time)
+      this.form.date = new Date(this.date + 'T' + this.time)
 
-      if (this.update) {
-        CondominiumService.updateAssembly(this.condoid, this.assembly._id, this.assembly).then(
+      if (this.assembly) {
+        CondominiumService.updateAssembly(this.condoid, this.form._id, this.form).then(
           () => {
             this.showSuccess = true
             this.sending = false
@@ -112,7 +100,7 @@ export default {
           }
         )
       } else {
-        CondominiumService.createAssembly(this.condoid, this.assembly, this.createfrom).then(
+        CondominiumService.createAssembly(this.condoid, this.form, this.createfrom).then(
           (assembly) => {
             this.$router.push('/condominium/' + this.condoid + '/meeting/' + assembly._id)
           },
@@ -124,7 +112,6 @@ export default {
       }
     },
     onDelete () {
-      this.deldiag = false
       this.showSuccess = false
       this.sending = true
 

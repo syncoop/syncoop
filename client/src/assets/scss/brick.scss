@@ -1,3 +1,5 @@
+@use "sass:color";
+
 *,
 *::before,
 *::after {
@@ -17,7 +19,7 @@ $brick-side-space: 4px;
   height: $brick-height;
   border-radius: $brick-border-radius;
   margin: $brick-space;
-  box-shadow: 0 0 19px 1px darken($brick-color, 20%) inset;
+  box-shadow: 0 0 19px 1px color.adjust($brick-color, $lightness: -20%) inset;
 }
 
 .brickrow {

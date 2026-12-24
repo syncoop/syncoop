@@ -1,58 +1,48 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('user.register') }}</v-card-title>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('user.register') }}</v-card-title>
 
-          <v-card-text>
-            <div class="d-flex flex-wrap justify-space-between">
-              <v-flex xs12>
-                <validation-provider :name="$t('user.username')" autocomplete="username" rules="required|alpha|min:3" v-slot="{ errors }">
-                  <v-text-field v-model="form.username" :disabled="sending" :label="$t('user.username')"
-                  :error-messages="errors" required></v-text-field>
-                </validation-provider>
-              </v-flex>
-              <v-flex xs12>
-                <validation-provider v-slot="{ errors }" :name="$t('user.password')" rules="required|min:4">
-                  <v-text-field v-model="form.password" autocomplete="password" :disabled="sending" :label="$t('user.password')"
-                  :append-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append="showPassword = !showPassword"
-                  :type="showPassword ? 'text' : 'password'" :error-messages="errors" required></v-text-field>
-                </validation-provider>
-              </v-flex>
-              <v-flex xs6>
-                <validation-provider :name="$t('user.firstname')" rules="required|alpha|min:2" v-slot="{ errors }">
-                  <v-text-field v-model="form.contact.firstname" autocomplete="given-name" :disabled="sending" :label="$t('user.firstname')"
-                  :error-messages="errors" required></v-text-field>
-                </validation-provider>
-              </v-flex>
-              <v-flex xs6>
-                <validation-provider :name="$t('user.lastname')" rules="required|alpha|min:2" v-slot="{ errors }">
-                  <v-text-field v-model="form.contact.lastname" autocomplete="family-name" :disabled="sending" :label="$t('user.lastname')"
-                  :error-messages="errors" required></v-text-field>
-                </validation-provider>
-              </v-flex>
-              <v-flex xs12>
-                <validation-provider :name="$t('user.email')" autocomplete="email" rules="required|email" v-slot="{ errors }">
-                  <v-text-field v-model="form.contact.email" :disabled="sending" :label="$t('user.email')"
-                  :error-messages="errors" required></v-text-field>
-                </validation-provider>
-              </v-flex>
+        <v-card-text>
+          <div class="d-flex flex-wrap justify-space-between">
+            <div class="w-100">
+              <v-text-field autocomplete="username" v-model="form.username" :disabled="sending" :label="$t('user.username')"
+              :rules="$rules('required|alpha|min:3', $t('user.username'))" required></v-text-field>
             </div>
-          </v-card-text>
+            <div class="w-100">
+              <v-text-field v-model="form.password" autocomplete="password" :disabled="sending" :label="$t('user.password')"
+              :append-inner-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append-inner="showPassword = !showPassword"
+              :type="showPassword ? 'text' : 'password'" :rules="$rules('required|min:4', $t('user.password'))" required></v-text-field>
+            </div>
+            <div class="w-50">
+              <v-text-field v-model="form.contact.firstname" autocomplete="given-name" :disabled="sending" :label="$t('user.firstname')"
+              :rules="$rules('required|alpha|min:2', $t('user.firstname'))" required></v-text-field>
+            </div>
+            <div class="w-50">
+              <v-text-field v-model="form.contact.lastname" autocomplete="family-name" :disabled="sending" :label="$t('user.lastname')"
+              :rules="$rules('required|alpha|min:2', $t('user.lastname'))" required></v-text-field>
+            </div>
+            <div class="w-100">
+              <v-text-field autocomplete="email" v-model="form.contact.email" :disabled="sending" :label="$t('user.email')"
+              :rules="$rules('required|email', $t('user.email'))" required></v-text-field>
+            </div>
+          </div>
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('user.create') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </form>
-    </validation-observer>
-  </v-flex>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" variant="text">{{ $t('user.create') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-form>
+  </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useAuthStore } from '@/store/auth'
 import UIService from '@/services/UIService'
 
 export default {
@@ -70,17 +60,20 @@ export default {
     showPassword: false,
     sending: false
   }),
+  computed: {
+    ...mapStores(useAuthStore)
+  },
   methods: {
     onSubmit () {
       this.showError = false
       this.sending = true
 
-      this.$store.dispatch('auth/register', this.form).then(
+      this.authStore.register(this.form).then(
         () => {
           this.$router.push('/login')
         },
         error => {
-          UIService.showRestError(error, this.$t('error.user.user_registration'))
+          UIService.showRestError(error, this.$t('error.user.registration'))
           this.sending = false
         }
       )

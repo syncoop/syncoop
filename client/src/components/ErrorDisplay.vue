@@ -1,24 +1,29 @@
 <template>
   <div>
-    {{ error.title }}
     <v-snackbar v-model="error.show">
       <div v-if="error.title">{{ error.title }}</div>
       {{ error.message }}
-      <v-btn text dark @click="close">{{ $t('form.close') }}</v-btn>
+      <template v-slot:actions>
+        <v-btn variant="text" @click="close">{{ $t('form.close') }}</v-btn>
+      </template>
     </v-snackbar>
   </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useUIStore } from '@/store/ui'
+
 export default {
   computed: {
+    ...mapStores(useUIStore),
     error () {
-      return this.$store.state.ui.error
+      return this.uiStore.error
     }
   },
   methods: {
     close () {
-      this.$store.dispatch('ui/closeError')
+      this.uiStore.closeError()
     }
   }
 }

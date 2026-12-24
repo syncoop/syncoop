@@ -1,6 +1,9 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const db = require('./connection');
-const models = require('./models');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+import * as models from './models.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   condo: Joi.objectId().mongoid().required(),
@@ -40,7 +43,7 @@ function removeById(condoid, estatesetid) {
   return estatesets.remove({ condo: condoid, _id: estatesetid });
 }
 
-module.exports = {
+export {
   schema,
   create,
   update,

@@ -1,7 +1,9 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const monk = require('monk');
-const db = require('./connection');
-const models = require('./models');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+import * as models from './models.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const budgettype = Joi.string().required().valid('regular', 'exceptional');
 const pubschema = Joi.object().keys({
@@ -21,13 +23,10 @@ const schema = pubschema.keys({
 
 const budgets = db.get('budgets');
 
-function getAll(condoid, type = undefined, exercise = undefined) {
+function getAll(condoid, type = undefined) {
   let filters = { condo: condoid };
-  if (exercise) {
+  if (type) {
     filters.type = type;
-  }
-  if (exercise) {
-    filters.exercises.exercise = exercise;
   }
   return budgets.find(filters);
 }
@@ -55,15 +54,22 @@ function update(condoid, budgetid, budget) {
   }
 }
 
+/** Keep the amount of a budget for an accounting year, instead of the previous one if it was already recorded. */
+async function setHistory(condoid, budgetid, exerciseid, amount) {
+  await budgets.update({ condo: condoid, _id: budgetid }, { $pull: { history: { exercise: exerciseid } } });
+  return budgets.update({ condo: condoid, _id: budgetid }, { $push: { history: { exercise: exerciseid, amount } } });
+}
+
 function removeById(condoid, budgetid) {
   return budgets.remove({ condo: condoid, _id: budgetid });
 }
 
-module.exports = {
+export {
   schema,
   create,
   getAll,
   getById,
   update,
+  setHistory,
   removeById
 };

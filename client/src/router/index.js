@@ -1,5 +1,4 @@
-import Vue from 'vue'
-import VueRouter from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
 import MainLayout from '../views/Layout/MainLayout.vue'
 import CondoLayout from '../views/Layout/CondoLayout.vue'
 import CondoPDFLayout from '../views/Layout/CondoPDFLayout.vue'
@@ -50,6 +49,7 @@ import CreateAccountingExercise from '../views/Condominium/CreateAccountingExerc
 import CreateAccountingEntry from '../views/Condominium/CreateAccountingEntry.vue'
 import AccountingEntry from '../views/Condominium/AccountingEntry.vue'
 import AccountingHistory from '../views/Condominium/AccountingHistory.vue'
+import AssemblyMinutesPDF from '../views/Condominium/pdf/AssemblyMinutes.vue'
 import AccountingExerciseLedgerPDF from '../views/Condominium/pdf/AccountingExerciseLedger.vue'
 import AccountingExerciseBalancePDF from '../views/Condominium/pdf/AccountingExerciseBalance.vue'
 import CondoTasks from '../views/Condominium/Tasks.vue'
@@ -59,9 +59,7 @@ import AdminAccountingNumbers from '../views/Admin/AccountingNumbers.vue'
 import CreateAccountingNumber from '../views/Admin/CreateAccountingNumber.vue'
 import AccountingNumber from '../views/Admin/AccountingNumber.vue'
 import AdminExpenseCategories from '../views/Admin/ExpenseCategories.vue'
-import store from '../store'
-
-Vue.use(VueRouter)
+import { useAuthStore } from '../store/auth'
 
 const routes = [
   {
@@ -72,60 +70,74 @@ const routes = [
       {
         path: 'home',
         name: 'Home',
+        meta: { breadCrumb: 'menu.home' },
         component: Home
       },
       {
         path: 'login',
         name: 'Login',
+        meta: { breadCrumb: 'menu.login' },
         component: Login
       },
       {
         path: 'lostpassword',
         name: 'LostPassword',
+        meta: { breadCrumb: 'user.security.lostpassword' },
         component: LostPassword
       },
       {
         path: 'resetpassword/:email/:code',
         name: 'ResetPassword',
+        meta: { breadCrumb: 'user.security.changepassword' },
         component: ResetPassword
       },
       {
         path: 'register',
         name: 'Register',
+        meta: { breadCrumb: 'menu.register' },
         component: Register
       },
       {
         path: 'confirm/:username/:code',
         name: 'Confirm',
+        meta: { breadCrumb: 'user.confirm.title' },
         component: UserConfirm
       },
       {
         path: 'about',
         name: 'About',
-        // route level code-splitting
-        // this generates a separate chunk (about.[hash].js) for this route
-        // which is lazy-loaded when the route is visited.
-        component: () => import(/* webpackChunkName: "legal" */ '../views/About.vue')
+        meta: { breadCrumb: 'menu.about' },
+        component: () => import('../views/About.vue')
+      },
+      {
+        path: 'help',
+        name: 'Help',
+        meta: { breadCrumb: 'menu.help' },
+        component: () => import('../views/Help.vue')
       },
       {
         path: 'privacy',
         name: 'Privacy',
-        component: () => import(/* webpackChunkName: "legal" */ '../views/Privacy.vue')
+        meta: { breadCrumb: 'menu.privacy' },
+        component: () => import('../views/Privacy.vue')
       },
       {
         path: 'terms',
         name: 'Terms',
-        component: () => import(/* webpackChunkName: "legal" */ '../views/Terms.vue')
+        meta: { breadCrumb: 'menu.terms' },
+        component: () => import('../views/Terms.vue')
       },
       {
         path: 'trademark',
         name: 'Trademark',
-        component: () => import(/* webpackChunkName: "legal" */ '../views/Trademark.vue')
+        meta: { breadCrumb: 'menu.trademark' },
+        component: () => import('../views/Trademark.vue')
       },
       {
         path: 'license',
         name: 'License',
-        component: () => import(/* webpackChunkName: "legal" */ '../views/License.vue')
+        meta: { breadCrumb: 'menu.license' },
+        component: () => import('../views/License.vue')
       }
     ]
   },
@@ -138,30 +150,36 @@ const routes = [
       {
         path: 'dashboard',
         name: 'User Dashboard',
+        meta: { breadCrumb: 'menu.dashboard' },
         component: UserDashboard
       },
       {
         path: 'profile',
         name: 'User Profile',
+        meta: { breadCrumb: 'user.profile.title' },
         component: UserProfile
       },
       {
         path: 'security',
         name: 'User Security',
+        meta: { breadCrumb: 'user.security.title' },
         component: UserSecurity
       },
       {
         path: 'create/hoa',
         name: 'HOA Create',
+        meta: { breadCrumb: 'hoa.new.title' },
         component: HOACreate
       },
       {
         path: 'notifications',
         name: 'User Notifications',
+        meta: { breadCrumb: 'menu.notifications' },
         component: UserNotifications
       }
     ],
     meta: {
+      breadCrumb: 'user.account',
       requiresAuth: true
     }
   },
@@ -169,25 +187,29 @@ const routes = [
     path: '/hoa/:hoaid',
     component: HOALayout,
     name: 'HOA',
-    redirect: '/hoa/:hoaid/dashboard',
+    redirect: to => '/hoa/' + to.params.hoaid + '/dashboard',
     children: [
       {
         path: 'dashboard',
         name: 'HOA Dashboard',
+        meta: { breadCrumb: 'menu.dashboard' },
         component: HOADashboard
       },
       {
         path: 'create',
         name: 'Condominium Create',
+        meta: { breadCrumb: 'condo.new.title' },
         component: CondoCreate
       },
       {
         path: 'settings',
         name: 'HOA Settings',
+        meta: { breadCrumb: 'menu.settings' },
         component: HOASettings
       }
     ],
     meta: {
+      breadCrumb: 'hoa.title',
       requiresAuth: true
     }
   },
@@ -195,185 +217,221 @@ const routes = [
     path: '/condominium/:condoid',
     component: CondoLayout,
     name: 'Condominium',
-    redirect: '/condominium/:condoid/dashboard',
+    redirect: to => '/condominium/' + to.params.condoid + '/dashboard',
     children: [
       {
         path: 'dashboard',
         name: 'Condo Dashboard',
+        meta: { breadCrumb: 'menu.dashboard' },
         component: CondoDashboard
       },
       {
         path: 'details',
         name: 'Condo Details',
+        meta: { breadCrumb: 'menu.condodetails' },
         component: CondoDetails
       },
       {
         path: 'estateset/create',
         name: 'Create Estate Set',
+        meta: { breadCrumb: 'estateset.new.title' },
         component: CreateEstateset
       },
       {
         path: 'estateset/:estatesetid',
         name: 'Estate Set',
+        meta: { breadCrumb: 'estateset.title' },
         component: Estateset
       },
       {
         path: 'estate/create',
         name: 'Create Estate',
+        meta: { breadCrumb: 'estate.create' },
         component: CreateEstate
       },
       {
         path: 'estate/:estateid',
         name: 'Estate',
+        meta: { breadCrumb: 'estate.title' },
         component: Estate
       },
       {
         path: 'estate/:estateid/owner',
         name: 'Change Estate Owner',
+        meta: { breadCrumb: 'estate.changeowner' },
         component: ChangeEstateOwner
       },
       {
         path: 'document',
         name: 'Condo Documents',
+        meta: { breadCrumb: 'docs.title' },
         component: CondoDocuments
       },
       {
         path: 'document/:docid',
         name: 'Condo Document',
+        meta: { breadCrumb: 'docs.document' },
         component: CondoDocument
       },
       {
         path: 'notification',
         name: 'Condo Notifications',
+        meta: { breadCrumb: 'menu.notifications' },
         component: CondoNotifications
       },
       {
         path: 'owner/user/:userid',
         name: 'User Estate Owner',
+        meta: { breadCrumb: 'estate.owner' },
         component: EstateOwner
       },
       {
         path: 'owner/guest/:guestid',
         name: 'Guest Estate Owner',
+        meta: { breadCrumb: 'estate.owner' },
         component: EstateOwner
       },
       {
         path: 'message/:thread',
         name: 'Condo Message Thread',
+        meta: { breadCrumb: 'message.text' },
         component: MessageThread
       },
       {
         path: 'message',
         name: 'Condo Message',
+        meta: { breadCrumb: 'menu.messages' },
         component: CondoMessages
       },
       {
         path: 'meeting',
         name: 'Condo Meeting',
+        meta: { breadCrumb: 'menu.meetings' },
         component: CondoMeetings
       },
       {
         path: 'meeting/create/:type',
         name: 'Create Assembly',
+        meta: { breadCrumb: 'meeting.assembly.new' },
         component: CreateAssembly
       },
       {
         path: 'meeting/:assemblyid',
         name: 'Assembly',
+        meta: { breadCrumb: 'meeting.assembly.title' },
         component: Assembly
       },
       {
         path: 'meeting/:assemblyid/participant/:code/vote',
         name: 'Assembly Vote',
+        meta: { breadCrumb: 'meeting.assembly.vote' },
         component: AssemblyVote
       },
       {
         path: 'expenses',
         name: 'Expenses',
+        meta: { breadCrumb: 'menu.expenses' },
         component: Expenses
       },
       {
         path: 'expense/create',
         name: 'Create Expense',
+        meta: { breadCrumb: 'expense.create' },
         component: CreateExpense
       },
       {
         path: 'expense/:expenseid',
         name: 'Expense',
+        meta: { breadCrumb: 'expense.title' },
         component: Expense
       },
       {
         path: 'budget/create',
         name: 'Create Budget',
+        meta: { breadCrumb: 'budget.create' },
         component: CreateBudget
       },
       {
         path: 'budget/:budgetid',
         name: 'Budget',
+        meta: { breadCrumb: 'budget.title' },
         component: Budget
       },
       {
         path: 'fundraisings',
         name: 'Fundraisings',
+        meta: { breadCrumb: 'menu.fundraising' },
         component: Fundraisings
       },
       {
         path: 'fundraising/create',
         name: 'Create Fundraising',
+        meta: { breadCrumb: 'fundraising.create' },
         component: CreateFundraising
       },
       {
         path: 'fundraising/:fundraisingid',
         name: 'Fundraising',
+        meta: { breadCrumb: 'fundraising.title' },
         component: Fundraising
       },
       {
         path: 'accounting',
         name: 'Accounting',
+        meta: { breadCrumb: 'menu.accounting' },
         component: Accounting
       },
       {
         path: 'accounting/exercise/create',
         name: 'Create Accounting Exercise',
+        meta: { breadCrumb: 'accounting.exercise.new.title' },
         component: CreateAccountingExercise
       },
       {
         path: 'accounting/exercise/:exerciseid',
         name: 'Accounting Exercise',
+        meta: { breadCrumb: 'accounting.exercise.title' },
         component: Accounting
       },
       {
         path: 'accounting/exercise/:exerciseid/edit',
         name: 'Accounting Exercise Edit',
+        meta: { breadCrumb: 'accounting.exercise.title' },
         component: AccountingExercise
       },
       {
         path: 'accounting/exercise/:exerciseid/entry/create',
         name: 'Create Accounting Entry',
+        meta: { breadCrumb: 'accounting.create' },
         component: CreateAccountingEntry
       },
       {
         path: 'accounting/exercise/:exerciseid/entry/:entryid',
         name: 'Accounting Exercise Entry',
+        meta: { breadCrumb: 'accounting.entry.title' },
         component: AccountingEntry
       },
       {
         path: 'accounting/exercise/:exerciseid/account/:accountid',
         name: 'Account History',
+        meta: { breadCrumb: 'accounting.account' },
         component: AccountingHistory
       },
       {
         path: 'accounting/exercise/:exerciseid/accountnumber/:numberid',
         name: 'Accounting Number History',
+        meta: { breadCrumb: 'accounting.number' },
         component: AccountingHistory
       },
       {
         path: 'task',
         name: 'Condo Tasks',
+        meta: { breadCrumb: 'menu.tasks' },
         component: CondoTasks
       }
     ],
     meta: {
+      breadCrumb: 'condo.title',
       requiresAuth: true
     }
   },
@@ -396,6 +454,11 @@ const routes = [
         path: 'accounting/exercise/:exerciseid/balance',
         name: 'Exercise Balance',
         component: AccountingExerciseBalancePDF
+      },
+      {
+        path: 'meeting/:assemblyid/minutes',
+        name: 'Assembly Minutes',
+        component: AssemblyMinutesPDF
       }
     ],
     meta: {
@@ -411,16 +474,19 @@ const routes = [
       {
         path: 'dashboard',
         name: 'Admin Dashboard',
+        meta: { breadCrumb: 'menu.dashboard' },
         component: AdminDashboard
       },
       {
         path: 'users',
         name: 'Manage Users',
+        meta: { breadCrumb: 'admin.users' },
         component: AdminUsers
       },
       {
         path: 'user/:userid',
         name: 'Edit User',
+        meta: { breadCrumb: 'user.title' },
         component: UserProfile,
         props: {
           isAdminMode: true
@@ -429,51 +495,46 @@ const routes = [
       {
         path: 'accountingnumbers',
         name: 'Manage Accounting Numbers',
+        meta: { breadCrumb: 'admin.accounting_numbers' },
         component: AdminAccountingNumbers
       },
       {
         path: 'accountingnumber/create',
         name: 'Create Accounting Number',
+        meta: { breadCrumb: 'accounting.number' },
         component: CreateAccountingNumber
       },
       {
         path: 'accountingnumber/:numberid',
         name: 'Edit Accounting Number',
+        meta: { breadCrumb: 'accounting.number' },
         component: AccountingNumber
       },
       {
         path: 'expensecategories',
         name: 'Manage Expense Categories',
+        meta: { breadCrumb: 'admin.expensecategories' },
         component: AdminExpenseCategories
       }
     ],
     meta: {
+      breadCrumb: 'admin.title',
       requiresAuth: true,
       requiresAdmin: true
     }
   }
 ]
 
-const router = new VueRouter({
-  mode: 'history',
-  base: process.env.BASE_URL,
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
   routes
 })
 
-router.beforeEach((to, from, next) => {
-  let target
-  if (to.matched.some(record => record.meta.requiresAuth)) {
-    if (!store.state.auth.status.loggedIn) {
-      target = '/login'
-    }
+router.beforeEach((to) => {
+  const { status } = useAuthStore()
+  if ((to.meta.requiresAuth && !status.loggedIn) || (to.meta.requiresAdmin && !status.isAdmin)) {
+    return '/login'
   }
-  if (to.matched.some(record => record.meta.requiresAdmin)) {
-    if (!store.state.auth.status.isAdmin) {
-      target = '/login'
-    }
-  }
-
-  next(target)
 })
 
 export default router

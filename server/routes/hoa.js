@@ -1,4 +1,6 @@
-module.exports = function(app, container) {
+import { sendError } from './errors.js';
+
+export default function (app, container) {
   const authService = container.get('authentication');
   const hoas = container.get('hoa');
 
@@ -42,14 +44,8 @@ module.exports = function(app, container) {
     });
   });
 
-  app.get('/hoa/:hoaid', authService.authenticateAccessToken, (req, res) => {
-    hoas.getById(req.params.hoaid).then((hoa) => {
-      res.json(hoa);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+  app.get('/hoa/:hoaid', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {
+    res.json(req.hoa);
   });
 
   app.get('/hoa/:hoaid/properties', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {
@@ -65,6 +61,34 @@ module.exports = function(app, container) {
       res.status(500);
       res.json(error);
     });
+  });
+
+  app.delete('/hoa/:hoaid', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
+    hoas.remove(req.params.hoaid).then((removal) => {
+      res.json(removal);
+      trackHOA(req, req.params.hoaid, 'removed');
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.get('/hoa/:hoaid/managers', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {
+    hoas.getManagers(req.params.hoaid).then((managers) => {
+      res.json(managers);
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.post('/hoa/:hoaid/manager', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
+    hoas.addManager(req.hoa, req.body?.email).then((managers) => {
+      res.json(managers);
+      trackHOA(req, req.params.hoaid, 'manageradded');
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.delete('/hoa/:hoaid/manager/:userid', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
+    hoas.removeManager(req.hoa, req.params.userid).then((managers) => {
+      if (managers == null) return res.sendStatus(404);
+      res.json(managers);
+      trackHOA(req, req.params.hoaid, 'managerremoved');
+    }).catch((error) => sendError(res, error));
   });
 
   app.post('/hoa/:hoaid/condominium', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {

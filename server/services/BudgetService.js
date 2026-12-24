@@ -1,5 +1,6 @@
-const monk = require('monk');
-const budgets = require('../db/budgets');
+import { id } from '../db/connection.js';
+import * as budgets from '../db/budgets.js';
+import { roundAmount } from './AccountingService.js';
 
 export const DEFAULT_REGION = 'en';
 
@@ -10,25 +11,21 @@ export default class BudgetService {
   }
 
   getAll(condoid, type = undefined) {
-    return budgets.getAll(monk.id(condoid.toString()), type);
+    return budgets.getAll(id(condoid.toString()), type);
   }
 
   createBudget(condoid, budget) {
-    budget.condo = monk.id(condoid.toString());
+    budget.condo = id(condoid.toString());
     budget.lastupdate = new Date();
     budget.history = [];
-    if (budget.amount !== undefined) {
-      budget.amount = parseFloat(budget.amount).toFixed(2);
-    } else {
-      budget = 0.00;
-    }
+    budget.amount = roundAmount(parseFloat(budget.amount ?? 0));
 
     this.logger.info('Creating new budget for condominium #' + condoid, budget);
     return budgets.create(budget);
   }
 
   getBudget(condoid, budgetid) {
-    return budgets.getById(monk.id(condoid.toString()), monk.id(budgetid.toString()));
+    return budgets.getById(id(condoid.toString()), id(budgetid.toString()));
   }
 
   updateBudget(condoid, budgetid, budget) {
@@ -36,13 +33,22 @@ export default class BudgetService {
     delete budget.history;
     delete budget.condo;
     delete budget.lastupdate;
+    budget.amount = roundAmount(parseFloat(budget.amount));
     this.logger.info('Updating budget #' + budgetid, budget);
-    return budgets.update(monk.id(condoid.toString()), monk.id(budgetid.toString()), budget);
+    return budgets.update(id(condoid.toString()), id(budgetid.toString()), budget);
+  }
+
+  /** The amount can change every year: keep the ones of the accounting year which is closed. */
+  async recordHistory(condoid, exerciseid) {
+    this.logger.info('Recording the budgets of exercise #' + exerciseid);
+    for (const budget of await this.getAll(condoid)) {
+      await budgets.setHistory(budget.condo, budget._id, id(exerciseid.toString()), budget.amount);
+    }
   }
 
   removeBudget(condoid, budgetid) {
     this.logger.info('Removing budget #' + budgetid);
-    return budgets.removeById(monk.id(condoid.toString()), monk.id(budgetid.toString()));
+    return budgets.removeById(id(condoid.toString()), id(budgetid.toString()));
   }
 
   getFundraisingAccountNumber(budget) {

@@ -1,7 +1,8 @@
 import axios from 'axios'
-import store from '../store'
+import config from '../config'
+import { useLangStore } from '../store/lang'
 
-const API_URL = process.env.VUE_APP_API_BASE + '/auth/'
+const API_URL = config.VITE_API_BASE + '/auth/'
 
 class AuthService {
   login (username, password) {
@@ -13,10 +14,10 @@ class AuthService {
       .then(response => {
         if (response && response.data.accessToken) {
           localStorage.setItem('user', JSON.stringify(response.data))
-          return true
+          return response.data
         }
 
-        return false
+        throw new Error('No access token returned.')
       })
   }
 
@@ -25,7 +26,7 @@ class AuthService {
   }
 
   register (user) {
-    user.language = store.state.language
+    user.language = useLangStore().language
     return axios.post(API_URL + 'register', user)
   }
 

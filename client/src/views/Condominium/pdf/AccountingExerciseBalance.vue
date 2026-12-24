@@ -1,53 +1,55 @@
 <template>
-  <v-flex xs12>
+  <div class="w-100">
     <v-row>
-      <h5 class="v-heading text-h5 mb-5">{{ $t('accounting.ledger') }} - {{ exercise.label }}</h5>
+      <h5 class="text-headline-small mb-5">{{ $t('accounting.trialbalance') }} - {{ exercise?.label }}</h5>
       <v-spacer />
-      <span class="text-subtitle mb-5">{{ condo.name }}</span>
+      <span class="text-title-medium mb-5">{{ condo?.name }}</span>
     </v-row>
     <v-data-table
       :headers="headers"
       :items="accountnumbersWithEntries"
       class="elevation-1"
-      dense
-      :hide-default-footer="true"
-      disable-pagination
-      :sort-by="['code']"
+      density="compact"
+      hide-default-footer
+      :items-per-page="-1"
+      :sort-by="[{ key: 'code' }]"
     >
       <template v-slot:item.v-num="{ item }">
         <span>{{ item.code }} {{ item.label }}</span>
       </template>
       <template v-slot:item.v-initialbalance="{ item }">
-        <span><MoneyValue :value="item.account.balance.initial" nomark=true /></span>
+        <span><MoneyValue :value="item.account.balance.initial" nomark /></span>
       </template>
       <template v-slot:item.v-sumdebit="{ item }">
-        <span><MoneyValue :value="item.account.balance.sumdebit" nomark=true /></span>
+        <span><MoneyValue :value="item.account.balance.sumdebit" nomark /></span>
       </template>
       <template v-slot:item.v-sumcredit="{ item }">
-        <span><MoneyValue :value="item.account.balance.sumcredit" nomark=true /></span>
+        <span><MoneyValue :value="item.account.balance.sumcredit" nomark /></span>
       </template>
       <template v-slot:item.v-balancedebit="{ item }">
-        <span><MoneyValue :value="item.account.balance.forecast * -1" nomark=true v-if="item.account.balance.forecast < 0" /></span>
+        <span><MoneyValue :value="item.account.balance.forecast * -1" nomark v-if="item.account.balance.forecast < 0" /></span>
       </template>
       <template v-slot:item.v-balancecredit="{ item }">
-        <span><MoneyValue :value="item.account.balance.forecast" nomark=true v-if="item.account.balance.forecast >= 0" /></span>
+        <span><MoneyValue :value="item.account.balance.forecast" nomark v-if="item.account.balance.forecast >= 0" /></span>
       </template>
-      <template slot="body.append">
+      <template v-slot:body.append>
         <tr class="font-weight-bold">
           <th class="text-start"></th>
           <th class="text-start">{{ $t('accounting.total') }}</th>
           <th class="text-start"></th>
-          <th class="text-start"><MoneyValue :value="balancesum.sumdebit" nomark=true /></th>
-          <th class="text-start"><MoneyValue :value="balancesum.sumcredit" nomark=true /></th>
-          <th class="text-start"><MoneyValue :value="balancesum.balancedebit * -1" nomark=true /></th>
-          <th class="text-start"><MoneyValue :value="balancesum.balancecredit" nomark=true /></th>
+          <th class="text-start"><MoneyValue :value="balancesum.sumdebit" nomark /></th>
+          <th class="text-start"><MoneyValue :value="balancesum.sumcredit" nomark /></th>
+          <th class="text-start"><MoneyValue :value="balancesum.balancedebit * -1" nomark /></th>
+          <th class="text-start"><MoneyValue :value="balancesum.balancecredit" nomark /></th>
         </tr>
       </template>
     </v-data-table>
-  </v-flex>
+  </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -70,35 +72,35 @@ export default {
     }
   }),
   mounted: function () {
-    this.condo = this.$store.getters['condo/getCondo']
+    this.condo = this.condoStore.getCondo
 
     this.headers = [{
-      text: this.$t('accounting.number'),
-      value: 'v-num',
+      title: this.$t('accounting.number'),
+      key: 'v-num',
       sortable: false
     }, {
-      text: this.$t('accounting.label'),
-      value: 'label',
+      title: this.$t('accounting.label'),
+      key: 'label',
       sortable: false
     }, {
-      text: this.$t('accounting.balance.initial'),
-      value: 'v-initialbalance',
+      title: this.$t('accounting.balance.initial'),
+      key: 'v-initialbalance',
       sortable: false
     }, {
-      text: this.$t('accounting.sum') + ' ' + this.$t('accounting.debit'),
-      value: 'v-sumdebit',
+      title: this.$t('accounting.sum') + ' ' + this.$t('accounting.debit'),
+      key: 'v-sumdebit',
       sortable: false
     }, {
-      text: this.$t('accounting.sum') + ' ' + this.$t('accounting.credit'),
-      value: 'v-sumcredit',
+      title: this.$t('accounting.sum') + ' ' + this.$t('accounting.credit'),
+      key: 'v-sumcredit',
       sortable: false
     }, {
-      text: this.$t('accounting.balance.title') + ' ' + this.$t('accounting.debit'),
-      value: 'v-balancedebit',
+      title: this.$t('accounting.balance.title') + ' ' + this.$t('accounting.debit'),
+      key: 'v-balancedebit',
       sortable: false
     }, {
-      text: this.$t('accounting.balance.title') + ' ' + this.$t('accounting.credit'),
-      value: 'v-balancecredit',
+      title: this.$t('accounting.balance.title') + ' ' + this.$t('accounting.credit'),
+      key: 'v-balancecredit',
       sortable: false
     }]
 
@@ -108,7 +110,7 @@ export default {
 
     CondominiumService.getAccountingNumbers(this.$route.params.condoid, undefined, this.condo.region).then(async (accountnumbers) => {
       for (let i = 0; i < accountnumbers.length; ++i) {
-        accountnumbers[i].account = await CondominiumService.getAccountingAccountByNumber(this.$route.params.condoid, this.$route.params.exerciseid, accountnumbers[i]._id, undefined, { state: 'draft' })
+        accountnumbers[i].account = await CondominiumService.getAccountingAccountByNumber(this.$route.params.condoid, this.$route.params.exerciseid, accountnumbers[i]._id, undefined, {})
         this.balancesum.sumdebit += accountnumbers[i].account.balance.sumdebit
         this.balancesum.sumcredit += accountnumbers[i].account.balance.sumcredit
         if (accountnumbers[i].account.balance.forecast < 0) {
@@ -121,6 +123,7 @@ export default {
     }, UIService.showRestError)
   },
   computed: {
+    ...mapStores(useCondoStore),
     accountnumbersWithEntries () {
       return this.accountnumbers.filter(accountnumber => accountnumber.account.refs.history.length > 0)
     }

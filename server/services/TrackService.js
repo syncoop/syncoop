@@ -1,5 +1,5 @@
-const monk = require('monk');
-const tracks = require('../db/tracks');
+import { id } from '../db/connection.js';
+import * as tracks from '../db/tracks.js';
 
 export default class TrackService {
   constructor(container) {
@@ -8,33 +8,33 @@ export default class TrackService {
   }
 
   getAll(hoaid, condoid, limit = 50) {
-    return tracks.getAll(hoaid ? monk.id(hoaid.toString()) : undefined, (condoid) ? monk.id(condoid.toString()) : undefined, limit);
+    return tracks.getAll(hoaid ? id(hoaid.toString()) : undefined, (condoid) ? id(condoid.toString()) : undefined, limit);
   }
 
   create(track) {
     this.logger.info('Creating new track', track);
     track.created = new Date();
     if (track.user) {
-      track.user = monk.id(track.user.toString());
+      track.user = id(track.user.toString());
     }
     if (track.hoa) {
-      track.hoa = monk.id(track.hoa.toString());
+      track.hoa = id(track.hoa.toString());
     }
     if (track.condo) {
-      track.condo = monk.id(track.condo.toString());
+      track.condo = id(track.condo.toString());
     }
     if (track.objectid) {
-      track.objectid = monk.id(track.objectid.toString());
+      track.objectid = id(track.objectid.toString());
     }
     return tracks.create(track);
   }
 
   getById(trackid) {
-    return tracks.getById(monk.id(trackid.toString()));
+    return tracks.getById(id(trackid.toString()));
   }
 
   remove(trackid) {
     this.logger.info('Removing track #' + trackid);
-    return tracks.removeById(monk.id(trackid.toString()));
+    return tracks.removeById(id(trackid.toString()));
   }
 }

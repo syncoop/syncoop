@@ -1,9 +1,13 @@
-import Vue from 'vue'
-import VueI18n from 'vue-i18n'
-Vue.use(VueI18n)
-
+import { createI18n } from 'vue-i18n'
 const messages = {
   en: {
+    validation: {
+      required: 'The {field} field is required',
+      email: 'The {field} field must be a valid email',
+      min: 'The {field} field must be at least {param} characters',
+      numeric: 'The {field} field may only contain numeric characters',
+      alpha: 'The {field} field may only contain alphabetic characters'
+    },
     menu: {
       login: 'Login',
       register: 'Register',
@@ -72,7 +76,9 @@ const messages = {
       pagesize: 'Page Size',
       show: 'Show',
       unknown: 'Unknown',
-      open: 'Open'
+      open: 'Open',
+      notavailable: 'Not yet available.',
+      poweredby: 'Powered by'
     },
     user: {
       title: 'User',
@@ -119,7 +125,7 @@ const messages = {
         notif_document: 'Documents',
         notif_other: 'Others'
       },
-      search: 'Search an user',
+      search: 'Search a user',
       role_user: 'User',
       role_admin: 'Admin',
       state: 'State',
@@ -143,7 +149,13 @@ const messages = {
       name: 'HOA Name',
       address: 'HOA address',
       address_useprofile: 'Use address from my user profile',
-      users: 'Users',
+      managers: {
+        title: 'Managers',
+        description: 'The managers have full access to all the condominiums of the association. Only its owner can add or remove managers, change the association or create condominiums.',
+        owner: 'Owner',
+        hint: 'The person must already have an activated account with this address.',
+        removal: 'Do you want to remove {name} from the managers? They will lose access to the condominiums where they do not own an estate.'
+      },
       new: {
         title: 'New HOA',
         description: 'Create a new HomeOwner Association and start to manage condominiums.'
@@ -197,7 +209,21 @@ const messages = {
       guest: 'Guest',
       owner_from: 'From',
       owner_to: 'To',
-      my: 'My Estates'
+      my: 'My Estates',
+      type: 'Type',
+      surface: 'Area',
+      shares: {
+        title: 'Shares of the estates',
+        fill: 'Fill in the shares',
+        help: 'The fractions are used to divide the expenses and fundraisings. The official ones are in your condominium rules. The greyed values are only suggestions, calculated from the areas when they are all known and equal otherwise: they are not saved unless you apply them.',
+        missing: 'The fraction is missing on the following estates: {nums}',
+        missing_resident: 'Nobody lives in the following estates, please fill in the residents: {nums}',
+        example: 'e.g. {value}',
+        total: 'Total of the fractions',
+        sum: '{sum} out of {total}',
+        apply: 'Use the suggestions'
+      },
+      create: 'New real estate'
     },
     docs: {
       title: 'Documents',
@@ -216,8 +242,10 @@ const messages = {
         diagnostics: 'Diagnostics',
         general_assemblies: 'General Assemblies',
         misc: 'Misc',
-        undefined: ''
-      }
+        undefined: '',
+        fundraisings: 'Fundraisings'
+      },
+      document: 'Document'
     },
     address: {
       title: 'Address',
@@ -290,7 +318,8 @@ const messages = {
           canceled_button: 'Cancel'
         },
         previous: 'Previous Exercise'
-      }
+      },
+      trialbalance: 'Trial Balance'
     },
     expense: {
       title: 'Expense',
@@ -329,7 +358,8 @@ const messages = {
         credit: 'Credit Account Number',
         debit: 'Debit Account Number'
       },
-      create: 'Create new expense'
+      create: 'Create new expense',
+      nextdate: 'Next date'
     },
     budget: {
       title: 'Budget',
@@ -346,16 +376,20 @@ const messages = {
       label: 'Label',
       budget: 'Budget',
       splits: 'Fundraising calls',
+      splits_hint: 'At most one call a month.',
       create: 'New fundraising',
       create_confirmation: 'A new fundraising will be created in Draft state. You will be able to edit it before publishing.',
       requestdate: 'Request date',
       duedate: 'Due date',
+      lastduedate: 'Last due date (end of the accounting year by default)',
       amount: 'Amount',
       amountpdf: 'Fundraising amount',
       refund: 'Refund',
+      kept: 'The confirmed calls cannot be deleted: the fundraising stays with only these calls.',
       state: 'State',
       state_draft: 'Draft',
-      state_published: 'Published'
+      state_published: 'Published',
+      state_canceled: 'Canceled'
     },
     meeting: {
       label: 'Label',
@@ -366,8 +400,8 @@ const messages = {
       assembly: {
         ordinary: 'Ordinary Assembly',
         extraordinary: 'Extraordinary Assembly',
-        ordinary_descr: 'Review the past exercice and planify the next one.',
-        extraordinary_descr: 'Take decisions that cannot wait the ordinary assembly.',
+        ordinary_descr: 'Review the past year and plan the next one.',
+        extraordinary_descr: 'Take decisions that cannot wait for the ordinary assembly.',
         createordinary: 'Define an ordinary general assembly',
         createextraordinary: 'Define an extraordinary general assembly',
         start: 'Start assembly',
@@ -405,11 +439,112 @@ const messages = {
           published: 'Published',
           canceled: 'Canceled',
           failed: 'Failed',
-          closed: 'Closed'
-        }
+          closed: 'Closed',
+          opened: 'Opened'
+        },
+        title: 'Assembly',
+        new: 'New assembly',
+        publish: 'Convene',
+        openvotes: 'Open the votes',
+        close: 'Close the assembly',
+        fail: 'Declare as failed',
+        cancel: 'Cancel the assembly',
+        confirm_published: 'The agenda will not change anymore, and the co-owners will be notified. Do you want to continue?',
+        confirm_opened: 'The co-owners and their fractions will not change anymore, and the co-owners will be notified. Do you want to continue?',
+        confirm_closed: 'The votes will not change anymore, and the results will be visible by all the co-owners. Do you want to continue?',
+        confirm_failed: 'The votes will be stopped, without any result. Do you want to continue?',
+        confirm_canceled: 'The assembly will be canceled. Do you want to continue?',
+        agenda_empty: 'The agenda is empty.',
+        newitem: 'New item',
+        newitem_descr: 'Description of the new item.',
+        withdraw: 'Withdraw',
+        restore: 'Restore',
+        withdrawn: 'Withdrawn',
+        adopted: 'Adopted',
+        rejected: 'Rejected',
+        result: 'Result',
+        recordvotes: 'Record the votes',
+        recordvotes_descr: 'For the votes given during the assembly. The co-owners who confirmed their votes online cannot be changed.',
+        representedby: 'Represented by {name}',
+        present: 'Present',
+        represented: 'Represented',
+        absent: 'Absent',
+        unowned: 'Estates without owner',
+        owners: 'Co-owners',
+        ownercount: 'co-owners: {count}',
+        votes: 'Votes',
+        total: 'Total',
+        votecount: '{count} votes of {total}',
+        novote: 'There is no item to vote.',
+        novote_item: 'No vote on this item.',
+        results_provisional: 'The assembly is still open: these results are provisional.',
+        attendance_change: 'Change',
+        attendance_closed: 'The attendance cannot be changed.',
+        attendance_todo: 'Tell if you attend the assembly, or give a procuration:',
+        vote_todo: 'You can vote now, for:',
+        vote_later: 'The votes are not open yet. The assembly is planned on {date}.',
+        vote_representative: 'Your representative votes for you. Change your attendance to vote yourself.',
+        vote_descr: 'Each choice is saved immediately. You can change it until you confirm your votes.',
+        confirmvotes: 'Confirm my votes',
+        votes_missing: 'Items without vote: {count}',
+        voteconfirmed: 'The votes are confirmed.',
+        back: 'Back to the assembly',
+        majority_double: 'Double Majority',
+        majority_none_descr: 'Only discussed, without vote.',
+        majority_simple_descr: 'More votes for than against, without the abstentions.',
+        majority_absolute_descr: 'More than half of the votes of all the co-owners, even absent.',
+        majority_double_descr: 'At least two thirds of the votes of all the co-owners, and more than half of the co-owners.',
+        secondvote: 'Second vote',
+        ended: 'Followed by a second vote',
+        secondvote_descr: 'The law allows to vote again immediately, with this majority: {majority}. The first vote will not change anymore, and the co-owners will be notified. Do you want to continue?',
+        secondvote_pending: 'Some rejected items can still have a second vote with another majority. It is not possible anymore once the assembly is closed.',
+        notice_short: 'The assembly is in less than 21 days: the French law requires this notice, except in an emergency.',
+        reduced: '{name} has more than half of the fractions ({fraction}): their votes are reduced to {count}, as many as all the other co-owners together.',
+        minutes: 'Minutes',
+        minutes_generate: 'Generate the minutes',
+        minutes_descr: 'The minutes will be added to the documents and shared with all the co-owners. The names left empty can be written by hand.',
+        minutes_votes: 'Votes opened on {from} and closed on {to}',
+        president: 'Chair of the assembly',
+        secretary: 'Secretary',
+        scrutineers: 'Scrutineers',
+        signature: 'Signature:',
+        stats_later: 'The results will be available here once the assembly is closed.'
       }
     },
+    task: {
+      title: 'Task',
+      list: 'To do list',
+      label: 'Task',
+      note: 'Note',
+      duedate: 'Due date',
+      removal: 'Do you want to remove the task "{label}"?',
+      suggestions: 'Waiting for you',
+      nosuggestion: 'Nothing is waiting for you.',
+      notask: 'There is no task.',
+      vote: 'Vote: {label}',
+      attendance: 'Tell if you attend: {label}',
+      estate_shares: 'Fill in the missing fractions (estates: {count})',
+      estate_owner: 'Set the missing owners (estates: {count})',
+      exercise_open: 'Open an accounting year',
+      exercise_close: 'Close the accounting year {label}',
+      payment: 'Confirm the payments which reached their date ({count})',
+      fundraising_publish: 'Publish the fundraising: {label}',
+      assembly_minutes: 'Generate the minutes of the assembly: {label}',
+      assembly_publish: 'Convene the assembly: {label}',
+      assembly_open: 'Open the votes of the assembly: {label}',
+      assembly_close: 'Close the assembly: {label}'
+    },
     notif: {
+      secondvote: 'Second vote opened',
+      secondvote_descr: 'An item is voted again with another majority.',
+      newassembly: 'General assembly convened',
+      newassembly_descr: 'See the agenda, and tell if you attend or give a procuration.',
+      voteopened: 'Votes opened',
+      voteopened_descr: 'You can now vote on the agenda of the assembly.',
+      voteclosed: 'Assembly closed',
+      voteclosed_descr: 'The results of the votes are available.',
+      newcall: 'Fundraising call sent',
+      newcall_descr: 'The documents of the estates are available.',
       newdoc: 'New document available',
       newdoc_descr: 'A new document is available on your folder.',
       newmsg: 'New message',
@@ -429,6 +564,24 @@ const messages = {
       me: 'Me'
     },
     error: {
+      codes: {
+        procuration_manager: 'The property manager cannot represent a co-owner.',
+        procuration_limit: 'The same person cannot represent more than three co-owners, unless they have at most 10% of the votes in total.',
+        secondvote_refused: 'This item cannot have a second vote.',
+        minutes_refused: 'The assembly is not closed, or its minutes already exist or are being generated.',
+        manager_unknown: 'No active user has this email address.',
+        manager_exists: 'This user is already a manager.',
+        hoa_not_empty: 'The association still has condominiums: remove them first.',
+        user_unknown: 'No user has this email address.',
+        procuration_self: 'A co-owner cannot give a procuration to themselves.',
+        attendance_closed: 'The attendance cannot change anymore.',
+        vote_closed: 'This vote is closed or already confirmed.',
+        vote_missing: 'Some votes are missing.',
+        assembly_state: 'This is not possible anymore in the current state of the assembly.',
+        assembly_agenda: 'The agenda is empty: add an item first.',
+        assembly_participants: 'The estates have no owner: set them first.',
+        assembly_changed: 'The assembly changed in the meantime, please try again.'
+      },
       user: {
         authentication: 'User authentication failed.',
         registration: 'User registration failed.'
@@ -457,10 +610,29 @@ const messages = {
       community_title: 'Community driven',
       community_text: 'You can contribute to the project in severals ways. Enhance the code, send feedback, get involved.',
       pro_title: 'For professional as well',
-      pro_text: 'Amateurs and professionals have the same legal requirements, then software. Syncoop is best suited to help ethical professionals on their work.'
+      pro_text: 'Amateurs and professionals have the same legal requirements, then software. Syncoop is best suited to help ethical professionals on their work.',
+      benefits: 'Benefits'
+    },
+    help: {
+      intro: 'The main steps to manage a condominium:',
+      hoa_title: 'Create the association',
+      hoa_text: 'From your dashboard, create your homeowners association, then add a condominium to it.',
+      estates_title: 'Complete the estates',
+      estates_text: 'In the condominium details, fill in the shares of the estates and set their owners. The shares are needed to divide the expenses.',
+      finance_title: 'Manage the finances',
+      finance_text: 'Define a budget, call for funds, and record the expenses: the balance of each owner is updated.',
+      share_title: 'Inform the co-owners',
+      share_text: 'Share documents and messages, and organize the general assemblies.'
     }
   },
   fr: {
+    validation: {
+      required: 'Le champ {field} est obligatoire',
+      email: 'Le champ {field} doit être une adresse e-mail valide',
+      min: 'Le champ {field} doit contenir au minimum {param} caractères',
+      numeric: 'Le champ {field} ne peut contenir que des chiffres',
+      alpha: 'Le champ {field} ne peut contenir que des lettres'
+    },
     menu: {
       login: 'Authentification',
       register: 'Inscription',
@@ -503,11 +675,17 @@ const messages = {
       add: 'Ajouter',
       remove: 'Supprimer',
       properties: 'Propriétés',
+      general: 'Général',
       actions: 'Actions',
       yes: 'Oui',
       no: 'Non',
       close: 'Fermer',
+      save: 'Enregistrer',
       nodata: 'Pas de données disponibles, merci de réessayer ultérieurement.',
+      cancel: 'Annuler',
+      confirm: 'Confirmer',
+      publish: 'Publier',
+      send: 'Envoyer',
       delete: {
         title: 'Confirmation de suppression',
         button: 'Supprimer',
@@ -519,15 +697,21 @@ const messages = {
         description: 'Êtes-vous certain de vouloir mettre à jour cette entité ?<br />Vous ne serez pas en mesure de revenir en arrière après confirmation.'
       },
       manage: 'Gérer',
-      unknown: 'Inconnu'
+      search: 'Rechercher',
+      pagesize: 'Taille de page',
+      show: 'Afficher',
+      unknown: 'Inconnu',
+      open: 'Ouvrir',
+      notavailable: 'Pas encore disponible.',
+      poweredby: 'Généré par'
     },
     user: {
       title: 'Utilisateur',
-      name: 'Nom',
       firstname: 'Prénom',
+      name: 'Nom',
       lastname: 'Nom',
-      fullname: 'Nom complet',
       username: 'Nom d\'utilisateur',
+      fullname: 'Nom complet',
       password: 'Mot de passe',
       age: 'Âge',
       gender: 'Genre',
@@ -539,27 +723,64 @@ const messages = {
       register: 'Inscription',
       create: 'Créer le compte',
       account: 'Compte',
+      confirm: {
+        title: 'Confirmation de l\'adresse e-mail',
+        success: 'Votre adresse e-mail a été validée. Votre compte est maintenant actif.',
+        error: 'La confirmation de l\'adresse e-mail a échoué, merci de vérifier le code de confirmation.'
+      },
       profile: {
         title: 'Profil',
         description: 'Modifier votre profil utilisateur.'
       },
       security: {
-        title: 'Securité',
+        title: 'Sécurité',
         description: 'Changer votre mot de passe et configurer des paramètres de sécurité supplémentaires.',
         changepassword: 'Changer de mot de passe',
         currentpassword: 'Mot de passe actuel',
-        newpassword: 'Nouveau mot de passe'
+        newpassword: 'Nouveau mot de passe',
+        lostpassword: 'Mot de passe oublié ?',
+        resetsent: 'Un lien de réinitialisation du mot de passe vous a été envoyé par e-mail.'
       },
       roles: 'Rôles',
-      notifications: 'Notifications de l\'utilisateur',
-      search: 'Search an user'
+      notifications: {
+        title: 'Notifications de l\'utilisateur',
+        enabled: 'Activer',
+        email: 'E-mail',
+        notif_message: 'Messages',
+        notif_document: 'Documents',
+        notif_other: 'Autres'
+      },
+      search: 'Rechercher un utilisateur',
+      role_user: 'Utilisateur',
+      role_admin: 'Administrateur',
+      state: 'État',
+      state_active: 'Actif',
+      state_unconfirmed: 'Non confirmé',
+      state_blocked: 'Bloqué'
+    },
+    admin: {
+      title: 'Administration',
+      users: 'Utilisateurs',
+      users_description: 'Gérer les utilisateurs',
+      accounting_numbers: 'Numéros de compte',
+      accounting_numbers_description: 'Gérer les numéros de compte',
+      accounting_numbers_defaults: 'Créer les numéros de compte par défaut',
+      expensecategories: 'Catégories de dépenses',
+      expensecategories_description: 'Gérer les catégories de dépenses',
+      expensecategories_defaults: 'Créer les catégories de dépenses par défaut'
     },
     hoa: {
       title: 'Syndic',
       name: 'Nom',
       address: 'Adresse du syndic',
       address_useprofile: 'Utiliser l\'adresse de mon profil utilisateur',
-      users: 'Utilisateurs',
+      managers: {
+        title: 'Gestionnaires',
+        description: 'Les gestionnaires ont un accès complet à toutes les copropriétés du syndic. Seul son propriétaire peut ajouter ou retirer des gestionnaires, modifier le syndic ou créer des copropriétés.',
+        owner: 'Propriétaire',
+        hint: 'La personne doit déjà avoir un compte activé avec cette adresse.',
+        removal: 'Voulez-vous retirer {name} des gestionnaires ? Cette personne perdra l\'accès aux copropriétés dans lesquelles elle ne possède pas de lot.'
+      },
       new: {
         title: 'Nouveau Syndic',
         description: 'Créer un nouveau syndic de copropriétés et démarrer sa gestion.'
@@ -575,7 +796,9 @@ const messages = {
         title: 'Nouvelle copropriété',
         description: 'Créer et gérer une nouvelle copropriété.'
       },
-      notifications: 'Notifications de la copropriété'
+      notifications: 'Notifications de la copropriété',
+      region: 'Région',
+      overview: 'Vue d\'ensemble'
     },
     estateset: {
       title: 'Ensemble de biens de copropriété',
@@ -597,9 +820,8 @@ const messages = {
       owners: 'Propriétaires',
       currentowner: 'Propriétaire',
       area: 'Surface',
-      fraction: 'Fraction',
+      fraction: 'Tantièmes',
       resident: 'Résidents',
-      type: 'Type',
       type_appartment: 'Appartement',
       type_cellar: 'Cave',
       type_parking_space: 'Place de parking',
@@ -611,7 +833,44 @@ const messages = {
       registereduser: 'Utilisateur enregistré',
       guest: 'Invité',
       owner_from: 'Depuis',
-      owner_to: 'Jusqu\'à'
+      owner_to: 'Jusqu\'à',
+      my: 'Mes lots',
+      type: 'Type',
+      surface: 'Surface',
+      shares: {
+        title: 'Tantièmes des lots',
+        fill: 'Compléter les tantièmes',
+        help: 'Les tantièmes servent à répartir les dépenses et les appels de fonds. Les valeurs officielles figurent dans votre règlement de copropriété. Les valeurs grisées sont de simples suggestions, calculées selon les surfaces si elles sont toutes connues, et égales sinon : elles ne sont enregistrées que si vous les appliquez.',
+        missing: 'Les tantièmes des lots suivants sont manquants : {nums}',
+        missing_resident: 'Aucun résident n\'est défini, merci de compléter les lots suivants : {nums}',
+        example: 'ex. {value}',
+        total: 'Total des tantièmes',
+        sum: '{sum} sur {total}',
+        apply: 'Utiliser les suggestions'
+      },
+      create: 'Nouveau lot'
+    },
+    docs: {
+      title: 'Documents',
+      upload: 'Envoyer',
+      upload_title: 'Ajouter un nouveau document',
+      name: 'Nom du document',
+      file: 'Fichier',
+      category: 'Catégorie',
+      date: 'Date',
+      categories: {
+        my: 'Mes documents',
+        contracts: 'Contrats',
+        condominium_rules: 'Règlement de copropriété',
+        sketches: 'Plans',
+        immatriculation: 'Immatriculation',
+        diagnostics: 'Diagnostics',
+        general_assemblies: 'Assemblées générales',
+        misc: 'Divers',
+        undefined: '',
+        fundraisings: 'Appels de fonds'
+      },
+      document: 'Document'
     },
     address: {
       title: 'Adresse',
@@ -624,12 +883,293 @@ const messages = {
     accounting: {
       balance: {
         title: 'Solde',
+        initial: 'Solde initial',
         current: 'Solde actuel',
         forecast: 'Solde prévisionnel',
         description: 'Parcourir et gérer l\'historique du compte.'
+      },
+      entries: 'Écritures',
+      sheets: 'États comptables',
+      ledger: 'Grand livre',
+      number: 'Numéro de compte',
+      class: 'Classe',
+      class_advance: 'Avances',
+      class_thirdparty: 'Tiers',
+      class_financial: 'Financier',
+      class_expense: 'Charges',
+      class_income: 'Produits',
+      label: 'Libellé',
+      code: 'Code',
+      parent: 'Parent',
+      create: 'Ajouter une écriture comptable',
+      date: 'Date',
+      category: 'Catégorie',
+      value: 'Montant',
+      note: 'Notes',
+      entry: {
+        title: 'Écriture comptable',
+        id: 'Id',
+        lastupdate: 'Dernière modification',
+        state: {
+          draft: 'Brouillon',
+          confirmed: 'Confirmée',
+          canceled: 'Annulée'
+        }
+      },
+      splits: 'Répartitions',
+      sum: 'Somme',
+      debit: 'Débit',
+      credit: 'Crédit',
+      total: 'Total',
+      account: 'Compte',
+      accounts: 'Comptes',
+      fromdate: 'Du',
+      todate: 'Au',
+      exercise: {
+        fromdate: 'Début de l\'exercice',
+        todate: 'Fin de l\'exercice',
+        title: 'Exercice comptable',
+        new: {
+          title: 'Nouvel exercice comptable',
+          description: 'Créer un nouvel exercice comptable.'
+        },
+        state: {
+          draft: 'Brouillon',
+          opened: 'Ouvert',
+          opened_button: 'Démarrer',
+          closed: 'Clôturé',
+          closed_button: 'Clôturer',
+          canceled: 'Annulé',
+          canceled_button: 'Annuler'
+        },
+        previous: 'Exercice précédent'
+      },
+      trialbalance: 'Balance des comptes'
+    },
+    expense: {
+      title: 'Dépense',
+      label: 'Libellé',
+      value: 'Montant',
+      fromdate: 'Du',
+      todate: 'Au',
+      frequency: {
+        title: 'Récurrence',
+        type: 'Fréquence',
+        type_once: 'Une fois',
+        type_daily: 'Quotidienne',
+        type_daily_unit: 'Jour(s)',
+        type_weekly: 'Hebdomadaire',
+        type_weekly_unit: 'Semaine(s)',
+        type_monthly: 'Mensuelle',
+        type_monthly_unit: 'Mois',
+        type_yearly: 'Annuelle',
+        type_yearly_unit: 'An(s)',
+        factor: 'Tous les'
+      },
+      division: {
+        title: 'Répartition',
+        type: 'Type',
+        type_fraction: 'Tantièmes',
+        type_equal: 'Parts égales',
+        type_resident: 'Résidents',
+        estates: 'Lots concernés uniquement'
+      },
+      entries: 'Écritures',
+      note: 'Note',
+      category: {
+        title: 'Catégorie de dépense',
+        code: 'Code de la catégorie',
+        label: 'Libellé',
+        credit: 'Numéro de compte crédité',
+        debit: 'Numéro de compte débité'
+      },
+      create: 'Créer une dépense',
+      nextdate: 'Prochaine échéance'
+    },
+    budget: {
+      title: 'Budget',
+      label: 'Libellé',
+      type: 'Type',
+      type_regular: 'Courant',
+      type_exceptional: 'Exceptionnel',
+      amount: 'Montant',
+      create: 'Créer un budget',
+      history: 'Historique des budgets'
+    },
+    fundraising: {
+      title: 'Appel de fonds',
+      label: 'Libellé',
+      budget: 'Budget',
+      splits: 'Échéances',
+      splits_hint: 'Un appel par mois au maximum.',
+      create: 'Nouvel appel de fonds',
+      create_confirmation: 'Un nouvel appel de fonds va être créé à l\'état de brouillon. Vous pourrez le modifier avant de le publier.',
+      requestdate: 'Date de la demande',
+      duedate: 'Date d\'échéance',
+      lastduedate: 'Dernière échéance (fin de l\'exercice par défaut)',
+      amount: 'Montant',
+      amountpdf: 'Montant de l\'appel de fonds',
+      refund: 'Remboursement',
+      kept: 'Les échéances confirmées ne peuvent pas être supprimées : l\'appel de fonds est conservé avec uniquement ces échéances.',
+      state: 'État',
+      state_draft: 'Brouillon',
+      state_published: 'Publié',
+      state_canceled: 'Annulé'
+    },
+    meeting: {
+      label: 'Libellé',
+      date: 'Date',
+      state: 'État',
+      type: 'Type',
+      assemblies: 'Assemblées',
+      assembly: {
+        ordinary: 'Assemblée ordinaire',
+        extraordinary: 'Assemblée extraordinaire',
+        ordinary_descr: 'Faire le bilan de l\'exercice passé et planifier le prochain.',
+        extraordinary_descr: 'Prendre les décisions qui ne peuvent pas attendre l\'assemblée ordinaire.',
+        createordinary: 'Définir une assemblée générale ordinaire',
+        createextraordinary: 'Définir une assemblée générale extraordinaire',
+        start: 'Démarrer l\'assemblée',
+        vote: 'Vote',
+        votefor: 'Pour',
+        voteagainst: 'Contre',
+        voteabsent: 'Abstention',
+        voteconfirm: 'Vous êtes sur le point de valider vos votes. Êtes-vous sûr ?',
+        agenda: 'Ordre du jour',
+        agenda_item: 'Point à l\'ordre du jour',
+        participants: 'Participants',
+        mention: 'Mention',
+        addmention: 'Ajouter une mention',
+        label: 'Libellé',
+        description: 'Description',
+        date: 'Date',
+        time: 'Heure',
+        type: 'Type',
+        createfrom: 'Créer à partir de',
+        createfrom_blank: 'Vide',
+        createfrom_previous: 'Assemblée précédente',
+        majority: 'Majorité',
+        majority_none: 'Sans majorité',
+        majority_simple: 'Majorité simple',
+        majority_absolute: 'Majorité absolue',
+        procuration: 'Procuration',
+        procuration_define: 'Donner procuration',
+        attend: 'Participer',
+        attendance: 'Présence',
+        selfparticipate: 'Je participerai',
+        stats: 'Statistiques',
+        state: {
+          title: 'État',
+          draft: 'Brouillon',
+          published: 'Publiée',
+          canceled: 'Annulée',
+          failed: 'Échouée',
+          closed: 'Clôturée',
+          opened: 'Ouverte'
+        },
+        title: 'Assemblée',
+        new: 'Nouvelle assemblée',
+        publish: 'Convoquer',
+        openvotes: 'Ouvrir les votes',
+        close: 'Clôturer l\'assemblée',
+        fail: 'Déclarer échouée',
+        cancel: 'Annuler l\'assemblée',
+        confirm_published: 'L\'ordre du jour ne pourra plus changer, et les copropriétaires seront notifiés. Voulez-vous continuer ?',
+        confirm_opened: 'Les copropriétaires et leurs tantièmes ne pourront plus changer, et les copropriétaires seront notifiés. Voulez-vous continuer ?',
+        confirm_closed: 'Les votes ne pourront plus changer, et les résultats seront visibles par tous les copropriétaires. Voulez-vous continuer ?',
+        confirm_failed: 'Les votes seront arrêtés, sans aucun résultat. Voulez-vous continuer ?',
+        confirm_canceled: 'L\'assemblée sera annulée. Voulez-vous continuer ?',
+        agenda_empty: 'L\'ordre du jour est vide.',
+        newitem: 'Nouveau point',
+        newitem_descr: 'Description du nouveau point.',
+        withdraw: 'Retirer',
+        restore: 'Rétablir',
+        withdrawn: 'Retiré',
+        adopted: 'Adoptée',
+        rejected: 'Rejetée',
+        result: 'Résultat',
+        recordvotes: 'Saisir les votes',
+        recordvotes_descr: 'Pour les votes donnés pendant l\'assemblée. Ceux des copropriétaires ayant confirmé leurs votes en ligne ne peuvent pas être modifiés.',
+        representedby: 'Représenté par {name}',
+        present: 'Présent',
+        represented: 'Représenté',
+        absent: 'Absent',
+        unowned: 'Lots sans propriétaire',
+        owners: 'Copropriétaires',
+        ownercount: 'copropriétaires : {count}',
+        votes: 'Voix',
+        total: 'Total',
+        votecount: '{count} voix sur {total}',
+        novote: 'Il n\'y a aucun point à voter.',
+        novote_item: 'Pas de vote sur ce point.',
+        results_provisional: 'L\'assemblée est encore ouverte : ces résultats sont provisoires.',
+        attendance_change: 'Modifier',
+        attendance_closed: 'La présence ne peut pas être modifiée.',
+        attendance_todo: 'Indiquez si vous participez à l\'assemblée, ou donnez procuration :',
+        vote_todo: 'Vous pouvez voter maintenant, pour :',
+        vote_later: 'Les votes ne sont pas encore ouverts. L\'assemblée est prévue le {date}.',
+        vote_representative: 'Votre représentant vote pour vous. Modifiez votre présence pour voter vous-même.',
+        vote_descr: 'Chaque choix est enregistré immédiatement. Vous pouvez le modifier jusqu\'à la confirmation de vos votes.',
+        confirmvotes: 'Confirmer mes votes',
+        votes_missing: 'Points sans vote : {count}',
+        voteconfirmed: 'Les votes sont confirmés.',
+        back: 'Retour à l\'assemblée',
+        majority_double: 'Double majorité',
+        majority_none_descr: 'Point seulement discuté, sans vote.',
+        majority_simple_descr: 'Plus de voix pour que contre, sans compter les abstentions.',
+        majority_absolute_descr: 'Plus de la moitié des voix de tous les copropriétaires, même absents.',
+        majority_double_descr: 'Au moins deux tiers des voix de tous les copropriétaires, et plus de la moitié des copropriétaires.',
+        secondvote: 'Second vote',
+        ended: 'Suivi d\'un second vote',
+        secondvote_descr: 'La loi permet de voter à nouveau immédiatement, avec cette majorité : {majority}. Le premier vote ne pourra plus changer, et les copropriétaires seront notifiés. Voulez-vous continuer ?',
+        secondvote_pending: 'Des points rejetés peuvent encore faire l\'objet d\'un second vote avec une autre majorité. Ce ne sera plus possible une fois l\'assemblée clôturée.',
+        notice_short: 'L\'assemblée a lieu dans moins de 21 jours : la loi impose ce délai de convocation, sauf urgence.',
+        reduced: '{name} possède plus de la moitié des tantièmes ({fraction}) : ses voix sont réduites à {count}, soit autant que tous les autres copropriétaires réunis.',
+        minutes: 'Procès-verbal',
+        minutes_generate: 'Générer le procès-verbal',
+        minutes_descr: 'Le procès-verbal sera ajouté aux documents et partagé avec tous les copropriétaires. Les noms laissés vides peuvent être écrits à la main.',
+        minutes_votes: 'Votes ouverts le {from} et clos le {to}',
+        president: 'Président de séance',
+        secretary: 'Secrétaire',
+        scrutineers: 'Scrutateurs',
+        signature: 'Signature :',
+        stats_later: 'Les résultats seront disponibles ici une fois l\'assemblée clôturée.'
       }
     },
+    task: {
+      title: 'Tâche',
+      list: 'Liste des tâches',
+      label: 'Tâche',
+      note: 'Note',
+      duedate: 'Échéance',
+      removal: 'Voulez-vous supprimer la tâche « {label} » ?',
+      suggestions: 'En attente de votre part',
+      nosuggestion: 'Rien n\'est en attente de votre part.',
+      notask: 'Il n\'y a aucune tâche.',
+      vote: 'Voter : {label}',
+      attendance: 'Indiquer votre présence : {label}',
+      estate_shares: 'Compléter les tantièmes manquants (lots : {count})',
+      estate_owner: 'Définir les propriétaires manquants (lots : {count})',
+      exercise_open: 'Ouvrir un exercice comptable',
+      exercise_close: 'Clôturer l\'exercice comptable {label}',
+      payment: 'Confirmer les paiements arrivés à leur date ({count})',
+      fundraising_publish: 'Publier l\'appel de fonds : {label}',
+      assembly_minutes: 'Générer le procès-verbal de l\'assemblée : {label}',
+      assembly_publish: 'Convoquer l\'assemblée : {label}',
+      assembly_open: 'Ouvrir les votes de l\'assemblée : {label}',
+      assembly_close: 'Clôturer l\'assemblée : {label}'
+    },
     notif: {
+      secondvote: 'Second vote ouvert',
+      secondvote_descr: 'Un point est soumis à un second vote, avec une autre majorité.',
+      newassembly: 'Assemblée générale convoquée',
+      newassembly_descr: 'Consultez l\'ordre du jour, et indiquez si vous participez ou donnez procuration.',
+      voteopened: 'Votes ouverts',
+      voteopened_descr: 'Vous pouvez maintenant voter sur l\'ordre du jour de l\'assemblée.',
+      voteclosed: 'Assemblée clôturée',
+      voteclosed_descr: 'Les résultats des votes sont disponibles.',
+      newcall: 'Appel de fonds envoyé',
+      newcall_descr: 'Les documents des lots sont disponibles.',
       newdoc: 'Nouveau document disponible',
       newdoc_descr: 'Un nouveau document est disponible dans votre dossier.',
       newmsg: 'Nouveau message',
@@ -649,6 +1189,24 @@ const messages = {
       me: 'Moi'
     },
     error: {
+      codes: {
+        procuration_manager: 'Le syndic ne peut pas représenter un copropriétaire.',
+        procuration_limit: 'Une même personne ne peut pas représenter plus de trois copropriétaires, sauf si elle dispose d\'au plus 10 % des voix au total.',
+        secondvote_refused: 'Ce point ne peut pas faire l\'objet d\'un second vote.',
+        minutes_refused: 'L\'assemblée n\'est pas clôturée, ou son procès-verbal existe déjà ou est en cours de création.',
+        manager_unknown: 'Aucun utilisateur actif n\'a cette adresse e-mail.',
+        manager_exists: 'Cet utilisateur est déjà gestionnaire.',
+        hoa_not_empty: 'Le syndic a encore des copropriétés : supprimez-les d\'abord.',
+        user_unknown: 'Aucun utilisateur n\'a cette adresse e-mail.',
+        procuration_self: 'Un copropriétaire ne peut pas se donner procuration à lui-même.',
+        attendance_closed: 'La présence ne peut plus être modifiée.',
+        vote_closed: 'Ce vote est clos ou déjà confirmé.',
+        vote_missing: 'Il manque des votes.',
+        assembly_state: 'Ce n\'est plus possible dans l\'état actuel de l\'assemblée.',
+        assembly_agenda: 'L\'ordre du jour est vide : ajoutez d\'abord un point.',
+        assembly_participants: 'Les lots n\'ont pas de propriétaire : définissez-les d\'abord.',
+        assembly_changed: 'L\'assemblée a été modifiée entre-temps, veuillez réessayer.'
+      },
       user: {
         authentication: 'L\'authentification a échoué.',
         registration: 'L\'enregistrement a échoué.'
@@ -656,7 +1214,8 @@ const messages = {
       form: {
         update: 'La mise à jour a échoué.'
       },
-      dataloading: 'Impossible de récupérer les données.'
+      dataloading: 'Impossible de récupérer les données.',
+      creation: 'Impossible de créer l\'élément.'
     },
     home: {
       catchMsg: 'Conçu pour la gestion de votre syndic coopératif de façon bénévole, Syncoop correspond aussi bien aux propriétaires amateurs qu\'aux professionnels soucieux de transparence avec leurs clients.',
@@ -676,12 +1235,27 @@ const messages = {
       community_title: 'Piloté par la communauté',
       community_text: 'Vous pouvez contribuer au projet de différentes façons. Améliorez le code, envoyez vos retours, impliquez-vous.',
       pro_title: 'Egalement pour les professionnels',
-      pro_text: 'Amateurs et professionnels ont les mêmes contraintes légales, et donc les mêmes besoins logiciels. Syncoop convient parfaitement au professionnels de l\'immobilier ayant à coeur l\'éthique au travail.'
+      pro_text: 'Amateurs et professionnels ont les mêmes contraintes légales, et donc les mêmes besoins logiciels. Syncoop convient parfaitement au professionnels de l\'immobilier ayant à coeur l\'éthique au travail.',
+      benefits: 'Avantages'
+    },
+    help: {
+      intro: 'Les principales étapes pour gérer une copropriété :',
+      hoa_title: 'Créer le syndic',
+      hoa_text: 'Depuis votre tableau de bord, créez votre syndic, puis ajoutez-y une copropriété.',
+      estates_title: 'Compléter les lots',
+      estates_text: 'Dans les détails de la copropriété, complétez les tantièmes des lots et définissez leurs propriétaires. Les tantièmes sont nécessaires pour répartir les dépenses.',
+      finance_title: 'Gérer les finances',
+      finance_text: 'Définissez un budget, lancez les appels de fonds et enregistrez les dépenses : le solde de chaque propriétaire est mis à jour.',
+      share_title: 'Informer les copropriétaires',
+      share_text: 'Partagez des documents et des messages, et organisez les assemblées générales.'
     }
   }
 }
 
-const i18n = new VueI18n({
+const i18n = createI18n({
+  legacy: false,
+  // Some confirmation messages contain line breaks
+  warnHtmlMessage: false,
   locale: 'en',
   fallbackLocale: 'en',
   messages

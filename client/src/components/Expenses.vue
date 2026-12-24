@@ -1,33 +1,26 @@
 <template>
   <v-card>
     <v-card-title>
-      <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
-        transition="scale-transition" offset-y min-width="auto">
-        <template v-slot:activator="{ on, attrs }">
-          <v-text-field v-model="fromdate" :label="$t('expense.fromdate')"
-            prepend-icon="mdi-calendar" v-bind="attrs" v-on="on"></v-text-field>
-        </template>
-        <v-date-picker v-model="fromdate" @input="refreshExpenses"></v-date-picker>
-      </v-menu>
+      <DateField v-model="fromdate" :label="$t('expense.fromdate')" clearable @update:model-value="refreshExpenses"></DateField>
     </v-card-title>
     <v-card-text class="py-0">
       <div class="text-center pt-2" v-if="!readOnly">
-        <v-btn color="primary" class="text--primary" @click="$router.push('/condominium/' + $route.params.condoid + '/expense/create')">
+        <v-btn color="primary" @click="$router.push('/condominium/' + $route.params.condoid + '/expense/create')">
           {{ $t('expense.create') }}
         </v-btn>
       </div>
-      <v-data-table :headers="headers" :items="expenses" sort-by="nextdate">
-        <template v-slot:item.date="{ item }">
-          <label>{{ new Date(item.date).toLocaleDateString() }}</label>
+      <v-data-table :headers="headers" :items="expenses" :sort-by="[{ key: 'nextdate' }]">
+        <template v-slot:item.nextdate="{ item }">
+          <label v-if="item.nextdate">{{ $date(item.nextdate) }}</label>
         </template>
         <template v-slot:item.amount="{ item }">
-          <MoneyValue :value="item.amount" colored nomark=true />
+          <MoneyValue :value="item.amount" colored nomark />
         </template>
         <template v-slot:item.v-category="{ item }">
           <label>{{ getCategoryLabel(item.category) }}</label>
         </template>
         <template v-slot:item.actions="{ item }">
-          <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/expense/' + item._id)" icon>
+          <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/expense/' + item._id)" icon variant="text">
             <v-icon class="mr-2">mdi-book-open</v-icon>
           </v-btn>
         </template>
@@ -36,6 +29,8 @@
   </v-card>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import MoneyValue from '@/components/MoneyValue.vue'
 import ExpenseService from '@/services/ExpenseService'
 import CondominiumService from '@/services/CondominiumService'
@@ -47,32 +42,34 @@ export default {
   },
   props: ['condoid', 'readOnly'],
   data: () => ({
-    showMenuFromDate: false,
     fromdate: undefined,
     headers: [],
     expenses: [],
     categories: []
   }),
+  computed: {
+    ...mapStores(useCondoStore)
+  },
   mounted: function () {
     this.headers = [{
-      text: this.$t('expense.nextdate'),
-      value: 'nextdate',
+      title: this.$t('expense.nextdate'),
+      key: 'nextdate',
       sortable: true
     }, {
-      text: this.$t('expense.label'),
-      value: 'label',
+      title: this.$t('expense.label'),
+      key: 'label',
       sortable: true
     }, {
-      text: this.$t('expense.category.title'),
-      value: 'v-category',
+      title: this.$t('expense.category.title'),
+      key: 'v-category',
       sortable: true
     }, {
-      text: this.$t('expense.value'),
-      value: 'amount',
+      title: this.$t('expense.value'),
+      key: 'amount',
       sortable: true
     }, {
-      text: this.$t('form.actions'),
-      value: 'actions',
+      title: this.$t('form.actions'),
+      key: 'actions',
       sortable: false
     }]
 
@@ -81,7 +78,7 @@ export default {
   },
   methods: {
     getCategories () {
-      const locale = this.$store.state.condo.locale
+      const locale = this.condoStore.locale
       ExpenseService.getCategories(locale.region).then(
         (categories) => {
           this.categories = categories
@@ -97,7 +94,6 @@ export default {
       return this.$t('form.unknown')
     },
     refreshExpenses () {
-      this.showMenuFromDate = false
 
       CondominiumService.getExpenses(this.condoid, this.fromdate).then(
         (expenses) => {

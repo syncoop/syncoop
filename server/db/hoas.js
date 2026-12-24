@@ -1,6 +1,9 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const db = require('./connection');
-const models = require('./models');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+import * as models from './models.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   name: Joi.string().required(),
@@ -8,6 +11,9 @@ const schema = Joi.object().keys({
   owner: Joi.objectId().mongoid().required(),
   users: Joi.array().items(Joi.objectId().mongoid())
 });
+
+// The owner and the managers are never changed with the properties
+const updateschema = schema.fork(['owner', 'users'], (s) => s.forbidden());
 
 const hoas = db.get('hoas');
 
@@ -30,7 +36,7 @@ function create(userid, hoa) {
 }
 
 function update(hoaid, hoa) {
-  const result = schema.validate(hoa);
+  const result = updateschema.validate(hoa);
   if (result.error == null) {
     return hoas.update({ _id: hoaid }, { $set: hoa }).then((newhoa) => {
       return newhoa;
@@ -38,6 +44,14 @@ function update(hoaid, hoa) {
   } else {
       return Promise.reject(result.error);
   }
+}
+
+function addUser(hoaid, userid) {
+  return hoas.update({ _id: hoaid }, { $addToSet: { users: userid } });
+}
+
+function removeUser(hoaid, userid) {
+  return hoas.update({ _id: hoaid }, { $pull: { users: userid } });
 }
 
 function removeById(hoaid) {
@@ -48,11 +62,13 @@ function getAllByUser(userid) {
   return hoas.find({ $or: [ { 'owner': userid }, { 'users': userid } ] });
 }
 
-module.exports = {
+export {
   schema,
   create,
   getById,
   getAllByUser,
   update,
+  addUser,
+  removeUser,
   removeById
 };

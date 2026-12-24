@@ -1,8 +1,6 @@
 <template>
-    <validation-provider :name="$t('estateset.title')" v-slot="{ errors }">
-      <v-select v-model="estate.estateset" :label="$t('estateset.title')"
-        :items="estatesets" item-text="address.street" item-value="_id" :error-messages="errors"></v-select>
-    </validation-provider>
+    <v-select v-model="estate.estateset" :label="$t('estateset.title')"
+      :items="estatesets" item-title="address.street" item-value="_id"></v-select>
 </template>
 <script>
 import CondominiumService from '../../services/CondominiumService'

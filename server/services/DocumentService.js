@@ -1,22 +1,21 @@
-const monk = require('monk');
-const config = require('../config.js');
-const documents = require('../db/documents');
+import { id } from '../db/connection.js';
+import config from '../config.js';
+import * as documents from '../db/documents.js';
 
-const multer  = require('multer');
-const path = require('path');
-const fs = require('fs');
-const puppeteer = require('puppeteer');
+import multer from 'multer';
+import path from 'node:path';
+import fs from 'node:fs';
+import puppeteer from 'puppeteer';
 
 function getUploadDirectory(condoid) {
   const dir = path.join(config.upload.directory, condoid.toString());
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir);
-  }
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
 }
 
 function newDocument() {
   return {
-    _id: monk.id(),
+    _id: id(),
     filetype: 'pdf'
   };
 }
@@ -48,8 +47,8 @@ export default class DocumentService {
     });
   }
 
-  getAll(condoid, userid) {
-    return documents.getAll(monk.id(condoid.toString()), monk.id(userid.toString()));
+  getAll(condoid, reader) {
+    return documents.getAll(id(condoid.toString()), reader);
   }
 
   getCategories(condoid) {
@@ -57,10 +56,10 @@ export default class DocumentService {
   }
 
   create(condoid, docid, doc) {
-    doc.condo = monk.id(condoid.toString());
+    doc.condo = id(condoid.toString());
     this.logger.info('Creating new document for condominium #' + condoid);
-    return documents.create(docid, doc).then((ndoc) => {
-      this.container.get('notification').pushNotificationToAllUsers({
+    return documents.create(docid, doc).then(async (ndoc) => {
+      const notif = {
         title: 'notif.newdoc',
         description: 'notif.newdoc_descr',
         condo: condoid,
@@ -68,25 +67,38 @@ export default class DocumentService {
         category: 'document',
         label: doc.name,
         route: '/condominium/' + condoid + '/document/' + ndoc._id // TODO: change this to something more generic to work on all clients
-      });
+      };
+      const notifications = this.container.get('notification');
+      try {
+        if (doc.forusers) {
+          await notifications.pushNotificationToUsers(doc.forusers, notif);
+        } else {
+          await notifications.pushNotificationToAllUsers(notif);
+        }
+      } catch (error) {
+        this.logger.error(error);
+      }
       return ndoc;
     });
   }
 
-  getById(condoid, docid) {
-    return documents.getById(monk.id(condoid.toString()), monk.id(docid.toString()));
+  getById(condoid, docid, reader) {
+    return documents.getById(id(condoid.toString()), id(docid.toString()), reader);
   }
 
-  downloadById(condoid, docid) {
-    return documents.getById(monk.id(condoid.toString()), monk.id(docid.toString())).then(async (doc) => {
+  downloadById(condoid, docid, reader) {
+    return documents.getById(id(condoid.toString()), id(docid.toString()), reader).then(async (doc) => {
       if (doc == null) return null;
       return fs.readFileSync(path.join(config.upload.directory, doc.condo.toString(), doc._id.toString() + '.' + doc.filetype), 'binary');
     });
   }
 
-  remove(condoid, docid) {
+  async remove(condoid, docid) {
     this.logger.info('Removing document #' + docid);
-    return documents.removeById(monk.id(condoid.toString()), monk.id(docid.toString()));
+    const removal = await documents.removeById(id(condoid.toString()), id(docid.toString()));
+    await this.container.get('fundraising').forgetDocument(condoid, docid);
+    await this.container.get('assembly').forgetMinutes(condoid, docid);
+    return removal;
   }
 
   getPDFUrl(urlkey, parameters) {
@@ -94,25 +106,41 @@ export default class DocumentService {
       throw new Error('Cannot found frendend url for PDF key `' + urlkey + '`.');
     }
 
-    let url = process.env.WEBSITE_ROOT + config.frontend.pdf[urlkey];
+    let url = config.websiteRoot + config.frontend.pdf[urlkey];
     Object.keys(parameters).forEach(key => {
-      url.replace(':' + key, paremeters[key]);
+      url = url.replace(':' + key, encodeURIComponent(parameters[key].toString()));
     });
 
     return url;
   }
 
-  async generatePDF(condoid, urlkey, parameters) {
+  /** The selector is the one of an element which only exists once the page is complete. */
+  async generatePDF(condoid, urlkey, parameters, user, selector = undefined) {
     const url = this.getPDFUrl(urlkey, parameters);
     this.logger.info('Generating PDF from url `' + url + '`');
     const browser = await puppeteer.launch({ headless: true });
-    const page = await browser.newPage();
-    await page.goto(url, { waitUntil: 'networkidle0' });
-    const doc = newDocument();
-    const pdfpath = path.join(getUploadDirectory(condoid), doc._id.toString() + '.pdf')
-    await page.pdf({ path: pdfpath, format: 'A4' });
-
-    await browser.close();
-    return doc;
+    try {
+      const page = await browser.newPage();
+      // The page loads its data from the API, on behalf of the given user
+      const session = this.container.get('authentication').createSession(user);
+      await page.evaluateOnNewDocument((origin, value, language) => {
+        if (window.location.origin === origin) {
+          window.localStorage.setItem('user', value);
+          if (language) {
+            window.localStorage.setItem('lang', language);
+          }
+        }
+      }, new URL(url).origin, JSON.stringify(session), user.language);
+      await page.goto(url, { waitUntil: 'networkidle0' });
+      if (selector) {
+        await page.waitForSelector(selector);
+      }
+      const doc = newDocument();
+      const pdfpath = path.join(getUploadDirectory(condoid), doc._id.toString() + '.pdf')
+      await page.pdf({ path: pdfpath, format: 'A4', margin: { top: '10mm', bottom: '10mm' } });
+      return doc;
+    } finally {
+      await browser.close();
+    }
   }
 }

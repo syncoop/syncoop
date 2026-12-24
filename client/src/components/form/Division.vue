@@ -1,13 +1,9 @@
 <template>
   <div>
-    <validation-provider :name="$t('expense.division.type')" rules="required" v-slot="{ errors }">
-      <v-select v-model="division.type" :label="$t('expense.division.type')" required
-        :items="divisionTypes" item-text="label" item-value="value" :error-messages="errors"></v-select>
-    </validation-provider>
-    <validation-provider :name="$t('expense.division.estates')" v-slot="{ errors }">
-      <v-select v-model="division.estates" :label="$t('expense.division.estates')" multiple chips clearable
-        :items="estates" item-text="num" item-value="_id" :error-messages="errors"></v-select>
-    </validation-provider>
+    <v-select v-model="division.type" :label="$t('expense.division.type')" required
+      :items="divisionTypes" item-title="label" item-value="value" :rules="$rules('required', $t('expense.division.type'))"></v-select>
+    <v-select v-model="division.estates" :label="$t('expense.division.estates')" multiple chips clearable
+      :items="estates" item-title="num" item-value="_id"></v-select>
   </div>
 </template>
 

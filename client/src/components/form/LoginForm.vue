@@ -1,34 +1,30 @@
 <template>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card class="d-flex flex-column">
-          <v-card-title>{{ $t('user.login') }}</v-card-title>
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card class="d-flex flex-column">
+        <v-card-title>{{ $t('user.login') }}</v-card-title>
 
-          <v-card-text class="d-flex flex-column">
-            <validation-provider v-slot="{ errors }" :name="$t('user.username')" rules="required">
-              <v-text-field v-model="form.username" :disabled="sending" :label="$t('user.username')"
-              :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <validation-provider v-slot="{ errors }" :name="$t('user.password')" rules="required">
-              <v-text-field v-model="form.password" :disabled="sending" :label="$t('user.password')"
-              :append-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append="showPassword = !showPassword"
-              :type="showPassword ? 'text' : 'password'" :error-messages="errors" required></v-text-field>
-            </validation-provider>
-          </v-card-text>
+        <v-card-text class="d-flex flex-column">
+          <v-text-field v-model="form.username" :disabled="sending" :label="$t('user.username')"
+          :rules="$rules('required', $t('user.username'))" required></v-text-field>
+          <v-text-field v-model="form.password" :disabled="sending" :label="$t('user.password')"
+          :append-inner-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append-inner="showPassword = !showPassword"
+          :type="showPassword ? 'text' : 'password'" :rules="$rules('required', $t('user.password'))" required></v-text-field>
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('user.login') }}</v-btn>
-            <v-spacer></v-spacer>
-            <v-btn @click="$router.push('/lostpassword')" text>{{ $t('user.security.lostpassword') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </form>
-    </validation-observer>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" variant="text">{{ $t('user.login') }}</v-btn>
+          <v-spacer></v-spacer>
+          <v-btn @click="$router.push('/lostpassword')" variant="text">{{ $t('user.security.lostpassword') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-form>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useAuthStore } from '@/store/auth'
 import UIService from '@/services/UIService'
 
 export default {
@@ -41,8 +37,9 @@ export default {
     sending: false
   }),
   computed: {
+    ...mapStores(useAuthStore),
     loggedIn () {
-      return this.$store.state.auth.status.loggedIn
+      return this.authStore.status.loggedIn
     }
   },
   created () {
@@ -54,7 +51,7 @@ export default {
     onSubmit () {
       this.sending = true
 
-      this.$store.dispatch('auth/login', this.form).then(
+      this.authStore.login(this.form).then(
         () => {
           this.$router.push('/user/dashboard')
         },

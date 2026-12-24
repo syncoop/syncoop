@@ -6,23 +6,17 @@
     <v-row>
       <v-col>
         <v-card-text>
-          <v-list v-model="catindex">
-            <v-list-item-group>
-              <v-list-item v-for="(category, i) in categories" :key="i" @click="cat = category">
-                <v-list-item-content>
-                  <v-list-item-title v-text="category.label"></v-list-item-title>
-                </v-list-item-content>
-              </v-list-item>
-            </v-list-item-group>
-            <v-list-item link @click="cat = { region: region, accountnumber: {} }">
-              <v-list-item-content>
-                <v-list-item-title v-text="$t('form.create')"></v-list-item-title>
-              </v-list-item-content>
-              <v-list-item-action>
-                <v-btn color="primary" class="text--primary" fab small>
+          <v-list>
+            <v-list-item v-for="(category, i) in categories" :key="i" :active="catindex === i" @click="cat = category; catindex = i">
+                <v-list-item-title>{{ category.label }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item link @click="cat = { region: region, accountnumber: {} }; catindex = -1">
+                <v-list-item-title>{{ $t('form.create') }}</v-list-item-title>
+              <template v-slot:append>
+                <v-btn color="primary" icon size="small">
                   <v-icon>mdi-plus</v-icon>
                 </v-btn>
-              </v-list-item-action>
+              </template>
             </v-list-item>
           </v-list>
         </v-card-text>
@@ -32,7 +26,7 @@
           <div
             v-if="categories.length === 0"
             key="title"
-            class="title font-weight-light grey--text pa-4 text-center"
+            class="text-title-large font-weight-light text-grey pa-4 text-center"
           >
             <div>
               <v-btn @click="createDefaultCategories">{{ $t('admin.expensecategories_defaults') }}</v-btn>

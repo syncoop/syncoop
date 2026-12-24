@@ -1,6 +1,8 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const monk = require('monk');
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const statesentry = Joi.string().required().valid('draft', 'confirmed', 'canceled');
 const typesentry = Joi.string().valid('detail', 'payment', 'invoice', 'fundraising', 'closing');
@@ -20,10 +22,14 @@ const schema = pubschema.keys({
   condo: Joi.objectId().mongoid().required(),
   exercise: Joi.objectId().mongoid().required(),
   state: statesentry,
+  // Date of the expense occurrence, which stays the same when the date of the entry is modified
+  period: Joi.date(),
   lastupdate: Joi.date().required()
 });
 
 const entries = db.get('accountingentries');
+
+entries.createIndex({ condo: 1, exercise: 1, 'splits.accountnumber': 1 });
 
 function getAll(fromdate = undefined, todate = undefined, state = undefined, type = undefined) {
   let filters = { };
@@ -68,19 +74,16 @@ function getAllByCondo(condoid, exerciseid, numberid = undefined, fromdate = und
   return entries.find(filters);
 }
 
-function getLatestForExpense(condoid, expenseid, type = undefined, state = undefined) {
-  let query = { condo: condoid, expense: expenseid };
-  if (type !== undefined) {
-    query.type = type;
-  }
-  if (state !== undefined) {
-    query.state = state;
-  }
-  return entries.findOne(query, { sort: { date: -1 } });
+function getAllByExpense(condoid, expenseid) {
+  return entries.find({ condo: condoid, expense: expenseid });
 }
 
 function getById(condoid, entryid) {
   return entries.findOne({ condo: condoid, _id: entryid });
+}
+
+function getByIds(condoid, entryids) {
+  return entries.find({ condo: condoid, _id: { $in: entryids } });
 }
 
 function create(entry) {
@@ -93,10 +96,28 @@ function create(entry) {
   }
 }
 
-function createList(entries) {
-  const result = Joi.array().items(schema).validate(entries);
+/**
+ * Sum the confirmed and draft movements of an exercise, by accounting number and state.
+ */
+function getSums(condoid, exerciseid, numberid = undefined) {
+  const query = { condo: condoid, exercise: exerciseid, state: { $in: ['confirmed', 'draft'] } };
+  const numberquery = (numberid) ? { 'splits.accountnumber': numberid } : {};
+  return entries.aggregate([
+    { $match: { ...query, ...numberquery } },
+    { $unwind: '$splits' },
+    { $match: numberquery },
+    { $group: {
+      _id: { number: '$splits.accountnumber', state: '$state' },
+      debit: { $sum: '$splits.debit' },
+      credit: { $sum: '$splits.credit' }
+    } }
+  ]).then((sums) => sums.map(({ _id, debit, credit }) => ({ ..._id, debit, credit })));
+}
+
+function createList(entrylist) {
+  const result = Joi.array().items(schema).validate(entrylist);
   if (result.error == null) {
-    return entries.insert(entries);
+    return entries.insert(entrylist);
   } else {
     return Promise.reject(result.error);
   }
@@ -128,24 +149,27 @@ function removeById(condoid, entryid) {
   return entries.remove({ condo: condoid, _id: entryid });
 }
 
-function removeByExpense(condoid, expenseid, state, afterDate = undefined) {
-  statesentry.validate(state);
-  const query = { condo: condoid, expense: expenseid, state: state };
-  if (afterDate !== undefined) {
-    query.date = { $gte: afterDate}
-  }
-  return entries.remove(query);
+function removeByIds(condoid, entryids) {
+  return entries.remove({ condo: condoid, _id: { $in: entryids } });
 }
 
-module.exports = {
+function removeDraftsByIds(condoid, entryids) {
+  return entries.remove({ condo: condoid, _id: { $in: entryids }, state: 'draft' });
+}
+
+export {
   schema,
   create,
   getAll,
   getAllByCondo,
   getById,
-  getLatestForExpense,
+  getByIds,
+  getAllByExpense,
+  getSums,
+  createList,
   update,
   updateState,
   removeById,
-  removeByExpense
+  removeByIds,
+  removeDraftsByIds
 };

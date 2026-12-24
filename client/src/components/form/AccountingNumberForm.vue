@@ -1,39 +1,29 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('accounting.number') }}</v-card-title>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('accounting.number') }}</v-card-title>
 
-          <v-card-text>
-            <validation-provider :name="$t('accounting.label')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="number.label" :disabled="sending" :label="$t('accounting.label')"
-              :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <validation-provider :name="$t('accounting.class')" rules="required" v-slot="{ errors }">
-              <v-select v-model="number.nclass" :label="$t('accounting.class')"
-                :items="nclasses" item-text="label" item-value="value" :error-messages="errors" readonly></v-select>
-            </validation-provider>
-            <v-btn v-if="parent._id !== undefined" @click="$router.push('/admin/accountingnumber/' + parent._id)">{{ $t('form.show') }} {{ $t('accounting.parent') }} `{{ parent.label }}`</v-btn>
-            <validation-provider :name="$t('accounting.code')" v-slot="{ errors }">
-              <v-text-field v-model="number.code" :disabled="sending" :label="$t('accounting.code')"
-              :error-messages="errors"></v-text-field>
-            </validation-provider>
-            <RegionSelection :region="number.region" />
-          </v-card-text>
+        <v-card-text>
+          <v-text-field v-model="number.label" :disabled="sending" :label="$t('accounting.label')"
+          :rules="$rules('required', $t('accounting.label'))" required></v-text-field>
+          <v-select v-model="number.nclass" :label="$t('accounting.class')"
+            :items="nclasses" item-title="label" item-value="value" :rules="$rules('required', $t('accounting.class'))" readonly></v-select>
+          <v-btn v-if="parent._id !== undefined" @click="$router.push('/admin/accountingnumber/' + parent._id)">{{ $t('form.show') }} {{ $t('accounting.parent') }} `{{ parent.label }}`</v-btn>
+          <v-text-field v-model="number.code" :disabled="sending" :label="$t('accounting.code')"></v-text-field>
+          <RegionSelection :region="number.region" />
+        </v-card-text>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="!update" text>{{ $t('form.create') }}</v-btn>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="update" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="!update" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="update" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-        <v-snackbar v-model="showError">{{ $t('error.form.update') }}<br />{{ latestError }}</v-snackbar>
-      </form>
-    </validation-observer>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
     <GenericDeleteButton @delete="onDelete" v-if="update" />
-  </v-flex>
+  </div>
 </template>
 
 <script>

@@ -4,8 +4,9 @@
   "description": "Homeowners associations management",
   "main": "index.js",
   "scripts": {
-    "test": "env-cmd -e test mocha --require @babel/register --recursive --sort",
-    "dev": "nodemon --exec babel-node index.js"
+    "start": "node --env-file-if-exists=.env index.js",
+    "dev": "node --watch --env-file-if-exists=.env index.js",
+    "test": "mocha"
   },
   "repository": {
     "type": "git",
@@ -22,33 +23,39 @@
   "author": "Syncoop",
   "license": "AGPL-3.0",
   "dependencies": {
-    "@vue/cli": "^4.5.11",
-    "bcrypt": "^5.0.1",
-    "body-parser": "^1.19.0",
-    "bree": "^6.3.1",
-    "cabin": "^9.0.4",
-    "cors": "^2.8.5",
-    "email-templates": "^8.0.8",
-    "env-cmd": "^10.1.0",
-    "express": "^4.17.1",
-    "joi": "^17.4.0",
-    "joi-phone-number": "^5.0.1",
-    "jsonwebtoken": "^8.5.1",
-    "monk": "^7.3.3",
-    "morgan": "^1.10.0",
-    "multer": "^1.4.2",
-    "nodemon": "^2.0.7",
-    "passport-local": "^1.0.0",
-    "puppeteer": "^10.4.0",
+    "axe": "^14.0.0",
+    "bcrypt": "^6.0.0",
+    "bree": "^9.2.9",
+    "cabin": "^14.0.0",
+    "cors": "^2.8.6",
+    "email-templates": "^13.0.1",
+    "express": "^5.3.0",
+    "joi": "^18.3.2",
+    "joi-phone-number": "^5.1.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongodb": "^8.0.0",
+    "morgan": "^1.12.1",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.11",
+    "pug": "^3.0.4",
+    "puppeteer": "^26.3.0",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1",
     "typedi": "^0.10.0"
   },
+  "type": "module",
+  "engines": {
+    "node": ">=22.24.0"
+  },
   "devDependencies": {
-    "@babel/core": "^7.13.10",
-    "@babel/node": "^7.13.10",
-    "@babel/preset-env": "^7.13.10",
-    "chai": "^4.3.4",
-    "mocha": "^9.1.2",
-    "swagger-jsdoc": "^6.0.0",
-    "swagger-ui-express": "^4.1.6"
+    "chai": "^6.3.0",
+    "mocha": "^12.0.3",
+    "mongodb-memory-server": "^12.1.0"
+  },
+  "overrides": {
+    "nodemailer": "$nodemailer",
+    "parse5": "^8.1.1",
+    "cookie": "^0.7.2",
+    "minimatch": "^11.0.8"
   }
 }

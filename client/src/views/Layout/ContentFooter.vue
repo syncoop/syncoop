@@ -6,12 +6,12 @@
           <li>
             <a href="https://www.syncoop.org">Syncoop</a>
           </li>
-          <li v-if="envconfig.VUE_APP_LEGAL_SERVICE">
+          <li v-if="envconfig.VITE_LEGAL_SERVICE">
             <router-link to="/terms">
               {{ $t('menu.terms') }}
             </router-link>
           </li>
-          <li v-if="envconfig.VUE_APP_LEGAL_SERVICE">
+          <li v-if="envconfig.VITE_LEGAL_SERVICE">
             <router-link to="/privacy">
               {{ $t('menu.privacy') }}
             </router-link>

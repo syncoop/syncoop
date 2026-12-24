@@ -1,5 +1,12 @@
-const monk = require('monk');
-const fundraisings = require('../db/fundraisings');
+import { id } from '../db/connection.js';
+import * as fundraisings from '../db/fundraisings.js';
+import { divideAmount } from './AccountingService.js';
+import { InvalidRequestError } from './errors.js';
+import { getOccurrence } from './ExpenseService.js';
+import { getTexts } from './texts.js';
+
+// Time given to the owners to pay a call
+const PAYMENT_DAYS = 14;
 
 export default class FundraisingService {
   constructor(container) {
@@ -8,65 +15,61 @@ export default class FundraisingService {
   }
 
   getAll(condoid) {
-    return fundraisings.getAll(monk.id(condoid.toString()));
+    return fundraisings.getAll(id(condoid.toString()));
+  }
+
+  /**
+   * Request and due dates of the calls: the first one is today, and the other ones are spread until the end.
+   * There is at most one call a month, so there can be less of them than expected.
+   */
+  getCallDates(count, end, lastduedate = undefined) {
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const months = Math.max(1, (end.getUTCFullYear() - today.getUTCFullYear()) * 12 + end.getUTCMonth() - today.getUTCMonth());
+    const calls = Math.min(Math.max(1, Math.floor(Number(count)) || 1), months);
+    const frequency = { type: 'monthly', factor: Math.floor(months / calls) };
+    return Array.from({ length: calls }, (_, index) => {
+      const requestdate = getOccurrence({ fromdate: today, frequency }, index);
+      const duedate = new Date(requestdate);
+      duedate.setUTCDate(duedate.getUTCDate() + PAYMENT_DAYS);
+      return { requestdate, duedate: (lastduedate && duedate > lastduedate) ? new Date(lastduedate) : duedate };
+    });
   }
 
   async createFundraising(condoid, create) {
     this.logger.info('Creating new fundraising for condominium #' + condoid, create);
-    const accounting = this.container.get('accounting');
-    const condominium = this.container.get('condominium');
-    const budgets = this.container.get('budget');
-    return accounting.getCurrentExercise(condoid).then(async (exercise) => {
-      if (exercise) {
-        let fundraising = {
-          condo: monk.id(condoid.toString()),
-          label: create.label,
-          budgets: [],
-          exercise: exercise._id,
-          state: 'draft',
-          splits: []
-        }
+    const exercise = await this.container.get('accounting').getCurrentExercise(condoid);
+    if (!exercise) {
+      throw new InvalidRequestError('There is no opened accounting year.');
+    }
 
-        let splitamounts = [];
-        if (create.budgets) {
-          for (let i = 0; i < create.budgets.length; ++i) {
-            fundraising.budgets[i] = monk.id(create.budgets[i].toString());
-            const budget = await budgets.getBudget(condoid, fundraising.budgets[i]);
-            splitamounts.push(budget.amount / create.splits);
-          }
-        }
+    const lastduedate = create.duedate ? new Date(create.duedate) : undefined;
+    if (lastduedate && !(lastduedate >= new Date().setUTCHours(0, 0, 0, 0))) {
+      throw new InvalidRequestError('The due date must be a valid date, from today.');
+    }
+    const dates = this.getCallDates(create.splits, lastduedate || exercise.todate, lastduedate);
 
-        if (!create.duedate) {
-          create.duedate = exercise.todate;
-        }
-        const requestdelay = 14;
-        let splitdate = new Date();
-        // Total steps allowed (per month)
-        let splitstep = create.duedate.getMonth() - splitdate.getMonth() + (12 * (create.duedate.getFullYear() - splitdate.getFullYear()));
-        if (create.splits > splitstep) {
-          create.splits = splitstep;
-        }
-        // Step based on expected number of splits
-        splitstep = Math.floor(splitstep / create.splits);
-        for (let i = 0; i < create.splits; ++i) {
-          let split = {
-            requestdate: new Date(),
-            duedate: new Date(),
-            entries: [],
-            amounts: splitamounts
-          };
-          split.requestdate.setDate(splitdate.getDate());
-          split.duedate.setDate(splitdate.getDate() + requestdelay);
-          fundraising.splits.push(split);
+    const budgetids = (create.budgets || []).map((budgetid) => id(budgetid.toString()));
+    const budgets = await Promise.all(budgetids.map((budgetid) => this.container.get('budget').getBudget(condoid, budgetid)));
+    // Amount of each call, by budget
+    const amounts = budgets.map((budget) => divideAmount(budget.amount, dates.map(() => 1)));
 
-          splitdate.setMonth(splitdate.getMonth() + splitstep);
-        }
+    return fundraisings.create({
+      condo: id(condoid.toString()),
+      label: create.label,
+      budgets: budgetids,
+      exercise: exercise._id,
+      state: 'draft',
+      splits: dates.map((date, index) => ({ ...date, entries: [], amounts: amounts.map((parts) => parts[index]) }))
+    });
+  }
 
-        return fundraisings.create(fundraising);
-      } else {
-        this.logger.error('Cannot retrieve current account exercise for condominium #' + condoid);
-      }
-    })
+  /** Each call has one amount by budget. */
+  checkAmounts(fundraising) {
+    const count = (fundraising.budgets || []).length;
+    if ((fundraising.splits || []).some((split) => (split.amounts || []).length !== count)) {
+      throw new InvalidRequestError('Each call must have one amount by budget.');
+    }
   }
 
   async handleFundraisingStateChange(fundraising, prevstate = undefined) {
@@ -78,14 +81,16 @@ export default class FundraisingService {
       if (fundraising.state === 'published' && (prevstate === undefined || prevstate === 'draft')) {
         this.logger.info('Changing fundraising #' + fundraising._id + ' state to published');
         const condo = await condominium.getById(fundraising.condo);
+        const texts = getTexts(await this.getManagerUser(condo));
         let fundraisingAccountNumbers = [];
         for (let bindex = 0; bindex < fundraising.budgets.length; ++bindex) {
           const budget = await budgets.getBudget(fundraising.condo, fundraising.budgets[bindex]);
           fundraisingAccountNumbers.push(await budgets.getFundraisingAccountNumber(budget));
         }
         const estates = await condominium.getAllEstates(fundraising.condo, true);
-        const total = condominium.getEstatesTotal(estates);
+        estates.sort((a, b) => a.num - b.num);
         for (let sindex = 0; sindex < fundraising.splits.length; sindex++) {
+          const parts = fundraising.splits[sindex].amounts.map(amount => accounting.divideBetweenEstates(amount, { type: 'fraction' }, estates));
           for (let eindex = 0; eindex < estates.length; eindex++) {
             const estatenumber = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', fundraising.condo, estates[eindex]._id);
             const pentry = {
@@ -96,7 +101,7 @@ export default class FundraisingService {
               splits: []
             };
             const rentry = {
-              label: 'Refund ' + fundraising.label + ' ' + (sindex+1) + '/' + fundraising.splits.length,
+              label: texts.refund + ' ' + fundraising.label + ' ' + (sindex+1) + '/' + fundraising.splits.length,
               date: new Date(fundraising.splits[sindex].requestdate),
               type: 'closing',
               state: 'draft',
@@ -104,7 +109,7 @@ export default class FundraisingService {
             };
             let totalestateamount = 0;
             for (let aindex = 0; aindex < fundraisingAccountNumbers.length; ++aindex) {
-              const estateamount = accounting.calculateEstateAmount({ division: { type: 'fraction' }, amount: fundraising.splits[sindex].amounts[aindex] }, estates[eindex], total);
+              const estateamount = parts[aindex][eindex];
               pentry.splits.push({
                 accountnumber: fundraisingAccountNumbers[aindex]._id, credit: estateamount
               });
@@ -113,6 +118,7 @@ export default class FundraisingService {
               });
               totalestateamount += estateamount;
             }
+            totalestateamount = Math.round(totalestateamount * 100) / 100;
             pentry.splits.splice(0, 0, { accountnumber: estatenumber._id, debit: totalestateamount });
             rentry.splits.splice(0, 0, { accountnumber: estatenumber._id, credit: totalestateamount });
             const raisingentry = await accounting.createEntry(fundraising.condo, fundraising.exercise, pentry);
@@ -126,22 +132,25 @@ export default class FundraisingService {
           }
         }
 
-        await this.updateFundraising(fundraising.condo, fundraising._id, fundraising);
+        await fundraisings.updateSplits(fundraising.condo, fundraising._id, fundraising.splits);
       }
     }
   }
 
   getFundraising(condoid, fundraisingid) {
-    return fundraisings.getById(monk.id(condoid.toString()), monk.id(fundraisingid.toString()));
+    return fundraisings.getById(id(condoid.toString()), id(fundraisingid.toString()));
   }
 
   getByAccountingEntry(condoid, entryid) {
-    return fundraisings.getByAccountingEntry(monk.id(condoid.toString()), monk.id(entryid.toString())).then((fundraising) => {
+    return fundraisings.getByAccountingEntry(id(condoid.toString()), id(entryid.toString())).then((fundraising) => {
+      if (!fundraising) {
+        return null;
+      }
       const result = {
         fundraising: fundraising
       };
       fundraising.splits.forEach((split, index) => {
-        const entry = split.entries.find(entry => entry.accountingentries.includes(entryid));
+        const entry = split.entries.find(entry => entry.accountingentries.some(accountingentry => accountingentry.toString() === entryid.toString()));
         if (entry) {
           result.splitindex = index;
           result.entry = entry;
@@ -151,19 +160,23 @@ export default class FundraisingService {
     });
   }
 
-  updateFundraising(condoid, fundraisingid, fundraising) {
+  async updateFundraising(condoid, fundraisingid, fundraising) {
+    this.checkAmounts(fundraising);
     delete fundraising._id;
-    fundraising.condo = monk.id(condoid.toString());
+    // The state has its own update, which charges the owners
+    fundraising.state = 'draft';
+    fundraising.condo = id(condoid.toString());
     if (fundraising.exercise) {
-      fundraising.exercise = monk.id(fundraising.exercise.toString());
+      fundraising.exercise = id(fundraising.exercise.toString());
     }
     if (fundraising.budgets) {
       for (let i = 0; i < fundraising.budgets.length; ++i) {
-        fundraising.budgets[i] = monk.id(fundraising.budgets[i].toString());
+        fundraising.budgets[i] = id(fundraising.budgets[i].toString());
       }
     }
-    if (fundraisings.splits) {
-      fundraisings.splits.forEach(split => {
+    if (fundraising.splits) {
+      fundraising.splits.forEach(split => {
+        split.entries = [];
         if (split.requestdate) {
           split.requestdate = new Date(split.requestdate);
         }
@@ -176,15 +189,27 @@ export default class FundraisingService {
       })
     }
     this.logger.info('Updating fundraising #' + fundraisingid, fundraising);
-    return fundraisings.update(fundraising.condo, monk.id(fundraisingid.toString()), fundraising);
+    const res = await fundraisings.updateDraft(fundraising.condo, id(fundraisingid.toString()), fundraising);
+    if (!res.matched) {
+      throw new InvalidRequestError('Only a draft fundraising can be modified.');
+    }
+    return res;
   }
 
   updateFundraisingState(condoid, fundraisingid, newstate) {
     this.logger.info('Updating fundraising state #' + fundraisingid + ' with state `' + newstate + '`');
-    return this.getFundraising(condoid, fundraisingid).then((fundraising) => {
+    return this.getFundraising(condoid, fundraisingid).then(async (fundraising) => {
       if (fundraising) {
         let oldstate = fundraising.state;
-        return fundraisings.updateState(monk.id(condoid.toString()), monk.id(fundraisingid.toString()), newstate).then((state) => {
+        if (newstate === 'published' && oldstate === 'draft') {
+          this.checkAmounts(fundraising);
+          this.container.get('accounting').checkEstateShares({ type: 'fraction' }, await this.container.get('condominium').getAllEstates(condoid));
+        }
+        return fundraisings.updateState(id(condoid.toString()), id(fundraisingid.toString()), newstate).then((state) => {
+          // Only a draft can change, and only one of simultaneous requests: the owners must not be charged twice
+          if (!state.matched) {
+            return state;
+          }
           fundraising.state = newstate;
           return this.handleFundraisingStateChange(fundraising, oldstate).then(() => {
             return state;
@@ -196,24 +221,121 @@ export default class FundraisingService {
     });
   }
 
-  removeFundraising(condoid, fundraisingid) {
+  /**
+   * Remove the fundraising and its calls. The confirmed calls never change: with any of them, the fundraising stays with only these ones.
+   */
+  async removeFundraising(condoid, fundraisingid) {
+    const fundraising = await this.getFundraising(condoid, fundraisingid);
+    if (!fundraising) {
+      return { deleted: 0, kept: 0 };
+    }
     this.logger.info('Removing fundraising #' + fundraisingid);
-    return fundraisings.removeById(monk.id(condoid.toString()), monk.id(fundraisingid.toString()));
+
+    const accounting = this.container.get('accounting');
+    const calls = fundraising.splits.flatMap(split => split.entries);
+    const getConfirmedCalls = async () => {
+      const entries = await accounting.getEntriesByIds(condoid, calls.flatMap(call => call.accountingentries));
+      const confirmed = new Set(entries.filter(entry => entry.state === 'confirmed').map(entry => entry._id.toString()));
+      return calls.filter(call => call.accountingentries.some(entryid => confirmed.has(entryid.toString())));
+    };
+    const removeDrafts = (kept, index) => accounting.removeDraftEntries(
+      condoid, calls.filter(call => !kept.includes(call)).flatMap(call => call.accountingentries.slice(index, index + 1))
+    );
+    // The job can confirm a call in the meantime: check again once the requests are removed, before their refunds
+    await removeDrafts(await getConfirmedCalls(), 0);
+    const kept = await getConfirmedCalls();
+    await removeDrafts(kept, 1);
+
+    if (kept.length > 0) {
+      const splits = fundraising.splits
+        .map(split => ({ ...split, entries: split.entries.filter(call => kept.includes(call)) }))
+        .filter(split => split.entries.length > 0);
+      await fundraisings.updateSplits(fundraising.condo, fundraising._id, splits);
+      return { deleted: 0, kept: kept.length };
+    }
+    const { deleted } = await fundraisings.removeById(fundraising.condo, fundraising._id);
+    return { deleted, kept: 0 };
   }
 
-  generateFundraisingDocument(fundraising, splitindex, entry) {
+  /** The document of a call was removed. */
+  forgetDocument(condoid, docid) {
+    return fundraisings.unsetDocument(id(condoid.toString()), id(docid.toString()));
+  }
+
+  /** The documents and the accounting entries are in the language of the owner of the association. */
+  async getManagerUser(condo) {
+    const hoa = await this.container.get('hoa').getById(condo.hoa);
+    return this.container.get('user').getById(hoa.owner);
+  }
+
+  getCallLabel(fundraising, splitindex) {
+    return [fundraising.label, (splitindex + 1) + '/' + fundraising.splits.length].filter(Boolean).join(' ');
+  }
+
+  /**
+   * Confirm the calls which reached their request date and generate their documents.
+   * The owners are notified of their own document, and the managers only once by call.
+   */
+  async confirmDueCalls() {
+    const accounting = this.container.get('accounting');
+    const calls = new Map();
+    for (const entry of await accounting.getAllEntries(undefined, new Date(), 'draft', 'fundraising')) {
+      try {
+        await accounting.updateEntryState(entry.condo, entry._id, 'confirmed');
+        const call = await this.getByAccountingEntry(entry.condo, entry._id);
+        if (call && call.entry) {
+          await this.generateFundraisingDocument(call.fundraising, call.splitindex, call.entry);
+          calls.set(call.fundraising._id + '/' + call.splitindex, call);
+        } else {
+          this.logger.warn('Cannot found the fundraising of accounting entry #' + entry._id);
+        }
+      } catch (error) {
+        this.logger.error(error);
+      }
+    }
+    for (const { fundraising, splitindex } of calls.values()) {
+      await this.notifyManagers(fundraising, splitindex).catch((error) => this.logger.error(error));
+    }
+  }
+
+  async notifyManagers(fundraising, splitindex) {
+    const condominium = this.container.get('condominium');
+    const managers = await condominium.getManagers(await condominium.getById(fundraising.condo));
+    return this.container.get('notification').pushNotificationToUsers(managers, {
+      title: 'notif.newcall',
+      description: 'notif.newcall_descr',
+      condo: fundraising.condo,
+      icon: 'file-document-multiple',
+      category: 'document',
+      label: this.getCallLabel(fundraising, splitindex),
+      route: '/condominium/' + fundraising.condo + '/fundraising/' + fundraising._id
+    });
+  }
+
+  async generateFundraisingDocument(fundraising, splitindex, entry) {
     this.logger.info('Generating fundraising document for fundraising #' + fundraising._id + ' and estate #' + entry.estate);
     const parameters = {
       condoid: fundraising.condo,
       fundraisingid: fundraising._id,
-      estateid: entry.estate
+      estateid: entry.estate,
+      splitindex
     };
     const documents = this.container.get('document');
-    return documents.generatePDF(fundraising.condo, 'fundraising', parameters).then((doc) => {
-      doc.name = split.label + ' ' + splitindex;
-      doc.condo = fundraising.condo;
-      doc.category = 'fundraisings';
-      return documents.create(fundraising.condo, doc._id, doc);
+    const condo = await this.container.get('condominium').getById(fundraising.condo);
+    const user = await this.getManagerUser(condo);
+    const doc = await documents.generatePDF(fundraising.condo, 'fundraising', parameters, user);
+    // Only for the current owner of the estate: the guests have no account, so only the managers can see their document
+    const estate = await this.container.get('estate').getById(fundraising.condo, entry.estate);
+    const forusers = (estate?.owners || [])
+      .filter(owner => owner.user && (!owner.toDate || owner.toDate > new Date()))
+      .map(owner => owner.user);
+    const created = await documents.create(fundraising.condo, doc._id, {
+      name: this.getCallLabel(fundraising, splitindex) + (estate ? ' - ' + getTexts(user).estate + ' ' + estate.num : ''),
+      filetype: doc.filetype,
+      category: 'fundraisings',
+      forusers
     });
+    await fundraisings.setDocument(fundraising.condo, fundraising._id, entry.accountingentries[0], doc._id);
+    return created;
   }
 }

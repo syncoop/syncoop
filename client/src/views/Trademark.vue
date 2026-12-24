@@ -1,5 +1,5 @@
 <template>
-  <div class="md-layout-item md-size-60 md-small-size-100">
+  <div>
     <h1>Trademark</h1>
 
     <h2>Trademark Usage</h2>

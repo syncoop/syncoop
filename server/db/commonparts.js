@@ -1,6 +1,6 @@
-const Joi = require('joi');
-const db = require('./connection');
-const addresses = require('./addresses');
+import Joi from 'joi';
+import db from './connection.js';
+import addresses from './addresses.js';
 
 // TMP TODO: utiliser ceci pour calculer les charges qui ne s'appliquent pas à tous les Copropriétaires
 // pas certain de l'utilité car cela peut se résoudre via des entrées "charges" avec une possibilité de choisir les copropriétaires et fractions, dans la comptabilité
@@ -39,7 +39,7 @@ function create(commonpart) {
   }
 }
 
-module.exports = {
+export {
   schema,
   create,
   getAllByCondo,

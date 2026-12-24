@@ -1,54 +1,28 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('accounting.exercise.title') }}</v-card-title>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('accounting.exercise.title') }}</v-card-title>
 
-          <v-card-text>
-            <validation-provider :name="$t('accounting.label')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="exercise.label" :disabled="sending" :label="$t('accounting.label')"
-              :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <validation-provider :name="$t('accounting.previousexercise')" rules="" v-slot="{ errors }">
-              <v-select v-model="exercise.previousexercise" :label="$t('accounting.exercise.previous')" clearable :readonly="update"
-                :items="exercises" item-text="label" item-value="_id" :error-messages="errors" @change="onPreviousExerciseChange"></v-select>
-            </validation-provider>
-            <validation-provider :name="$t('accounting.exercise.fromdate')" rules="required" v-slot="{ errors }">
-              <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
-                transition="scale-transition" offset-y min-width="auto">
-                <template v-slot:activator="{ on, attrs }">
-                  <v-text-field v-model="exercise.fromdate" :disabled="sending" :label="$t('accounting.exercise.fromdate')"
-                    :error-messages="errors" required prepend-icon="mdi-calendar"
-                    readonly v-bind="attrs" v-on="on"></v-text-field>
-                </template>
-                <v-date-picker v-model="exercise.fromdate" @input="showMenuFromDate = false"></v-date-picker>
-              </v-menu>
-            </validation-provider>
-            <validation-provider :name="$t('accounting.exercise.todate')" rules="required" v-slot="{ errors }">
-              <v-menu v-model="showMenuToDate" :close-on-content-click="false" :nudge-right="40"
-                transition="scale-transition" offset-y min-width="auto">
-                <template v-slot:activator="{ on, attrs }">
-                  <v-text-field v-model="exercise.todate" :disabled="sending" :label="$t('accounting.exercise.todate')"
-                    :error-messages="errors" required prepend-icon="mdi-calendar"
-                    readonly v-bind="attrs" v-on="on"></v-text-field>
-                </template>
-                <v-date-picker v-model="exercise.todate" @input="showMenuToDate = false"></v-date-picker>
-              </v-menu>
-            </validation-provider>
-          </v-card-text>
+        <v-card-text>
+          <v-text-field v-model="exercise.label" :disabled="sending" :label="$t('accounting.label')"
+          :rules="$rules('required', $t('accounting.label'))" required></v-text-field>
+          <v-select v-model="exercise.previousexercise" :label="$t('accounting.exercise.previous')" clearable :readonly="!!update"
+            :items="exercises" item-title="label" item-value="_id" @update:model-value="onPreviousExerciseChange"></v-select>
+          <DateField v-model="exercise.fromdate" :disabled="sending" :label="$t('accounting.exercise.fromdate')" :rules="$rules('required', $t('accounting.exercise.fromdate'))"></DateField>
+          <DateField v-model="exercise.todate" :disabled="sending" :label="$t('accounting.exercise.todate')" :rules="$rules('required', $t('accounting.exercise.todate'))"></DateField>
+        </v-card-text>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="!update" text>{{ $t('form.create') }}</v-btn>
-            <v-btn type="submit" :disabled="sending" color="primary" v-if="update" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="!update" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="update" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
     <GenericDeleteButton @delete="onDelete" v-if="update" />
-  </v-flex>
+  </div>
 </template>
 
 <script>
@@ -63,8 +37,6 @@ export default {
     GenericDeleteButton
   },
   data: () => ({
-    showMenuFromDate: false,
-    showMenuToDate: false,
     showSuccess: false,
     sending: false,
     exercises: []

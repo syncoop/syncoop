@@ -1,20 +1,13 @@
-const expect = require('chai').expect;
-const Container = require("typedi").Container;
-import UserService from '../../services/UserService';
-import AutoExternalContactService from '../../services/AutoExternalContactService';
-
-before(function () {
-  const users = new UserService(Container);
-  Container.set('user', users);
-  Container.set('externalcontact', new AutoExternalContactService(Container));
-
-  // Be sure we are on TEST environment
-  if (process.env.ENVIRONMENT === 'test') {
-    return users.removeAll();
-  }
-});
+import { Container } from 'typedi';
 
 describe('Users', function () {
+  before(async function () {
+    if (process.env.TEST_API_BASE) {
+      this.skip();
+    }
+    await import('../../container.js');
+  });
+
   it ('Should register a new user', function(done) {
     Container.get('user').create({
       username: 'test1',

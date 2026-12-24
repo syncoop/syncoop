@@ -1,54 +1,56 @@
 <template>
-  <v-flex xs12>
+  <div class="w-100">
     <v-row>
-      <h5 class="v-heading text-h5 mb-5">{{ $t('accounting.balance.title') }} - {{ exercise.label }}</h5>
+      <h5 class="text-headline-small mb-5">{{ $t('accounting.ledger') }} - {{ exercise?.label }}</h5>
       <v-spacer />
-      <span class="text-subtitle mb-5">{{ condo.name }}</span>
+      <span class="text-title-medium mb-5">{{ condo?.name }}</span>
     </v-row>
     <v-data-table
       :headers="headers"
       :items="accountnumbersWithEntries"
       class="elevation-1"
-      dense
-      :hide-default-footer="true"
-      disable-pagination
-      :sort-by="['code']"
+      density="compact"
+      hide-default-footer
+      :items-per-page="-1"
+      :sort-by="[{ key: 'code' }]"
     >
       <template v-slot:item="{ item }">
         <tr>
           <td :colspan="2">{{ item.code }} {{ item.label }}</td>
           <td v-if="item.account && item.account.balance.initial !== 0">{{ $t('accounting.balance.initial') }}</td>
-          <td v-if="item.account && item.account.balance.initial < 0"><MoneyValue :value="item.account.balance.initial" nomark=true nozero=true nounit=true /></td>
-          <td v-if="item.account && item.account.balance.initial > 0"><MoneyValue :value="item.account.balance.initial" nomark=true nozero=true nounit=true /></td>
+          <td v-if="item.account && item.account.balance.initial < 0"><MoneyValue :value="item.account.balance.initial" nomark nozero nounit /></td>
+          <td v-if="item.account && item.account.balance.initial > 0"><MoneyValue :value="item.account.balance.initial" nomark nozero nounit /></td>
         </tr>
-        <template v-for="entry in item.account.refs.history">
+        <template v-for="entry in item.account.refs.history" :key="entry._id">
           <tr v-for="(split, index) in getSplitsForAccountNumber(item._id, entry.splits)" :key="`${item._id}-${entry._id}-${index}`">
             <td></td>
             <td>
-              <v-tooltip bottom>
-               <template v-slot:activator="{ on, attrs }">
-                 <v-btn v-bind="attrs" v-on="on" text>{{ new Date(entry.date).toLocaleDateString() }}</v-btn>
+              <v-tooltip location="bottom">
+               <template v-slot:activator="{ props }">
+                 <v-btn v-bind="props" variant="text">{{ $date(entry.date) }}</v-btn>
                </template>
-               <span class="small">{{ entry._id }}</span>
+               <span class="text-body-small">{{ entry._id }}</span>
               </v-tooltip>
             </td>
             <td>{{ entry.label }}</td>
-            <td><MoneyValue :value="split.debit" nomark=true nozero=true nounit=true /></td>
-            <td><MoneyValue :value="split.credit" nomark=true nozero=true nounit=true /></td>
+            <td><MoneyValue :value="split.debit" nomark nozero nounit /></td>
+            <td><MoneyValue :value="split.credit" nomark nozero nounit /></td>
           </tr>
         </template>
         <tr v-if="item.account">
           <th colspan="2"></th>
           <th class="text-start">{{ $t('accounting.total') }}</th>
-          <th class="text-start"><MoneyValue :value="item.account.balance.sumdebit" nomark=true /></th>
-          <th class="text-start"><MoneyValue :value="item.account.balance.sumcredit" nomark=true /></th>
+          <th class="text-start"><MoneyValue :value="item.account.balance.sumdebit" nomark /></th>
+          <th class="text-start"><MoneyValue :value="item.account.balance.sumcredit" nomark /></th>
         </tr>
       </template>
     </v-data-table>
-  </v-flex>
+  </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -65,27 +67,27 @@ export default {
     expanded: []
   }),
   mounted: function () {
-    this.condo = this.$store.getters['condo/getCondo']
+    this.condo = this.condoStore.getCondo
 
     this.headers = [{
-      text: this.$t('accounting.number'),
-      value: 'v-num',
+      title: this.$t('accounting.number'),
+      key: 'v-num',
       sortable: false
     }, {
-      text: this.$t('accounting.date'),
-      value: 'v-date',
+      title: this.$t('accounting.date'),
+      key: 'v-date',
       sortable: false
     }, {
-      text: this.$t('accounting.label'),
-      value: 'label',
+      title: this.$t('accounting.label'),
+      key: 'label',
       sortable: false
     }, {
-      text: this.$t('accounting.debit'),
-      value: 'debit',
+      title: this.$t('accounting.debit'),
+      key: 'debit',
       sortable: false
     }, {
-      text: this.$t('accounting.credit'),
-      value: 'credit',
+      title: this.$t('accounting.credit'),
+      key: 'credit',
       sortable: false
     }]
 
@@ -95,7 +97,7 @@ export default {
 
     CondominiumService.getAccountingNumbers(this.$route.params.condoid, undefined, this.condo.region).then(async (accountnumbers) => {
       for (let i = 0; i < accountnumbers.length; ++i) {
-        accountnumbers[i].account = await CondominiumService.getAccountingAccountByNumber(this.$route.params.condoid, this.$route.params.exerciseid, accountnumbers[i]._id, undefined, { state: 'draft' })
+        accountnumbers[i].account = await CondominiumService.getAccountingAccountByNumber(this.$route.params.condoid, this.$route.params.exerciseid, accountnumbers[i]._id, undefined, {})
       }
       this.accountnumbers = accountnumbers
     }, UIService.showRestError)
@@ -106,6 +108,7 @@ export default {
     }
   },
   computed: {
+    ...mapStores(useCondoStore),
     accountnumbersWithEntries () {
       return this.accountnumbers.filter(accountnumber => accountnumber.account.refs.history.length > 0)
     }

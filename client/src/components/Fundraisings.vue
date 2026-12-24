@@ -2,11 +2,11 @@
   <v-card>
     <v-card-text class="py-0">
       <div class="text-center pt-2" v-if="!readOnly">
-        <v-btn color="primary" class="text--primary" @click="$router.push('/condominium/' + $route.params.condoid + '/fundraising/create')">
+        <v-btn color="primary" @click="$router.push('/condominium/' + $route.params.condoid + '/fundraising/create')">
           {{ $t('fundraising.create') }}
         </v-btn>
       </div>
-      <v-data-table :headers="headers" :items="fundraisings" sort-by="lastupdate">
+      <v-data-table :headers="headers" :items="fundraisings" :sort-by="[{ key: 'lastupdate' }]">
         <template v-slot:item.v-budget="{ item }">
           <label v-for="(budget, index) in item.budgets" :key="budget"><span v-if="index > 0">, </span>{{ getBudgetTitle(budget) }}</label>
         </template>
@@ -14,7 +14,7 @@
           <label>{{ $t('fundraising.state_' + item.state) }}</label>
         </template>
         <template v-slot:item.actions="{ item }" v-if="!readOnly">
-          <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/fundraising/' + item._id)" icon>
+          <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/fundraising/' + item._id)" icon variant="text">
             <v-icon class="mr-2">mdi-book-open</v-icon>
           </v-btn>
         </template>
@@ -23,8 +23,11 @@
   </v-card>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
+import { formatAmount } from '@/plugins/format'
 
 export default {
   props: ['condoid', 'readOnly'],
@@ -34,22 +37,25 @@ export default {
     budgets: [],
     locale: {}
   }),
+  computed: {
+    ...mapStores(useCondoStore)
+  },
   mounted: function () {
     this.headers = [{
-      text: this.$t('fundraising.label'),
-      value: 'label',
+      title: this.$t('fundraising.label'),
+      key: 'label',
       sortable: true
     }, {
-      text: this.$t('fundraising.budget'),
-      value: 'v-budget',
+      title: this.$t('fundraising.budget'),
+      key: 'v-budget',
       sortable: true
     }, {
-      text: this.$t('fundraising.state'),
-      value: 'v-state',
+      title: this.$t('fundraising.state'),
+      key: 'v-state',
       sortable: true
     }, {
-      text: this.$t('form.actions'),
-      value: 'actions',
+      title: this.$t('form.actions'),
+      key: 'actions',
       sortable: false
     }]
 
@@ -58,7 +64,7 @@ export default {
   },
   methods: {
     getBudgets () {
-      this.locale = this.$store.state.condo.locale
+      this.locale = this.condoStore.locale
       CondominiumService.getBudgets(this.condoid).then(
         (budgets) => {
           this.budgets = budgets
@@ -69,7 +75,7 @@ export default {
     getBudgetTitle (budgetid) {
       const budget = this.budgets.find(b => b._id === budgetid)
       if (budget) {
-        return budget.label + ' (' + budget.amount + ' ' + this.locale.unit_money_acronym + ')'
+        return budget.label + ' (' + formatAmount(budget.amount) + ' ' + this.locale.unit_money_acronym + ')'
       }
       return this.$t('form.unknown')
     },

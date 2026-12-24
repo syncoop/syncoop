@@ -1,22 +1,19 @@
 <template>
-  <transition name="fade" mode="out-in">
-    <router-view></router-view>
-  </transition>
+  <router-view v-slot="{ Component, route }">
+    <transition name="fade" mode="out-in">
+      <!-- The pages load their data when they are mounted: use a new one when only the parameters change -->
+      <component :is="Component" :key="route.path" />
+    </transition>
+  </router-view>
 </template>
-<script>
-export default {}
-</script>
 <style>
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.1s;
 }
 
-.fade-enter,
-  .fade-leave-to
-    /* .fade-leave-active in <2.1.8 */
-
- {
+.fade-enter-from,
+.fade-leave-to {
   opacity: 0;
 }
 </style>

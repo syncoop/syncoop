@@ -1,13 +1,15 @@
 <template>
   <div>
-    <v-tabs>
-      <v-tab href="#properties">
+    <v-tabs v-model="tab">
+      <v-tab value="properties">
         {{ $t('form.properties') }}
       </v-tab>
-      <v-tab-item id="properties" key="properties">
-        <AccountingExerciseForm :condoid="$route.params.condoid" :exercise="exercise" update="true" />
-      </v-tab-item>
     </v-tabs>
+    <v-tabs-window v-model="tab">
+      <v-tabs-window-item value="properties">
+        <AccountingExerciseForm :condoid="$route.params.condoid" :exercise="exercise" update="true" />
+      </v-tabs-window-item>
+    </v-tabs-window>
   </div>
 </template>
 
@@ -22,6 +24,7 @@ export default {
     AccountingExerciseForm
   },
   data: () => ({
+    tab: 'properties',
     exercise: {}
   }),
   mounted: function () {

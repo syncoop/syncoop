@@ -1,11 +1,10 @@
-module.exports = function(app, container) {
+export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
-  const users = container.get('user');
-  const guests = container.get('guest');
 
   app.get('/condominium/:condoid/owner/user/:userid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    users.getById(req.params.userid).then((owner) => {
+    condominiums.getMember(req.condo, req.params.userid).then((owner) => {
+      if (owner == null) return res.sendStatus(404);
       res.json(owner);
     }).catch((error) => {
       console.log(error);
@@ -15,7 +14,8 @@ module.exports = function(app, container) {
   });
 
   app.get('/condominium/:condoid/owner/guest/:guestid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    guests.getById(req.params.guestid).then((owner) => {
+    condominiums.getGuest(req.condo, req.params.guestid).then((owner) => {
+      if (owner == null) return res.sendStatus(404);
       res.json(owner);
     }).catch((error) => {
       console.log(error);

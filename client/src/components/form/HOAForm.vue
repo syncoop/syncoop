@@ -1,35 +1,34 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('hoa.title') }}</v-card-title>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('hoa.title') }}</v-card-title>
 
-          <v-card-text>
-            <validation-provider :name="$t('hoa.name')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="form.name" :disabled="sending" :label="$t('hoa.name')"
-                :error-messages="errors" required></v-text-field>
-            </validation-provider>
+        <v-card-text>
+          <v-text-field v-model="form.name" :disabled="sending || !isOwner" :label="$t('hoa.name')"
+            :rules="$rules('required', $t('hoa.name'))" required></v-text-field>
 
-            <v-subheader>{{ $t("hoa.address") }}</v-subheader>
-            <Address :address="form.address" :sending="sending" />
-          </v-card-text>
+          <v-list-subheader>{{ $t("hoa.address") }}</v-list-subheader>
+          <Address :address="form.address" :sending="sending || !isOwner" />
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions v-if="isOwner">
+          <v-btn type="submit" :disabled="sending" color="primary" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
-    <GenericDeleteButton @delete="onDelete" />
-  </v-flex>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
+    <GenericDeleteButton v-if="isOwner" @delete="onDelete" />
+  </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import config from '@/config'
+import { useAuthStore } from '@/store/auth'
 import Address from './Address.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import HOAService from '../../services/HOAService'
@@ -46,13 +45,19 @@ export default {
     form: {
       name: null,
       address: {
-        country: process.env.VUE_APP_DEFAULT_COUNTRY
-      },
-      users: []
+        country: config.VITE_DEFAULT_COUNTRY
+      }
     },
     showSuccess: false,
     sending: false
   }),
+  computed: {
+    ...mapStores(useAuthStore),
+    // The other managers can only read the properties
+    isOwner () {
+      return !!this.form.owner && this.form.owner === this.authStore.user?._id
+    }
+  },
   mounted: function () {
     HOAService.getHOA(this.hoaid).then(
       (hoa) => {

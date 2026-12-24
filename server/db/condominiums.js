@@ -1,5 +1,8 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   name: Joi.string().required(),
@@ -47,7 +50,7 @@ function getAllByHOA(hoaid) {
   return condominiums.find({ hoa: hoaid});
 }
 
-module.exports = {
+export {
   schema,
   create,
   getById,

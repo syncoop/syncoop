@@ -1,4 +1,4 @@
-module.exports = function(app, container) {
+export default function (app, container) {
   const authService = container.get('authentication');
   const notifications = container.get('notification');
 

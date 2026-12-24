@@ -1,53 +1,31 @@
-import Vue from 'vue'
+import { createApp } from 'vue'
+import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
-import store from './store'
-import i18n from '@/plugins/i18n'
-import LangService from '@/services/LangService.js'
+import config from './config'
+import i18n from './plugins/i18n'
+import vuetify from './plugins/vuetify'
+import validation from './plugins/validation'
+import format from './plugins/format'
+import DateField from './components/form/DateField.vue'
+import LangService from './services/LangService'
+import { useLangStore } from './store/lang'
 
 import './assets/scss/syncoop.scss'
 import './assets/scss/brick.scss'
 
-import { ValidationProvider, ValidationObserver, extend } from 'vee-validate'
-import { required, email, min, max, numeric, alpha } from 'vee-validate/dist/rules'
-import vuetify from './plugins/vuetify'
+document.title = config.VITE_TITLE
 
-extend('required', required)
-extend('email', email)
-extend('min', min)
-extend('max', max)
-extend('numeric', numeric)
-extend('alpha', alpha)
+const app = createApp(App)
+app.config.globalProperties.envconfig = config
 
-LangService.loadLanguage(store.state.lang.language)
+app.use(createPinia())
+LangService.loadLanguage(useLangStore().language)
 
-Vue.component('ValidationProvider', ValidationProvider)
-Vue.component('ValidationObserver', ValidationObserver)
-
-Vue.config.productionTip = false
-if (!process.env.VUE_APP_TITLE) {
-  process.env.VUE_APP_TITLE = 'Syncoop'
-}
-if (!process.env.VUE_APP_API_BASE) {
-  process.env.VUE_APP_API_BASE = 'http://localhost:4000'
-}
-if (!process.env.VUE_APP_DEFAULT_COUNTRY) {
-  process.env.VUE_APP_DEFAULT_COUNTRY = 'FR'
-}
-Vue.mixin({
-  data: function () {
-    return {
-      get envconfig () {
-        return process.env
-      }
-    }
-  }
-})
-
-new Vue({
-  router,
-  store,
-  i18n,
-  vuetify,
-  render: h => h(App)
-}).$mount('#app')
+app.use(i18n)
+app.use(vuetify)
+app.use(validation)
+app.use(format)
+app.use(router)
+app.component('DateField', DateField)
+app.mount('#app')

@@ -1,5 +1,5 @@
 import axios from 'axios'
-import store from '../store'
+import { useAuthStore } from '../store/auth'
 
 class BaseService {
   constructor (apiUrl) {
@@ -15,7 +15,7 @@ class BaseService {
       config => {
         const user = JSON.parse(localStorage.getItem('user'))
         if (user && user.accessToken) {
-          config.headers.common.Authorization = 'Bearer ' + user.accessToken
+          config.headers.Authorization = 'Bearer ' + user.accessToken
         }
         return config
       },
@@ -41,7 +41,7 @@ class BaseService {
                 query: { redirect: router.currentRoute.fullPath }
               }); */
               if (error.response.config && !error.response.config.__isRetryRequest) {
-                store.dispatch('auth/logout')
+                useAuthStore().logout()
               }
               return Promise.reject(new Error('Unauthorized request'))
             case 404:
@@ -49,6 +49,7 @@ class BaseService {
           }
           return Promise.reject(error.response)
         }
+        return Promise.reject(error)
       }
     )
   }

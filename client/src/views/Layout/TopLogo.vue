@@ -13,21 +13,16 @@
 export default {
   computed: {
     crumbs: function () {
-      const pathArray = this.$route.path.split('/')
-      pathArray.shift()
-      const breadcrumbs = pathArray.reduce((breadcrumbArray, path, idx) => {
-        if (this.$route.matched[idx]) {
-          breadcrumbArray.push({
-            path: path,
-            to: breadcrumbArray[idx - 1]
-              ? '/' + breadcrumbArray[idx - 1].path + '/' + path
-              : '/' + path,
-            text: this.$route.matched[idx].meta.breadCrumb || this.$route.matched[idx].name || path
-          })
+      const pages = this.$route.matched.filter(record => record.meta.breadCrumb)
+      return pages.map((record, idx) => {
+        const current = idx === pages.length - 1
+        return {
+          title: this.$t(record.meta.breadCrumb),
+          disabled: current,
+          // Only the parameters of this page, such as :condoid
+          to: current ? undefined : record.path.replace(/:(\w+)/g, (_, param) => this.$route.params[param])
         }
-        return breadcrumbArray
-      }, [])
-      return breadcrumbs
+      })
     }
   }
 }

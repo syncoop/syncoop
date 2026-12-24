@@ -1,96 +1,71 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>
-            {{ $t('accounting.entry.title') }}
-            <v-spacer></v-spacer>
-            <v-chip class="ma-2" small>{{ $t('accounting.entry.state.' + entry.state) }}</v-chip>
-            <v-btn class="ma-2" v-if="update && entry.state === 'draft'" @click="changeState('confirmed')" color="primary" small>{{ $t('form.confirm') }}</v-btn>
-            <v-btn class="ma-2" v-if="update && entry.state === 'draft'" @click="changeState('canceled')" color="error" small>{{ $t('form.cancel') }}</v-btn>
-          </v-card-title>
-          <v-card-subtitle v-if="update">
-            <span class="text-sm-caption">{{ $t('accounting.entry.id') }} {{ entry._id }}</span>
-          </v-card-subtitle>
+  <div class="w-100">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          {{ $t('accounting.entry.title') }}
+          <v-spacer></v-spacer>
+          <v-chip class="ma-2" size="small" v-if="entry.state">{{ $t('accounting.entry.state.' + entry.state) }}</v-chip>
+          <v-btn class="ma-2" v-if="update && entry.state === 'draft'" @click="changeState('confirmed')" color="primary" size="small">{{ $t('form.confirm') }}</v-btn>
+          <v-btn class="ma-2" v-if="update && entry.state === 'draft'" @click="changeState('canceled')" color="error" size="small">{{ $t('form.cancel') }}</v-btn>
+        </v-card-title>
+        <v-card-subtitle v-if="update">
+          <span class="text-body-small">{{ $t('accounting.entry.id') }} {{ entry._id }}</span>
+        </v-card-subtitle>
 
-          <v-card-text>
-            <validation-provider :name="$t('accounting.label')" rules="required" v-slot="{ errors }">
-              <v-text-field v-model="entry.label" :disabled="checkDisabled" :label="$t('accounting.label')"
-              :error-messages="errors" required></v-text-field>
-            </validation-provider>
-            <validation-provider :name="$t('accounting.date')" rules="required" v-slot="{ errors }">
-              <v-menu v-model="showMenuDate" :close-on-content-click="false" :nudge-right="40"
-                transition="scale-transition" offset-y min-width="auto">
-                <template v-slot:activator="{ on, attrs }">
-                  <v-text-field v-model="entry.date" :disabled="checkDisabled" :label="$t('accounting.date')"
-                    :error-messages="errors" required prepend-icon="mdi-calendar"
-                    readonly v-bind="attrs" v-on="on"></v-text-field>
-                </template>
-                <v-date-picker v-model="entry.date" @input="showMenuDate = false"></v-date-picker>
-              </v-menu>
-            </validation-provider>
-            <v-expansion-panels multiple v-model="panel">
-              <v-expansion-panel key="0">
-                <v-expansion-panel-header>{{ $t('accounting.splits') }}</v-expansion-panel-header>
-                <v-expansion-panel-content>
-                  <v-row v-for="(item, index) in entry.splits" :key="index">
-                    <v-col>
-                      <validation-provider :name="$t('accounting.number')" rules="required" v-slot="{ errors }">
-                        <v-select v-model="item.accountnumber" :label="$t('accounting.number')" :disabled="checkDisabled"
-                          :items="numbers" item-text="label" item-value="_id" :error-messages="errors"></v-select>
-                      </validation-provider>
-                    </v-col>
-                    <v-col>
-                      <validation-provider :name="$t('accounting.debit')" rules="" v-slot="{ errors }">
-                        <v-text-field type="number" min="0" v-model="item.debit" :disabled="checkDisabled" :label="$t('accounting.debit')"
-                        :error-messages="errors"></v-text-field>
-                      </validation-provider>
-                    </v-col>
-                    <v-col>
-                      <validation-provider :name="$t('accounting.credit')" rules="" v-slot="{ errors }">
-                        <v-text-field type="number" min="0" v-model="item.credit" :disabled="checkDisabled" :label="$t('accounting.credit')"
-                        :error-messages="errors"></v-text-field>
-                      </validation-provider>
-                    </v-col>
-                    <v-col cols="1">
-                      <v-btn color="error" class="text--primary" :disabled="checkDisabled" fab small @click="removeSplit(index)">
-                        <v-icon>mdi-minus</v-icon>
-                      </v-btn>
-                    </v-col>
-                  </v-row>
-                  <v-row>
-                    <v-col>
-                      <v-btn color="primary" class="text--primary" :disabled="checkDisabled" fab small @click="addSplit">
-                        <v-icon>mdi-plus</v-icon>
-                      </v-btn>
-                    </v-col>
-                  </v-row>
-                </v-expansion-panel-content>
-              </v-expansion-panel>
-              <v-expansion-panel key="1">
-                <v-expansion-panel-header>{{ $t('accounting.note') }}</v-expansion-panel-header>
-                <v-expansion-panel-content>
-                  <validation-provider :name="$t('accounting.note')" rules="" v-slot="{ errors }">
-                    <v-textarea v-model="entry.note" :disabled="checkDisabled" :label="$t('accounting.note')"
-                    :error-messages="errors"></v-textarea>
-                  </validation-provider>
-                </v-expansion-panel-content>
-              </v-expansion-panel>
-            </v-expansion-panels>
-          </v-card-text>
+        <v-card-text>
+          <v-text-field v-model="entry.label" :disabled="checkDisabled" :label="$t('accounting.label')"
+          :rules="$rules('required', $t('accounting.label'))" required></v-text-field>
+          <DateField v-model="entry.date" :disabled="checkDisabled" :label="$t('accounting.date')" :rules="$rules('required', $t('accounting.date'))"></DateField>
+          <v-expansion-panels multiple v-model="panel">
+            <v-expansion-panel key="0">
+              <v-expansion-panel-title>{{ $t('accounting.splits') }}</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <v-row v-for="(item, index) in entry.splits" :key="index">
+                  <v-col>
+                    <v-select v-model="item.accountnumber" :label="$t('accounting.number')" :disabled="checkDisabled"
+                      :items="numbers" item-title="label" item-value="_id" :rules="$rules('required', $t('accounting.number'))"></v-select>
+                  </v-col>
+                  <v-col>
+                    <v-text-field type="number" min="0" v-model="item.debit" :disabled="checkDisabled" :label="$t('accounting.debit')"></v-text-field>
+                  </v-col>
+                  <v-col>
+                    <v-text-field type="number" min="0" v-model="item.credit" :disabled="checkDisabled" :label="$t('accounting.credit')"></v-text-field>
+                  </v-col>
+                  <v-col cols="1">
+                    <v-btn color="error" :disabled="checkDisabled" icon size="small" @click="removeSplit(index)">
+                      <v-icon>mdi-minus</v-icon>
+                    </v-btn>
+                  </v-col>
+                </v-row>
+                <v-row>
+                  <v-col>
+                    <v-btn color="primary" :disabled="checkDisabled" icon size="small" @click="addSplit">
+                      <v-icon>mdi-plus</v-icon>
+                    </v-btn>
+                  </v-col>
+                </v-row>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+            <v-expansion-panel key="1">
+              <v-expansion-panel-title>{{ $t('accounting.note') }}</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <v-textarea v-model="entry.note" :disabled="checkDisabled" :label="$t('accounting.note')"></v-textarea>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
+        </v-card-text>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="checkDisabled" color="primary" v-if="!update" text>{{ $t('form.create') }}</v-btn>
-            <v-btn type="submit" :disabled="checkDisabled" color="primary" v-if="update" text>{{ $t('form.update.button') }}</v-btn>
-          </v-card-actions>
-        </v-card>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="checkDisabled" color="primary" v-if="!update" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn type="submit" :disabled="checkDisabled" color="primary" v-if="update" variant="text">{{ $t('form.update.button') }}</v-btn>
+        </v-card-actions>
+      </v-card>
 
-        <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
-      </form>
-    </validation-observer>
+      <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
+    </v-form>
     <GenericDeleteButton @delete="onDelete" v-if="update" :disabled="checkDisabled" />
-  </v-flex>
+  </div>
 </template>
 
 <script>
@@ -105,7 +80,6 @@ export default {
     GenericDeleteButton
   },
   data: () => ({
-    showMenuDate: false,
     showSuccess: false,
     sending: false,
     numbers: [],

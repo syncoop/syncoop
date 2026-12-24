@@ -1,5 +1,10 @@
-p= `${t('greetings')} ${user.contact.firstname},`
-p= t('lostpasswordtext')
-p
-  a(href=link)
-    =`${t('confirmlink')}`
+extends ../layout
+
+block title
+  = t('lostpassword')
+
+block content
+  p(style=text)= t('lostpasswordtext')
+  +button(t('lostpasswordlink'))
+  +fallback
+  p(style=small)= `${t('linkexpire')} ${t('lostpasswordignore')}`

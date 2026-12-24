@@ -1,4 +1,4 @@
-module.exports = function(app, container) {
+export default function (app, container) {
   const authService = container.get('authentication');
   const users = container.get('user');
   const logger = container.get('logger');
@@ -111,16 +111,7 @@ module.exports = function(app, container) {
         res.status(401);
         res.json({ error: 'Authentication failed.' });
       } else {
-        res.json({
-          accessToken: authService.generateAccessToken({
-            _id: user._id.toString(),
-            username: user.username,
-            roles: user.roles,
-            language: user.language
-          }),
-          roles: user.roles,
-          _id: user._id.toString()
-        });
+        res.json(authService.createSession(user));
       }
     }).catch((error) => {
       logger.error(error);
@@ -243,7 +234,7 @@ module.exports = function(app, container) {
     });
   });
 
-  app.post('/user/profile', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
+  app.post('/user/profile', authService.authenticateAccessToken, (req, res) => {
     users.update(req.user.username, req.body).then((user) => {
       res.json(user);
       track(req, req.user._id, 'updated');
@@ -254,7 +245,7 @@ module.exports = function(app, container) {
     });
   });
 
-  app.post('/user/profile/:userid', authService.authenticateAccessToken, (req, res) => {
+  app.post('/user/profile/:userid', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
     users.updateById(req.params.userid, req.body).then((user) => {
       res.json(user);
       track(req, req.user._id, 'updated');

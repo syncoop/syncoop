@@ -4,6 +4,14 @@ export default class AutoExternalContactService {
     this.logger = container.get('logger');
   }
 
+  check() {
+    return Promise.resolve(true);
+  }
+
+  close() {
+    return Promise.resolve();
+  }
+
   sendRegisterConfirmation(user) {
     return new Promise((resolve, reject) => {
       this.userService.changeState(user.username, 'active');

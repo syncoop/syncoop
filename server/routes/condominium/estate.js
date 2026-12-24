@@ -1,4 +1,6 @@
-module.exports = function(app, container) {
+import { sendError } from '../errors.js';
+
+export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const estates = container.get('estate');
@@ -21,6 +23,13 @@ module.exports = function(app, container) {
       res.status(500);
       res.json(error);
     });
+  });
+
+  app.put('/condominium/:condoid/estates/shares', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    estates.updateShares(req.params.condoid, req.body.estates).then((result) => {
+      res.json(result);
+      req.body.estates.forEach((estate) => track(req, estate._id, 'updated'));
+    }).catch((error) => sendError(res, error));
   });
 
   app.post('/condominium/:condoid/estate', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {

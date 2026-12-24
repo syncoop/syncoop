@@ -1,34 +1,20 @@
 <template>
   <v-card>
-    <v-card-title>
+    <v-card-title class="d-flex align-center">
       <v-select v-model="selectedaccount" :label="$t('accounting.account')"
-        :items="accounts" item-text="refs.number.label" item-value="_id" @change="switchAccount"></v-select>
+        :items="accounts" item-title="refs.number.label" item-value="_id" @update:model-value="switchAccount"></v-select>
       <v-spacer></v-spacer>
-      <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
-        transition="scale-transition" offset-y min-width="auto">
-        <template v-slot:activator="{ on, attrs }">
-          <v-text-field v-model="fromdate" :label="$t('accounting.fromdate')"
-            prepend-icon="mdi-calendar" v-bind="attrs" v-on="on"></v-text-field>
-        </template>
-        <v-date-picker v-model="fromdate" @input="refreshEntries"></v-date-picker>
-      </v-menu>
-      <v-menu v-model="showMenuToDate" :close-on-content-click="false" :nudge-right="40"
-        transition="scale-transition" offset-y min-width="auto">
-        <template v-slot:activator="{ on, attrs }">
-          <v-text-field v-model="todate" :label="$t('accounting.todate')"
-            prepend-icon="mdi-calendar" v-bind="attrs" v-on="on"></v-text-field>
-        </template>
-        <v-date-picker v-model="todate" @input="refreshEntries"></v-date-picker>
-      </v-menu>
+      <DateField v-model="fromdate" :label="$t('accounting.fromdate')" clearable @update:model-value="refreshEntries"></DateField>
+      <DateField v-model="todate" :label="$t('accounting.todate')" clearable @update:model-value="refreshEntries"></DateField>
     </v-card-title>
     <v-card-subtitle v-if="account && account.balance">
       <v-row>
         <v-col cols="3">
           <v-select v-model="selectedbalance" :label="$t('accounting.balance.title')"
-            :items="balances" item-text="title" item-value="key" @change="switchBalance"></v-select>
+            :items="balances" item-title="title" item-value="key" @update:model-value="switchBalance"></v-select>
         </v-col>
         <v-col cols="3">
-          <MoneyValue :value="account.balance[selectedbalance]" colored=true />
+          <MoneyValue :value="account.balance[selectedbalance]" colored />
         </v-col>
         <v-col cols="5">
           <AccountChart :credit="account.balance.sumcredit" :debit="account.balance.sumdebit" />
@@ -55,8 +41,6 @@ export default {
   },
   props: ['condoid', 'exerciseid', 'numberid', 'accountid'],
   data: () => ({
-    showMenuFromDate: false,
-    showMenuToDate: false,
     selectedaccount: undefined,
     fromdate: undefined,
     todate: undefined,
@@ -109,8 +93,6 @@ export default {
       }
     },
     refreshEntries () {
-      this.showMenuFromDate = false
-      this.showMenuToDate = false
       this.switchAccount()
     },
     switchBalance () {

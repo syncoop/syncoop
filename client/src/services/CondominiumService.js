@@ -1,6 +1,7 @@
+import config from '../config'
 import BaseService from './BaseService'
 
-const API_URL = process.env.VUE_APP_API_BASE + '/condominium/'
+const API_URL = config.VITE_API_BASE + '/condominium/'
 
 class CondominiumService extends BaseService {
   constructor () {
@@ -96,6 +97,12 @@ class CondominiumService extends BaseService {
   updateEstate (condoid, estateid, estate) {
     return this.api
       .post(API_URL + condoid + '/estate/' + estateid, estate)
+      .then(this.returnResponse)
+  }
+
+  updateEstateShares (condoid, estates) {
+    return this.api
+      .put(API_URL + condoid + '/estates/shares', { estates })
       .then(this.returnResponse)
   }
 
@@ -203,9 +210,16 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
-  createAssembly (condoid, assembly) {
+  /** Public details of the association which manages the condominium. */
+  getCondoHOA (condoid) {
     return this.api
-      .post(API_URL + condoid + '/meeting/assembly', assembly)
+      .get(API_URL + condoid + '/hoa')
+      .then(this.returnResponse)
+  }
+
+  createAssembly (condoid, assembly, createfrom = 'blank') {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly?createfrom=' + createfrom, assembly)
       .then(this.returnResponse)
   }
 
@@ -245,9 +259,34 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
-  setAssemblyParticipantVote (condoid, assemblyid, code, vote, agendaitemid = undefined) {
+  setAssemblyParticipantVote (condoid, assemblyid, code, vote, agendaitemid) {
     return this.api
-      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/vote' + ((agendaitemid !== undefined) ? '/' + agendaitemid : ''), { vote: vote })
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/vote/' + agendaitemid, { vote: vote })
+      .then(this.returnResponse)
+  }
+
+  confirmAssemblyParticipantVotes (condoid, assemblyid, code) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/participant/' + encodeURIComponent(code) + '/vote')
+      .then(this.returnResponse)
+  }
+
+  startAssemblySecondVote (condoid, assemblyid, agendaitemid) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/agenda/' + agendaitemid + '/secondvote')
+      .then(this.returnResponse)
+  }
+
+  generateAssemblyMinutes (condoid, assemblyid, bureau) {
+    return this.api
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/minutes', bureau)
+      .then(this.returnResponse)
+  }
+
+  /** Votes by owner, null to remove one. */
+  updateAssemblyAgendaItemVotes (condoid, assemblyid, agendaitemid, votes) {
+    return this.api
+      .put(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/agenda/' + agendaitemid + '/votes', { votes })
       .then(this.returnResponse)
   }
 
@@ -274,6 +313,30 @@ class CondominiumService extends BaseService {
   deleteAssemblyAgendaItem (condoid, assemblyid, agendaitemid) {
     return this.api
       .delete(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/agenda/' + agendaitemid)
+      .then(this.returnResponse)
+  }
+
+  getTasks (condoid) {
+    return this.api
+      .get(API_URL + condoid + '/tasks')
+      .then(this.returnResponse)
+  }
+
+  createTask (condoid, task) {
+    return this.api
+      .post(API_URL + condoid + '/task', task)
+      .then(this.returnResponse)
+  }
+
+  updateTask (condoid, taskid, task) {
+    return this.api
+      .put(API_URL + condoid + '/task/' + taskid, task)
+      .then(this.returnResponse)
+  }
+
+  deleteTask (condoid, taskid) {
+    return this.api
+      .delete(API_URL + condoid + '/task/' + taskid)
       .then(this.returnResponse)
   }
 
@@ -464,7 +527,7 @@ class CondominiumService extends BaseService {
           data.fromdate = new Date(data.fromdate).toISOString().split('T')[0]
         }
         if (data.todate) {
-          data.todate = new Date(data.fromdate).toISOString().split('T')[0]
+          data.todate = new Date(data.todate).toISOString().split('T')[0]
         }
         return data
       })

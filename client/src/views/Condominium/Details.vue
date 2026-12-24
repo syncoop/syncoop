@@ -1,41 +1,49 @@
 <template>
   <div>
-    <v-tabs>
-      <v-tab href="#estates">
+    <v-tabs v-model="tab">
+      <v-tab value="estates">
         {{ $t('condo.estatelist') }}
       </v-tab>
-      <v-tab-item id="estates" key="estates">
-        <Estates :condoid="$route.params.condoid" :readOnly="!$store.getters['condo/hasWritePermission']" />
-      </v-tab-item>
-
-      <v-tab href="#estatesets">
+      <v-tab value="estatesets">
         {{ $t('condo.estatesetlist') }}
       </v-tab>
-      <v-tab-item id="estatesets" key="estatesets">
-        <Estatesets :condoid="$route.params.condoid" :readOnly="!$store.getters['condo/hasWritePermission']" />
-      </v-tab-item>
-
-      <v-tab href="#properties" v-if="$store.getters['condo/hasWritePermission']">
+      <v-tab value="properties" v-if="condoStore.hasWritePermission">
         {{ $t('form.properties') }}
       </v-tab>
-      <v-tab-item id="properties" key="properties" v-if="$store.getters['condo/hasWritePermission']">
-        <CondoForm :condoid="$route.params.condoid" />
-      </v-tab-item>
     </v-tabs>
+    <v-tabs-window v-model="tab">
+      <v-tabs-window-item value="estates">
+        <Estates :condoid="$route.params.condoid" :readOnly="!condoStore.hasWritePermission" />
+      </v-tabs-window-item>
+      <v-tabs-window-item value="estatesets">
+        <Estatesets :condoid="$route.params.condoid" :readOnly="!condoStore.hasWritePermission" />
+      </v-tabs-window-item>
+      <v-tabs-window-item value="properties" v-if="condoStore.hasWritePermission">
+        <CondoForm :condoid="$route.params.condoid" />
+      </v-tabs-window-item>
+    </v-tabs-window>
   </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import Estates from '../../components/Estates.vue'
 import Estatesets from '../../components/Estatesets.vue'
 import CondoForm from '../../components/form/CondominiumForm.vue'
 
 export default {
+  data: () => ({
+    tab: 'estates'
+  }),
   name: 'CondoDetails',
   components: {
     Estates,
     Estatesets,
     CondoForm
+  },
+  computed: {
+    ...mapStores(useCondoStore)
   }
 }
 </script>

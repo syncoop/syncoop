@@ -1,53 +1,40 @@
 <template>
-  <v-flex xs12>
+  <div class="w-100">
     <v-card>
       <v-card-title>{{ $t('fundraising.create') }}</v-card-title>
 
       <v-card-text>
-        <v-stepper v-model="steppos" vertical>
-          <v-stepper-step :complete="steppos > 1" step="1">
-            {{ $t('fundraising.budget') }}
-          </v-stepper-step>
-          <v-stepper-content step="1">
-            <validation-observer tag="form" ref="obs_1" @submit.prevent="setDone">
+        <v-stepper-vertical v-model="steppos" hide-actions>
+          <v-stepper-vertical-item :value="1" :complete="steppos > 1" :title="$t('fundraising.budget')" hide-actions>
+            <v-form ref="obs_1" @submit.prevent="setDone">
               <BudgetSelection :condoid="$route.params.condoid" :budgets="fundraising.budgets" @onSelectionChanged="budgetSelectionChanged" />
               <v-btn color="primary" type="submit">{{ $t('form.continue') }}</v-btn>
-            </validation-observer>
-          </v-stepper-content>
-          <v-stepper-step :complete="steppos > 2" step="2">
-            {{ $t('fundraising.splits') }}
-          </v-stepper-step>
-          <v-stepper-content step="2">
-            <validation-observer tag="form" ref="obs_2" @submit.prevent="setDone">
-              <validation-provider :name="$t('fundraising.label')" rules="required" v-slot="{ errors }">
-                <v-text-field v-model="fundraising.label" :disabled="sending" :label="$t('fundraising.label')"
-                  :error-messages="errors" required></v-text-field>
-              </validation-provider>
-              <validation-provider :name="$t('fundraising.splits')" rules="required" v-slot="{ errors }">
-                <v-text-field type="number" min="1" v-model="fundraising.splits" :disabled="sending" :label="$t('fundraising.splits')"
-                  :error-messages="errors" required></v-text-field>
-              </validation-provider>
+            </v-form>
+          </v-stepper-vertical-item>
+          <v-stepper-vertical-item :value="2" :complete="steppos > 2" :title="$t('fundraising.splits')" hide-actions>
+            <v-form ref="obs_2" @submit.prevent="setDone">
+              <v-text-field v-model="fundraising.label" :disabled="sending" :label="$t('fundraising.label')"
+                :rules="$rules('required', $t('fundraising.label'))" required></v-text-field>
+              <v-text-field type="number" min="1" v-model="fundraising.splits" :disabled="sending" :label="$t('fundraising.splits')"
+                :rules="$rules('required', $t('fundraising.splits'))" :hint="$t('fundraising.splits_hint')" persistent-hint required></v-text-field>
+              <DateField v-model="fundraising.duedate" :disabled="sending" :label="$t('fundraising.lastduedate')" clearable></DateField>
               <v-btn color="primary" type="submit">{{ $t('form.continue') }}</v-btn>
-            </validation-observer>
-          </v-stepper-content>
-          <v-divider></v-divider>
-          <v-stepper-step step="3">
-            {{ $t('form.finish') }}
-          </v-stepper-step>
-          <v-stepper-content step="3">
-            <validation-observer tag="form" ref="obs_3" @submit.prevent="setDone">
+            </v-form>
+          </v-stepper-vertical-item>
+          <v-stepper-vertical-item :value="3" :title="$t('form.finish')" hide-actions>
+            <v-form ref="obs_3" @submit.prevent="setDone">
               <div>
                 <label>{{ $t('fundraising.create_confirmation') }}</label>
               </div>
               <v-btn color="primary" type="submit">{{ $t('form.finish') }}</v-btn>
-            </validation-observer>
-          </v-stepper-content>
-        </v-stepper>
+            </v-form>
+          </v-stepper-vertical-item>
+        </v-stepper-vertical>
       </v-card-text>
 
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
     </v-card>
-  </v-flex>
+  </div>
 </template>
 
 <script>
@@ -63,7 +50,8 @@ export default {
   data: () => ({
     fundraising: {
       label: '',
-      splits: 1
+      splits: 1,
+      duedate: undefined
     },
     steppos: 1,
     sending: false
@@ -78,7 +66,7 @@ export default {
     async setDone () {
       const obs = this.$refs['obs_' + this.steppos]
 
-      if (await obs.validate()) {
+      if ((await obs.validate()).valid) {
         if (this.steppos === 3) {
           this.showSuccess = false
           this.sending = true

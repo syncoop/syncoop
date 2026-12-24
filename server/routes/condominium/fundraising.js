@@ -1,4 +1,6 @@
-module.exports = function(app, container) {
+import { sendError } from '../errors.js';
+
+export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const fundraisings = container.get('fundraising');
@@ -27,11 +29,7 @@ module.exports = function(app, container) {
     fundraisings.createFundraising(req.params.condoid, req.body).then((fundraising) => {
       res.json(fundraising);
       track(req, fundraising._id, 'created');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/:condoid/fundraising/:fundraisingid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
@@ -49,22 +47,14 @@ module.exports = function(app, container) {
     fundraisings.updateFundraising(req.params.condoid, req.params.fundraisingid, req.body).then((fundraising) => {
       res.json(fundraising);
       track(req, req.params.fundraisingid, 'updated');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.put('/condominium/:condoid/fundraising/:fundraisingid/state', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     fundraisings.updateFundraisingState(req.params.condoid, req.params.fundraisingid, req.body.state).then((state) => {
       res.json(state);
       track(req, req.params.fundraisingid, 'updated');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.delete('/condominium/:condoid/fundraising/:fundraisingid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {

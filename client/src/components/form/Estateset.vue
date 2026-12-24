@@ -1,9 +1,7 @@
 <template>
   <div>
-    <validation-provider :name="$t('estateset.type')" rules="required" v-slot="{ errors }">
-      <v-select v-model="estateset.type" :label="$t('estateset.type')"
-        :items="estatesetTypes" item-text="label" item-value="value" :error-messages="errors"></v-select>
-    </validation-provider>
+    <v-select v-model="estateset.type" :label="$t('estateset.type')"
+      :items="estatesetTypes" item-title="label" item-value="value" :rules="$rules('required', $t('estateset.type'))"></v-select>
 
     <Address :address="estateset.address" />
   </div>

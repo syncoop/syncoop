@@ -1,5 +1,10 @@
-p= `${t('greetings')} ${user.contact.firstname},`
-p= t('confirmation')
-p
-  a(href=link)
-    =`${t('confirmlink')}`
+extends ../layout
+
+block title
+  = t('welcome')
+
+block content
+  p(style=text)= t('confirmation')
+  +button(t('confirmlink'))
+  +fallback
+  p(style=small)= t('linkexpire')

@@ -1,10 +1,37 @@
-const monk = require('monk');
-const accountingexercises = require('../db/accountingexercises');
-const accountingnumbers = require('../db/accountingnumbers');
-const accountingaccounts = require('../db/accountingaccounts');
-const accountingentries = require('../db/accountingentries');
+import { id } from '../db/connection.js';
+import * as accountingexercises from '../db/accountingexercises.js';
+import * as accountingnumbers from '../db/accountingnumbers.js';
+import * as accountingaccounts from '../db/accountingaccounts.js';
+import * as accountingentries from '../db/accountingentries.js';
+import { EstateSharesError, InvalidRequestError } from './errors.js';
 
 export const DEFAULT_REGION = 'en';
+
+export function roundAmount(amount) {
+  // Adding zero avoids to return -0
+  return Math.round(amount * 100) / 100 + 0;
+}
+
+/**
+ * Divide an amount according to the weights, in whole cents and without losing any of them:
+ * the remaining cents go to the parts which lost the most by rounding, the first ones when they are equal.
+ */
+export function divideAmount(amount, weights) {
+  const cents = Math.round(Math.abs(Number(amount)) * 100);
+  const sign = (Number(amount) < 0) ? -1 : 1;
+  const values = weights.map(weight => Number(weight) || 0);
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const parts = values.map((value, index) => {
+    // Ignore the imprecision of the calculation, such as 9.999999999
+    const exact = (total > 0) ? Number((cents * value / total).toFixed(6)) : 0;
+    return { index, cents: Math.floor(exact), loss: Number((exact - Math.floor(exact)).toFixed(6)) };
+  });
+  const remaining = (total > 0) ? cents - parts.reduce((sum, part) => sum + part.cents, 0) : 0;
+  [...parts].sort((a, b) => b.loss - a.loss || a.index - b.index).slice(0, remaining).forEach((part) => {
+    part.cents++;
+  });
+  return parts.map(part => roundAmount(sign * part.cents / 100));
+}
 
 export default class AccountingService {
   constructor(container) {
@@ -16,7 +43,7 @@ export default class AccountingService {
     if (states !== undefined && !Array.isArray(states)) {
       states = [ states ];
     }
-    return accountingexercises.getAll(monk.id(condoid.toString()), states);
+    return accountingexercises.getAll(id(condoid.toString()), states);
   }
 
   getCurrentExercise(condoid) {
@@ -43,70 +70,69 @@ export default class AccountingService {
     if (region === undefined) {
       region = DEFAULT_REGION;
     }
-    exercise.condo = monk.id(condoid.toString());
+    exercise.condo = id(condoid.toString());
     exercise.state = 'draft';
     this.logger.info('Creating new exercise for condominium #' + condoid, exercise);
-    return accountingexercises.create(exercise).then((res) => {
-      const accounts = [];
-      this.getAllAccountingNumbers(region, undefined, undefined, condoid).then((numbers) => {
-        numbers.forEach((number) => {
-          accounts.push(this.initializeAccount(condoid, number._id, res._id));
-        })
-      }).then(() => {
-        this.logger.info('Creating accounts for exercise #' + exercise._id, accounts);
-        accountingaccounts.createList(accounts)
-      })
+    return accountingexercises.create(exercise).then(async (res) => {
+      const numbers = await this.getAllAccountingNumbers(region, undefined, undefined, condoid);
+      await this.createAccounts(condoid, res._id, numbers.map(number => number._id));
       return res;
     });
   }
 
-  initializeAccount(condoid, numberid, exerciseid) {
-    return {
-      condo: monk.id(condoid.toString()),
-      number: monk.id(numberid.toString()),
-      exercise: monk.id(exerciseid.toString()),
-      balance: {
-        initial: 0,
-        current: 0
-      }
-    }
+  createAccounts(condoid, exerciseid, numberids) {
+    this.logger.info('Creating missing accounts for exercise #' + exerciseid, numberids);
+    return Promise.all(numberids.map(numberid =>
+      accountingaccounts.createIfMissing(id(condoid.toString()), id(exerciseid.toString()), id(numberid.toString()))
+    ));
+  }
+
+  createEntryAccounts(entry) {
+    const numberids = new Set((entry.splits || []).map(split => split.accountnumber.toString()));
+    return this.createAccounts(entry.condo, entry.exercise, [...numberids]);
   }
 
   getExercise(condoid, exerciseid) {
-    return accountingexercises.getById(monk.id(condoid.toString()), monk.id(exerciseid.toString()));
+    return accountingexercises.getById(id(condoid.toString()), id(exerciseid.toString()));
   }
 
   updateExercise(condoid, exerciseid, exercise) {
     this.sanitizeInput(exercise);
     this.logger.info('Updating exercise #' + exerciseid, exercise);
-    return accountingexercises.update(monk.id(condoid.toString()), monk.id(exerciseid.toString()), exercise);
+    return accountingexercises.update(id(condoid.toString()), id(exerciseid.toString()), exercise);
   }
 
   async updateExerciseState(condoid, exerciseid, newstate) {
     this.logger.info('Updating exercise #' + exerciseid + ' with state `' + newstate + '`');
     if (newstate === 'opened') {
       const currentExercise = await this.getCurrentExercise(condoid);
-      if (currentExercise !== null) {
+      if (currentExercise) {
         throw new Error('Cannot open two exercises at the same time. Please close the current one first.');
       }
     }
-    return accountingexercises.updateState(monk.id(condoid.toString()), monk.id(exerciseid.toString()), newstate).then(() => {
-      if (newstate === 'closed') {
-
+    const previous = await this.getExercise(condoid, exerciseid);
+    return accountingexercises.updateState(id(condoid.toString()), id(exerciseid.toString()), newstate).then(async (res) => {
+      if (newstate === 'closed' && previous && previous.state !== 'closed') {
+        await this.container.get('budget').recordHistory(condoid, exerciseid);
       }
+      return res;
     });
   }
 
   removeExercise(condoid, exerciseid) {
-    condoid = monk.id(condoid.toString());
-    exerciseid = monk.id(exerciseid.toString());
+    condoid = id(condoid.toString());
+    exerciseid = id(exerciseid.toString());
     this.logger.info('Removing exercise #' + exerciseid);
     return accountingexercises.removeById(condoid, exerciseid);
   }
 
   getAllAccounts(condoid, exerciseid, withRefs = false) {
-    return accountingaccounts.getAll(monk.id(condoid.toString()), monk.id(exerciseid.toString())).then(async (accounts) => {
-      if (accounts && withRefs) {
+    return accountingaccounts.getAll(id(condoid.toString()), id(exerciseid.toString())).then(async (accounts) => {
+      const sums = await accountingentries.getSums(id(condoid.toString()), id(exerciseid.toString()));
+      accounts.forEach((account) => {
+        this.setAccountBalance(account, sums.filter(sum => sum.number.toString() === account.number.toString()));
+      });
+      if (withRefs) {
         for (let i = 0; i < accounts.length; ++i) {
           await this.getAccountExtendedInfo(accounts[i]);
         }
@@ -116,7 +142,7 @@ export default class AccountingService {
   }
 
   getAccount(condoid, accountid, withRefs = false, withEntries = undefined) {
-    return accountingaccounts.getById(monk.id(condoid.toString()), monk.id(accountid.toString())).then(async (account) => {
+    return accountingaccounts.getById(id(condoid.toString()), id(accountid.toString())).then(async (account) => {
       if (account) {
         await this.adjustAccountBalance(account, withEntries)
         if (withRefs) {
@@ -128,12 +154,12 @@ export default class AccountingService {
   }
 
   getAccountByAccountingNumber(condoid, exerciseid, numberid, withRefs = false, withEntries = undefined) {
-    return accountingaccounts.getByAccountingNumber(monk.id(condoid.toString()), monk.id(exerciseid.toString()), monk.id(numberid.toString())).then(async (account) => {
+    return accountingaccounts.getByAccountingNumber(id(condoid.toString()), id(exerciseid.toString()), id(numberid.toString())).then(async (account) => {
       if (!account) {
         account = {
-          condo: condoid,
-          exercise: exerciseid,
-          number: numberid,
+          condo: id(condoid.toString()),
+          exercise: id(exerciseid.toString()),
+          number: id(numberid.toString()),
           balance: {
             initial: 0
           }
@@ -148,42 +174,45 @@ export default class AccountingService {
     });
   }
 
+  /**
+   * The balances are always calculated from the entries: `current` with the confirmed ones only, `forecast` with the drafts too.
+   */
+  setAccountBalance(account, sums) {
+    let confirmed = 0;
+    let draft = 0;
+    sums.forEach((sum) => {
+      if (sum.state === 'confirmed') {
+        confirmed += sum.credit - sum.debit;
+      } else {
+        draft += sum.credit - sum.debit;
+      }
+    });
+    account.balance.current = roundAmount(account.balance.initial + confirmed);
+    account.balance.forecast = roundAmount(account.balance.initial + confirmed + draft);
+  }
+
   async adjustAccountBalance(account, withEntries) {
-    if (account.balance.sumdebit === undefined) {
-      account.balance.sumdebit = 0
-    }
-    if (account.balance.sumcredit === undefined) {
-      account.balance.sumcredit = 0
-    }
-    if (account.balance.forecast === undefined) {
-      account.balance.forecast = 0
-    }
+    this.setAccountBalance(account, await accountingentries.getSums(account.condo, account.exercise, account.number));
+
+    let sumdebit = 0;
+    let sumcredit = 0;
     if (withEntries) {
       if (!account.refs) {
         account.refs = {};
       }
-      account.refs.history = await this.getAllEntriesOnExercise(account.condo, account.exercise, account.number, withEntries.fromdate, withEntries.todate, withEntries.state, withEntries.type);
+      const state = withEntries.state || { $in: ['confirmed', 'draft'] };
+      account.refs.history = await this.getAllEntriesOnExercise(account.condo, account.exercise, account.number, withEntries.fromdate, withEntries.todate, state, withEntries.type);
       account.refs.history.forEach(entry => {
         entry.splits.forEach(split => {
-          console.log(account.number + ' - ' + split.accountnumber);
           if (split.accountnumber.toString() === account.number.toString()) {
-          console.log('matched');
-            if (split.debit) {
-              account.balance.sumdebit += split.debit;
-              if (entry.state === 'draft') {
-                account.balance.forecast -= split.debit;
-              }
-            }
-            if (split.credit) {
-              account.balance.sumcredit += split.credit;
-              if (entry.state === 'draft') {
-                account.balance.forecast += split.credit;
-              }
-            }
+            sumdebit += split.debit || 0;
+            sumcredit += split.credit || 0;
           }
-        })
-      })
+        });
+      });
     }
+    account.balance.sumdebit = roundAmount(sumdebit);
+    account.balance.sumcredit = roundAmount(sumcredit);
   }
 
   async getAccountExtendedInfo (account) {
@@ -196,17 +225,12 @@ export default class AccountingService {
     }
   }
 
-  updateAccountBalance(condoid, accountid, amount) {
-    this.logger.info('Update account #' + accountid + ' with balance `' + amount + '`');
-    return accountingaccounts.updateAccountBalance(monk.id(condoid.toString()), monk.id(accountid.toString()), amount);
-  }
-
   getAllAccountingNumbers(region, nclass, parentid, condoid, estateid = undefined) {
     return accountingnumbers.getAll((region === undefined) ? DEFAULT_REGION : region,
       nclass,
-      (parentid !== undefined && parentid !== null) ? monk.id(parentid) : parentid,
-      (condoid !== undefined && condoid !== null) ? monk.id(condoid) : condoid,
-      (estateid !== undefined && estateid !== null) ? monk.id(estateid) : estateid
+      (parentid !== undefined && parentid !== null) ? id(parentid) : parentid,
+      (condoid !== undefined && condoid !== null) ? id(condoid) : condoid,
+      (estateid !== undefined && estateid !== null) ? id(estateid) : estateid
     );
   }
 
@@ -215,16 +239,22 @@ export default class AccountingService {
       number.region = DEFAULT_REGION;
     }
     if (condoid) {
-      number.condo = monk.id(condoid);
+      number.condo = id(condoid);
     }
     if (estateid) {
-      number.estate = monk.id(estateid);
+      number.estate = id(estateid);
     }
     if (number.parent) {
-      number.parent = monk.id(number.parent.toString());
+      number.parent = id(number.parent.toString());
     }
     this.logger.info('Creating new accounting number', number);
-    return accountingnumbers.create(number);
+    return accountingnumbers.create(number).then(async (res) => {
+      if (condoid) {
+        const exercises = await this.getAllExercises(condoid, ['draft', 'opened']);
+        await Promise.all(exercises.map(exercise => this.createAccounts(condoid, exercise._id, [res._id])));
+      }
+      return res;
+    });
   }
 
   createDefaultAccountingNumbers() {
@@ -357,7 +387,7 @@ export default class AccountingService {
   }
 
   getAccountingNumber(numberid, condoid = undefined) {
-    return accountingnumbers.getById(monk.id(numberid), condoid ? monk.id(condoid) : undefined);
+    return accountingnumbers.getById(id(numberid), condoid ? id(condoid) : undefined);
   }
 
   getAccountingNumberCondoChild(number, condoid, estateid = undefined) {
@@ -385,10 +415,10 @@ export default class AccountingService {
       region = DEFAULT_REGION;
     }
     if (condoid !== undefined) {
-      condoid = monk.id(condoid.toString());
+      condoid = id(condoid.toString());
     }
     if (estateid !== undefined) {
-      estateid = monk.id(estateid.toString());
+      estateid = id(estateid.toString());
     }
     return accountingnumbers.getByClassCode(region, nclass, code, condoid, estateid);
   }
@@ -401,12 +431,12 @@ export default class AccountingService {
 
   updateAccountingNumber(numberid, number, condoid = undefined) {
     this.logger.info('Updating accounting number #' + numberid, number);
-    return accountingnumbers.update(monk.id(numberid), number, condoid ? monk.id(condoid) : undefined);
+    return accountingnumbers.update(id(numberid), number, condoid ? id(condoid) : undefined);
   }
 
   removeAccountingNumber(numberid, condoid = undefined) {
     this.logger.info('Removing accounting number #' + numberid);
-    return accountingnumbers.removeById(monk.id(numberid), condoid ? monk.id(condoid) : undefined);
+    return accountingnumbers.removeById(id(numberid), condoid ? id(condoid) : undefined);
   }
 
   getAllEntries(fromdate = undefined, todate = undefined, state = undefined, type = undefined, withRefs = false) {
@@ -421,13 +451,13 @@ export default class AccountingService {
 
   getAllEntriesOnExercise(condoid, exerciseid, numberid = undefined, fromdate = undefined, todate = undefined, state = undefined, type = undefined, withRefs = false) {
     if (condoid) {
-      condoid = monk.id(condoid.toString());
+      condoid = id(condoid.toString());
     }
     if (exerciseid) {
-      exerciseid = monk.id(exerciseid.toString());
+      exerciseid = id(exerciseid.toString());
     }
     if (numberid) {
-      numberid = monk.id(numberid.toString());
+      numberid = id(numberid.toString());
     }
     if (fromdate) {
       fromdate = new Date(fromdate);
@@ -438,72 +468,70 @@ export default class AccountingService {
     return accountingentries.getAllByCondo(condoid, exerciseid, numberid, fromdate, todate, state, type);
   }
 
-  createEntry(condoid, exerciseid, entry) {
-    entry.lastupdate = new Date();
-    entry.condo = monk.id(condoid.toString());
-    entry.exercise = monk.id(exerciseid.toString());
-
+  sanitizeEntry(entry) {
     if (entry.date) {
       entry.date = new Date(entry.date);
     }
-    if (!entry.state) {
-      entry.state = 'confirmed';
+    if (entry.expense) {
+      entry.expense = id(entry.expense.toString());
     }
     if (entry.splits) {
-      entry.splits.forEach((split, i) => {
-        if (split.credit !== undefined) {
-          split.credit = parseFloat(split.credit);
-        }
-        if (split.debit !== undefined) {
-          split.debit = parseFloat(split.debit);
-        }
+      entry.splits.forEach((split) => {
+        ['credit', 'debit'].forEach((side) => {
+          // A cleared field is sent as an empty value
+          if (split[side] === undefined || split[side] === null || split[side] === '') {
+            delete split[side];
+          } else {
+            split[side] = parseFloat(split[side]);
+          }
+        });
         if (split.accountnumber) {
-          split.accountnumber = monk.id(split.accountnumber.toString());
+          split.accountnumber = id(split.accountnumber.toString());
         }
       });
     }
+  }
+
+  prepareEntry(condoid, exerciseid, entry) {
+    entry.lastupdate = new Date();
+    entry.condo = id(condoid.toString());
+    entry.exercise = id(exerciseid.toString());
+    if (!entry.state) {
+      entry.state = 'confirmed';
+    }
+    this.sanitizeEntry(entry);
+  }
+
+  createEntry(condoid, exerciseid, entry) {
+    this.prepareEntry(condoid, exerciseid, entry);
 
     this.logger.info('Creating new accounting entry for exercise #' + exerciseid, entry);
-    return accountingentries.create(entry).then((res) => {
-      this.handleAccountingEntryStateChange(entry);
+    return accountingentries.create(entry).then(async (res) => {
+      await this.createEntryAccounts(res);
       return res;
     });
   }
 
-  createEntries(entries) {
-    this.logger.info('Creating new accounting entries', entries);
-    return accountingentries.createList(entries);
-  }
+  /** Create all the entries of an expense, each one having its own exercise. */
+  async createExpenseEntries(condoid, expenseid, entries) {
+    entries.forEach((entry) => {
+      entry.expense = expenseid;
+      this.prepareEntry(condoid, entry.exercise, entry);
+    });
+    this.logger.info('Creating ' + entries.length + ' accounting entries for expense #' + expenseid);
+    await accountingentries.createList(entries);
 
-  handleAccountingEntryStateChange(entry, prevstate = undefined) {
-    // Skip no state change
-    if (prevstate === undefined || entry.state !== prevstate) {
-      // TODO: this need appropriate db lock (or calculation should run db side!)
-      if (entry.state === 'confirmed' && (prevstate === undefined || prevstate === 'draft')) {
-        // Update associated accounts balance
-        entry.splits.forEach(split => {
-          this.getAccountByAccountingNumber(entry.condo, entry.exercise, split.accountnumber).then((account) => {
-            if (account) {
-              this.updateAccountBalance(entry.condo, account._id, account.balance.current + split.credit - split.debit);
-            }
-          });
-        });
-      }
-      else if (entry.state === 'canceled' && prevstate === 'confirmed') {
-        // Revert associated accounts balance
-        entry.splits.forEach(split => {
-          this.getAccountByAccountingNumber(entry.condo, entry.exercise, split.accountnumber).then((account) => {
-            if (account) {
-              this.updateAccountBalance(entry.condo, account._id, account.balance.current - split.credit + split.debit);
-            }
-          });
-        });
-      }
-    }
+    const numberids = {};
+    entries.forEach((entry) => {
+      const exerciseid = entry.exercise.toString();
+      numberids[exerciseid] = numberids[exerciseid] || new Set();
+      entry.splits.forEach(split => numberids[exerciseid].add(split.accountnumber.toString()));
+    });
+    await Promise.all(Object.keys(numberids).map(exerciseid => this.createAccounts(condoid, exerciseid, [...numberids[exerciseid]])));
   }
 
   getEntryById(condoid, entryid, withRefs = false) {
-    return accountingentries.getById(monk.id(condoid.toString()), monk.id(entryid.toString())).then(async (entry) => {
+    return accountingentries.getById(id(condoid.toString()), id(entryid.toString())).then(async (entry) => {
       if (entry && withRefs) {
         await this.getEntryExtendedInfo(entry);
       }
@@ -515,59 +543,77 @@ export default class AccountingService {
     delete entry._id;
     delete entry.lastupdate;
     delete entry.exercise;
+    delete entry.period;
     delete entry.refs;
     delete entry.state;
     delete entry.condo;
 
+    this.sanitizeEntry(entry);
+
     this.logger.info('Updating accounting entry #' + entryid, entry);
-    return accountingentries.update(monk.id(condoid.toString()), monk.id(entryid.toString()), entry);
+    return accountingentries.update(id(condoid.toString()), id(entryid.toString()), entry).then(async (res) => {
+      const updated = await this.getEntryById(condoid, entryid);
+      if (updated) {
+        await this.createEntryAccounts(updated);
+      }
+      return res;
+    });
   }
 
   updateEntryState(condoid, entryid, newstate) {
     this.logger.info('Updating accounting entry #' + entryid + ' with state `' + newstate + '`');
-    return this.getEntryById(condoid, entryid).then((entry) => {
-      if (entry) {
-        let oldstate = entry.state;
-        return accountingentries.updateState(monk.id(condoid.toString()), monk.id(entryid.toString()), newstate).then((state) => {
-          entry.state = state;
-          this.handleAccountingEntryStateChange(entry, oldstate);
-          return state;
-        });
-      } else {
-        this.logger.error('Cannot found entry #' + entryid);
-      }
-    });
+    return accountingentries.updateState(id(condoid.toString()), id(entryid.toString()), newstate);
   }
 
   removeEntry(condoid, entryid) {
     this.logger.info('Removing accounting entry #' + entryid);
-    return accountingentries.removeById(monk.id(condoid.toString()), monk.id(entryid.toString()));
+    return accountingentries.removeById(id(condoid.toString()), id(entryid.toString()));
   }
 
-  removeExpenseEntries(condoid, expenseid, state = undefined, afterDate = undefined) {
-    this.logger.info('Removing accounting entries by expense #' + expenseid, { state: state, afterDate: afterDate });
-    return accountingentries.removeByExpense(monk.id(condoid.toString()), monk.id(expenseid.toString()), state, afterDate);
+  getEntriesByIds(condoid, entryids) {
+    return accountingentries.getByIds(id(condoid.toString()), entryids);
   }
 
-  getLatestExpenseEntry(condoid, expenseid, type = undefined, state = undefined) {
-    return accountingentries.getLatestForExpense(monk.id(condoid.toString()), monk.id(expenseid.toString()), type, state);
+  removeDraftEntries(condoid, entryids) {
+    this.logger.info('Removing draft accounting entries', entryids);
+    return accountingentries.removeDraftsByIds(id(condoid.toString()), entryids);
+  }
+
+  removeEntries(condoid, entryids) {
+    this.logger.info('Removing accounting entries', entryids);
+    return accountingentries.removeByIds(id(condoid.toString()), entryids);
+  }
+
+  getExpenseEntries(condoid, expenseid) {
+    return accountingentries.getAllByExpense(id(condoid.toString()), id(expenseid.toString()));
   }
 
   async getEntryExtendedInfo (entry, code = undefined) {
     entry.refs = {};
   }
 
-  calculateEstateAmount(expense, estate, total) {
-    let factor = 1;
-    if (expense.division) {
-      if (expense.division.type === 'equal') {
-        factor = 1 / total.estate;
-      } else if (expense.division.type === 'resident') {
-        factor = estate.resident / total.resident;
-      } else {
-        factor = estate.fraction / total.fraction;
-      }
+  /**
+   * Every estate needs a fraction. Some of them can be without residents, but not all.
+   */
+  checkEstateShares(division, estates) {
+    if (estates.length === 0) {
+      throw new InvalidRequestError('There is no estate to charge.');
     }
-    return (expense.amount * factor);
+    const type = division?.type || 'fraction';
+    if (type === 'equal') {
+      return;
+    }
+    const field = (type === 'resident') ? 'resident' : 'fraction';
+    const missing = estates.filter(estate => !(Number(estate[field]) > 0));
+    if (missing.length > 0 && (field === 'fraction' || missing.length === estates.length)) {
+      throw new EstateSharesError(field, missing.sort((a, b) => a.num - b.num));
+    }
+  }
+
+  /** Part of each estate, in the same order. */
+  divideBetweenEstates(amount, division, estates) {
+    const type = division?.type || 'fraction';
+    this.checkEstateShares(division, estates);
+    return divideAmount(amount, estates.map(estate => (type === 'equal') ? 1 : estate[(type === 'resident') ? 'resident' : 'fraction']));
   }
 }

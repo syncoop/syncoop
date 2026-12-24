@@ -1,4 +1,6 @@
-module.exports = function(app, container) {
+import { id } from '../../db/connection.js';
+
+export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const documents = container.get('document');
@@ -13,9 +15,14 @@ module.exports = function(app, container) {
     });
   }
 
+  const getReader = async function (req) {
+    const permissions = await condominiums.getCondoPermissionsForUser(req.condo, req.user._id);
+    return { userid: id(req.user._id.toString()), manager: permissions.includes('write') };
+  }
+
   app.get('/condominium/:condoid/document', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     // TODO: add filters support like req.query.year, req.query.category etc...
-    documents.getAll(req.params.condoid, req.user._id).then(async (docs) => {
+    getReader(req).then((reader) => documents.getAll(req.params.condoid, reader)).then(async (docs) => {
       res.json(docs);
     }).catch((error) => {
       console.log(error);
@@ -44,7 +51,7 @@ module.exports = function(app, container) {
   });
 
   app.get('/condominium/:condoid/document/:docid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    documents.getById(req.params.condoid, req.params.docid).then((doc) => {
+    getReader(req).then((reader) => documents.getById(req.params.condoid, req.params.docid, reader)).then((doc) => {
       if (doc == null) return res.sendStatus(404);
       res.json(doc);
     }).catch((error) => {
@@ -55,7 +62,7 @@ module.exports = function(app, container) {
   });
 
   app.get('/condominium/:condoid/document/:docid/download', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    documents.downloadById(req.params.condoid, req.params.docid).then((doc) => {
+    getReader(req).then((reader) => documents.downloadById(req.params.condoid, req.params.docid, reader)).then((doc) => {
       if (doc == null) return res.sendStatus(404);
       res.contentType('application/pdf');
       res.end(doc, 'binary');

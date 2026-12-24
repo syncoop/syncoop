@@ -1,9 +1,9 @@
-const monk = require('monk');
-const hoas = require('../db/hoas');
-const condominiums = require('../db/condominiums');
-const estates = require('../db/estates');
-const estatesets = require('../db/estatesets');
-const users = require('../db/users');
+import { id } from '../db/connection.js';
+import * as hoas from '../db/hoas.js';
+import * as condominiums from '../db/condominiums.js';
+import * as estates from '../db/estates.js';
+import * as estatesets from '../db/estatesets.js';
+import * as users from '../db/users.js';
 
 export default class CondominiumService {
   constructor(container) {
@@ -12,7 +12,7 @@ export default class CondominiumService {
   }
 
   checkCondoPermissions(req, res, next, permission) {
-    const condoid = monk.id(req.params.condoid.toString());
+    const condoid = id(req.params.condoid.toString());
     return condominiums.getById(condoid).then((condo) => {
       if (condo != null) {
         return this.getCondoPermissionsForUser(condo, req.user._id).then(permissions => {
@@ -32,9 +32,9 @@ export default class CondominiumService {
   }
 
   getCondoPermissionsForUser(condo, userid) {
-    const condoid = monk.id(condo._id.toString());
-    userid = monk.id(userid.toString());
-    return hoas.getById(monk.id(condo.hoa)).then(async (hoa) => {
+    const condoid = id(condo._id.toString());
+    userid = id(userid.toString());
+    return hoas.getById(id(condo.hoa)).then(async (hoa) => {
       let permissions = [];
       let authorized = (hoa.owner.toString() === userid.toString());
       if (authorized) {
@@ -65,11 +65,11 @@ export default class CondominiumService {
   }
 
   getById(condoid) {
-    return condominiums.getById(monk.id(condoid.toString()));
+    return condominiums.getById(id(condoid.toString()));
   }
 
   getAll(userid) {
-    return estates.getCurrentlyOwnedEstates(monk.id(userid.toString())).then(async (ownedestates) => {
+    return estates.getCurrentlyOwnedEstates(id(userid.toString())).then(async (ownedestates) => {
       let condos = [];
       for (let i = 0; i < ownedestates.length; ++i) {
         if (!condos.find(condo => condo._id === ownedestates[i].condo)) {
@@ -101,11 +101,11 @@ export default class CondominiumService {
   update(condoid, condo) {
     delete condo.hoa;
     this.logger.info('Updating condominium #' + condoid, condo);
-    return condominiums.update(monk.id(condoid.toString()), condo);
+    return condominiums.update(id(condoid.toString()), condo);
   }
 
   getAllEstates(condoid) {
-    return estates.getAllByCondo(monk.id(condoid.toString())).then(async (estateslist) => {
+    return estates.getAllByCondo(id(condoid.toString())).then(async (estateslist) => {
       for (let i = 0; i < estateslist.length; ++i) {
         await this.container.get('estate').getEstateExtendedInfo(estateslist[i]);
       }
@@ -114,7 +114,29 @@ export default class CondominiumService {
   }
 
   getAllEstatesets(condoid) {
-    return estatesets.getAllByCondo(monk.id(condoid.toString()));
+    return estatesets.getAllByCondo(id(condoid.toString()));
+  }
+
+  /** Identifiers of the users who manage the condominium. */
+  async getManagers(condo) {
+    const hoa = await hoas.getById(id(condo.hoa.toString()));
+    return [hoa.owner, ...(hoa.users || [])].map(manager => manager.toString());
+  }
+
+  /** Retrieve an owner or a manager of the condominium, nobody else. */
+  async getMember(condo, userid) {
+    const managers = await this.getManagers(condo);
+    if (managers.includes(userid.toString()) || await estates.hasOwner(condo._id, 'user', id(userid.toString()))) {
+      return this.container.get('user').getById(userid);
+    }
+    return null;
+  }
+
+  async getGuest(condo, guestid) {
+    if (await estates.hasOwner(condo._id, 'guest', id(guestid.toString()))) {
+      return this.container.get('guest').getById(guestid);
+    }
+    return null;
   }
 
   getCurrentOwners(condoid, includeUsers = true, includeGuests = true) {
@@ -140,21 +162,8 @@ export default class CondominiumService {
     });
   }
 
-  getEstatesTotal(estates) {
-    let total = {
-      fraction: 0,
-      estate: estates.length,
-      resident: 0
-    };
-    estates.forEach((estate) => {
-      total.fraction += estate.fraction;
-      total.resident += estate.resident;
-    });
-    return total;
-  }
-
   remove(condoid) {
     this.logger.info('Removing condominium #' + condoid);
-    return condominiums.removeById(monk.id(condoid.toString()));
+    return condominiums.removeById(id(condoid.toString()));
   }
 }

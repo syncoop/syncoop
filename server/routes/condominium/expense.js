@@ -1,4 +1,6 @@
-module.exports = function(app, container) {
+import { sendError } from '../errors.js';
+
+export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const expenses = container.get('expense');
@@ -14,7 +16,7 @@ module.exports = function(app, container) {
   }
 
   app.get('/condominium/:condoid/expenses', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    expenses.getAllExpenses(req.params.condoid).then(async (expenses) => {
+    expenses.getAllExpenses(req.params.condoid, req.query.fromdate).then(async (expenses) => {
       res.json(expenses);
     }).catch((error) => {
       console.log(error);
@@ -27,11 +29,7 @@ module.exports = function(app, container) {
     expenses.createExpense(req.params.condoid, req.body).then((expense) => {
       res.json(expense);
       track(req, expense._id, 'created');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/:condoid/expense/:expenseid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
@@ -49,11 +47,7 @@ module.exports = function(app, container) {
     expenses.updateExpense(req.params.condoid, req.params.expenseid, req.body).then((expense) => {
       res.json(expense);
       track(req, req.params.expenseid, 'updated');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.delete('/condominium/:condoid/expense/:expenseid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {

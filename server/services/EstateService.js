@@ -1,5 +1,5 @@
-const monk = require('monk');
-const estates = require('../db/estates');
+import { id } from '../db/connection.js';
+import * as estates from '../db/estates.js';
 
 export default class EstateService {
   constructor(container) {
@@ -8,7 +8,7 @@ export default class EstateService {
   }
 
   getById(condoid, estateid, withRefs = false) {
-    return estates.getById(monk.id(condoid.toString()), monk.id(estateid.toString())).then(async (estate) => {
+    return estates.getById(id(condoid.toString()), id(estateid.toString())).then(async (estate) => {
       if (estate && withRefs) {
         await this.getEstateExtendedInfo(estate);
       }
@@ -52,10 +52,37 @@ export default class EstateService {
     }
   }
 
+  /** The forms send the numbers as texts. */
+  sanitizeInput(estate) {
+    ['num', 'area', 'fraction', 'resident'].forEach((field) => {
+      if (typeof estate[field] === 'string' && estate[field].trim() !== '') {
+        estate[field] = Number(estate[field]);
+      }
+    });
+  }
+
+  /** Update the area, fraction and residents of several estates, or none if one of them is invalid. */
+  async updateShares(condoid, shares) {
+    this.logger.info('Updating the estate shares of condominium #' + condoid, shares);
+    condoid = id(condoid.toString());
+    const known = (await estates.getAllByCondo(condoid)).map(estate => estate._id.toString());
+    const updates = (shares || []).map(({ _id, ...share }) => {
+      if (!known.includes(String(_id))) {
+        throw new Error('Unknown estate #' + _id);
+      }
+      this.sanitizeInput(share);
+      estates.validateShares(share);
+      return { estateid: id(_id.toString()), share };
+    });
+    await Promise.all(updates.map(({ estateid, share }) => estates.updateShares(condoid, estateid, share)));
+    return { updated: updates.length };
+  }
+
   create(condoid, estate, region = undefined) {
-    estate.condo = monk.id(condoid.toString());
+    this.sanitizeInput(estate);
+    estate.condo = id(condoid.toString());
     if (estate.estateset) {
-      estate.estateset = monk.id(estate.estateset.toString());
+      estate.estateset = id(estate.estateset.toString());
     }
     this.logger.info('Creating new estate for condominium #' + condoid, estate);
     return estates.create(estate).then((res) => {
@@ -78,27 +105,28 @@ export default class EstateService {
   }
 
   update(condoid, estateid, estate) {
-    condoid = monk.id(condoid.toString());
+    this.sanitizeInput(estate);
+    condoid = id(condoid.toString());
     delete estate._id;
     delete estate.owners;
     delete estate.refs;
     estate.condo = condoid;
     if (estate.estateset) {
-      estate.estateset = monk.id(estate.estateset.toString());
+      estate.estateset = id(estate.estateset.toString());
     }
 
     this.logger.info('Updating estate #' + estateid, estate);
-    return estates.update(condoid, monk.id(estateid), estate);
+    return estates.update(condoid, id(estateid), estate);
   }
 
-  changeOwner(condoid, estateid, owner) {
+  async changeOwner(condoid, estateid, owner) {
     const userService = this.container.get('user');
     const guestService = this.container.get('guest');
     const newowner = {
       fromDate: new Date()
     };
-    condoid = monk.id(condoid.toString());
-    estateid = monk.id(estateid.toString());
+    condoid = id(condoid.toString());
+    estateid = id(estateid.toString());
 
     this.logger.info('Changing owner for estate #' + estateid, owner);
     if (owner.type === 'user') {
@@ -117,7 +145,7 @@ export default class EstateService {
 
   remove(condoid, estateid) {
     this.logger.info('Removing estate #' + estateid);
-    return estates.removeById(monk.id(condoid.toString()), monk.id(estateid.toString()));
+    return estates.removeById(id(condoid.toString()), id(estateid.toString()));
   }
 
   getDefaultEstateType(estatesettype) {

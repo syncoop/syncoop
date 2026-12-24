@@ -1,6 +1,7 @@
+import config from '../config'
 import BaseService from './BaseService'
 
-const API_URL = process.env.VUE_APP_API_BASE + '/notification/'
+const API_URL = config.VITE_API_BASE + '/notification/'
 
 class NotificationService extends BaseService {
   constructor () {

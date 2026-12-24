@@ -1,5 +1,8 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   condo: Joi.objectId().mongoid().required(),
@@ -17,7 +20,22 @@ const schema = Joi.object().keys({
   }).xor('guest', 'user'))
 });
 
+const sharesschema = Joi.object().keys({
+  area: Joi.number().min(0),
+  fraction: Joi.number().min(0),
+  resident: Joi.number().integer().min(0)
+}).min(1);
+
 const estates = db.get('estates');
+
+/** Throw an error if the values are invalid. */
+function validateShares(shares) {
+  Joi.assert(shares, sharesschema);
+}
+
+function updateShares(condoid, estateid, shares) {
+  return estates.update({ condo: condoid, _id: estateid }, { $set: shares });
+}
 
 function getAllByCondo(condoid) {
   return estates.find({ condo: condoid });
@@ -60,30 +78,20 @@ function removeById(condoid, estateid) {
 }
 
 function getCurrentlyOwnedEstates(userid, condoid) {
-  let criterias = {
-    $and: [
-      {
-        'owners.user': userid
-      },
-      {
-          'owners.fromDate': { $lte: new Date() }
-      },
-      {
-        $or: [
-          {
-            'owners.toDate': null
-          },
-          {
-            'owners.toDate' : {$gte: new Date() }
-          }
-        ]
-      }
-    ]
+  const now = new Date();
+  // The conditions must be on the same owner: the estate keeps its past ones
+  const criterias = {
+    owners: { $elemMatch: { user: userid, fromDate: { $lte: now }, $or: [{ toDate: null }, { toDate: { $gte: now } }] } }
   };
   if (condoid) {
-    criterias.$and.push({'condo': condoid});
+    criterias.condo = condoid;
   }
   return estates.find(criterias);
+}
+
+/** Current and past owners are both known by the condominium. */
+function hasOwner(condoid, ownertype, ownerid) {
+  return estates.findOne({ condo: condoid, ['owners.' + ownertype]: ownerid }).then((estate) => estate !== null);
 }
 
 function changeOwner(condoid, estateid, owner) {
@@ -91,7 +99,7 @@ function changeOwner(condoid, estateid, owner) {
     '$set': {
       'owners.$.toDate': new Date()
     }
-  }).then(
+  }).then(() =>
     estates.update({ condo: condoid, _id: estateid }, {
         '$push': {
           owners: owner
@@ -101,14 +109,17 @@ function changeOwner(condoid, estateid, owner) {
   );
 }
 
-module.exports = {
+export {
   schema,
   create,
   getAllByCondo,
   getAllByEstateset,
   getById,
   update,
+  updateShares,
+  validateShares,
   removeById,
   getCurrentlyOwnedEstates,
+  hasOwner,
   changeOwner
 };

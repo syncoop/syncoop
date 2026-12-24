@@ -1,12 +1,12 @@
 <template>
-  <v-flex xs12>
-    <h3 class="v-heading text-h3 mt-5 mb-5">{{ $t('user.confirm.title') }}</h3>
-    <div v-if="showError">{{ $t('user.confirm.error') }} {{ latestError }}</div>
+  <div class="w-100">
+    <h3 class="text-display-small mt-5 mb-5">{{ $t('user.confirm.title') }}</h3>
+    <div v-if="showError">{{ $t('user.confirm.error') }}</div>
     <div v-if="confirmed">
       <span>{{ $t('user.confirm.success') }}</span>
-      <v-btn color="primary" @click="$router.push('/login')" text>{{ $t('user.login') }}</v-btn>
+      <v-btn color="primary" @click="$router.push('/login')" variant="text">{{ $t('user.login') }}</v-btn>
     </div>
-  </v-flex>
+  </div>
 </template>
 <script>
 import AuthService from '@/services/AuthService'
@@ -14,7 +14,8 @@ import UIService from '@/services/UIService'
 
 export default {
   data: () => ({
-    confirmed: false
+    confirmed: false,
+    showError: false
   }),
   mounted: function () {
     AuthService.confirm(this.$route.params.username, this.$route.params.code).then(

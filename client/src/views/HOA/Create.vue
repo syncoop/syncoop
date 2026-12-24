@@ -1,37 +1,35 @@
 <template>
-  <v-flex xs12>
-    <validation-observer tag="form" ref="obs_first" @submit.prevent="onSubmit">
+  <div class="w-100">
+    <v-form ref="obs_first" @submit.prevent="onSubmit">
       <v-card>
         <v-card-title>{{ $t('hoa.new.title') }}</v-card-title>
 
         <v-card-text>
           <div class="d-flex flex-wrap justify-space-between">
-            <v-flex xs12>
-              <validation-provider :name="$t('hoa.name')" autocomplete="username" rules="required" v-slot="{ errors }">
-                <v-text-field v-model="form.name" :disabled="sending" :label="$t('hoa.name')"
-                :error-messages="errors" required></v-text-field>
-              </validation-provider>
-            </v-flex>
-            <v-flex xs6>
-              <v-subheader>{{ $t("hoa.address") }}</v-subheader>
-            </v-flex>
-            <v-flex xs6>
-              <v-btn raised @click="loadAddressFromProfile" >{{ $t("hoa.address_useprofile") }}</v-btn>
-            </v-flex>
-            <v-flex xs12>
+            <div class="w-100">
+              <v-text-field autocomplete="username" v-model="form.name" :disabled="sending" :label="$t('hoa.name')"
+              :rules="$rules('required', $t('hoa.name'))" required></v-text-field>
+            </div>
+            <div class="w-50">
+              <v-list-subheader>{{ $t("hoa.address") }}</v-list-subheader>
+            </div>
+            <div class="w-50">
+              <v-btn @click="loadAddressFromProfile" >{{ $t("hoa.address_useprofile") }}</v-btn>
+            </div>
+            <div class="w-100">
               <Address :address="form.address" />
-            </v-flex>
+            </div>
           </div>
         </v-card-text>
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
         <v-card-actions>
-          <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.create') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" variant="text">{{ $t('form.create') }}</v-btn>
         </v-card-actions>
       </v-card>
-    </validation-observer>
-  </v-flex>
+    </v-form>
+  </div>
 </template>
 
 <script>

@@ -1,24 +1,27 @@
 <template>
   <div>
-    <v-tabs>
-      <v-tab href="#summary">
+    <v-tabs v-model="tab">
+      <v-tab value="summary">
         {{ $t('docs.title') }}
       </v-tab>
-      <v-tab-item id="summary" key="summary">
-        <Documents :documents="documents" />
-      </v-tab-item>
-
-      <v-tab href="#upload" v-if="$store.getters['condo/hasWritePermission']">
+      <v-tab value="upload" v-if="condoStore.hasWritePermission">
         {{ $t('docs.upload') }}
       </v-tab>
-      <v-tab-item id="upload" key="upload" v-if="$store.getters['condo/hasWritePermission']">
-        <UploadDocumentForm :condoid="$route.params.condoid" />
-      </v-tab-item>
     </v-tabs>
+    <v-tabs-window v-model="tab">
+      <v-tabs-window-item value="summary">
+        <Documents :documents="documents" />
+      </v-tabs-window-item>
+      <v-tabs-window-item value="upload" v-if="condoStore.hasWritePermission">
+        <UploadDocumentForm :condoid="$route.params.condoid" />
+      </v-tabs-window-item>
+    </v-tabs-window>
   </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import Documents from '../../components/Documents.vue'
 import UploadDocumentForm from '../../components/form/UploadDocumentForm.vue'
 import CondominiumService from '@/services/CondominiumService'
@@ -27,12 +30,16 @@ import UIService from '@/services/UIService'
 export default {
   name: 'CondoDocuments',
   data: () => ({
+    tab: 'summary',
     documents: [],
     sending: false
   }),
   components: {
     Documents,
     UploadDocumentForm
+  },
+  computed: {
+    ...mapStores(useCondoStore)
   },
   mounted: function () {
     CondominiumService.getDocuments(this.$route.params.condoid).then(

@@ -1,31 +1,27 @@
 <template>
-  <v-flex xs12>
-    <validation-observer v-if="!showSuccess" v-slot="{ handleSubmit }">
-      <form @submit.prevent="handleSubmit(onSubmit)">
-        <v-card>
-          <v-card-title>{{ $t('user.security.lostpassword') }}</v-card-title>
+  <div class="w-100">
+    <v-form v-if="!showSuccess" @submit.prevent="$validated($event, onSubmit)">
+      <v-card>
+        <v-card-title>{{ $t('user.security.lostpassword') }}</v-card-title>
 
-          <v-card-text>
-            <v-flex xs12>
-              <validation-provider :name="$t('user.email')" autocomplete="email" rules="required|email" v-slot="{ errors }">
-                <v-text-field v-model="email" :disabled="sending" :label="$t('user.email')"
-                :error-messages="errors" required></v-text-field>
-              </validation-provider>
-            </v-flex>
-          </v-card-text>
+        <v-card-text>
+          <div class="w-100">
+            <v-text-field autocomplete="email" v-model="email" :disabled="sending" :label="$t('user.email')"
+            :rules="$rules('required|email', $t('user.email'))" required></v-text-field>
+          </div>
+        </v-card-text>
 
-          <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
+        <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
-          <v-card-actions>
-            <v-btn type="submit" :disabled="sending" color="primary" text>{{ $t('form.send') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </form>
-    </validation-observer>
+        <v-card-actions>
+          <v-btn type="submit" :disabled="sending" color="primary" variant="text">{{ $t('form.send') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-form>
     <div v-if="showSuccess">
       {{ $t('user.security.resetsent') }}
     </div>
-  </v-flex>
+  </div>
 </template>
 
 <script>

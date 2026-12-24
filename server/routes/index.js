@@ -1,6 +1,13 @@
-const Container = require('../container');
+import Container from '../container.js';
 
-module.exports = function(app, logger) {
+import userRoutes from './user.js';
+import accountingRoutes from './accounting.js';
+import expensecategoryRoutes from './expensecategory.js';
+import hoaRoutes from './hoa.js';
+import condominiumRoutes from './condominium/index.js';
+import notificationRoutes from './notification.js';
+
+export default function (app, logger) {
   /**
    * @openapi
    * /:
@@ -16,10 +23,10 @@ module.exports = function(app, logger) {
     });
   });
 
-  require('./user')(app, Container);
-  require('./accounting')(app, Container);
-  require('./expensecategory')(app, Container);
-  require('./hoa')(app, Container);
-  require('./condominium')(app, Container);
-  require('./notification')(app, Container);
+  userRoutes(app, Container);
+  accountingRoutes(app, Container);
+  expensecategoryRoutes(app, Container);
+  hoaRoutes(app, Container);
+  condominiumRoutes(app, Container);
+  notificationRoutes(app, Container);
 }

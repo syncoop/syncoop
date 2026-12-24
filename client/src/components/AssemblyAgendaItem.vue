@@ -1,164 +1,187 @@
 <template>
 <div class="card-expansion">
   <v-card>
-    <v-card-title>{{ section }} {{ agendaitem.label }}</v-card-title>
+    <v-card-title class="d-flex align-center">
+      {{ section }} {{ agendaitem.label }}<template v-if="agendaitem.secondof">&nbsp;- {{ $t('meeting.assembly.secondvote') }}</template>
+      <v-spacer></v-spacer>
+      <v-chip v-if="withdrawn" size="small">{{ $t('meeting.assembly.withdrawn') }}</v-chip>
+      <v-chip v-else-if="agendaitem.ended" size="small">{{ $t('meeting.assembly.ended') }}</v-chip>
+      <v-chip v-else-if="result && meetingstate === 'closed'" :color="result.adopted ? 'success' : 'error'" size="small">{{ $t(result.adopted ? 'meeting.assembly.adopted' : 'meeting.assembly.rejected') }}</v-chip>
+    </v-card-title>
     <v-card-subtitle>{{ $t('meeting.assembly.majority_' + agendaitem.majority) }}</v-card-subtitle>
 
-    <v-card-actions>
-      <div>
-        <v-btn color="primary" v-if="meetingstate === 'opened' && canVote" @click="showVoteDialog = true" :disabled="sending || voted">
-          <v-icon>mdi-vote</v-icon>
-          {{ $t('meeting.assembly.vote') }}
-        </v-btn>
-        <v-btn v-if="(meetingstate === 'draft' || meetingstate === 'published' || meetingstate === 'opened') && canEdit" @click="showMotionDialog = true" :disabled="sending">
-          <v-icon>mdi-text-box</v-icon>
-          {{ $t('meeting.assembly.addmention') }}
-        </v-btn>
-        <v-btn v-if="meetingstate === 'draft' && canEdit" @click="showEditDialog = true" :disabled="sending">
-          <v-icon>mdi-pencil</v-icon>
-          {{ $t('form.edit') }}
-        </v-btn>
-      </div>
-
-      <v-dialog v-model="showVoteDialog" width="80vh">
-        <v-card>
-          <v-card-title>
-            <span class="headline">{{ $t('meeting.assembly.vote') }}</span>
-          </v-card-title>
-          <v-card-text>
-            <v-btn class="ma-2" @click="vote('voted')" color="primary" small>{{ $t('meeting.assembly.vote_voted') }}</v-btn>
-            <v-btn class="ma-2" @click="vote('skipped')" small>{{ $t('meeting.assembly.vote_skipped') }}</v-btn>
-            <v-btn class="ma-2" @click="vote('refused')" color="error" small>{{ $t('meeting.assembly.vote_refused') }}</v-btn>
-          </v-card-text>
-          <v-card-actions>
-            <v-spacer></v-spacer>
-            <v-btn color="primary" text @click="showVoteDialog = false">
-              {{ $t('form.cancel') }}
-            </v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
-
-      <v-dialog v-model="showMotionDialog" width="80vh">
-        <v-card>
-          <v-card-title>
-            <span class="headline">{{ $t('meeting.assembly.addmention') }}</span>
-          </v-card-title>
-          <v-card-text>
-            <validation-observer>
-              <validation-provider :name="$t('meeting.assembly.mention')" rules="required" v-slot="{ errors }">
-                <v-text-field v-model="agendaitem.mention" :disabled="sending" max="2096" :label="$t('meeting.assembly.mention')"
-                  :error-messages="errors" required></v-text-field>
-              </validation-provider>
-            </validation-observer>
-          </v-card-text>
-          <v-card-actions>
-            <v-spacer></v-spacer>
-            <v-btn color="primary" text @click="showMotionDialog = false">
-              {{ $t('form.done') }}
-            </v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
-
-      <v-dialog v-model="showEditDialog" width="80vh">
-        <v-card>
-          <v-card-title>
-            <span class="headline">{{ $t('meeting.assembly.agenda_item') }}</span>
-          </v-card-title>
-          <v-card-text>
-            <validation-observer>
-              <validation-provider :name="$t('meeting.assembly.label')" rules="required" v-slot="{ errors }">
-                <v-text-field v-model="agendaitem.label" :disabled="sending" :label="$t('meeting.assembly.label')"
-                :error-messages="errors" required></v-text-field>
-              </validation-provider>
-              <validation-provider :name="$t('meeting.assembly.majority')" rules="required" v-slot="{ errors }">
-                <v-select v-model="agendaitem.majority" :label="$t('meeting.assembly.majority')"
-                :items="majorityTypes" item-text="label" item-value="value" :error-messages="errors"></v-select>
-              </validation-provider>
-              <validation-provider :name="$t('meeting.assembly.description')" rules="required" v-slot="{ errors }">
-                <v-textarea v-model="agendaitem.description" :disabled="sending" :label="$t('meeting.assembly.description')"
-                :error-messages="errors" required></v-textarea>
-              </validation-provider>
-            </validation-observer>
-          </v-card-text>
-          <v-card-actions>
-            <v-spacer></v-spacer>
-            <v-btn color="primary" text @click="updateAgendaItem">
-              {{ $t('form.update.button') }}
-            </v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
-
-      <v-spacer></v-spacer>
-
-      <v-btn icon @click="showExpand = !showExpand">
-        <v-icon>{{ showExpand ? 'mdi-chevron-up' : 'mdi-chevron-down' }}</v-icon>
+    <v-card-actions v-if="canEdit">
+      <v-btn v-if="meetingstate === 'opened' && votable" @click="openVotes" color="primary" :disabled="sending" variant="elevated" prepend-icon="mdi-vote">
+        {{ $t('meeting.assembly.recordvotes') }}
+      </v-btn>
+      <v-btn v-if="meetingstate === 'opened' && result?.secondvote" @click="showSecondDialog = true" :disabled="sending" variant="elevated" prepend-icon="mdi-numeric-2-circle">
+        {{ $t('meeting.assembly.secondvote') }}
+      </v-btn>
+      <v-btn v-if="running" @click="openEdit(true)" :disabled="sending" variant="elevated" prepend-icon="mdi-text-box">
+        {{ $t('meeting.assembly.addmention') }}
+      </v-btn>
+      <v-btn v-if="running && !agendaitem.ended" @click="update({ state: withdrawn ? 'opened' : 'notapplicable' })" :disabled="sending" variant="text">
+        {{ $t(withdrawn ? 'meeting.assembly.restore' : 'meeting.assembly.withdraw') }}
+      </v-btn>
+      <v-btn v-if="meetingstate === 'draft'" @click="openEdit(false)" :disabled="sending" variant="elevated" prepend-icon="mdi-pencil">
+        {{ $t('form.edit') }}
       </v-btn>
     </v-card-actions>
 
-    <v-expand-transition>
-      <div v-show="showExpand">
-        <v-divider></v-divider>
-        <v-card-text>
-          <div>{{ agendaitem.description }}</div>
-          <v-subheader>{{ agendaitem.mention }}</v-subheader>
-        </v-card-text>
-      </div>
-    </v-expand-transition>
+    <v-card-text>
+      <div class="agenda-description">{{ agendaitem.description }}</div>
+      <p v-if="agendaitem.mention" class="mt-3"><strong>{{ $t('meeting.assembly.mention') }}:</strong> {{ agendaitem.mention }}</p>
+    </v-card-text>
   </v-card>
+
+  <v-dialog v-model="showEditDialog" max-width="800">
+    <v-card>
+      <v-card-title>{{ $t(mentiononly ? 'meeting.assembly.addmention' : 'meeting.assembly.agenda_item') }}</v-card-title>
+      <v-form @submit.prevent="$validated($event, save)">
+        <v-card-text>
+          <template v-if="!mentiononly">
+            <v-text-field v-model="form.label" :disabled="sending" :label="$t('meeting.assembly.label')"
+              :rules="$rules('required', $t('meeting.assembly.label'))" required></v-text-field>
+            <v-select v-model="form.majority" :label="$t('meeting.assembly.majority')" :hint="$t('meeting.assembly.majority_' + form.majority + '_descr')" persistent-hint class="mb-4"
+              :items="majorityTypes" item-title="label" item-value="value" :rules="$rules('required', $t('meeting.assembly.majority'))"></v-select>
+            <v-textarea v-model="form.description" :disabled="sending" :label="$t('meeting.assembly.description')"
+              :rules="$rules('required', $t('meeting.assembly.description'))" required></v-textarea>
+          </template>
+          <v-textarea v-else v-model="form.mention" :disabled="sending" maxlength="2096" :label="$t('meeting.assembly.mention')"></v-textarea>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="showEditDialog = false">{{ $t('form.cancel') }}</v-btn>
+          <v-btn color="primary" variant="text" type="submit" :disabled="sending">{{ $t('form.save') }}</v-btn>
+        </v-card-actions>
+      </v-form>
+    </v-card>
+  </v-dialog>
+
+  <v-dialog v-model="showSecondDialog" max-width="600">
+    <v-card>
+      <v-card-title>{{ $t('meeting.assembly.secondvote') }}</v-card-title>
+      <v-card-text>{{ $t('meeting.assembly.secondvote_descr', { majority: $t('meeting.assembly.majority_' + (result?.secondvote || 'none')) }) }}</v-card-text>
+      <v-card-actions>
+        <v-spacer></v-spacer>
+        <v-btn variant="text" @click="showSecondDialog = false">{{ $t('form.no') }}</v-btn>
+        <v-btn color="primary" variant="text" :disabled="sending" @click="startSecondVote">{{ $t('form.yes') }}</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <v-dialog v-model="showVotesDialog" max-width="900" scrollable>
+    <v-card>
+      <v-card-title>{{ $t('meeting.assembly.recordvotes') }}: {{ agendaitem.label }}</v-card-title>
+      <v-card-text>
+        <p class="mb-4">{{ $t('meeting.assembly.recordvotes_descr') }}</p>
+        <v-table density="compact">
+          <tbody>
+            <tr v-for="participant in participants" :key="participant.owner">
+              <td>
+                {{ getName(participant.refs?.owner) }} ({{ participant.weight }})
+                <div v-if="participant.procuration" class="text-medium-emphasis">{{ $t('meeting.assembly.representedby', { name: getName(participant.refs?.procuration) }) }}</div>
+              </td>
+              <td class="text-right">
+                <VoteChoice v-model="votes[participant.owner]" :disabled="sending || isConfirmed(participant, agendaitem)" />
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer></v-spacer>
+        <v-btn variant="text" @click="showVotesDialog = false">{{ $t('form.cancel') }}</v-btn>
+        <v-btn color="primary" variant="text" :disabled="sending" @click="saveVotes">{{ $t('form.save') }}</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 </div>
 </template>
 <script>
+import VoteChoice from '@/components/form/VoteChoice.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
+import { getName, isConfirmed, isVotable } from '@/utils/assembly'
 
 export default {
-  props: ['section', 'agendaitem', 'agendaindex', 'meetingstate', 'canEdit', 'canVote', 'voted'],
+  props: ['section', 'agendaitem', 'meetingstate', 'canEdit', 'result', 'participants'],
+  emits: ['changed'],
+  components: {
+    VoteChoice
+  },
   data: () => ({
-    showExpand: false,
-    showVoteDialog: false,
     showEditDialog: false,
-    showMotionDialog: false,
-    majorityTypes: [],
+    showVotesDialog: false,
+    showSecondDialog: false,
+    mentiononly: false,
+    form: {},
+    votes: {},
     sending: false
   }),
-  mounted: function () {
-    this.majorityTypes = [
-      { label: this.$t('meeting.assembly.majority_none'), value: 'none' },
-      { label: this.$t('meeting.assembly.majority_simple'), value: 'simple' },
-      { label: this.$t('meeting.assembly.majority_absolute'), value: 'absolute' }
-    ]
+  computed: {
+    withdrawn () {
+      return this.agendaitem.state === 'notapplicable'
+    },
+    votable () {
+      return isVotable(this.agendaitem)
+    },
+    running () {
+      return this.meetingstate === 'published' || this.meetingstate === 'opened'
+    },
+    majorityTypes () {
+      return ['none', 'simple', 'absolute', 'double'].map(value => ({ label: this.$t('meeting.assembly.majority_' + value), value }))
+    }
   },
   methods: {
-    updateAgendaItem () {
-      this.sending = true
-
-      CondominiumService.updateAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, this.agendaitem._id, this.agendaitem).then(
-        (updated) => {
-          this.sending = false
-          this.showEditDialog = false
-        },
-        error => {
-          UIService.showRestError(error)
-          this.sending = false
-        }
-      )
+    getName,
+    isConfirmed,
+    startSecondVote () {
+      return this.send(CondominiumService.startAssemblySecondVote(this.$route.params.condoid, this.$route.params.assemblyid, this.agendaitem._id))
     },
-    vote (vote) {
-      CondominiumService.setAssemblyParticipantVote(this.$route.params.condoid, this.$route.params.assemblyid, this.$route.params.code, vote, this.agendaitem._id).then(
-        (voted) => {
-          this.sending = false
-          this.showVoteDialog = false
-          this.voted = voted
-        },
-        error => {
-          UIService.showRestError(error)
-          this.sending = false
-        }
-      )
+    openEdit (mentiononly) {
+      this.mentiononly = mentiononly
+      this.form = { ...this.agendaitem }
+      this.showEditDialog = true
+    },
+    save () {
+      return this.update(this.mentiononly ? { mention: this.form.mention || '' } : this.form)
+    },
+    update (values) {
+      return this.send(CondominiumService.updateAssemblyAgendaItem(this.$route.params.condoid, this.$route.params.assemblyid, this.agendaitem._id, values))
+    },
+    openVotes () {
+      this.votes = Object.fromEntries(this.participants.map(({ owner, votes }) => [owner, votes?.[this.agendaitem._id] || null]))
+      this.showVotesDialog = true
+    },
+    saveVotes () {
+      // Only the ones changed here: the other participants can vote at the same time
+      const changes = this.participants
+        .filter(({ owner, votes }) => (votes?.[this.agendaitem._id] || null) !== (this.votes[owner] || null))
+        .map(({ owner }) => [owner, this.votes[owner] || null])
+      return this.send(CondominiumService.updateAssemblyAgendaItemVotes(
+        this.$route.params.condoid, this.$route.params.assemblyid, this.agendaitem._id, Object.fromEntries(changes)
+      ))
+    },
+    async send (request) {
+      this.sending = true
+      try {
+        await request
+        this.showEditDialog = false
+        this.showVotesDialog = false
+        this.showSecondDialog = false
+        this.$emit('changed')
+      } catch (error) {
+        UIService.showRestError(error)
+      } finally {
+        this.sending = false
+      }
     }
   }
 }
 </script>
+<style scoped>
+.agenda-description {
+  white-space: pre-line;
+}
+</style>

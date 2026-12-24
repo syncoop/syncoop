@@ -1,49 +1,13 @@
 <template>
-  <v-navigation-drawer app>
-    <v-list-item>
-      <v-list-item-content>
-        <v-list-item-title>{{ $t('hoa.title') }}</v-list-item-title>
-      </v-list-item-content>
-    </v-list-item>
+  <v-navigation-drawer>
+    <v-list-item :title="$t('hoa.title')"></v-list-item>
 
     <v-divider></v-divider>
 
-    <v-list dense>
-      <v-list-item link @click="$router.push(getHOALink('dashboard'))">
-        <v-list-item-icon>
-          <v-icon>mdi-view-dashboard</v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title>{{ $t('menu.dashboard') }}</v-list-item-title>
-        </v-list-item-content>
-      </v-list-item>
-
-      <v-list-item link @click="$router.push(getHOALink('condominiums'))">
-        <v-list-item-icon>
-          <v-icon>mdi-home-city</v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title>{{ $t('menu.condominiums') }}</v-list-item-title>
-        </v-list-item-content>
-      </v-list-item>
-
-      <v-list-item link @click="$router.push(getHOALink('settings'))">
-        <v-list-item-icon>
-          <v-icon>mdi-cog</v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title>{{ $t('menu.settings') }}</v-list-item-title>
-        </v-list-item-content>
-      </v-list-item>
-
-      <v-list-item link @click="$router.push('/help')">
-        <v-list-item-icon>
-          <v-icon>mdi-help-circle</v-icon>
-        </v-list-item-icon>
-        <v-list-item-content>
-          <v-list-item-title>{{ $t('menu.help') }}</v-list-item-title>
-        </v-list-item-content>
-      </v-list-item>
+    <v-list density="compact">
+      <v-list-item @click="$router.push(getHOALink('dashboard'))" prepend-icon="mdi-view-dashboard" :title="$t('menu.dashboard')"></v-list-item>
+      <v-list-item @click="$router.push(getHOALink('settings'))" prepend-icon="mdi-cog" :title="$t('menu.settings')"></v-list-item>
+      <v-list-item @click="$router.push('/help')" prepend-icon="mdi-help-circle" :title="$t('menu.help')"></v-list-item>
     </v-list>
   </v-navigation-drawer>
 </template>

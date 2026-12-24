@@ -1,2 +1,9 @@
-p= `${t('greetings')} ${user.contact.firstname},`
-p= t('passwordchangedtext')
+extends ../layout
+
+block title
+  = t('passwordchanged')
+
+block content
+  p(style=text)= t('passwordchangedtext')
+  p(style=text)= t('passwordchangedwarning')
+  +button(t('lostpasswordlink'))

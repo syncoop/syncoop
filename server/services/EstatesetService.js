@@ -1,6 +1,6 @@
-const monk = require('monk');
-const estates = require('../db/estates');
-const estatesets = require('../db/estatesets');
+import { id } from '../db/connection.js';
+import * as estates from '../db/estates.js';
+import * as estatesets from '../db/estatesets.js';
 
 export default class EstatesetService {
   constructor(container) {
@@ -9,11 +9,11 @@ export default class EstatesetService {
   }
 
   getById(condoid, estatesetid) {
-    return estatesets.getById(monk.id(condoid.toString()), monk.id(estatesetid.toString()));
+    return estatesets.getById(id(condoid.toString()), id(estatesetid.toString()));
   }
 
   getAllEstates(condoid, estatesetid) {
-    return estates.getAllByEstateset(monk.id(condoid.toString()), monk.id(estatesetid.toString())).then(async (estateslist) => {
+    return estates.getAllByEstateset(id(condoid.toString()), id(estatesetid.toString())).then(async (estateslist) => {
       for (let i = 0; i < estateslist.length; ++i) {
         await this.container.get('estate').getEstateExtendedInfo(estateslist[i]);
       }
@@ -22,22 +22,22 @@ export default class EstatesetService {
   }
 
   create(condoid, estateset) {
-    estateset.condo = monk.id(condoid.toString());
+    estateset.condo = id(condoid.toString());
     this.logger.info('Creating new estateSet for condominium #' + condoid, estateset);
     return estatesets.create(estateset);
   }
 
   update(condoid, estatesetid, estateset) {
-    condoid = monk.id(condoid.toString());
+    condoid = id(condoid.toString());
     delete estateset._id;
     estateset.condo = condoid;
 
     this.logger.info('Updating estateSet #' + estatesetid, estateset);
-    return estatesets.update(condoid, monk.id(estatesetid.toString()), estateset);
+    return estatesets.update(condoid, id(estatesetid.toString()), estateset);
   }
 
   remove(condoid, estatesetid) {
     this.logger.info('Removing estateSet #' + estatesetid);
-    return estatesets.removeById(monk.id(condoid.toString()), monk.id(estatesetid.toString()));
+    return estatesets.removeById(id(condoid.toString()), id(estatesetid.toString()));
   }
 }

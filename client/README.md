@@ -1,24 +1,11 @@
-# client
+# Syncoop client
 
-## Project setup
+See the [main README](../README.md) for the setup.
+
 ```
 npm install
+npm run dev      # development server on http://localhost:8080
+npm run build    # production files in dist
+npm run preview  # serve the production files locally
+npm run lint     # check the code
 ```
-
-### Compiles and hot-reloads for development
-```
-npm run serve
-```
-
-### Compiles and minifies for production
-```
-npm run build
-```
-
-### Lints and fixes files
-```
-npm run lint
-```
-
-### Customize configuration
-See [Configuration Reference](https://cli.vuejs.org/config/).

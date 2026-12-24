@@ -3,46 +3,37 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "serve": "vue-cli-service serve",
-    "build": "vue-cli-service build",
-    "lint": "vue-cli-service lint"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint ."
   },
   "author": "Syncoop",
   "license": "AGPL-3.0",
   "dependencies": {
-    "axios": "^0.21.1",
-    "chart.js": "^3.5.1",
-    "core-js": "^3.11.1",
-    "dotenv": "^8.2.0",
-    "i18n-iso-countries": "^6.7.0",
-    "roboto-fontface": "*",
-    "vee-validate": "^3.4.5",
-    "vue": "^2.6.12",
-    "vue-i18n": "^8.24.4",
-    "vue-router": "^3.5.1",
-    "vuetify": "^2.4.0",
-    "vuex": "^3.6.2"
+    "@mdi/font": "^7.4.47",
+    "axios": "^1.23.0",
+    "chart.js": "^4.6.3",
+    "i18n-iso-countries": "^7.14.0",
+    "pinia": "^4.1.1",
+    "roboto-fontface": "^0.10.0",
+    "vue": "^3.5.48",
+    "vue-i18n": "^11.5.3",
+    "vue-router": "^5.7.6",
+    "vuetify": "^4.4.2"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
   },
   "devDependencies": {
-    "@mdi/font": "^5.9.55",
-    "@vue/cli-plugin-babel": "^4.5.12",
-    "@vue/cli-plugin-eslint": "^4.5.12",
-    "@vue/cli-plugin-router": "^4.5.12",
-    "@vue/cli-service": "^4.5.12",
-    "@vue/eslint-config-standard": "^5.1.2",
-    "babel-eslint": "^10.1.0",
-    "chokidar": "^3.5.1",
-    "eslint": "^6.7.2",
-    "eslint-plugin-import": "^2.22.1",
-    "eslint-plugin-node": "^11.1.0",
-    "eslint-plugin-promise": "^4.2.1",
-    "eslint-plugin-standard": "^4.1.0",
-    "eslint-plugin-vue": "^6.2.2",
-    "node-sass": "^5.0.0",
-    "sass": "^1.32.0",
-    "sass-loader": "^10.0.1",
-    "vue-cli-plugin-vuetify": "~2.4.0",
-    "vue-template-compiler": "^2.6.12",
-    "vuetify-loader": "^1.7.0"
+    "@eslint/js": "^10.0.1",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.14.0",
+    "globals": "^17.15.1",
+    "sass": "^1.109.0",
+    "vite": "^8.4.5",
+    "vite-plugin-vuetify": "^2.1.3"
   }
 }

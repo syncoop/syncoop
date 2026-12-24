@@ -1,43 +1,33 @@
 <template>
-  <v-flex xs12>
+  <div class="w-100">
     <v-card>
       <v-card-title>{{ $t('condo.new.title') }}</v-card-title>
 
       <v-card-text>
         <v-stepper v-model="steppos">
           <v-stepper-header>
-            <v-stepper-step :complete="steppos > 1" step="1">
-              {{ $t('form.properties') }}
-            </v-stepper-step>
+            <v-stepper-item :value="1" :complete="steppos > 1" :title="$t('form.properties')"></v-stepper-item>
             <v-divider></v-divider>
-            <v-stepper-step :complete="steppos > 2" step="2">
-              {{ $t('estateset.title') }}
-            </v-stepper-step>
+            <v-stepper-item :value="2" :complete="steppos > 2" :title="$t('estateset.title')"></v-stepper-item>
             <v-divider></v-divider>
-            <v-stepper-step step="3">
-              {{ $t('form.finish') }}
-            </v-stepper-step>
+            <v-stepper-item :value="3" :title="$t('form.finish')"></v-stepper-item>
           </v-stepper-header>
 
-          <v-stepper-items>
-            <v-stepper-content step="1">
-              <validation-observer tag="form" ref="obs_1" @submit.prevent="setDone">
-                <validation-provider :name="$t('condo.name')" rules="required" v-slot="{ errors }">
-                  <v-text-field v-model="form.condo.name" :disabled="sending" :label="$t('condo.name')"
-                  :error-messages="errors" required></v-text-field>
-                </validation-provider>
-                <validation-provider :name="$t('condo.nbestates')" rules="numeric" v-slot="{ errors }">
-                  <v-text-field v-model="form.nbestates" :disabled="sending" :label="$t('condo.nbestates')"
-                  type="number" min="0" :error-messages="errors"></v-text-field>
-                </validation-provider>
-                <v-btn type="submit" color="primary">Continue</v-btn>
-              </validation-observer>
-            </v-stepper-content>
+          <v-stepper-window>
+            <v-stepper-window-item :value="1">
+              <v-form ref="obs_1" @submit.prevent="setDone">
+                <v-text-field v-model="form.condo.name" :disabled="sending" :label="$t('condo.name')"
+                :rules="$rules('required', $t('condo.name'))" required></v-text-field>
+                <v-text-field v-model="form.nbestates" :disabled="sending" :label="$t('condo.nbestates')"
+                type="number" min="0" :rules="$rules('numeric', $t('condo.nbestates'))"></v-text-field>
+                <v-btn type="submit" color="primary">{{ $t('form.continue') }}</v-btn>
+              </v-form>
+            </v-stepper-window-item>
 
-            <v-stepper-content step="2">
-              <validation-observer tag="form" ref="obs_2" @submit.prevent="setDone">
+            <v-stepper-window-item :value="2">
+              <v-form ref="obs_2" @submit.prevent="setDone">
                 <div>
-                  <div class="md-title">{{ $t("estateset.title") }}</div>
+                  <div class="text-title-large">{{ $t("estateset.title") }}</div>
                   <div v-for="(item, index) in form.estatesets" :key="index" class="d-flex flex-wrap justify-space-between">
                     <Estateset :estateset="item" />
                     <div>
@@ -49,34 +39,24 @@
                     <v-btn color="primary" @click="createEstateset">{{ $t("form.add") }}</v-btn>
                   </div>
                 </div>
-                <v-btn type="submit" color="primary">Continue</v-btn>
-              </validation-observer>
-            </v-stepper-content>
+                <v-btn type="submit" color="primary">{{ $t('form.continue') }}</v-btn>
+              </v-form>
+            </v-stepper-window-item>
 
-            <v-stepper-content step="3">
-              <validation-observer tag="form" ref="obs_3" @submit.prevent="setDone">
-                <validation-provider :name="$t('accounting.exercise.fromdate')" rules="required" v-slot="{ errors }">
-                  <v-menu v-model="showMenuFromDate" :close-on-content-click="false" :nudge-right="40"
-                    transition="scale-transition" offset-y min-width="auto">
-                    <template v-slot:activator="{ on, attrs }">
-                      <v-text-field v-model="form.exercise.fromdate" :disabled="sending" :label="$t('accounting.exercise.fromdate')"
-                        :error-messages="errors" required prepend-icon="mdi-calendar"
-                        readonly v-bind="attrs" v-on="on"></v-text-field>
-                    </template>
-                    <v-date-picker v-model="form.exercise.fromdate" @input="showMenuFromDate = false"></v-date-picker>
-                  </v-menu>
-                </validation-provider>
+            <v-stepper-window-item :value="3">
+              <v-form ref="obs_3" @submit.prevent="setDone">
+                <DateField v-model="form.exercise.fromdate" :disabled="sending" :label="$t('accounting.exercise.fromdate')" :rules="$rules('required', $t('accounting.exercise.fromdate'))"></DateField>
                 <RegionSelection :region="form.condo.region" @change="regionChanged" />
                 <v-btn type="submit" color="primary" :disabled="sending">{{ $t("form.done") }}</v-btn>
-              </validation-observer>
-            </v-stepper-content>
-          </v-stepper-items>
+              </v-form>
+            </v-stepper-window-item>
+          </v-stepper-window>
         </v-stepper>
       </v-card-text>
 
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
     </v-card>
-  </v-flex>
+  </div>
 </template>
 
 <script>
@@ -108,14 +88,13 @@ export default {
       nbestates: null
     },
     steppos: 1,
-    showMenuFromDate: false,
     sending: false
   }),
   methods: {
     async setDone () {
       const obs = this.$refs['obs_' + this.steppos]
 
-      if (await obs.validate()) {
+      if ((await obs.validate()).valid) {
         if (this.steppos === 3) {
           this.showSuccess = false
           this.sending = true

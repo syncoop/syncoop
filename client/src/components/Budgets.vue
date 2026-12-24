@@ -2,19 +2,19 @@
   <v-card>
     <v-card-text class="py-0">
       <div class="text-center pt-2" v-if="!readOnly">
-        <v-btn color="primary" class="text--primary" @click="$router.push('/condominium/' + $route.params.condoid + '/budget/create')">
+        <v-btn color="primary" @click="$router.push('/condominium/' + $route.params.condoid + '/budget/create')">
           {{ $t('budget.create') }}
         </v-btn>
       </div>
-      <v-data-table :headers="headers" :items="budgets" sort-by="lastupdate">
+      <v-data-table :headers="headers" :items="budgets" :sort-by="[{ key: 'lastupdate' }]">
         <template v-slot:item.v-amount="{ item }">
-          <MoneyValue :value="item.amount" nomark=true />
+          <MoneyValue :value="item.amount" nomark />
         </template>
         <template v-slot:item.v-type="{ item }">
           <label>{{ $t('budget.type_' + item.type) }}</label>
         </template>
         <template v-slot:item.actions="{ item }" v-if="!readOnly">
-          <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/budget/' + item._id)" icon>
+          <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/budget/' + item._id)" icon variant="text">
             <v-icon class="mr-2">mdi-book-open</v-icon>
           </v-btn>
         </template>
@@ -38,20 +38,20 @@ export default {
   }),
   mounted: function () {
     this.headers = [{
-      text: this.$t('budget.label'),
-      value: 'label',
+      title: this.$t('budget.label'),
+      key: 'label',
       sortable: true
     }, {
-      text: this.$t('budget.amount'),
-      value: 'v-amount',
+      title: this.$t('budget.amount'),
+      key: 'v-amount',
       sortable: true
     }, {
-      text: this.$t('budget.type'),
-      value: 'v-type',
+      title: this.$t('budget.type'),
+      key: 'v-type',
       sortable: true
     }, {
-      text: this.$t('form.actions'),
-      value: 'actions',
+      title: this.$t('form.actions'),
+      key: 'actions',
       sortable: false
     }]
 

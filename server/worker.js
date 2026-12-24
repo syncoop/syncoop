@@ -1,9 +1,11 @@
-const Cabin = require('cabin');
-const Bree = require('bree');
+import path from 'node:path';
+import Bree from 'bree';
+import logger from './logger.js';
 
-module.exports = function(app) {
+export default function () {
   const bree = new Bree({
-    logger: new Cabin(),
+    logger: logger,
+    root: path.join(import.meta.dirname, 'jobs'),
     jobs: [
       {
         name: 'fundraisings',
@@ -12,5 +14,5 @@ module.exports = function(app) {
     ]
   });
 
-  bree.start();
+  return bree.start();
 }

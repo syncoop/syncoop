@@ -1,6 +1,6 @@
-const monk = require('monk');
-const bcrypt = require('bcrypt');
-const users = require('../db/users');
+import { id } from '../db/connection.js';
+import bcrypt from 'bcrypt';
+import * as users from '../db/users.js';
 
 export default class UserService {
   constructor(container) {
@@ -8,17 +8,16 @@ export default class UserService {
     this.logger = container.get('logger');
   }
 
-  create(user) {
+  async create(user) {
+    await users.validatePassword(user.password);
     if (user.username) {
       user.username = user.username.toLowerCase();
     }
     if (user.contact && user.contact.email) {
       user.contact.email = user.contact.email.toLowerCase();
     }
-    if (user.password) {
-      user.salt = bcrypt.genSaltSync(10);
-      user.password = this.hashPassword(user.password, user.salt);
-    }
+    user.salt = bcrypt.genSaltSync(10);
+    user.password = this.hashPassword(user.password, user.salt);
     user.confirmcode = bcrypt.genSaltSync(10);
     user.confirmexpire = new Date();
     user.confirmexpire.setDate(user.confirmexpire.getDate() + 1);
@@ -48,16 +47,11 @@ export default class UserService {
   }
 
   getById(userid) {
-    return users.getById(monk.id(userid.toString()));
+    return users.getById(id(userid.toString()));
   }
 
-  getByUsernameOrEmail(username, sanitize = true) {
-    return users.getByUsernameOrEmail(username).then((user => {
-      if (user && sanitize) {
-        this.sanitizeOutput(user);
-      }
-      return user;
-    }));
+  getByUsernameOrEmail(username) {
+    return users.getByUsernameOrEmail(username);
   }
 
   sanitizeInput(user, isAdmin = false) {
@@ -77,6 +71,7 @@ export default class UserService {
     delete user.password;
     delete user.salt;
     delete user.confirmcode;
+    delete user.confirmexpire;
   }
 
   getAll(page, size, criteria) {
@@ -92,7 +87,7 @@ export default class UserService {
     if (page === undefined || page < 1) {
       page = 1;
     }
-    let offset = offset = (page - 1) * size;
+    const offset = (page - 1) * size;
 
     return users.getAll(offset, size, criteria).then((result) => {
       result.currentPage = page;
@@ -105,20 +100,17 @@ export default class UserService {
     this.sanitizeInput(user);
     user.username = username;
 
-    return users.update(username, user).then((newuser) => {
-      this.container.get('externalcontact').sendRegisterConfirmation(user);
-      this.sanitizeOutput(newuser);
-      return newuser;
-    });
+    return users.update(username, user);
   }
 
   updateById(userid, user) {
     this.sanitizeInput(user, true);
+    const address = user.contact?.address;
+    if (address && !address.street && !address.city && !address.postalcode) {
+      user.contact.address = {};
+    }
 
-    return users.updateById(monk.id(userid.toString()), user).then((newuser) => {
-      this.sanitizeOutput(newuser);
-      return newuser;
-    });
+    return users.updateById(id(userid.toString()), user);
   }
 
   hashPassword(password, salt) {
@@ -133,19 +125,28 @@ export default class UserService {
   }
 
   changePassword(username, password, newpassword, resetcode = false) {
-    return users.getByUsernameOrEmail(username, true).then((user) => {
-      if (!user || user.state !== 'active' || (
-        (resetcode && user.confirmcode !== password && user.confirmexpire > new Date()) ||
-        (!resetcode && user.password !== this.hashPassword(password, user.salt))
-      )) {
+    return users.getByUsernameOrEmail(username, true).then(async (user) => {
+      if (!user || user.state !== 'active') {
         return false;
       }
 
+      const authorized = (resetcode) ?
+        this.isConfirmCodeValid(user, password) :
+        user.password === this.hashPassword(password, user.salt);
+      if (!authorized) {
+        return false;
+      }
+
+      await users.validatePassword(newpassword);
       return users.updatePassword(user.username, this.hashPassword(newpassword, user.salt)).then(() => {
         this.container.get('externalcontact').sendPasswordChanged(user);
         return true;
       });
     });
+  }
+
+  isConfirmCodeValid(user, code) {
+    return !!code && user.confirmcode === code && user.confirmexpire > new Date();
   }
 
   changeState(username, state) {
@@ -155,8 +156,8 @@ export default class UserService {
   }
 
   confirmUser(username, code) {
-    return this.getByUsernameOrEmail(username, false).then((user) => {
-      if (user && user.state === 'unconfirmed' && user.confirmcode === code && user.confirmexpire > new Date()) {
+    return users.getByUsernameOrEmail(username, true).then((user) => {
+      if (user && user.state === 'unconfirmed' && this.isConfirmCodeValid(user, code)) {
         return this.changeState(username, 'active');
       }
 
@@ -167,13 +168,10 @@ export default class UserService {
   lostPassword(email) {
     return this.getByUsernameOrEmail(email).then((user) => {
       if (user && user.state === 'active') {
-        const userid = user._id;
-        delete user._id;
-        delete user.created;
         user.confirmcode = bcrypt.genSaltSync(10);
         user.confirmexpire = new Date();
         user.confirmexpire.setDate(user.confirmexpire.getDate() + 1);
-        return users.updateById(userid, user).then(() => {
+        return users.updateConfirmCode(user._id, user.confirmcode, user.confirmexpire).then(() => {
           this.container.get('externalcontact').sendLostPassword(user);
           return true;
         });

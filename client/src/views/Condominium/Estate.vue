@@ -1,31 +1,33 @@
 <template>
   <div>
-    <v-tabs>
-      <v-tab href="#summary">
+    <v-tabs v-model="tab">
+      <v-tab value="summary">
         {{ $t('estate.summary') }}
       </v-tab>
-      <v-tab-item id="summary" key="summary">
-        <EstateSummary :estate="estate" :readOnly="!$store.getters['condo/hasWritePermission']" />
-      </v-tab-item>
-
-      <v-tab href="#history">
+      <v-tab value="history">
         {{ $t('estate.history') }}
       </v-tab>
-      <v-tab-item id="history" key="history">
-        <EstateHistory :estate="estate" />
-      </v-tab-item>
-
-      <v-tab href="#properties" v-if="$store.getters['condo/hasWritePermission']">
+      <v-tab value="properties" v-if="condoStore.hasWritePermission">
         {{ $t('form.properties') }}
       </v-tab>
-      <v-tab-item id="properties" key="properties" v-if="$store.getters['condo/hasWritePermission']">
-        <EstateForm :condoid="$route.params.condoid" :estate="estate" />
-      </v-tab-item>
     </v-tabs>
+    <v-tabs-window v-model="tab">
+      <v-tabs-window-item value="summary">
+        <EstateSummary :estate="estate" :readOnly="!condoStore.hasWritePermission" />
+      </v-tabs-window-item>
+      <v-tabs-window-item value="history">
+        <EstateHistory :estate="estate" />
+      </v-tabs-window-item>
+      <v-tabs-window-item value="properties" v-if="condoStore.hasWritePermission">
+        <EstateForm :condoid="$route.params.condoid" :estate="estate" />
+      </v-tabs-window-item>
+    </v-tabs-window>
   </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import EstateSummary from '../../components/EstateSummary.vue'
 import EstateHistory from '../../components/EstateHistory.vue'
 import EstateForm from '../../components/form/EstateForm.vue'
@@ -40,11 +42,15 @@ export default {
     EstateForm
   },
   data: () => ({
+    tab: 'summary',
     estate: {
       type: null,
       refs: {}
     }
   }),
+  computed: {
+    ...mapStores(useCondoStore)
+  },
   mounted: function () {
     CondominiumService.getEstate(this.$route.params.condoid, this.$route.params.estateid, true).then(
       (estate) => {

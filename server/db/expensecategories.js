@@ -1,6 +1,8 @@
-const Joi = require('joi').extend(require('./joi-objectid'));
-const monk = require('monk');
-const db = require('./connection');
+import BaseJoi from 'joi';
+import joiObjectId from './joi-objectid.js';
+import db from './connection.js';
+
+const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   code: Joi.string().required(),
@@ -47,7 +49,7 @@ function removeById(categoryid) {
   return categories.remove({ _id: categoryid });
 }
 
-module.exports = {
+export {
   schema,
   create,
   getAll,

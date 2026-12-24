@@ -1,5 +1,5 @@
-const monk = require('monk');
-const messages = require('../db/messages');
+import { id } from '../db/connection.js';
+import * as messages from '../db/messages.js';
 
 export default class MessageService {
   constructor(container) {
@@ -8,7 +8,7 @@ export default class MessageService {
   }
 
   getAll(condoid, userid, withRefs = false, thread = undefined, limit = 50, privatemsg = true, globalmsg = true) {
-    return messages.getAll(monk.id(condoid.toString()), monk.id(userid.toString()), thread, limit, privatemsg, globalmsg).then(async (msgs) => {
+    return messages.getAll(id(condoid.toString()), id(userid.toString()), thread, limit, privatemsg, globalmsg).then(async (msgs) => {
       if (withRefs) {
         const userService = this.container.get('user');
         for (let i = 0; i < msgs.length; ++i) {
@@ -28,13 +28,13 @@ export default class MessageService {
   sendMessage(condoid, fromuser, message, foruser) {
     this.logger.info('Sending message from ' + fromuser + ' to ' + foruser);
     message.created = new Date();
-    message.condo = monk.id(condoid.toString());
-    message.fromuser = monk.id(fromuser.toString());
+    message.condo = id(condoid.toString());
+    message.fromuser = id(fromuser.toString());
     if (foruser) {
-      message.foruser = monk.id(foruser.toString());
+      message.foruser = id(foruser.toString());
     }
     if (!message.thread) {
-      message.thread = monk.id().toString();
+      message.thread = id().toString();
     }
 
     return messages.create(message).then((nmessage) => {
@@ -48,7 +48,7 @@ export default class MessageService {
         route: '/condominium/' + condoid + '/message/' + nmessage.thread + "#" + nmessage._id // TODO: change this to something more generic to work on all clients
       };
       if (nmessage.foruser) {
-        notif.user = monk.id(nmessage.foruser.toString());
+        notif.user = id(nmessage.foruser.toString());
         this.container.get('notification').pushNotificationToUser(notif);
       } else {
         this.container.get('notification').pushNotificationToAllUsers(notif);
@@ -58,11 +58,11 @@ export default class MessageService {
   }
 
   getById(condoid, userid, msgid) {
-    return messages.getById(monk.id(condoid.toString()), monk.id(userid.toString()), monk.id(msgid.toString()));
+    return messages.getById(id(condoid.toString()), id(userid.toString()), id(msgid.toString()));
   }
 
   remove(userid, msgid) {
     this.logger.info('Removing message #' + msgid);
-    return messages.removeById(monk.id(userid.toString()), monk.id(msgid.toString()));
+    return messages.removeById(id(userid.toString()), id(msgid.toString()));
   }
 }

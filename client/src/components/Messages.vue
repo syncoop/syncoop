@@ -1,5 +1,5 @@
 <template>
-  <v-list three-line>
+  <v-list lines="three">
     <div v-for="msg in messages" :key="msg._id">
       <Message :message="msg" @messageRemoved="messageRemoved($event)" :showText="showText" />
       <v-divider inset></v-divider>
@@ -7,7 +7,7 @@
   </v-list>
 </template>
 <script>
-import Message from './Message'
+import Message from './Message.vue'
 
 export default {
   name: 'Messages',

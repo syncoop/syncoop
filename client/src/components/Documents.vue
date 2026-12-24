@@ -1,14 +1,14 @@
 <template>
   <div>
-    <v-data-table :headers="headers" :items="documents" sort-by="name">
+    <v-data-table :headers="headers" :items="documents" :sort-by="[{ key: 'name' }]">
       <template v-slot:item.date="{ item }">
-        <label>{{ new Date(item.created).toLocaleString() }}</label>
+        <label>{{ $datetime(item.created) }}</label>
       </template>
       <template v-slot:item.fullcategory="{ item }">
         <label>{{ $t('docs.categories.' + item.category) }}</label>
       </template>
       <template v-slot:item.actions="{ item }">
-        <v-btn color="primary" @click="downloadDocument(item._id, item.name + '.' + item.filetype)" icon>
+        <v-btn color="primary" @click="downloadDocument(item._id, item.name + '.' + item.filetype)" icon variant="text">
           <v-icon class="mr-2">mdi-eye</v-icon>
         </v-btn>
       </template>
@@ -32,20 +32,20 @@ export default {
   }),
   mounted: function () {
     this.headers = [{
-      text: this.$t('docs.name'),
-      value: 'name',
+      title: this.$t('docs.name'),
+      key: 'name',
       sortable: true
     }, {
-      text: this.$t('docs.date'),
-      value: 'date',
+      title: this.$t('docs.date'),
+      key: 'date',
       sortable: true
     }, {
-      text: this.$t('docs.category'),
-      value: 'fullcategory',
+      title: this.$t('docs.category'),
+      key: 'fullcategory',
       sortable: true
     }, {
-      text: this.$t('form.actions'),
-      value: 'actions',
+      title: this.$t('form.actions'),
+      key: 'actions',
       sortable: false
     }]
   },
