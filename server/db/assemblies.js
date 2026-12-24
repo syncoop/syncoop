@@ -10,7 +10,8 @@ const agendaitemschema = Joi.object().keys({
   level: Joi.number().required(), // Determine the section 1.1.1., 2.2., 1. etc...
   label: Joi.string().required(),
   description: Joi.string().required(),
-  majority: Joi.string().required().valid('none', 'simple', 'absolute', 'double'),
+  majority: Joi.string().required().valid('none', 'simple', 'absolute', 'double', 'unanimity'),
+  profits: Joi.boolean(), // Allocation of the result of an SCI: voted by those who have the usufruct of the shares
   state: itemstateschema,
   mention: Joi.string().allow('')
 });
@@ -34,6 +35,7 @@ const participantsschema = Joi.array().items(Joi.object().keys({
   estates: Joi.array().items(Joi.objectId().mongoid()).required(),
   fraction: Joi.number().min(0).required(), // Sum of the fractions of the estates
   weight: Joi.number().min(0).required(), // Number of votes: the fraction, unless the law reduces it
+  profitweight: Joi.number().min(0), // Number of votes for the allocation of the result, when it is not the same
   code: Joi.string().required(),
   procuration: Joi.objectId().mongoid(),
   attend: Joi.boolean(),

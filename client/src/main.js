@@ -9,6 +9,7 @@ import validation from './plugins/validation'
 import format from './plugins/format'
 import DateField from './components/form/DateField.vue'
 import LangService from './services/LangService'
+import { useCondoStore } from './store/condo'
 import { useLangStore } from './store/lang'
 
 import './assets/scss/syncoop.scss'
@@ -23,6 +24,14 @@ app.use(createPinia())
 LangService.loadLanguage(useLangStore().language)
 
 app.use(i18n)
+
+// The pages shared with the condominiums have some other words for an SCI
+const translate = app.config.globalProperties.$t
+app.config.globalProperties.$t = (key, ...parameters) => {
+  const wording = 'sci.wording.' + key
+  const isUsed = useCondoStore().isSCI && router.currentRoute.value.path.includes('/condominium/') && i18n.global.te(wording)
+  return translate(isUsed ? wording : key, ...parameters)
+}
 app.use(vuetify)
 app.use(validation)
 app.use(format)

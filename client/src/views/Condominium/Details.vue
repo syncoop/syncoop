@@ -7,6 +7,9 @@
       <v-tab value="estatesets">
         {{ $t('condo.estatesetlist') }}
       </v-tab>
+      <v-tab value="keys">
+        {{ $t('sharekey.list') }}
+      </v-tab>
       <v-tab value="properties" v-if="condoStore.hasWritePermission">
         {{ $t('form.properties') }}
       </v-tab>
@@ -17,6 +20,9 @@
       </v-tabs-window-item>
       <v-tabs-window-item value="estatesets">
         <Estatesets :condoid="$route.params.condoid" :readOnly="!condoStore.hasWritePermission" />
+      </v-tabs-window-item>
+      <v-tabs-window-item value="keys">
+        <ShareKeys :condoid="$route.params.condoid" :items="estates" :readOnly="!condoStore.hasWritePermission" />
       </v-tabs-window-item>
       <v-tabs-window-item value="properties" v-if="condoStore.hasWritePermission">
         <CondoForm :condoid="$route.params.condoid" />
@@ -30,17 +36,27 @@ import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import Estates from '../../components/Estates.vue'
 import Estatesets from '../../components/Estatesets.vue'
+import ShareKeys from '../../components/ShareKeys.vue'
+import CondominiumService from '@/services/CondominiumService'
+import UIService from '@/services/UIService'
 import CondoForm from '../../components/form/CondominiumForm.vue'
 
 export default {
   data: () => ({
-    tab: 'estates'
+    tab: 'estates',
+    estates: []
   }),
   name: 'CondoDetails',
   components: {
     Estates,
     Estatesets,
-    CondoForm
+    CondoForm,
+    ShareKeys
+  },
+  mounted: function () {
+    CondominiumService.getEstates(this.$route.params.condoid, undefined, true).then((estates) => {
+      this.estates = estates.map(({ _id, num }) => ({ _id, label: this.$t('estate.title') + ' ' + num }))
+    }, UIService.showRestError)
   },
   computed: {
     ...mapStores(useCondoStore)

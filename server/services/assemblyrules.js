@@ -1,5 +1,6 @@
 import config from '../config.js';
 import { RuleError } from './errors.js';
+import { SCI_REGION } from './scirules.js';
 
 const MAX_PROCURATIONS = 3;
 
@@ -80,4 +81,9 @@ const frenchRules = {
   }
 };
 
-export const getRules = (region) => (region === 'fr') ? frenchRules : defaultRules;
+/** SCI: one vote by share, with the majorities of the statutes. There is neither second vote nor vote by correspondence. */
+const sciRules = { ...defaultRules, byshares: true };
+
+const RULES = { fr: frenchRules, [SCI_REGION]: sciRules };
+
+export const getRules = (region) => RULES[region] || defaultRules;

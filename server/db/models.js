@@ -21,7 +21,8 @@ const contact = Joi.object().keys({
 });
 
 const division = Joi.object().keys({
-  type: Joi.string().valid('fraction', 'equal', 'resident').required(),
+  type: Joi.string().valid('fraction', 'equal', 'resident', 'key').required(),
+  key: Joi.objectId().mongoid().when('type', { is: 'key', then: Joi.required(), otherwise: Joi.forbidden() }),
   estates: Joi.array().items(Joi.objectId().mongoid()).sparse()
 });
 

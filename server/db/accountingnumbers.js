@@ -4,7 +4,7 @@ import db from './connection.js';
 
 const Joi = BaseJoi.extend(joiObjectId);
 
-const accountclasses = Joi.string().required().valid('advance' /* Class 1 */, 'thirdparty' /* Class 4 */, 'financial'  /* Class 5 */, 'expense'  /* Class 6 */, 'income'  /* Class 7 */);
+const accountclasses = Joi.string().required().valid('advance' /* Class 1 */, 'asset' /* Class 2 */, 'thirdparty' /* Class 4 */, 'financial'  /* Class 5 */, 'expense'  /* Class 6 */, 'income'  /* Class 7 */);
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   region: Joi.string().required(),

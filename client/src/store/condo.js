@@ -12,6 +12,7 @@ export const useCondoStore = defineStore('condo', {
     }
   }),
   getters: {
+    isSCI: state => state.properties.type === 'sci',
     getCondo: state => JSON.parse(JSON.stringify(state.properties)),
     hasReadPermission: state => !!state.properties.refs?.permissions?.includes('read'),
     hasWritePermission: state => !!state.properties.refs?.permissions?.includes('write')

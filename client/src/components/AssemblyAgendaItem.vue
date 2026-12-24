@@ -49,6 +49,7 @@
               :rules="$rules('required', $t('meeting.assembly.label'))" required></v-text-field>
             <v-select v-model="form.majority" :label="$t('meeting.assembly.majority')" :hint="$t('meeting.assembly.majority_' + form.majority + '_descr')" persistent-hint class="mb-4"
               :items="majorityTypes" item-title="label" item-value="value" :rules="$rules('required', $t('meeting.assembly.majority'))"></v-select>
+            <v-checkbox v-if="condoStore.isSCI" v-model="form.profits" :disabled="sending" :label="$t('meeting.assembly.profits')" :hint="$t('meeting.assembly.profits_descr')" persistent-hint density="compact" class="mb-4"></v-checkbox>
             <v-textarea v-model="form.description" :disabled="sending" :label="$t('meeting.assembly.description')"
               :rules="$rules('required', $t('meeting.assembly.description'))" required></v-textarea>
           </template>
@@ -84,7 +85,7 @@
           <tbody>
             <tr v-for="participant in participants" :key="participant.owner">
               <td>
-                {{ getName(participant.refs?.owner) }} ({{ participant.weight }})
+                {{ getName(participant.refs?.owner) }} ({{ getWeight(participant) }})
                 <div v-if="participant.procuration" class="text-medium-emphasis">{{ $t('meeting.assembly.representedby', { name: getName(participant.refs?.procuration) }) }}</div>
                 <div v-else-if="participant.correspondence" class="text-medium-emphasis">{{ $t('meeting.assembly.correspondence_received', { date: $date(participant.correspondence + 'T00:00') }) }}</div>
               </td>
@@ -105,6 +106,8 @@
 </div>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import VoteChoice from '@/components/form/VoteChoice.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -126,6 +129,7 @@ export default {
     sending: false
   }),
   computed: {
+    ...mapStores(useCondoStore),
     withdrawn () {
       return this.agendaitem.state === 'notapplicable'
     },
@@ -140,12 +144,15 @@ export default {
       return this.meetingstate === 'published' || this.meetingstate === 'opened'
     },
     majorityTypes () {
-      return ['none', 'simple', 'absolute', 'double'].map(value => ({ label: this.$t('meeting.assembly.majority_' + value), value }))
+      return ['none', 'simple', 'absolute', 'double', ...(this.condoStore.isSCI ? ['unanimity'] : [])].map(value => ({ label: this.$t('meeting.assembly.majority_' + value), value }))
     }
   },
   methods: {
     getName,
     isConfirmed,
+    getWeight ({ weight, profitweight }) {
+      return this.agendaitem.profits ? profitweight ?? weight : weight
+    },
     startSecondVote () {
       return this.send(CondominiumService.startAssemblySecondVote(this.$route.params.condoid, this.$route.params.assemblyid, this.agendaitem._id))
     },

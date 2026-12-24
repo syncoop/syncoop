@@ -83,7 +83,7 @@ export default {
       return (this.assembly.participants || []).map(participant => ({
         participant,
         fullname: getName(participant.refs?.owner),
-        weight: participant.weight < participant.fraction ? participant.weight + ' (' + participant.fraction + ')' : participant.weight,
+        weight: participant.profitweight !== undefined && participant.profitweight !== participant.weight ? participant.weight + ' (' + this.$t('meeting.assembly.profits') + ': ' + participant.profitweight + ')' : participant.weight < participant.fraction ? participant.weight + ' (' + participant.fraction + ')' : participant.weight,
         attendance: this.getAttendance(participant)
       }))
     }

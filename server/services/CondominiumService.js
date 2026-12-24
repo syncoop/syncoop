@@ -4,6 +4,7 @@ import * as condominiums from '../db/condominiums.js';
 import * as estates from '../db/estates.js';
 import * as estatesets from '../db/estatesets.js';
 import * as users from '../db/users.js';
+import { associates } from '../db/sci.js';
 
 export default class CondominiumService {
   constructor(container) {
@@ -52,10 +53,19 @@ export default class CondominiumService {
         }
       }
 
+      // The accountants see everything, unlike the co-owners, but cannot change anything
+      if (!authorized && (hoa.accountants || []).some((u) => u.toString() === userid.toString())) {
+        permissions.push('read');
+        permissions.push('audit');
+        authorized = true;
+      }
+
       // Allow all co-owners in read-only
       if (!authorized) {
-        const estatelist = await estates.getCurrentlyOwnedEstates(userid, condoid);
-        if (estatelist.length > 0) {
+        const isMember = condo.type === 'sci'
+          ? await this.container.get('sci').isAssociate(condoid, userid)
+          : (await estates.getCurrentlyOwnedEstates(userid, condoid)).length > 0;
+        if (isMember) {
           permissions.push('read');
         }
       }
@@ -79,7 +89,7 @@ export default class CondominiumService {
           }
         }
       }
-      return condos;
+      return condos.concat(await this.container.get('sci').getAllByUser(userid));
     });
   }
 
@@ -98,8 +108,12 @@ export default class CondominiumService {
     }
   }
 
-  update(condoid, condo) {
+  async update(condoid, condo) {
     delete condo.hoa;
+    if ((await this.getById(condoid))?.type === 'sci') {
+      // Its accounts depend on it
+      delete condo.region;
+    }
     this.logger.info('Updating condominium #' + condoid, condo);
     return condominiums.update(id(condoid.toString()), condo);
   }
@@ -126,20 +140,31 @@ export default class CondominiumService {
   /** Retrieve an owner or a manager of the condominium, nobody else. */
   async getMember(condo, userid) {
     const managers = await this.getManagers(condo);
-    if (managers.includes(userid.toString()) || await estates.hasOwner(condo._id, 'user', id(userid.toString()))) {
+    if (managers.includes(userid.toString()) || await this.isKnown(condo, 'user', userid)) {
       return this.container.get('user').getById(userid);
     }
     return null;
   }
 
+  /** Current and past owners, or associates. */
+  async isKnown(condo, type, personid) {
+    const person = id(personid.toString());
+    return condo.type === 'sci' ? await associates.count(condo._id, { [type]: person }) > 0 : estates.hasOwner(condo._id, type, person);
+  }
+
   async getGuest(condo, guestid) {
-    if (await estates.hasOwner(condo._id, 'guest', id(guestid.toString()))) {
+    if (await this.isKnown(condo, 'guest', guestid)) {
       return this.container.get('guest').getById(guestid);
     }
     return null;
   }
 
-  getCurrentOwners(condoid, includeUsers = true, includeGuests = true) {
+  async getCurrentOwners(condoid, includeUsers = true, includeGuests = true) {
+    if ((await this.getById(condoid))?.type === 'sci') {
+      return (await this.container.get('sci').getAssociates(id(condoid.toString())))
+        .filter(({ usufruct, bare, user }) => usufruct + bare > 0 && (user ? includeUsers : includeGuests))
+        .map(({ user, guest }) => ({ owner: (user || guest).toString() }));
+    }
     return this.getAllEstates(condoid).then((estates) => {
       const owners = [];
       estates.forEach((estate) => {

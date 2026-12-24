@@ -4,7 +4,7 @@
       <v-col cols="12" sm="5" v-for="condo in condos" :key="condo._id">
         <v-card height="100%">
           <v-card-title>{{ condo.name }}</v-card-title>
-          <v-card-subtitle>{{ condo.name }}</v-card-subtitle>
+          <v-card-subtitle>{{ $t(condo.type === 'sci' ? 'sci.short' : 'condo.title') }}</v-card-subtitle>
           <v-card-actions>
             <v-btn @click="$router.push('/condominium/' + condo._id)" variant="text">{{ $t('form.view') }}</v-btn>
           </v-card-actions>
@@ -19,6 +19,18 @@
           </v-card-text>
           <v-card-actions>
             <v-btn @click="$router.push('/hoa/' + hoaid + '/create')" variant="text">{{ $t('form.create') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-col>
+
+      <v-col cols="12" sm="5" v-if="isOwner || !hoaid">
+        <v-card height="100%">
+          <v-card-title>{{ $t('sci.new.title') }}</v-card-title>
+          <v-card-text>
+            {{ $t('sci.new.description') }}
+          </v-card-text>
+          <v-card-actions>
+            <v-btn @click="$router.push(hoaid ? '/hoa/' + hoaid + '/create-sci' : '/user/create/sci')" variant="text">{{ $t('form.create') }}</v-btn>
           </v-card-actions>
         </v-card>
       </v-col>

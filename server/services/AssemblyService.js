@@ -4,6 +4,7 @@ import { id } from '../db/connection.js';
 import * as assemblies from '../db/assemblies.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { getDay, getRules } from './assemblyrules.js';
+import { SCI_REGION } from './scirules.js';
 import { getTexts } from './texts.js';
 
 const TRANSITIONS = {
@@ -31,20 +32,27 @@ const isConfirmed = (participant, item) => (participant.confirmed || []).some((i
 /** Nothing is waited from this participant anymore. */
 export const hasVoted = (assembly, participant) => assembly.agenda.filter(isActive).every((item) => isConfirmed(participant, item));
 
-const add = (sum, participant) => ({ weight: Math.round((sum.weight + participant.weight) * 1000) / 1000, count: sum.count + 1 });
+/** The votes for the allocation of the result of an SCI are the ones of the usufruct. */
+const getWeight = (participant, item) => item?.profits ? participant.profitweight ?? participant.weight : participant.weight;
+
+const add = (sum, participant, item) => ({ weight: Math.round((sum.weight + getWeight(participant, item)) * 1000) / 1000, count: sum.count + 1 });
 const none = () => ({ weight: 0, count: 0 });
 
 /**
  * - simple: more votes for than against, the abstentions and the missing votes are ignored
  * - absolute: more than half of the votes of all the co-owners
  * - double: at least two thirds of the votes of all the co-owners, and more than half of the co-owners themselves
+ * - unanimity: all the votes, even the ones of the absent people
+ * Only the shares count for an SCI, not the number of its associates.
  */
-function isAdopted(majority, votes, total) {
+function isAdopted(majority, votes, total, byshares) {
   switch (majority) {
     case 'absolute':
       return votes.for.weight * 2 > total.weight;
     case 'double':
-      return votes.for.weight * 3 >= total.weight * 2 && votes.for.count * 2 > total.count;
+      return votes.for.weight * 3 >= total.weight * 2 && (byshares || votes.for.count * 2 > total.count);
+    case 'unanimity':
+      return total.weight > 0 && votes.for.weight >= total.weight;
     default:
       return votes.for.weight > votes.against.weight;
   }
@@ -79,10 +87,10 @@ export function getResults(assembly) {
     assembly.participants.forEach((participant) => {
       const choice = CHOICES[participant.votes[item._id.toString()]];
       if (choice && !isIgnored(participant, item)) {
-        votes[choice] = add(votes[choice], participant);
+        votes[choice] = add(votes[choice], participant, item);
       }
     });
-    const adopted = isAdopted(item.majority, votes, total);
+    const adopted = isAdopted(item.majority, votes, total, getRules(assembly.region).byshares);
     const secondvote = (!adopted && isActive(item) && !item.secondof) ? getRules(assembly.region).getSecondMajority(item.majority, votes, total, attendance) : undefined;
     return { agendaitem: item._id, ...votes, adopted, ...(secondvote && { secondvote }) };
   });
@@ -99,8 +107,22 @@ export default class AssemblyService {
     return assemblies.getAllByCondo(id(condoid.toString()), type, limit);
   }
 
+  /** The bare owner votes, except for the allocation of the result: this one is for the usufructuary (article 1844 of the civil code). */
+  async buildAssociates(condoid, known) {
+    const associates = (await this.container.get('sci').getAssociates(id(condoid.toString()))).filter(({ usufruct, bare }) => usufruct + bare > 0);
+    const participants = associates.map(({ user, guest, usufruct, bare }) => {
+      const owner = user || guest;
+      const previous = known.find((participant) => isSame(participant.owner, owner));
+      return { code: crypto.randomBytes(16).toString('hex'), votes: {}, ...previous, owner, estates: [], fraction: bare, weight: bare, profitweight: usufruct };
+    });
+    return { estates: [], participants, totalweight: associates[0]?.total || 0 };
+  }
+
   /** The current owners with their votes. What the known participants already did is kept. */
   async buildParticipants(condoid, region, known = []) {
+    if (region === SCI_REGION) {
+      return this.buildAssociates(condoid, known);
+    }
     const now = new Date();
     const estates = await this.container.get('condominium').getAllEstates(condoid);
     estates.sort((a, b) => a.num - b.num);
@@ -153,6 +175,7 @@ export default class AssemblyService {
         label: item.label,
         description: item.description,
         majority: item.majority,
+        ...(item.profits && { profits: true }),
         state: 'opened'
       }));
     }
@@ -239,7 +262,9 @@ export default class AssemblyService {
         throw new RuleError('assembly_participants', 'The estates have no owner.');
       }
       if (state === 'opened') {
-        this.container.get('accounting').checkEstateShares({ type: 'fraction' }, estates);
+        if (region !== SCI_REGION) {
+          this.container.get('accounting').checkEstateShares({ type: 'fraction' }, estates);
+        }
         // The votes are only known now
         await this.checkProcurations({ ...assembly, region, participants, totalweight });
       }
@@ -463,13 +488,13 @@ export default class AssemblyService {
     });
   }
 
-  async updateAgendaItem(condoid, assemblyid, agendaitemid, { level, label, description, majority, state, mention, amended }) {
+  async updateAgendaItem(condoid, assemblyid, agendaitemid, { level, label, description, majority, profits, state, mention, amended }) {
     const assembly = await this.getById(condoid, assemblyid);
     if (!assembly) {
       return null;
     }
     const isDraft = assembly.state === 'draft';
-    const values = isDraft ? { level, label, description, majority, state, mention } : { state, mention, amended };
+    const values = isDraft ? { level, label, description, majority, profits: profits === true, state, mention } : { state, mention, amended };
     Object.keys(values).forEach((key) => {
       if (values[key] === undefined || values[key] === null) {
         delete values[key];

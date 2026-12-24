@@ -8,6 +8,8 @@ import accountingRoutes from './accounting/index.js';
 import expenseRoutes from './expense.js';
 import budgetRoutes from './budget.js';
 import fundraisingRoutes from './fundraising.js';
+import sciRoutes from './sci.js';
+import sharekeyRoutes from './sharekey.js';
 import taskRoutes from './task.js';
 
 export default function (app, container) {
@@ -91,5 +93,7 @@ export default function (app, container) {
   expenseRoutes(app, container);
   budgetRoutes(app, container);
   fundraisingRoutes(app, container);
+  sciRoutes(app, container);
+  sharekeyRoutes(app, container);
   taskRoutes(app, container);
 }

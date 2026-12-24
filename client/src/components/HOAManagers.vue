@@ -11,7 +11,8 @@
           </template>
           <template v-slot:append>
             <v-chip v-if="manager.owner" size="small">{{ $t('hoa.managers.owner') }}</v-chip>
-            <v-btn v-else-if="isOwner" @click="askRemoval(manager)" :disabled="sending" :title="$t('form.remove')" icon variant="text">
+            <v-chip v-else-if="manager.accountant" size="small">{{ $t('hoa.managers.role_accountant') }}</v-chip>
+            <v-btn v-if="isOwner && !manager.owner" @click="askRemoval(manager)" :disabled="sending" :title="$t('form.remove')" icon variant="text">
               <v-icon>mdi-delete</v-icon>
             </v-btn>
           </template>
@@ -21,6 +22,7 @@
       <v-form v-if="isOwner" ref="form" @submit.prevent="$validated($event, add)">
         <v-text-field v-model="email" :disabled="sending" :label="$t('user.email')" :hint="$t('hoa.managers.hint')" persistent-hint
           :rules="$rules('required|email', $t('user.email'))" validate-on="submit" required></v-text-field>
+        <v-select v-model="role" class="mt-3" :items="roles" item-title="label" item-value="value" :label="$t('hoa.managers.role')" :disabled="sending"></v-select>
         <v-btn class="mt-3" type="submit" :disabled="sending" color="primary" variant="text">{{ $t('form.add') }}</v-btn>
       </v-form>
     </v-card-text>
@@ -52,12 +54,16 @@ export default {
   data: () => ({
     managers: [],
     email: null,
+    role: 'manager',
     removed: null,
     removaldiag: false,
     sending: false
   }),
   computed: {
     ...mapStores(useAuthStore),
+    roles () {
+      return ['manager', 'accountant'].map(value => ({ value, label: this.$t('hoa.managers.role_' + value) }))
+    },
     isOwner () {
       return this.managers.some(manager => manager.owner && manager._id === this.authStore.user?._id)
     }
@@ -84,8 +90,11 @@ export default {
       }
     },
     async add () {
-      if (await this.change(HOAService.addManager(this.hoaid, this.email))) {
+      if (await this.change(HOAService.addManager(this.hoaid, this.email, this.role))) {
         this.$refs.form.reset()
+        this.$nextTick(() => {
+          this.role = 'manager'
+        })
       }
     },
     askRemoval (manager) {

@@ -1,0 +1,66 @@
+<template>
+  <v-card v-if="entities.length > 0" class="mb-6">
+    <v-card-title>{{ $t('hoa.overview.title') }}</v-card-title>
+    <v-table>
+      <thead>
+        <tr>
+          <th></th>
+          <th class="text-right">{{ $t('hoa.overview.balance') }}</th>
+          <th class="text-right">{{ $t('hoa.overview.late') }}</th>
+          <th>{{ $t('hoa.overview.exercise') }}</th>
+          <th>{{ $t('hoa.overview.todo') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="entity in entities" :key="entity._id">
+          <td>
+            <router-link :to="'/condominium/' + entity._id + '/dashboard'">{{ entity.name }}</router-link>
+            <div class="text-medium-emphasis">{{ entity.type === 'sci' ? $t('sci.short') + ' ' + entity.regime.toUpperCase() : $t('condo.title') }}</div>
+          </td>
+          <td class="text-right text-no-wrap" :class="{ 'text-red': getBalance(entity) < 0 }">{{ formatAmount(getBalance(entity)) }} €</td>
+          <td class="text-right text-no-wrap"><span v-if="entity.late > 0" class="text-red">{{ formatAmount(entity.late) }} €</span></td>
+          <td>{{ entity.exercise?.label }}<div v-if="entity.exercise" class="text-medium-emphasis">{{ formatDay(entity.exercise.todate) }}</div></td>
+          <td>
+            <div v-for="(task, index) in entity.tasks" :key="index">
+              <router-link :to="'/condominium/' + entity._id + '/' + getSuggestionLink(task)">{{ $t('task.' + task.type, { count: task.count, label: task.label }) }}</router-link>
+              <span v-if="task.date" class="text-medium-emphasis"> ({{ formatDay(task.date) }})</span>
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </v-table>
+  </v-card>
+</template>
+
+<script>
+import HOAService from '@/services/HOAService'
+import UIService from '@/services/UIService'
+import { formatAmount } from '@/plugins/format'
+import { formatDay } from '@/utils/sci'
+import { getSuggestionLink } from '@/utils/suggestions'
+
+/** Everything the association manages, on a single page. */
+export default {
+  name: 'Overview',
+  props: {
+    hoaid: { type: String, required: true }
+  },
+  data: () => ({
+    entities: []
+  }),
+  mounted: function () {
+    HOAService.getOverview(this.hoaid).then((entities) => {
+      this.entities = entities
+    }, error => UIService.showRestError(error, this.$t('error.dataloading')))
+  },
+  methods: {
+    formatAmount,
+    formatDay,
+    getSuggestionLink,
+    /** The money on the bank account is a debit. */
+    getBalance ({ balance }) {
+      return -balance
+    }
+  }
+}
+</script>

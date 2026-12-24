@@ -1,0 +1,31 @@
+const VOTE = ({ target, code }) => code ? 'meeting/' + target + '/participant/' + encodeURIComponent(code) + '/vote' : 'meeting/' + target
+const ASSEMBLY = ({ target }) => 'meeting/' + target
+const LEASE = ({ target }) => 'lease/' + target
+
+// Icon and page of the suggestions of the server
+const TYPES = {
+  vote: { icon: 'mdi-vote', link: VOTE },
+  attendance: { icon: 'mdi-account-check', link: VOTE },
+  estate_shares: { icon: 'mdi-chart-pie', link: () => 'details' },
+  estate_owner: { icon: 'mdi-account-question', link: () => 'details' },
+  exercise_open: { icon: 'mdi-calendar-plus', link: () => 'accounting' },
+  exercise_close: { icon: 'mdi-calendar-check', link: () => 'accounting' },
+  payment: { icon: 'mdi-cash-clock', link: () => 'accounting' },
+  fundraising_publish: { icon: 'mdi-currency-eur', link: ({ target }) => 'fundraising/' + target },
+  assembly_publish: { icon: 'mdi-gavel', link: ASSEMBLY },
+  assembly_open: { icon: 'mdi-gavel', link: ASSEMBLY },
+  assembly_close: { icon: 'mdi-gavel', link: ASSEMBLY },
+  assembly_minutes: { icon: 'mdi-file-document-plus', link: ASSEMBLY },
+  sci_shares: { icon: 'mdi-chart-pie', link: () => 'details' },
+  sci_property: { icon: 'mdi-home-plus', link: () => 'details?tab=properties' },
+  sci_drafts: { icon: 'mdi-cash-check', link: () => 'operations' },
+  sci_close: { icon: 'mdi-calendar-check', link: () => 'result?tab=accounts' },
+  sci_return: { icon: 'mdi-file-percent', link: () => 'result' },
+  sci_allocate: { icon: 'mdi-cash-multiple', link: () => 'result?tab=accounts' },
+  rent_late: { icon: 'mdi-cash-clock', link: LEASE },
+  rent_revision: { icon: 'mdi-trending-up', link: LEASE },
+  rent_deposit: { icon: 'mdi-cash-refund', link: LEASE }
+}
+
+export const getSuggestionIcon = ({ type }) => TYPES[type]?.icon || 'mdi-alert-circle-outline'
+export const getSuggestionLink = (suggestion) => TYPES[suggestion.type]?.link(suggestion) || 'task'

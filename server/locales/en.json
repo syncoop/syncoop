@@ -42,5 +42,15 @@
   "representativelink": "See the agenda",
   "votelink": "Vote",
   "personallink": "This link is personal: anybody who has it can vote in your place. Do not forward this email.",
-  "representativefooter": "You receive this email because a co-owner chose you as their representative on Syncoop."
+  "representativefooter": "You receive this email because a co-owner chose you as their representative on Syncoop.",
+  "notif.laterent": "Late rent",
+  "notif.laterent_descr": "A rent is not entirely paid",
+  "rentreminder": "Reminder of unpaid rent",
+  "rentreminder_text": "Unless we are mistaken, we have not received the following amounts:",
+  "rentreminder_total": "Total due:",
+  "rentreminder_end": "If you paid in the meantime, please ignore this message. Otherwise, please pay this amount or contact us.",
+  "rentreminder_call": "Rent",
+  "rentreminder_settlement": "Settlement of the charges",
+  "rentreminder_footer": "You receive this email as a tenant of a property managed with Syncoop.",
+  "taxsummary": "Property income"
 }

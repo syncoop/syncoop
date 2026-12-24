@@ -4,11 +4,7 @@
 
     <v-card class="mb-6">
       <v-card-title>{{ $t('task.suggestions') }}</v-card-title>
-      <v-list v-if="suggestions.length > 0">
-        <v-list-item v-for="(suggestion, index) in suggestions" :key="index" :prepend-icon="getType(suggestion).icon"
-          :title="$t('task.' + suggestion.type, { count: suggestion.count, label: suggestion.label })" :subtitle="suggestion.date ? $date(suggestion.date) : undefined"
-          append-icon="mdi-chevron-right" @click="$router.push(getLink(suggestion))"></v-list-item>
-      </v-list>
+      <Suggestions v-if="suggestions.length > 0" :condoid="$route.params.condoid" :suggestions="suggestions" />
       <v-card-text v-else-if="loaded">{{ $t('task.nosuggestion') }}</v-card-text>
     </v-card>
 
@@ -70,30 +66,15 @@
 <script>
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
+import Suggestions from '@/components/Suggestions.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
 
-const VOTE = ({ target, code }) => 'meeting/' + target + '/participant/' + encodeURIComponent(code) + '/vote'
-const ASSEMBLY = ({ target }) => 'meeting/' + target
-
-// Icon and page of the suggestions of the server
-const TYPES = {
-  vote: { icon: 'mdi-vote', link: VOTE },
-  attendance: { icon: 'mdi-account-check', link: VOTE },
-  estate_shares: { icon: 'mdi-chart-pie', link: () => 'details' },
-  estate_owner: { icon: 'mdi-account-question', link: () => 'details' },
-  exercise_open: { icon: 'mdi-calendar-plus', link: () => 'accounting' },
-  exercise_close: { icon: 'mdi-calendar-check', link: () => 'accounting' },
-  payment: { icon: 'mdi-cash-clock', link: () => 'accounting' },
-  fundraising_publish: { icon: 'mdi-currency-eur', link: ({ target }) => 'fundraising/' + target },
-  assembly_publish: { icon: 'mdi-gavel', link: ASSEMBLY },
-  assembly_open: { icon: 'mdi-gavel', link: ASSEMBLY },
-  assembly_close: { icon: 'mdi-gavel', link: ASSEMBLY },
-  assembly_minutes: { icon: 'mdi-file-document-plus', link: ASSEMBLY }
-}
-
 export default {
   name: 'CondoTasks',
+  components: {
+    Suggestions
+  },
   data: () => ({
     tasks: [],
     suggestions: [],
@@ -118,12 +99,6 @@ export default {
     this.refresh()
   },
   methods: {
-    getType ({ type }) {
-      return TYPES[type]
-    },
-    getLink (suggestion) {
-      return '/condominium/' + this.$route.params.condoid + '/' + this.getType(suggestion).link(suggestion)
-    },
     isLate ({ done, duedate }) {
       return !done && duedate.slice(0, 10) < new Date().toISOString().slice(0, 10)
     },

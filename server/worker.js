@@ -10,6 +10,10 @@ export default function () {
       {
         name: 'fundraisings',
         interval: 'every 12 hours'
+      },
+      {
+        name: 'sci',
+        interval: 'every 12 hours'
       }
     ]
   });

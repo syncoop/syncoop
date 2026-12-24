@@ -1,0 +1,91 @@
+import { expect } from 'chai';
+
+describe('SCI rules', () => {
+  let rules;
+  before(async () => {
+    rules = await import('../../services/scirules.js');
+  });
+
+  const day = (value) => new Date(value + 'T00:00:00.000Z');
+  let count = 0;
+  const move = (date, from, to, shares, right = 'full') => ({ _id: String(++count).padStart(6, '0'), date: day(date), from, to, count: shares, right });
+
+  it('Should follow the shares, with a split ownership', () => {
+    const moves = [move('2024-01-01', undefined, 'A', 100), move('2024-03-01', 'A', 'B', 40), move('2024-06-01', 'A', 'C', 60, 'bare')];
+    expect(Object.fromEntries(rules.getHoldings(moves, day('2024-05-31')))).to.deep.equal({ A: { usufruct: 60, bare: 60 }, B: { usufruct: 40, bare: 40 } });
+    expect(Object.fromEntries(rules.getHoldings(moves))).to.deep.equal({ A: { usufruct: 60, bare: 0 }, B: { usufruct: 40, bare: 40 }, C: { usufruct: 0, bare: 60 } });
+    expect(rules.getShareTotal(rules.getHoldings(moves))).to.equal(100);
+    expect(() => rules.getHoldings([...moves, move('2024-07-01', 'A', 'B', 1)])).to.throw(RangeError);
+    expect(() => rules.getHoldings([...moves, move('2024-02-01', 'B', 'A', 1)])).to.throw(RangeError);
+  });
+
+  it('Should give the income to the associates of the end of the year, or according to the time', () => {
+    const moves = [move('2024-01-01', undefined, 'A', 100), move('2025-07-02', 'A', 'B', 50)];
+    const income = { gross: 10000, expenses: 2000, interests: 1000 };
+    const get = (prorata) => rules.shareIncome(income, moves, day('2025-01-01'), day('2025-12-31'), prorata).map(({ associate, result }) => [associate, result]);
+    expect(get(false)).to.deep.equal([['A', 3500], ['B', 3500]]);
+    // 183 days out of 365 for half of the shares, each amount being rounded
+    expect(get(true)).to.deep.equal([['A', 5245.2], ['B', 1754.8]]);
+  });
+
+  it('Should give the profit to the usufructuary and the deficit to the bare owner', () => {
+    const moves = [move('2024-01-01', undefined, 'A', 10), move('2024-01-01', 'A', 'B', 10, 'bare')];
+    const get = (expenses) => rules.shareIncome({ gross: 1000, expenses, interests: 0 }, moves, day('2025-01-01'), day('2025-12-31')).map(({ result }) => result + 0);
+    expect(get(400)).to.deep.equal([600, 0]);
+    expect(get(1400)).to.deep.equal([0, -400]);
+  });
+
+  it('Should calculate a loan until its last cent', () => {
+    const schedule = rules.getLoanSchedule({ amount: 100000, rate: 3, months: 120, firstdate: day('2026-01-31'), insurance: 10 });
+    expect(schedule).to.have.length(120);
+    expect(schedule[0]).to.include({ interest: 250, capital: 715.61, insurance: 10, total: 975.61 });
+    expect(schedule[1].date).to.deep.equal(day('2026-02-28'));
+    expect(schedule.at(-1).remaining).to.equal(0);
+    expect(Math.round(schedule.reduce((sum, { capital }) => sum + capital * 100, 0))).to.equal(10000000);
+    expect(rules.getLoanSchedule({ amount: 100, rate: 0, months: 3, firstdate: day('2026-01-01') }).map(({ capital }) => capital)).to.deep.equal([33.33, 33.33, 33.34]);
+  });
+
+  it('Should call for the days of the lease', () => {
+    const lease = { startdate: day('2026-01-16'), enddate: day('2026-03-10'), terms: [{ date: day('2026-01-16'), rent: 310, charges: 31 }, { date: day('2026-02-10'), rent: 620, charges: 31 }] };
+    expect(rules.getMonthlyCall(lease, '2025-12')).to.equal(undefined);
+    expect(rules.getMonthlyCall(lease, '2026-01')).to.include({ rent: 160, charges: 16 });
+    expect(rules.getMonthlyCall(lease, '2026-02')).to.include({ rent: 310, charges: 31 }); // The new rent starts with the next month
+    expect(rules.getMonthlyCall(lease, '2026-03')).to.include({ rent: 200, charges: 10 });
+    expect(rules.getMonthlyCall(lease, '2026-04')).to.equal(undefined);
+  });
+
+  it('Should give the payments to the oldest calls, and use the credits', () => {
+    const call = (id, date, rent, charges) => ({ _id: id, duedate: day(date), rent, charges });
+    const calls = [call('1', '2026-01-01', 500, 50), call('2', '2026-02-01', 500, 50), call('3', '2026-02-15', 0, -30), call('4', '2026-03-01', 500, 50)];
+    const { calls: states, payments, advance } = rules.allocatePayments(calls, [{ _id: 'a', date: day('2026-01-05'), amount: 550 }, { _id: 'b', date: day('2026-02-05'), amount: 520 }]);
+    expect(states.get('1').remaining).to.equal(0);
+    // 520 €, then the credit of 30 € for the end of February
+    expect(states.get('2')).to.include({ remaining: 0, paid: 550 });
+    expect(states.get('4').remaining).to.equal(550);
+    expect(payments.map(({ rent, charges }) => [rent, charges])).to.deep.equal([[500, 50], [500, 20], [0, 30]]);
+    expect(advance).to.equal(0);
+    expect(rules.allocatePayments([], [{ _id: 'a', date: day('2026-01-05'), amount: 100 }, { _id: 'b', date: day('2026-01-06'), amount: -40 }]).advance).to.equal(60);
+  });
+
+  it('Should depreciate by day, and never the land', () => {
+    const asset = { value: 80000, years: 50, startdate: day('2026-07-01') };
+    expect(rules.getDepreciation(asset, day('2026-12-31'))).to.equal(800);
+    expect(rules.getDepreciation(asset, day('2027-12-31'))).to.equal(2400);
+    expect(rules.getDepreciation(asset, day('2100-12-31'))).to.equal(80000);
+    expect(rules.getDepreciation({ ...asset, disposaldate: day('2026-12-31') }, day('2027-12-31'))).to.equal(800);
+    expect(rules.getDepreciation({ ...asset, years: 0 }, day('2027-12-31'))).to.equal(0);
+    expect(rules.getDepreciation(asset, day('2026-06-30'))).to.equal(0);
+  });
+
+  it('Should estimate the corporate tax', () => {
+    expect(rules.getCorporateTax({ profit: 60000, reduced: true }).tax).to.equal(10750);
+    expect(rules.getCorporateTax({ profit: 60000 }).tax).to.equal(15000);
+    expect(rules.getCorporateTax({ profit: 60000, reduced: true, months: 6 }).tax).to.equal(12875);
+    expect(rules.getCorporateTax({ profit: 10000, previouslosses: 4000, reduced: true })).to.include({ tax: 900, usedlosses: 4000, losses: 0 });
+    expect(rules.getCorporateTax({ profit: -500, previouslosses: 100 })).to.include({ tax: 0, losses: 600 });
+  });
+
+  it('Should revise a rent with the index', () => {
+    expect(rules.reviseRent(800, 143.46, 145.47)).to.equal(811.21);
+  });
+});

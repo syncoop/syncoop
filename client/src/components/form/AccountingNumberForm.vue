@@ -49,6 +49,7 @@ export default {
   mounted: function () {
     this.nclasses = [
       { label: this.$t('accounting.class_advance'), value: 'advance' },
+      { label: this.$t('accounting.class_asset'), value: 'asset' },
       { label: this.$t('accounting.class_thirdparty'), value: 'thirdparty' },
       { label: this.$t('accounting.class_financial'), value: 'financial' },
       { label: this.$t('accounting.class_expense'), value: 'expense' },

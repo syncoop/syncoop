@@ -6,8 +6,10 @@ const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   name: Joi.string().required(),
+  type: Joi.string().valid('condominium', 'sci'), // Without type, it is a condominium
   hoa: Joi.objectId().mongoid(),
   region: Joi.string(),
+  company: Joi.object(), // Of an SCI, checked with its own model
   unit_surface: Joi.string().valid('meter', 'feet'),
   unit_money: Joi.string().valid('euro', 'dollar')
 });
@@ -32,6 +34,10 @@ function create(hoaid, condo) {
 function update(condoid, condo) {
   delete condo._id;
   delete condo.created;
+  delete condo.refs;
+  // Its accounts and data depend on it
+  delete condo.type;
+  delete condo.company;
   const result = schema.validate(condo);
   if (result.error == null) {
     return condominiums.update({ _id: condoid }, { $set: condo }).then((newcondo) => {
@@ -40,6 +46,14 @@ function update(condoid, condo) {
   } else {
       return Promise.reject(result.error);
   }
+}
+
+function setCompany(condoid, name, company) {
+  return condominiums.update({ _id: condoid, type: 'sci' }, { $set: { name, company } });
+}
+
+function getAllByType(type) {
+  return condominiums.find({ type });
 }
 
 function removeById(condoid) {
@@ -55,6 +69,8 @@ export {
   create,
   getById,
   getAllByHOA,
+  getAllByType,
+  setCompany,
   update,
   removeById
 };

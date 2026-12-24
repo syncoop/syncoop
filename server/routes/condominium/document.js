@@ -17,7 +17,7 @@ export default function (app, container) {
 
   const getReader = async function (req) {
     const permissions = await condominiums.getCondoPermissionsForUser(req.condo, req.user._id);
-    return { userid: id(req.user._id.toString()), manager: permissions.includes('write') };
+    return { userid: id(req.user._id.toString()), manager: permissions.includes('write') || permissions.includes('audit') };
   }
 
   app.get('/condominium/:condoid/document', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {

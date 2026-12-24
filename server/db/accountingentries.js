@@ -5,7 +5,7 @@ import db from './connection.js';
 const Joi = BaseJoi.extend(joiObjectId);
 
 const statesentry = Joi.string().required().valid('draft', 'confirmed', 'canceled');
-const typesentry = Joi.string().valid('detail', 'payment', 'invoice', 'fundraising', 'closing');
+const typesentry = Joi.string().valid('detail', 'payment', 'invoice', 'fundraising', 'closing', 'opening');
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   date: Joi.date().required(),
@@ -24,6 +24,7 @@ const schema = pubschema.keys({
   state: statesentry,
   // Date of the expense occurrence, which stays the same when the date of the entry is modified
   period: Joi.date(),
+  linked: Joi.boolean(), // Written from an operation of an SCI: it only changes with it
   lastupdate: Joi.date().required()
 });
 

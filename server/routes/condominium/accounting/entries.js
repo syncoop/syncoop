@@ -1,7 +1,12 @@
+import { sendError } from '../../errors.js';
+
 export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const accounting = container.get('accounting');
+
+  /** Before any change made by the user. */
+  const checkChange = (req, res, next) => accounting.checkManualChange(req.condo, { exerciseid: req.params.exerciseid, entryid: req.params.entryid }).then(() => next(), (error) => sendError(res, error));
 
   const track = function (req, entry, action) {
     container.get('track').create({
@@ -23,7 +28,7 @@ export default function (app, container) {
     });
   });
 
-  app.post('/condominium/:condoid/accounting/exercise/:exerciseid/entry', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+  app.post('/condominium/:condoid/accounting/exercise/:exerciseid/entry', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), checkChange, (req, res) => {
     accounting.createEntry(req.params.condoid, req.params.exerciseid, req.body).then((entry) => {
       res.json(entry);
       track(req, entry._id, 'created');
@@ -34,7 +39,7 @@ export default function (app, container) {
     });
   });
 
-  app.put('/condominium/:condoid/accounting/entry/:entryid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+  app.put('/condominium/:condoid/accounting/entry/:entryid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), checkChange, (req, res) => {
     accounting.updateEntry(req.params.condoid, req.params.entryid, req.body).then((entry) => {
       res.json(entry);
       track(req, req.params.entryid, 'updated');
@@ -45,7 +50,7 @@ export default function (app, container) {
     });
   });
 
-  app.put('/condominium/:condoid/accounting/entry/:entryid/state', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+  app.put('/condominium/:condoid/accounting/entry/:entryid/state', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), checkChange, (req, res) => {
     accounting.updateEntryState(req.params.condoid, req.params.entryid, req.body.state).then((state) => {
       res.json(state);
       track(req, req.params.entryid, 'updated');
@@ -67,7 +72,7 @@ export default function (app, container) {
     });
   });
 
-  app.delete('/condominium/:condoid/accounting/entry/:entryid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+  app.delete('/condominium/:condoid/accounting/entry/:entryid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), checkChange, (req, res) => {
     accounting.removeEntry(req.params.condoid, req.params.entryid).then((removal) => {
       res.json(removal);
       track(req, req.params.entryid, 'deleted');

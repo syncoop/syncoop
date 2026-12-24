@@ -42,6 +42,18 @@ export function getNextDate(expense, from = new Date()) {
   return (!once && expense.todate && date > new Date(expense.todate)) ? undefined : date;
 }
 
+/** The key stays on the form when another type is chosen. */
+export function sanitizeDivision(division) {
+  if (division?.estates) {
+    division.estates = division.estates.filter(Boolean).map(estate => id(estate.toString()));
+  }
+  if (division?.type === 'key' && division.key) {
+    division.key = id(division.key.toString());
+  } else if (division) {
+    delete division.key;
+  }
+}
+
 export default class ExpenseService {
   constructor(container) {
     this.container = container;
@@ -80,9 +92,7 @@ export default class ExpenseService {
     if (expense.frequency && expense.frequency.factor !== undefined) {
       expense.frequency.factor = Number(expense.frequency.factor);
     }
-    if (expense.division && expense.division.estates) {
-      expense.division.estates = expense.division.estates.map(estate => id(estate.toString()));
-    }
+    sanitizeDivision(expense.division);
   }
 
   async createExpense(condoid, expense) {
@@ -194,12 +204,9 @@ export default class ExpenseService {
       });
     }
 
-    let estates = await condominium.getAllEstates(condoid);
-    if (expense.division?.estates?.length > 0) {
-      estates = estates.filter(estate => expense.division.estates.some(selected => selected.equals(estate._id)));
-    }
+    const { division, estates } = await accounting.resolveDivision(condoid, expense.division, await condominium.getAllEstates(condoid));
     estates.sort((a, b) => a.num - b.num);
-    const parts = accounting.divideBetweenEstates(expense.amount, expense.division, estates);
+    const parts = accounting.divideBetweenEstates(expense.amount, division, estates);
     for (const [index, estate] of estates.entries()) {
       models.push({
         type: 'detail',

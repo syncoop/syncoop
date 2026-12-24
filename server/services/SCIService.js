@@ -1,0 +1,416 @@
+import { id } from '../db/connection.js';
+import * as condominiums from '../db/condominiums.js';
+import * as hoas from '../db/hoas.js';
+import * as estates from '../db/estates.js';
+import * as sci from '../db/sci.js';
+import { divideAmount, roundAmount } from './AccountingService.js';
+import { InvalidRequestError, RuleError } from './errors.js';
+import { runAlone } from './lock.js';
+import { SCI_NUMBERS } from './scichart.js';
+import { SCI_REGION, addDays, addMonths, getHoldings, getLoanSchedule, getShareTotal, toDay } from './scirules.js';
+
+const isSame = (a, b) => String(a) === String(b);
+const isCurrent = ({ toDate }) => !toDate || new Date(toDate) > new Date();
+
+/** The company itself: its associates and their shares, its properties and its loans. */
+export default class SCIService {
+  constructor(container) {
+    this.container = container;
+    this.logger = container.get('logger');
+  }
+
+  /** Create the missing default accounts. */
+  ensureChart() {
+    return runAlone('scichart', async () => {
+      const accounting = this.container.get('accounting');
+      const known = new Set((await accounting.getAllAccountingNumbers(SCI_REGION, undefined, undefined, null)).map(({ code }) => code));
+      for (const number of SCI_NUMBERS.filter(({ code }) => !known.has(code))) {
+        await accounting.createAccountingNumber({ ...number, region: SCI_REGION });
+      }
+    });
+  }
+
+  /** The income tax is always about a calendar year, unlike the corporate tax. */
+  getFirstExercise({ fromdate, todate }, regime) {
+    const from = toDay(fromdate);
+    const last = regime === 'ir' ? new Date(Date.UTC(from.getUTCFullYear(), 11, 31)) : (todate ? toDay(todate) : addDays(addMonths(from, 12), -1));
+    if (!(last > from) || last > addMonths(from, 24)) {
+      throw new InvalidRequestError('The dates of the accounting year are not valid.');
+    }
+    return { fromdate: from, todate: last, label: last.getUTCFullYear().toString() };
+  }
+
+  async create(hoaid, { name, company, exercise, associates }) {
+    if (!String(name ?? '').trim() || !exercise?.fromdate || Number.isNaN(new Date(exercise.fromdate).getTime())) {
+      throw new InvalidRequestError('The name and the first day of the accounting year are required.');
+    }
+    const values = sci.check({ majorities: { ordinary: 'unanimity', extraordinary: 'unanimity' }, ...company }, sci.company);
+    const first = this.getFirstExercise(exercise, values.regime);
+    // Check them all first, so nothing is created in case of failure
+    const people = [];
+    for (const associate of associates || []) {
+      const shares = Number(associate.shares) || 0;
+      if (shares < 0 || !Number.isInteger(shares)) {
+        throw new InvalidRequestError('The shares must be whole numbers.');
+      }
+      people.push({ ...await this.preparePerson(associate), shares });
+    }
+    await this.ensureChart();
+
+    this.logger.info('Creating new SCI for HOA #' + hoaid);
+    const condo = await condominiums.create(id(hoaid.toString()), {
+      name: name.trim(), type: 'sci', region: SCI_REGION, unit_surface: 'meter', unit_money: 'euro', company: values
+    });
+    const accounting = this.container.get('accounting');
+    const bank = await accounting.findAccountingNumber(SCI_REGION, 'financial', '512');
+    await accounting.createAccountingNumber({ label: bank.label + ' ' + condo.name, region: SCI_REGION, nclass: 'financial', code: '512-01', parent: bank._id }, condo._id);
+    const { _id } = await accounting.createExercise(condo._id, first, SCI_REGION);
+    await accounting.updateExerciseState(condo._id, _id, 'opened');
+
+    const created = [];
+    for (const { shares, ...person } of people) {
+      const associate = await this.addAssociate(condo._id, person);
+      if (shares > 0) {
+        await sci.moves.create({ condo: condo._id, date: first.fromdate, to: associate._id, right: 'full', count: shares });
+      }
+      created.push({ associate, shares });
+    }
+    // To confirm once the money is received
+    const parts = divideAmount(values.capital || 0, created.map(({ shares }) => shares));
+    for (const [index, { associate }] of created.entries()) {
+      if (parts[index] > 0) {
+        await sci.operations.create({
+          condo: condo._id, date: first.fromdate, category: 'capital', label: 'Capital - ' + associate.name, amount: parts[index], state: 'draft', associate: associate._id
+        });
+      }
+    }
+    return condo;
+  }
+
+  async updateCompany(condo, { name, company }) {
+    const values = sci.check(company, sci.company);
+    if (values.regime !== condo.company.regime) {
+      throw new RuleError('sci_regime', 'The tax regime cannot change.');
+    }
+    if (!String(name ?? '').trim()) {
+      throw new InvalidRequestError('The name is required.');
+    }
+    this.logger.info('Updating SCI #' + condo._id);
+    return condominiums.setCompany(condo._id, String(name).trim(), values);
+  }
+
+  /* ---- Associates ---- */
+
+  /** With the address of an account the associate can connect, otherwise only their contact is kept. */
+  async preparePerson({ firstname, lastname, email }) {
+    const mail = String(email ?? '').trim().toLowerCase();
+    const user = mail ? await this.container.get('user').getByUsernameOrEmail(mail) : undefined;
+    if (user && user.state === 'active' && isSame(user.contact.email.toLowerCase(), mail)) {
+      return { user: user._id, name: user.contact.firstname + ' ' + user.contact.lastname, email: mail };
+    }
+    if (!String(firstname ?? '').trim() || !String(lastname ?? '').trim()) {
+      throw new RuleError('associate_unknown', 'No active user has this address: the name is required.');
+    }
+    const contact = { firstname: firstname.trim(), lastname: lastname.trim(), ...(mail && { email: mail }) };
+    return { contact, name: contact.firstname + ' ' + contact.lastname, email: mail };
+  }
+
+  async addAssociate(condoid, { contact, ...person }) {
+    const guest = contact ? (await this.container.get('guest').create({ contact }))._id : undefined;
+    return runAlone(condoid, async () => {
+      const num = Math.max(0, ...(await sci.associates.getAll(condoid)).map((associate) => associate.num)) + 1;
+      return sci.associates.create({ condo: condoid, num, guest, ...person });
+    });
+  }
+
+  async createAssociate(condoid, values) {
+    this.logger.info('Creating new associate for SCI #' + condoid);
+    return this.addAssociate(condoid, await this.preparePerson(values));
+  }
+
+  async updateAssociate(condoid, associateid, values) {
+    const associate = await sci.associates.getById(condoid, associateid);
+    if (!associate) {
+      return null;
+    }
+    const { contact, ...person } = await this.preparePerson(values);
+    let guest = person.user ? undefined : associate.guest;
+    if (contact && guest) {
+      await this.container.get('guest').update(guest, { contact });
+    } else if (contact) {
+      guest = (await this.container.get('guest').create({ contact }))._id;
+    }
+    return sci.associates.update(condoid, associateid, { num: associate.num, guest, ...person });
+  }
+
+  async removeAssociate(condoid, associateid) {
+    if (await sci.moves.count(condoid, { $or: [{ from: associateid }, { to: associateid }] }) > 0 || await sci.operations.count(condoid, { associate: associateid }) > 0) {
+      throw new RuleError('associate_used', 'The associate has shares or operations.');
+    }
+    return sci.associates.remove(condoid, { _id: associateid });
+  }
+
+  /** The associates with their shares at the end of the given day. */
+  async getAssociates(condoid, date = new Date()) {
+    const holdings = getHoldings(await sci.moves.getAll(condoid), date);
+    const total = getShareTotal(holdings);
+    return (await sci.associates.getAll(condoid, {}, { num: 1 })).map((associate) => {
+      const { usufruct, bare } = holdings.get(associate._id.toString()) || { usufruct: 0, bare: 0 };
+      return { ...associate, usufruct, bare, total };
+    });
+  }
+
+  async isAssociate(condoid, userid) {
+    return (await this.getAssociates(condoid)).some(({ user, usufruct, bare }) => user && isSame(user, userid) && usufruct + bare > 0);
+  }
+
+  /** SCI in which the user has shares today. */
+  async getAllByUser(userid) {
+    const result = [];
+    for (const { condo: condoid } of await sci.associates.collection.find({ user: id(userid.toString()) })) {
+      const condo = await this.isAssociate(condoid, userid) && await condominiums.getById(condoid);
+      if (condo && !result.some(({ _id }) => isSame(_id, condo._id))) {
+        result.push(condo);
+      }
+    }
+    return result;
+  }
+
+  getMoves(condoid) {
+    return sci.moves.getAll(condoid, {}, { date: 1, _id: 1 });
+  }
+
+  /** The shares depend on all the previous changes: an earlier one can make the next ones impossible. */
+  checkMoves(moves) {
+    try {
+      getHoldings(moves);
+    } catch (error) {
+      if (error instanceof RangeError) {
+        throw new RuleError('shares_missing', 'An associate does not have enough shares.');
+      }
+      throw error;
+    }
+  }
+
+  createMove(condoid, { date, from, to, right, count, note }) {
+    return runAlone('moves' + condoid, async () => {
+      const move = sci.moves.validate({ condo: condoid, date, from, to, right: right || 'full', count, note });
+      move.date = toDay(move.date);
+      if ((!move.from && !move.to) || isSame(move.from, move.to) || ((!move.from || !move.to) && move.right !== 'full')) {
+        throw new InvalidRequestError('The shares are created, given to another associate, or canceled.');
+      }
+      for (const associateid of [move.from, move.to].filter(Boolean)) {
+        if (!await sci.associates.getById(condoid, associateid)) {
+          throw new InvalidRequestError('Unknown associate.');
+        }
+      }
+      this.checkMoves([...await sci.moves.getAll(condoid), { ...move, _id: id() }]);
+      this.logger.info('Changing the shares of SCI #' + condoid);
+      return sci.moves.create(move);
+    });
+  }
+
+  removeMove(condoid, moveid) {
+    return runAlone('moves' + condoid, async () => {
+      this.checkMoves((await sci.moves.getAll(condoid)).filter(({ _id }) => !isSame(_id, moveid)));
+      this.logger.info('Removing share change #' + moveid);
+      return sci.moves.remove(condoid, { _id: moveid });
+    });
+  }
+
+  /* ---- Properties ---- */
+
+  getProperties(condoid) {
+    return sci.properties.getAll(condoid, {}, { label: 1 });
+  }
+
+  /** Estates that the user can link: the ones they own, and the ones of the condominiums they manage. */
+  async getLinkableEstates(userid) {
+    const user = id(userid.toString());
+    const owned = await estates.getCurrentlyOwnedEstates(user);
+    const managed = [];
+    for (const hoa of await hoas.getAllByUser(user)) {
+      if (isSame(hoa.owner, user) || (hoa.users || []).some((manager) => isSame(manager, user))) {
+        for (const condo of (await condominiums.getAllByHOA(hoa._id)).filter(({ type }) => type !== 'sci')) {
+          managed.push(...await estates.getAllByCondo(condo._id));
+        }
+      }
+    }
+    const result = [];
+    for (const estate of [...owned, ...managed.filter(({ _id }) => !owned.some((other) => isSame(other._id, _id)))]) {
+      const condo = await condominiums.getById(estate.condo);
+      if (condo) {
+        result.push({ condo: condo._id, estate: estate._id, label: condo.name + ' - ' + estate.num });
+      }
+    }
+    return result;
+  }
+
+  async prepareProperty(condoid, values, userid, previous = undefined) {
+    const property = sci.properties.validate({ ...values, condo: condoid });
+    const link = property.link;
+    if (link && !(previous?.link && isSame(previous.link.estate, link.estate))) {
+      if (!(await this.getLinkableEstates(userid)).some(({ estate, condo }) => isSame(estate, link.estate) && isSame(condo, link.condo))) {
+        throw new RuleError('link_refused', 'The estate is not yours.');
+      }
+    }
+    return property;
+  }
+
+  async createProperty(condoid, values, userid) {
+    this.logger.info('Creating new property for SCI #' + condoid);
+    return sci.properties.create(await this.prepareProperty(condoid, values, userid));
+  }
+
+  async updateProperty(condoid, propertyid, values, userid) {
+    const previous = await sci.properties.getById(condoid, propertyid);
+    return previous && sci.properties.update(condoid, propertyid, await this.prepareProperty(condoid, values, userid, previous));
+  }
+
+  async removeProperty(condoid, propertyid) {
+    for (const store of [sci.leases, sci.operations, sci.loans, sci.assets]) {
+      if (await store.count(condoid, { property: propertyid }) > 0) {
+        throw new RuleError('property_used', 'The property has leases, operations, loans or fixed assets.');
+      }
+    }
+    if ((await this.container.get('sharekey').getAll(condoid)).some(({ shares }) => shares.some(({ item }) => isSame(item, propertyid)))) {
+      throw new RuleError('property_used', 'The property is in a share key.');
+    }
+    return sci.properties.remove(condoid, { _id: propertyid });
+  }
+
+  /**
+   * A fundraising call of a condominium was sent for this estate: prepare the expense of the SCI which owns it. The link is ignored once the
+   * managers of the SCI do not have access to the estate anymore.
+   */
+  async recordCondominiumCall(estate, { entry, label, date, amount }) {
+    const condominium = this.container.get('condominium');
+    const origin = await condominium.getById(estate.condo);
+    const allowed = [...await condominium.getManagers(origin), ...(estate.owners || []).filter((owner) => owner.user && isCurrent(owner)).map(({ user }) => user.toString())];
+    for (const property of await sci.properties.collection.find({ 'link.estate': estate._id })) {
+      const condo = await condominiums.getById(property.condo);
+      if (!(amount > 0) || !condo || !(await condominium.getManagers(condo)).some((manager) => allowed.includes(manager))) {
+        continue;
+      }
+      await this.container.get('scioperation').createDraft({
+        condo: condo._id, date, category: 'condo_provisions', label: origin.name + ' - ' + label, amount, property: property._id, source: 'call:' + entry + ':' + property._id
+      });
+    }
+  }
+
+  /* ---- Loans ---- */
+
+  async getLoans(condoid) {
+    return (await sci.loans.getAll(condoid)).map((loan) => {
+      const schedule = getLoanSchedule(loan);
+      const today = toDay(new Date());
+      return { ...loan, payment: schedule[0].total, remaining: (schedule.findLast(({ date }) => date <= today) || { remaining: loan.amount }).remaining, enddate: schedule.at(-1).date };
+    });
+  }
+
+  async getSchedule(condoid, loanid) {
+    const loan = await sci.loans.getById(condoid, loanid);
+    return loan && getLoanSchedule(loan);
+  }
+
+  async saveLoan(condoid, values, loanid = undefined) {
+    const loan = sci.loans.validate({ ...values, condo: condoid });
+    loan.firstdate = toDay(loan.firstdate);
+    if (loan.property && !await sci.properties.getById(condoid, loan.property)) {
+      throw new InvalidRequestError('Unknown property.');
+    }
+    this.logger.info('Saving loan of SCI #' + condoid);
+    const result = loanid ? await sci.loans.update(condoid, loanid, loan) : await sci.loans.create(loan);
+    if (loanid && result.matched) {
+      // The payments not confirmed yet follow the new values
+      await sci.operations.remove(condoid, { loan: loanid, state: 'draft', source: { $exists: true } });
+    }
+    const saved = await sci.loans.getById(condoid, loanid || result._id);
+    if (saved) {
+      await this.prepareLoanPayments(saved);
+    }
+    return result;
+  }
+
+  async removeLoan(condoid, loanid) {
+    if (await sci.operations.count(condoid, { loan: loanid, state: 'confirmed' }) > 0) {
+      throw new RuleError('loan_used', 'The loan has payments.');
+    }
+    await sci.operations.remove(condoid, { loan: loanid });
+    return sci.loans.remove(condoid, { _id: loanid });
+  }
+
+  /** Draft of each payment of the loan which reached its date: they only have to be confirmed. */
+  async prepareLoanPayments(loan) {
+    const exercises = await this.container.get('accounting').getAllExercises(loan.condo, ['draft', 'opened']);
+    const from = Math.min(...exercises.map(({ fromdate }) => fromdate.getTime()));
+    const today = toDay(new Date());
+    for (const { n, date, interest, insurance, total } of getLoanSchedule(loan).filter(({ date }) => date >= from && date <= today)) {
+      await this.container.get('scioperation').createDraft({
+        condo: loan.condo, date, category: 'loan_payment', label: loan.label + ' ' + n + '/' + loan.months, amount: total, interest, insurance, loan: loan._id, property: loan.property,
+        source: 'loan:' + loan._id + ':' + n
+      });
+    }
+  }
+
+  /* ---- Overview ---- */
+
+  async getOverview(condo) {
+    const accounting = this.container.get('accounting');
+    const exercise = await accounting.getCurrentExercise(condo._id);
+    const number = await accounting.findAccountingNumber(condo.region, 'financial', '512-01', condo._id);
+    const account = exercise && number && await accounting.getAccountByAccountingNumber(condo._id, exercise._id, number._id);
+    const { late, latecount, leases } = await this.container.get('rental').getLateSummary(condo._id);
+    return {
+      balance: account?.balance.current ?? 0, late, latecount, leases,
+      drafts: await sci.operations.count(condo._id, { state: 'draft', date: { $lte: new Date() } }),
+      properties: await sci.properties.count(condo._id, { saledate: { $exists: false } }),
+      exercise: exercise && { _id: exercise._id, label: exercise.label, todate: exercise.todate }
+    };
+  }
+
+  /** What is waiting for the managers. */
+  async getSuggestions(condo) {
+    const suggestions = [];
+    const now = new Date();
+    const add = (type, count, values = {}) => count > 0 && suggestions.push({ type, count, ...values });
+    add('sci_shares', getShareTotal(getHoldings(await sci.moves.getAll(condo._id), now)) > 0 ? 0 : 1);
+    add('sci_property', await sci.properties.count(condo._id) > 0 ? 0 : 1);
+    add('sci_drafts', await sci.operations.count(condo._id, { state: 'draft', date: { $lte: now } }));
+    suggestions.push(...await this.container.get('rental').getSuggestions(condo._id));
+
+    const exercise = await this.container.get('accounting').getCurrentExercise(condo._id);
+    if (exercise && toDay(now) > exercise.todate) {
+      suggestions.push({ type: 'sci_close', label: exercise.label, date: exercise.todate });
+    }
+    // The return about a year is sent during the following spring
+    const year = now.getUTCFullYear() - 1;
+    const exercises = await this.container.get('accounting').getAllExercises(condo._id);
+    if (condo.company.regime === 'ir' && [3, 4].includes(now.getUTCMonth()) && exercises.some(({ todate }) => todate.getUTCFullYear() === year)) {
+      suggestions.push({ type: 'sci_return', label: year.toString() });
+    }
+    for (const closing of await sci.closings.getAll(condo._id, { allocation: { $exists: false }, result: { $ne: 0 } })) {
+      suggestions.push({ type: 'sci_allocate', label: exercises.find(({ _id }) => isSame(_id, closing.exercise))?.label });
+    }
+    return suggestions;
+  }
+
+  /** Every day: prepare the rents, the loan payments, and tell the managers about the late rents. */
+  async runDaily() {
+    for (const condo of await condominiums.getAllByType('sci')) {
+      try {
+        await this.container.get('rental').runDaily(condo);
+        for (const loan of await sci.loans.getAll(condo._id)) {
+          await this.prepareLoanPayments(loan);
+        }
+      } catch (error) {
+        this.logger.error(error);
+      }
+    }
+  }
+
+  /** Rounded to the cent, as the sums of amounts are not exact. */
+  sum(amounts) {
+    return roundAmount(amounts.reduce((sum, amount) => sum + amount, 0));
+  }
+}

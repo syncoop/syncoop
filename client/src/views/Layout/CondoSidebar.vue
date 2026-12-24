@@ -4,11 +4,14 @@
 
     <v-divider></v-divider>
 
-    <v-list density="compact">
+    <v-list density="compact" v-if="condoStore.id === $route.params.condoid">
       <v-list-item @click="$router.push(getCondoLink('dashboard'))" prepend-icon="mdi-view-dashboard" :title="$t('menu.dashboard')"></v-list-item>
       <v-list-item @click="$router.push(getCondoLink('details'))" prepend-icon="mdi-details" :title="$t('menu.condodetails')"></v-list-item>
       <v-list-item @click="$router.push(getCondoLink('task'))" prepend-icon="mdi-content-paste" :title="$t('menu.tasks')"></v-list-item>
-      <v-list-group value="finance">
+      <template v-if="condoStore.isSCI">
+        <v-list-item v-for="item in sciMenu" :key="item.link" @click="$router.push(getCondoLink(item.link))" :prepend-icon="item.icon" :title="$t(item.title)"></v-list-item>
+      </template>
+      <v-list-group v-else value="finance">
         <template v-slot:activator="{ props }">
           <v-list-item v-bind="props" prepend-icon="mdi-currency-eur" :title="$t('menu.finance')"></v-list-item>
         </template>
@@ -25,7 +28,21 @@
   </v-navigation-drawer>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
+
 export default {
+  data: () => ({
+    sciMenu: [
+      { link: 'rentals', icon: 'mdi-home-account', title: 'sci.rentals' },
+      { link: 'operations', icon: 'mdi-bank', title: 'sci.operations' },
+      { link: 'result', icon: 'mdi-file-percent', title: 'sci.result' },
+      { link: 'accounting', icon: 'mdi-calculator', title: 'menu.accounting' }
+    ]
+  }),
+  computed: {
+    ...mapStores(useCondoStore)
+  },
   methods: {
     getCondoLink (sublink) {
       return '/condominium/' + this.$route.params.condoid + '/' + sublink

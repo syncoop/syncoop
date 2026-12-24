@@ -72,6 +72,20 @@ export default class FundraisingService {
     }
   }
 
+  /** How each budget is divided, with the estates it concerns. */
+  async getDivisions(fundraising, estates) {
+    const accounting = this.container.get('accounting');
+    return Promise.all(fundraising.budgets.map(async (budgetid) => {
+      const budget = await this.container.get('budget').getBudget(fundraising.condo, budgetid);
+      return accounting.resolveDivision(fundraising.condo, budget?.division, estates);
+    }));
+  }
+
+  getEstateAmounts(amount, { division, estates }) {
+    const parts = this.container.get('accounting').divideBetweenEstates(amount, division, estates);
+    return new Map(estates.map(({ _id }, index) => [_id.toString(), parts[index]]));
+  }
+
   async handleFundraisingStateChange(fundraising, prevstate = undefined) {
     const condominium = this.container.get('condominium');
     const accounting = this.container.get('accounting');
@@ -89,9 +103,14 @@ export default class FundraisingService {
         }
         const estates = await condominium.getAllEstates(fundraising.condo, true);
         estates.sort((a, b) => a.num - b.num);
+        const divisions = await this.getDivisions(fundraising, estates);
         for (let sindex = 0; sindex < fundraising.splits.length; sindex++) {
-          const parts = fundraising.splits[sindex].amounts.map(amount => accounting.divideBetweenEstates(amount, { type: 'fraction' }, estates));
+          const parts = fundraising.splits[sindex].amounts.map((amount, aindex) => this.getEstateAmounts(amount, divisions[aindex]));
           for (let eindex = 0; eindex < estates.length; eindex++) {
+            // The estate is not concerned by any of the budgets
+            if (!parts.some((part) => part.has(estates[eindex]._id.toString()))) {
+              continue;
+            }
             const estatenumber = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', fundraising.condo, estates[eindex]._id);
             const pentry = {
               label: fundraising.label + ' ' + (sindex+1) + '/' + fundraising.splits.length,
@@ -109,7 +128,7 @@ export default class FundraisingService {
             };
             let totalestateamount = 0;
             for (let aindex = 0; aindex < fundraisingAccountNumbers.length; ++aindex) {
-              const estateamount = parts[aindex][eindex];
+              const estateamount = parts[aindex].get(estates[eindex]._id.toString()) ?? 0;
               pentry.splits.push({
                 accountnumber: fundraisingAccountNumbers[aindex]._id, credit: estateamount
               });
@@ -203,7 +222,9 @@ export default class FundraisingService {
         let oldstate = fundraising.state;
         if (newstate === 'published' && oldstate === 'draft') {
           this.checkAmounts(fundraising);
-          this.container.get('accounting').checkEstateShares({ type: 'fraction' }, await this.container.get('condominium').getAllEstates(condoid));
+          for (const { division, estates } of await this.getDivisions(fundraising, await this.container.get('condominium').getAllEstates(condoid))) {
+            this.container.get('accounting').checkEstateShares(division, estates);
+          }
         }
         return fundraisings.updateState(id(condoid.toString()), id(fundraisingid.toString()), newstate).then((state) => {
           // Only a draft can change, and only one of simultaneous requests: the owners must not be charged twice
@@ -284,6 +305,7 @@ export default class FundraisingService {
         await accounting.updateEntryState(entry.condo, entry._id, 'confirmed');
         const call = await this.getByAccountingEntry(entry.condo, entry._id);
         if (call && call.entry) {
+          await this.recordForOwner(call, entry).catch((error) => this.logger.error(error));
           await this.generateFundraisingDocument(call.fundraising, call.splitindex, call.entry);
           calls.set(call.fundraising._id + '/' + call.splitindex, call);
         } else {
@@ -295,6 +317,15 @@ export default class FundraisingService {
     }
     for (const { fundraising, splitindex } of calls.values()) {
       await this.notifyManagers(fundraising, splitindex).catch((error) => this.logger.error(error));
+    }
+  }
+
+  /** The estate can belong to an SCI managed here: the call is one of its expenses. */
+  async recordForOwner({ fundraising, splitindex, entry }, accountingentry) {
+    const estate = await this.container.get('estate').getById(fundraising.condo, entry.estate);
+    if (estate) {
+      const amount = accountingentry.splits.reduce((sum, { debit }) => sum + (debit || 0), 0);
+      await this.container.get('sci').recordCondominiumCall(estate, { entry: accountingentry._id, label: this.getCallLabel(fundraising, splitindex), date: accountingentry.date, amount });
     }
   }
 

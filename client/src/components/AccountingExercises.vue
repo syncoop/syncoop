@@ -13,12 +13,12 @@
         </div>
         <v-card-actions>
           <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id)" variant="text">{{ $t('form.browse') }}</v-btn>
-          <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id + '/edit')" variant="text" v-if="!readOnly">{{ $t('form.edit') }}</v-btn>
-          <AccountingExerciseStateButtons :condoid="condoid" :exercise="exercise" v-if="!readOnly" />
+          <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id + '/edit')" variant="text" v-if="!readOnly && !condoStore.isSCI">{{ $t('form.edit') }}</v-btn>
+          <AccountingExerciseStateButtons :condoid="condoid" :exercise="exercise" v-if="!readOnly && !condoStore.isSCI" />
         </v-card-actions>
       </v-card>
     </v-col>
-    <v-col cols="12" sm="5" v-if="!readOnly">
+    <v-col cols="12" sm="5" v-if="!readOnly && !condoStore.isSCI">
       <v-card height="100%">
         <div class="d-flex flex-nowrap justify-space-between">
           <div>
@@ -36,6 +36,8 @@
   </v-row>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import AccountingExerciseStateButtons from '@/components/AccountingExerciseStateButtons.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -48,6 +50,10 @@ export default {
   data: () => ({
     exercises: []
   }),
+  // The years of an SCI follow each other, and are closed from its results
+  computed: {
+    ...mapStores(useCondoStore)
+  },
   mounted: function () {
     CondominiumService.getAccountingExercises(this.condoid).then(
       (exercises) => {

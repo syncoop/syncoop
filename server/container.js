@@ -17,6 +17,11 @@ import ExpenseService from './services/ExpenseService.js'
 import BudgetService from './services/BudgetService.js'
 import FundraisingService from './services/FundraisingService.js'
 import TaskService from './services/TaskService.js'
+import ShareKeyService from './services/ShareKeyService.js'
+import SCIService from './services/SCIService.js'
+import SCIOperationService from './services/SCIOperationService.js'
+import SCIResultService from './services/SCIResultService.js'
+import RentalService from './services/RentalService.js'
 import TrackService from './services/TrackService.js'
 import config from './config.js';
 import logger from './logger.js';
@@ -39,6 +44,11 @@ Container.set('expense', new ExpenseService(Container));
 Container.set('budget', new BudgetService(Container));
 Container.set('fundraising', new FundraisingService(Container));
 Container.set('task', new TaskService(Container));
+Container.set('sharekey', new ShareKeyService(Container));
+Container.set('sci', new SCIService(Container));
+Container.set('scioperation', new SCIOperationService(Container));
+Container.set('sciresult', new SCIResultService(Container));
+Container.set('rental', new RentalService(Container));
 Container.set('track', new TrackService(Container));
 if (config.email.enabled) {
   Container.set('externalcontact', new EmailExternalContactService(Container));

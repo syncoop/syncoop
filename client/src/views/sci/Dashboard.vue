@@ -1,0 +1,71 @@
+<template>
+  <div>
+    <h3 class="text-display-small mb-5">{{ condoStore.properties.name }}</h3>
+    <v-row>
+      <v-col cols="12" sm="6" md="3" v-for="tile in tiles" :key="tile.key">
+        <v-card height="100%" :to="'/condominium/' + condoid + '/' + tile.link">
+          <v-card-subtitle class="pt-4 text-wrap">{{ $t('sci.dashboard.' + tile.key) }}</v-card-subtitle>
+          <v-card-title :class="{ 'text-red': tile.alert }">{{ tile.value }}</v-card-title>
+        </v-card>
+      </v-col>
+    </v-row>
+
+    <v-card class="mt-6" v-if="canWrite">
+      <v-card-title>{{ $t('task.suggestions') }}</v-card-title>
+      <Suggestions :condoid="condoid" :suggestions="suggestions" />
+      <v-card-text v-if="loaded && suggestions.length === 0">{{ $t('task.nosuggestion') }}</v-card-text>
+    </v-card>
+
+    <v-card class="mt-6">
+      <v-card-title>{{ $t('sci.associates') }}</v-card-title>
+      <AssociatesTable :associates="associates" />
+    </v-card>
+  </div>
+</template>
+
+<script>
+import AssociatesTable from '@/components/sci/AssociatesTable.vue'
+import Suggestions from '@/components/Suggestions.vue'
+import CondominiumService from '@/services/CondominiumService'
+import { formatAmount } from '@/plugins/format'
+import sci from '@/utils/sci'
+
+export default {
+  name: 'SCIDashboard',
+  mixins: [sci],
+  components: {
+    AssociatesTable,
+    Suggestions
+  },
+  data: () => ({
+    overview: {},
+    suggestions: [],
+    associates: [],
+    loaded: false
+  }),
+  computed: {
+    tiles () {
+      const { balance = 0, late = 0, leases = 0, drafts = 0 } = this.overview
+      return [
+        { key: 'balance', value: formatAmount(-balance) + ' €', link: 'operations', alert: balance > 0 },
+        { key: 'late', value: formatAmount(late) + ' €', link: 'rentals', alert: late > 0 },
+        { key: 'leases', value: leases, link: 'rentals' },
+        { key: 'drafts', value: drafts, link: 'operations' }
+      ]
+    }
+  },
+  mounted: function () {
+    this.refresh()
+  },
+  methods: {
+    async refresh () {
+      try {
+        const [overview, associates, { suggestions }] = await Promise.all([this.get('/overview'), this.get('/associates'), CondominiumService.getTasks(this.condoid)])
+        Object.assign(this, { overview, associates, suggestions, loaded: true })
+      } catch (error) {
+        this.showError(error)
+      }
+    }
+  }
+}
+</script>

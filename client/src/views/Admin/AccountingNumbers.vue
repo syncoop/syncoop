@@ -94,6 +94,7 @@ export default {
   mounted: function () {
     this.numbers = [
       { label: this.$t('accounting.class_advance'), nclass: 'advance', _id: 'advance', computed: true, children: [] },
+      { label: this.$t('accounting.class_asset'), nclass: 'asset', _id: 'asset', computed: true, children: [] },
       { label: this.$t('accounting.class_thirdparty'), nclass: 'thirdparty', _id: 'thirdparty', computed: true, children: [] },
       { label: this.$t('accounting.class_financial'), nclass: 'financial', _id: 'financial', computed: true, children: [] },
       { label: this.$t('accounting.class_expense'), nclass: 'expense', _id: 'expense', computed: true, children: [] },

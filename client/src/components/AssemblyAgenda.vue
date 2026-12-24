@@ -33,6 +33,8 @@
   </div>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import AssemblyAgendaItem from '@/components/AssemblyAgendaItem.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -50,6 +52,7 @@ export default {
     sending: false
   }),
   computed: {
+    ...mapStores(useCondoStore),
     // The agenda cannot change anymore once the co-owners received it
     isDraft () {
       return !this.readOnly && this.assembly.state === 'draft'
@@ -75,7 +78,7 @@ export default {
         level: 0,
         label: this.$t('meeting.assembly.newitem'),
         description: this.$t('meeting.assembly.newitem_descr'),
-        majority: 'simple',
+        majority: this.condoStore.properties.company?.majorities?.[this.assembly.type] || 'simple',
         state: 'opened'
       }))
     },

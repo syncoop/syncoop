@@ -98,6 +98,7 @@ export default class DocumentService {
     const removal = await documents.removeById(id(condoid.toString()), id(docid.toString()));
     await this.container.get('fundraising').forgetDocument(condoid, docid);
     await this.container.get('assembly').forgetDocument(condoid, docid);
+    await this.container.get('rental').forgetDocument(condoid, docid);
     return removal;
   }
 

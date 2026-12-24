@@ -3,7 +3,7 @@ import * as accountingexercises from '../db/accountingexercises.js';
 import * as accountingnumbers from '../db/accountingnumbers.js';
 import * as accountingaccounts from '../db/accountingaccounts.js';
 import * as accountingentries from '../db/accountingentries.js';
-import { EstateSharesError, InvalidRequestError } from './errors.js';
+import { EstateSharesError, InvalidRequestError, RuleError } from './errors.js';
 
 export const DEFAULT_REGION = 'en';
 
@@ -100,6 +100,35 @@ export default class AccountingService {
     this.sanitizeInput(exercise);
     this.logger.info('Updating exercise #' + exerciseid, exercise);
     return accountingexercises.update(id(condoid.toString()), id(exerciseid.toString()), exercise);
+  }
+
+  /**
+   * The user changes the accounts of an SCI without its operations: what they wrote cannot change, nor a closed year. The dates of its years
+   * follow each other. Used by the routes, as the services of the SCI write their own entries.
+   */
+  async checkManualChange(condo, { exerciseid, entryid, isExercise }) {
+    if (condo.type !== 'sci') {
+      return;
+    }
+    if (isExercise) {
+      throw new RuleError('sci_closing', 'The years of an SCI are managed from its results.');
+    }
+    const entry = entryid && await this.getEntryById(condo._id, entryid);
+    if (entry?.linked) {
+      throw new RuleError('entry_linked', 'The entry changes with its operation.');
+    }
+    const target = exerciseid || entry?.exercise;
+    if (target && (await this.getExercise(condo._id, target))?.state === 'closed') {
+      throw new RuleError('sci_closed', 'The accounting year is closed.');
+    }
+  }
+
+  /** From the user: the year of an SCI is only closed with its own entries. */
+  async changeExerciseState(condo, exerciseid, newstate) {
+    if (condo.type === 'sci' && newstate !== 'opened') {
+      throw new RuleError('sci_closing', 'The year is closed from the results of the SCI.');
+    }
+    return this.updateExerciseState(condo._id, exerciseid, newstate);
   }
 
   async updateExerciseState(condoid, exerciseid, newstate) {
@@ -565,7 +594,10 @@ export default class AccountingService {
     return accountingentries.updateState(id(condoid.toString()), id(entryid.toString()), newstate);
   }
 
-  removeEntry(condoid, entryid) {
+  async removeEntry(condoid, entryid) {
+    if ((await this.getEntryById(condoid, entryid))?.linked) {
+      throw new RuleError('entry_linked', 'The entry changes with its operation.');
+    }
     this.logger.info('Removing accounting entry #' + entryid);
     return accountingentries.removeById(id(condoid.toString()), id(entryid.toString()));
   }
@@ -592,6 +624,21 @@ export default class AccountingService {
     entry.refs = {};
   }
 
+  /** The estates concerned by a division, with their shares when it uses a named key. */
+  async resolveDivision(condoid, division, estates) {
+    const selected = (division?.estates || []).filter(Boolean).map(String);
+    const concerned = (selected.length > 0) ? estates.filter(({ _id }) => selected.includes(_id.toString())) : estates;
+    if (division?.type !== 'key') {
+      return { division, estates: concerned };
+    }
+    const key = await this.container.get('sharekey').getById(condoid, division.key);
+    if (!key) {
+      throw new RuleError('key_unknown', 'The share key does not exist anymore.');
+    }
+    const shares = Object.fromEntries(key.shares.map(({ item, value }) => [item.toString(), value]));
+    return { division: { type: 'key', shares }, estates: concerned.filter(({ _id }) => shares[_id.toString()] > 0) };
+  }
+
   /**
    * Every estate needs a fraction. Some of them can be without residents, but not all.
    */
@@ -600,7 +647,7 @@ export default class AccountingService {
       throw new InvalidRequestError('There is no estate to charge.');
     }
     const type = division?.type || 'fraction';
-    if (type === 'equal') {
+    if (type === 'equal' || type === 'key') {
       return;
     }
     const field = (type === 'resident') ? 'resident' : 'fraction';
@@ -614,6 +661,9 @@ export default class AccountingService {
   divideBetweenEstates(amount, division, estates) {
     const type = division?.type || 'fraction';
     this.checkEstateShares(division, estates);
+    if (type === 'key') {
+      return divideAmount(amount, estates.map(({ _id }) => division.shares[_id.toString()]));
+    }
     return divideAmount(amount, estates.map(estate => (type === 'equal') ? 1 : estate[(type === 'resident') ? 'resident' : 'fraction']));
   }
 }

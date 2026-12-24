@@ -50,9 +50,9 @@ const addresses = { street: '1 rue du Test', city: 'Strasbourg', postalcode: '67
 /** Create the default accounting numbers once, then an HOA and a condominium with two estates. */
 export async function createCondominium() {
   const admin = await createUser({ admin: true });
-  if (await context.db.collection('accountingnumbers').countDocuments({ code: '450' }) === 0) {
+  if (await context.db.collection('accountingnumbers').countDocuments({ code: '450', region: 'fr' }) === 0) {
     await api('POST', '/accounting/number/defaults', { token: admin.token });
-    await waitFor(async () => await context.db.collection('accountingnumbers').countDocuments({ code: { $in: ['401', '450', '512', '601', '602', '603', '662', '701', '702'] } }) === 9);
+    await waitFor(async () => await context.db.collection('accountingnumbers').countDocuments({ region: 'fr', code: { $in: ['401', '450', '512', '601', '602', '603', '662', '701', '702'] } }) === 9);
   }
   const hoa = await api('POST', '/hoa', { token: admin.token, body: { name: 'My HOA', address: addresses } });
   const condo = await api('POST', '/hoa/' + hoa.data._id + '/condominium', {

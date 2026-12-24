@@ -1,3 +1,4 @@
+import { h } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import MainLayout from '../views/Layout/MainLayout.vue'
 import CondoLayout from '../views/Layout/CondoLayout.vue'
@@ -61,7 +62,22 @@ import AdminAccountingNumbers from '../views/Admin/AccountingNumbers.vue'
 import CreateAccountingNumber from '../views/Admin/CreateAccountingNumber.vue'
 import AccountingNumber from '../views/Admin/AccountingNumber.vue'
 import AdminExpenseCategories from '../views/Admin/ExpenseCategories.vue'
+import SCIDashboard from '../views/sci/Dashboard.vue'
+import SCICompany from '../views/sci/Company.vue'
+import SCIRentals from '../views/sci/Rentals.vue'
+import SCILease from '../views/sci/Lease.vue'
+import SCIOperations from '../views/sci/Operations.vue'
+import SCIResult from '../views/sci/Result.vue'
+import SCICreate from '../views/sci/Create.vue'
+import RentReceiptPDF from '../views/Condominium/pdf/RentReceipt.vue'
+import IncomeSummaryPDF from '../views/Condominium/pdf/IncomeSummary.vue'
 import { useAuthStore } from '../store/auth'
+import { useCondoStore } from '../store/condo'
+
+/** The layout only shows the page once the type is known. */
+const byType = (condominium, sci) => ({
+  render: () => h(useCondoStore().isSCI ? sci : condominium)
+})
 
 const routes = [
   {
@@ -180,6 +196,12 @@ const routes = [
         component: HOACreate
       },
       {
+        path: 'create/sci',
+        name: 'SCI Create',
+        meta: { breadCrumb: 'sci.new.title' },
+        component: SCICreate
+      },
+      {
         path: 'notifications',
         name: 'User Notifications',
         meta: { breadCrumb: 'menu.notifications' },
@@ -210,6 +232,12 @@ const routes = [
         component: CondoCreate
       },
       {
+        path: 'create-sci',
+        name: 'Organisation SCI Create',
+        meta: { breadCrumb: 'sci.new.title' },
+        component: SCICreate
+      },
+      {
         path: 'settings',
         name: 'HOA Settings',
         meta: { breadCrumb: 'menu.settings' },
@@ -231,13 +259,37 @@ const routes = [
         path: 'dashboard',
         name: 'Condo Dashboard',
         meta: { breadCrumb: 'menu.dashboard' },
-        component: CondoDashboard
+        component: byType(CondoDashboard, SCIDashboard)
       },
       {
         path: 'details',
         name: 'Condo Details',
         meta: { breadCrumb: 'menu.condodetails' },
-        component: CondoDetails
+        component: byType(CondoDetails, SCICompany)
+      },
+      {
+        path: 'rentals',
+        name: 'SCI Rentals',
+        meta: { breadCrumb: 'sci.rentals' },
+        component: SCIRentals
+      },
+      {
+        path: 'lease/:leaseid',
+        name: 'SCI Lease',
+        meta: { breadCrumb: 'sci.lease' },
+        component: SCILease
+      },
+      {
+        path: 'operations',
+        name: 'SCI Operations',
+        meta: { breadCrumb: 'sci.operations' },
+        component: SCIOperations
+      },
+      {
+        path: 'result',
+        name: 'SCI Result',
+        meta: { breadCrumb: 'sci.result' },
+        component: SCIResult
       },
       {
         path: 'estateset/create',
@@ -477,6 +529,16 @@ const routes = [
         path: 'meeting/:assemblyid/attendance',
         name: 'Assembly Attendance Sheet',
         component: AssemblyAttendanceSheetPDF
+      },
+      {
+        path: 'receipt/:callid',
+        name: 'Rent Receipt',
+        component: RentReceiptPDF
+      },
+      {
+        path: 'income/:year',
+        name: 'Income Summary',
+        component: IncomeSummaryPDF
       }
     ],
     meta: {

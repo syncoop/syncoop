@@ -9,11 +9,12 @@ const schema = Joi.object().keys({
   name: Joi.string().required(),
   address: models.address,
   owner: Joi.objectId().mongoid().required(),
-  users: Joi.array().items(Joi.objectId().mongoid())
+  users: Joi.array().items(Joi.objectId().mongoid()),
+  accountants: Joi.array().items(Joi.objectId().mongoid()) // They see everything, and change nothing
 });
 
 // The owner and the managers are never changed with the properties
-const updateschema = schema.fork(['owner', 'users'], (s) => s.forbidden());
+const updateschema = schema.fork(['owner', 'users', 'accountants'], (s) => s.forbidden());
 
 const hoas = db.get('hoas');
 
@@ -46,12 +47,13 @@ function update(hoaid, hoa) {
   }
 }
 
-function addUser(hoaid, userid) {
-  return hoas.update({ _id: hoaid }, { $addToSet: { users: userid } });
+/** Each user has a single role: `users` for the managers, or `accountants`. */
+function addUser(hoaid, userid, role = 'users') {
+  return hoas.update({ _id: hoaid, users: { $ne: userid }, accountants: { $ne: userid } }, { $addToSet: { [role]: userid } });
 }
 
 function removeUser(hoaid, userid) {
-  return hoas.update({ _id: hoaid }, { $pull: { users: userid } });
+  return hoas.update({ _id: hoaid }, { $pull: { users: userid, accountants: userid } });
 }
 
 function removeById(hoaid) {
@@ -59,7 +61,7 @@ function removeById(hoaid) {
 }
 
 function getAllByUser(userid) {
-  return hoas.find({ $or: [ { 'owner': userid }, { 'users': userid } ] });
+  return hoas.find({ $or: [ { 'owner': userid }, { 'users': userid }, { 'accountants': userid } ] });
 }
 
 export {

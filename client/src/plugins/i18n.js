@@ -1,4 +1,5 @@
 import { createI18n } from 'vue-i18n'
+import sci from './sci'
 const messages = {
   en: {
     validation: {
@@ -145,21 +146,33 @@ const messages = {
       expensecategories_defaults: 'Create Default Expense Categories'
     },
     hoa: {
-      title: 'HomeOwner Association',
-      name: 'HOA Name',
-      address: 'HOA address',
+      overview: { title: 'Overview', balance: 'Bank balance', late: 'Late rents', exercise: 'Accounting year', todo: 'To do' },
+      title: 'Organisation',
+      name: 'Name of the organisation',
+      address: 'Address of the organisation',
       address_useprofile: 'Use address from my user profile',
       managers: {
         title: 'Managers',
-        description: 'The managers have full access to all the condominiums of the association. Only its owner can add or remove managers, change the association or create condominiums.',
+        description: 'The managers have full access to all the condominiums and SCI of the organisation. The accountants see everything, without changing anything. Only the owner can add or remove them, change the organisation or create condominiums and SCI.',
         owner: 'Owner',
+        role: 'Role',
+        role_manager: 'Manager',
+        role_accountant: 'Accountant (read only)',
         hint: 'The person must already have an activated account with this address.',
         removal: 'Do you want to remove {name} from the managers? They will lose access to the condominiums where they do not own an estate.'
       },
       new: {
-        title: 'New HOA',
-        description: 'Create a new HomeOwner Association and start to manage condominiums.'
+        title: 'New organisation',
+        description: 'For a property manager, an association or a family: it manages condominiums and SCI.'
       }
+    },
+    sharekey: {
+      title: 'Share key',
+      list: 'Share keys',
+      label: 'Name',
+      description: 'To share an expense only between some of them, such as a lift, a stairwell or a building.',
+      help: 'Leave empty the ones which do not pay.',
+      empty: 'There is no share key.'
     },
     condo: {
       title: 'Condominium',
@@ -241,6 +254,8 @@ const messages = {
         immatriculation: 'Immatriculation',
         diagnostics: 'Diagnostics',
         general_assemblies: 'General Assemblies',
+        rentals: 'Rentals',
+        taxes: 'Taxes',
         misc: 'Misc',
         undefined: '',
         fundraisings: 'Fundraisings'
@@ -273,6 +288,7 @@ const messages = {
       class_financial: 'Financial',
       class_expense: 'Expense',
       class_income: 'Income',
+      class_asset: 'Fixed assets',
       label: 'Label',
       code: 'Code',
       parent: 'Parent',
@@ -344,6 +360,7 @@ const messages = {
       division: {
         title: 'Division',
         type: 'Type',
+        type_key: 'Share key',
         type_fraction: 'Fraction',
         type_equal: 'Equal Share',
         type_resident: 'Resident',
@@ -500,6 +517,10 @@ const messages = {
         voteconfirmed: 'The votes are confirmed.',
         back: 'Back to the assembly',
         majority_double: 'Double Majority',
+        majority_unanimity: 'Unanimity',
+        majority_unanimity_descr: 'All the votes, even the ones of the absent people.',
+        profits: 'Allocation of the result',
+        profits_descr: 'For the split shares, the usufructuary votes instead of the bare owner.',
         majority_none_descr: 'Only discussed, without vote.',
         majority_simple_descr: 'More votes for than against, without the abstentions.',
         majority_absolute_descr: 'More than half of the votes of all the co-owners, even absent.',
@@ -575,9 +596,20 @@ const messages = {
       assembly_minutes: 'Generate the minutes of the assembly: {label}',
       assembly_publish: 'Convene the assembly: {label}',
       assembly_open: 'Open the votes of the assembly: {label}',
-      assembly_close: 'Close the assembly: {label}'
+      assembly_close: 'Close the assembly: {label}',
+      sci_shares: 'Fill in the shares of the associates',
+      sci_property: 'Add the properties of the SCI',
+      sci_drafts: 'Confirm the bank operations ({count})',
+      sci_close: 'Close the accounting year {label}',
+      sci_return: 'Prepare the return of the property income {label}',
+      sci_allocate: 'Allocate the result {label}',
+      rent_late: 'Late rent: {label}',
+      rent_revision: 'Revise the rent: {label}',
+      rent_deposit: 'Give back the deposit: {label}'
     },
     notif: {
+      laterent: 'Late rent',
+      laterent_descr: 'A rent is not entirely paid.',
       secondvote: 'Second vote opened',
       secondvote_descr: 'An item is voted again with another majority.',
       newassembly: 'General assembly convened',
@@ -608,6 +640,43 @@ const messages = {
     },
     error: {
       codes: {
+        key_empty: 'At least one share is needed.',
+        key_used: 'The share key is used by expenses, budgets or operations.',
+        key_unknown: 'The share key does not exist anymore.',
+        sci_noexercise: 'There is no accounting year for this date.',
+        sci_closed: 'The accounting year is closed.',
+        sci_closing: 'The year of an SCI is closed from its results.',
+        sci_regime: 'This is not possible with the tax regime of the company.',
+        entry_linked: 'This entry comes from a bank operation or a rent: change it there.',
+        associate_unknown: 'No active account has this address: fill in the first name and the last name.',
+        associate_used: 'The associate has shares or operations.',
+        shares_missing: 'An associate does not have enough shares on this date, or after it.',
+        property_used: 'The property has leases, operations, loans, fixed assets or a share key.',
+        link_refused: 'You can only link an estate that you own or manage.',
+        loan_used: 'The loan has confirmed payments.',
+        operation_lease: 'Choose the lease of the operation.',
+        operation_associate: 'Choose the associate of the operation.',
+        operation_loan: 'Choose the loan of the operation.',
+        operation_property: 'Choose the property of the operation.',
+        operation_future: 'An operation can only be confirmed on its date.',
+        operation_parts: 'A part is higher than the amount.',
+        deposit_limit: 'The deposit of an unfurnished dwelling is at most one month of rent without charges.',
+        lease_used: 'The lease has payments: end it instead.',
+        call_receipted: 'A rent which would change already has its receipt: delete this document first.',
+        revision_index: 'The lease has no reference index.',
+        revision_energy: 'The rent of a dwelling with the energy class F or G cannot increase.',
+        revision_early: 'The rent can only be revised once a year, and not for the past.',
+        revision_quarter: 'The new index must be the one of the same quarter, of a later year.',
+        settlement_refused: 'The charges of this year are already settled, or there is no difference.',
+        receipt_unpaid: 'A receipt is only possible for a rent entirely paid.',
+        reminder_none: 'Nothing is late.',
+        reminder_unsent: 'The tenant has no email address, or the email could not be sent.',
+        asset_land: 'The land is not depreciated.',
+        close_early: 'The year is not over, or is not opened.',
+        close_drafts: 'Some operations or entries of the year are still to confirm.',
+        close_assets: 'The fixed assets do not match the purchases: complete them first.',
+        allocation_done: 'The result is already allocated.',
+        allocation_limit: 'The dividends and the reserves are higher than what is available.',
         link_invalid: 'This link is not valid anymore: the co-owner may have changed their representative.',
         link_unsent: 'The link could not be sent. Check the email address of the representative, and the email settings of the server.',
         convocation_exists: 'The convening letters are already generated: delete their document first to change the assembly.',
@@ -619,7 +688,7 @@ const messages = {
         minutes_refused: 'The assembly is not closed, or its minutes already exist or are being generated.',
         manager_unknown: 'No active user has this email address.',
         manager_exists: 'This user is already a manager.',
-        hoa_not_empty: 'The association still has condominiums: remove them first.',
+        hoa_not_empty: 'The organisation still has condominiums or SCI: remove them first.',
         user_unknown: 'No user has this email address.',
         procuration_self: 'A co-owner cannot give a procuration to themselves.',
         attendance_closed: 'The attendance cannot change anymore.',
@@ -669,7 +738,7 @@ const messages = {
     help: {
       intro: 'The main steps to manage a condominium:',
       hoa_title: 'Create the association',
-      hoa_text: 'From your dashboard, create your homeowners association, then add a condominium to it.',
+      hoa_text: 'From your dashboard, create your organisation, then add a condominium or an SCI to it.',
       estates_title: 'Complete the estates',
       estates_text: 'In the condominium details, fill in the shares of the estates and set their owners. The shares are needed to divide the expenses.',
       finance_title: 'Manage the finances',
@@ -823,21 +892,33 @@ const messages = {
       expensecategories_defaults: 'Créer les catégories de dépenses par défaut'
     },
     hoa: {
-      title: 'Syndic',
+      overview: { title: 'Vue d\'ensemble', balance: 'Solde bancaire', late: 'Loyers en retard', exercise: 'Exercice', todo: 'À faire' },
+      title: 'Organisation',
       name: 'Nom',
-      address: 'Adresse du syndic',
+      address: 'Adresse de l\'organisation',
       address_useprofile: 'Utiliser l\'adresse de mon profil utilisateur',
       managers: {
         title: 'Gestionnaires',
-        description: 'Les gestionnaires ont un accès complet à toutes les copropriétés du syndic. Seul son propriétaire peut ajouter ou retirer des gestionnaires, modifier le syndic ou créer des copropriétés.',
+        description: 'Les gestionnaires ont un accès complet à toutes les copropriétés et SCI de l\'organisation. Les comptables voient tout, sans rien modifier. Seul le propriétaire peut les ajouter ou les retirer, modifier l\'organisation ou créer des copropriétés et des SCI.',
         owner: 'Propriétaire',
+        role: 'Rôle',
+        role_manager: 'Gestionnaire',
+        role_accountant: 'Comptable (lecture seule)',
         hint: 'La personne doit déjà avoir un compte activé avec cette adresse.',
         removal: 'Voulez-vous retirer {name} des gestionnaires ? Cette personne perdra l\'accès aux copropriétés dans lesquelles elle ne possède pas de lot.'
       },
       new: {
-        title: 'Nouveau Syndic',
-        description: 'Créer un nouveau syndic de copropriétés et démarrer sa gestion.'
+        title: 'Nouvelle organisation',
+        description: 'Pour un syndic, une association ou une famille : elle gère des copropriétés et des SCI.'
       }
+    },
+    sharekey: {
+      title: 'Clé de répartition',
+      list: 'Clés de répartition',
+      label: 'Nom',
+      description: 'Pour répartir une dépense entre une partie d\'entre eux seulement, par exemple un ascenseur, une cage d\'escalier ou un bâtiment.',
+      help: 'Laissez vides ceux qui ne participent pas.',
+      empty: 'Il n\'y a aucune clé de répartition.'
     },
     condo: {
       title: 'Copropriété',
@@ -919,6 +1000,8 @@ const messages = {
         immatriculation: 'Immatriculation',
         diagnostics: 'Diagnostics',
         general_assemblies: 'Assemblées générales',
+        rentals: 'Locations',
+        taxes: 'Fiscalité',
         misc: 'Divers',
         undefined: '',
         fundraisings: 'Appels de fonds'
@@ -951,6 +1034,7 @@ const messages = {
       class_financial: 'Financier',
       class_expense: 'Charges',
       class_income: 'Produits',
+      class_asset: 'Immobilisations',
       label: 'Libellé',
       code: 'Code',
       parent: 'Parent',
@@ -1022,6 +1106,7 @@ const messages = {
       division: {
         title: 'Répartition',
         type: 'Type',
+        type_key: 'Clé de répartition',
         type_fraction: 'Tantièmes',
         type_equal: 'Parts égales',
         type_resident: 'Résidents',
@@ -1178,6 +1263,10 @@ const messages = {
         voteconfirmed: 'Les votes sont confirmés.',
         back: 'Retour à l\'assemblée',
         majority_double: 'Double majorité',
+        majority_unanimity: 'Unanimité',
+        majority_unanimity_descr: 'Toutes les voix, même celles des absents.',
+        profits: 'Affectation du résultat',
+        profits_descr: 'Pour les parts démembrées, l\'usufruitier vote à la place du nu-propriétaire.',
         majority_none_descr: 'Point seulement discuté, sans vote.',
         majority_simple_descr: 'Plus de voix pour que contre, sans compter les abstentions.',
         majority_absolute_descr: 'Plus de la moitié des voix de tous les copropriétaires, même absents.',
@@ -1253,9 +1342,20 @@ const messages = {
       assembly_minutes: 'Générer le procès-verbal de l\'assemblée : {label}',
       assembly_publish: 'Convoquer l\'assemblée : {label}',
       assembly_open: 'Ouvrir les votes de l\'assemblée : {label}',
-      assembly_close: 'Clôturer l\'assemblée : {label}'
+      assembly_close: 'Clôturer l\'assemblée : {label}',
+      sci_shares: 'Compléter les parts des associés',
+      sci_property: 'Ajouter les biens de la SCI',
+      sci_drafts: 'Confirmer les opérations bancaires ({count})',
+      sci_close: 'Clôturer l\'exercice {label}',
+      sci_return: 'Préparer la déclaration des revenus fonciers {label}',
+      sci_allocate: 'Affecter le résultat {label}',
+      rent_late: 'Loyer en retard : {label}',
+      rent_revision: 'Réviser le loyer : {label}',
+      rent_deposit: 'Rendre le dépôt de garantie : {label}'
     },
     notif: {
+      laterent: 'Loyer en retard',
+      laterent_descr: 'Un loyer n\'est pas entièrement payé.',
       secondvote: 'Second vote ouvert',
       secondvote_descr: 'Un point est soumis à un second vote, avec une autre majorité.',
       newassembly: 'Assemblée générale convoquée',
@@ -1286,6 +1386,43 @@ const messages = {
     },
     error: {
       codes: {
+        key_empty: 'Au moins une part est nécessaire.',
+        key_used: 'La clé de répartition est utilisée par des dépenses, des budgets ou des opérations.',
+        key_unknown: 'La clé de répartition n\'existe plus.',
+        sci_noexercise: 'Aucun exercice comptable ne correspond à cette date.',
+        sci_closed: 'L\'exercice comptable est clôturé.',
+        sci_closing: 'L\'exercice d\'une SCI se clôture depuis ses résultats.',
+        sci_regime: 'Ce n\'est pas possible avec le régime fiscal de la société.',
+        entry_linked: 'Cette écriture provient d\'une opération bancaire ou d\'un loyer : modifiez-la à cet endroit.',
+        associate_unknown: 'Aucun compte actif n\'a cette adresse : indiquez le prénom et le nom.',
+        associate_used: 'L\'associé a des parts ou des opérations.',
+        shares_missing: 'Un associé n\'a pas assez de parts à cette date, ou après.',
+        property_used: 'Le bien a des baux, des opérations, des emprunts, des immobilisations ou une clé de répartition.',
+        link_refused: 'Vous ne pouvez lier qu\'un lot que vous possédez ou gérez.',
+        loan_used: 'L\'emprunt a des échéances confirmées.',
+        operation_lease: 'Choisissez le bail de l\'opération.',
+        operation_associate: 'Choisissez l\'associé de l\'opération.',
+        operation_loan: 'Choisissez l\'emprunt de l\'opération.',
+        operation_property: 'Choisissez le bien de l\'opération.',
+        operation_future: 'Une opération ne peut être confirmée qu\'à sa date.',
+        operation_parts: 'Une des parts dépasse le montant.',
+        deposit_limit: 'Le dépôt de garantie d\'un logement nu est d\'un mois de loyer hors charges au plus.',
+        lease_used: 'Le bail a des paiements : terminez-le plutôt.',
+        call_receipted: 'Un loyer qui changerait a déjà sa quittance : supprimez d\'abord ce document.',
+        revision_index: 'Le bail n\'a pas d\'indice de référence.',
+        revision_energy: 'Le loyer d\'un logement classé F ou G ne peut pas augmenter.',
+        revision_early: 'Le loyer ne peut être révisé qu\'une fois par an, et pas pour le passé.',
+        revision_quarter: 'Le nouvel indice doit être celui du même trimestre, d\'une année suivante.',
+        settlement_refused: 'Les charges de cette année sont déjà régularisées, ou il n\'y a pas d\'écart.',
+        receipt_unpaid: 'Une quittance n\'est possible que pour un loyer entièrement payé.',
+        reminder_none: 'Rien n\'est en retard.',
+        reminder_unsent: 'Le locataire n\'a pas d\'adresse e-mail, ou l\'e-mail n\'a pas pu être envoyé.',
+        asset_land: 'Le terrain ne s\'amortit pas.',
+        close_early: 'L\'exercice n\'est pas terminé, ou n\'est pas ouvert.',
+        close_drafts: 'Des opérations ou des écritures de l\'exercice restent à confirmer.',
+        close_assets: 'Les immobilisations ne correspondent pas aux achats : complétez-les d\'abord.',
+        allocation_done: 'Le résultat est déjà affecté.',
+        allocation_limit: 'Les dividendes et les réserves dépassent le montant disponible.',
         link_invalid: 'Ce lien n\'est plus valable : le copropriétaire a peut-être changé de représentant.',
         link_unsent: 'Le lien n\'a pas pu être envoyé. Vérifiez l\'adresse e-mail du représentant, et la configuration des e-mails du serveur.',
         convocation_exists: 'Les convocations sont déjà générées : supprimez d\'abord leur document pour modifier l\'assemblée.',
@@ -1297,7 +1434,7 @@ const messages = {
         minutes_refused: 'L\'assemblée n\'est pas clôturée, ou son procès-verbal existe déjà ou est en cours de création.',
         manager_unknown: 'Aucun utilisateur actif n\'a cette adresse e-mail.',
         manager_exists: 'Cet utilisateur est déjà gestionnaire.',
-        hoa_not_empty: 'Le syndic a encore des copropriétés : supprimez-les d\'abord.',
+        hoa_not_empty: 'L\'organisation a encore des copropriétés ou des SCI : supprimez-les d\'abord.',
         user_unknown: 'Aucun utilisateur n\'a cette adresse e-mail.',
         procuration_self: 'Un copropriétaire ne peut pas se donner procuration à lui-même.',
         attendance_closed: 'La présence ne peut plus être modifiée.',
@@ -1346,8 +1483,8 @@ const messages = {
     },
     help: {
       intro: 'Les principales étapes pour gérer une copropriété :',
-      hoa_title: 'Créer le syndic',
-      hoa_text: 'Depuis votre tableau de bord, créez votre syndic, puis ajoutez-y une copropriété.',
+      hoa_title: 'Créer l\'organisation',
+      hoa_text: 'Depuis votre tableau de bord, créez votre organisation, puis ajoutez-y une copropriété ou une SCI.',
       estates_title: 'Compléter les lots',
       estates_text: 'Dans les détails de la copropriété, complétez les tantièmes des lots et définissez leurs propriétaires. Les tantièmes sont nécessaires pour répartir les dépenses.',
       finance_title: 'Gérer les finances',
@@ -1357,6 +1494,9 @@ const messages = {
     }
   }
 }
+
+messages.en.sci = sci.en
+messages.fr.sci = sci.fr
 
 const i18n = createI18n({
   legacy: false,

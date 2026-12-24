@@ -17,8 +17,8 @@ export default class HOAService {
       }
 
       let authorized = (hoa.owner.toString() === req.user._id.toString());
-      if (!authorized && hoa.users && permission === 'read') {
-        hoa.users.forEach((u) => {
+      if (!authorized && permission === 'read') {
+        [...(hoa.users || []), ...(hoa.accountants || [])].forEach((u) => {
           if (u.toString() === req.user._id.toString()) {
             authorized = true;
           }
@@ -50,6 +50,7 @@ export default class HOAService {
   create(userid, hoa) {
     // The managers are added afterwards, from their email address
     delete hoa.users;
+    delete hoa.accountants;
 
     this.logger.info('Creating new HOA for user #' + userid, hoa);
     return hoas.create(id(userid.toString()), hoa);
@@ -60,6 +61,7 @@ export default class HOAService {
     delete hoa.created;
     delete hoa.owner;
     delete hoa.users;
+    delete hoa.accountants;
 
     this.logger.info('Updating HOA #' + hoaid, hoa);
     return hoas.update(id(hoaid.toString()), hoa);
@@ -69,36 +71,40 @@ export default class HOAService {
     return hoas.getById(id(hoaid.toString()));
   }
 
-  /** The owner of the association first, then the other managers. */
+  /** The owner of the association first, then the other managers, and the accountants. */
   async getManagers(hoaid) {
     const hoa = await this.getById(hoaid);
-    const managers = await Promise.all([hoa.owner, ...(hoa.users || [])].map((userid) => this.container.get('user').getById(userid)));
+    const managers = await Promise.all([hoa.owner, ...(hoa.users || []), ...(hoa.accountants || [])].map((userid) => this.container.get('user').getById(userid)));
     return managers.filter((manager) => manager != null).map(({ _id, contact }) => ({
       _id,
       contact: { firstname: contact.firstname, lastname: contact.lastname, email: contact.email },
-      owner: _id.toString() === hoa.owner.toString()
+      owner: _id.toString() === hoa.owner.toString(),
+      ...((hoa.accountants || []).some((userid) => userid.toString() === _id.toString()) && { accountant: true })
     }));
   }
 
   /** Only the users who confirmed their email address can manage an association. */
-  async addManager(hoa, email) {
+  async addManager(hoa, email, role = 'manager') {
     if (typeof email !== 'string' || !email.includes('@')) {
       throw new InvalidRequestError('An email address is required.');
+    }
+    if (!['manager', 'accountant'].includes(role)) {
+      throw new InvalidRequestError('Unknown role.');
     }
     const user = await this.container.get('user').getByUsernameOrEmail(email.trim().toLowerCase());
     if (!user || user.state !== 'active') {
       throw new RuleError('manager_unknown', 'No active user has this email address.');
     }
-    if ([hoa.owner, ...(hoa.users || [])].some((userid) => userid.toString() === user._id.toString())) {
+    if ([hoa.owner, ...(hoa.users || []), ...(hoa.accountants || [])].some((userid) => userid.toString() === user._id.toString())) {
       throw new RuleError('manager_exists', 'This user is already a manager.');
     }
-    this.logger.info('Adding manager #' + user._id + ' to HOA #' + hoa._id);
-    await hoas.addUser(hoa._id, user._id);
+    this.logger.info('Adding ' + role + ' #' + user._id + ' to HOA #' + hoa._id);
+    await hoas.addUser(hoa._id, user._id, role === 'accountant' ? 'accountants' : 'users');
     return this.getManagers(hoa._id);
   }
 
   async removeManager(hoa, userid) {
-    const manager = (hoa.users || []).find((user) => user.toString() === userid);
+    const manager = [...(hoa.users || []), ...(hoa.accountants || [])].find((user) => user.toString() === userid);
     if (!manager) {
       return null;
     }
@@ -111,6 +117,7 @@ export default class HOAService {
     return hoas.getById(id(hoaid.toString())).then((hoa) => {
       delete hoa.owner;
       delete hoa.users;
+      delete hoa.accountants;
       return hoa;
     })
   }
@@ -185,6 +192,25 @@ export default class HOAService {
 
       return condo;
     });
+  }
+
+  /** What needs attention in each condominium and SCI of the association. */
+  async getOverview(hoaid) {
+    const accounting = this.container.get('accounting');
+    const result = [];
+    for (const condo of await this.getAllCondominiums(hoaid)) {
+      const { _id, name, type = 'condominium' } = condo;
+      const tasks = (await this.container.get('task').getSuggestions(condo, hoaid, true)).map(({ type, count, label, date, target }) => ({ type, count, label, date, target }));
+      if (type === 'sci') {
+        result.push({ _id, name, type, regime: condo.company.regime, ...await this.container.get('sci').getOverview(condo), tasks });
+      } else {
+        const exercise = await accounting.getCurrentExercise(_id);
+        const number = exercise && await accounting.findAccountingNumber(condo.region, 'financial', '512-01', _id);
+        const account = number && await accounting.getAccountByAccountingNumber(_id, exercise._id, number._id);
+        result.push({ _id, name, type, balance: account?.balance.current ?? 0, exercise: exercise && { label: exercise.label, todate: exercise.todate }, tasks });
+      }
+    }
+    return result;
   }
 
   getAllCondominiums(hoaid) {

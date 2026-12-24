@@ -60,6 +60,9 @@ export default class TaskService {
   }
 
   async getManagerSuggestions(condo, assemblies) {
+    if (condo.type === 'sci') {
+      return [...await this.container.get('sci').getSuggestions(condo), ...this.getAssemblySuggestions(assemblies)];
+    }
     const now = new Date();
     const suggestions = [];
     const addCount = (type, count, values = {}) => {
@@ -90,6 +93,12 @@ export default class TaskService {
       suggestions.push({ type: 'fundraising_publish', label, target: _id });
     });
 
+    return [...suggestions, ...this.getAssemblySuggestions(assemblies)];
+  }
+
+  getAssemblySuggestions(assemblies) {
+    const now = new Date();
+    const suggestions = [];
     assemblies.filter(({ state, minutes }) => state === 'closed' && !minutes).forEach(({ _id, label, date }) => {
       suggestions.push({ type: 'assembly_minutes', label, date, target: _id });
     });

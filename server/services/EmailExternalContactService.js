@@ -104,6 +104,17 @@ export default class EmailExternalContactService {
     }, language);
   }
 
+  /** An SCI is always in France. Returns undefined when the email is not sent. */
+  sendRentReminder(tenant, { calls, total, ...locals }) {
+    const money = (amount) => amount.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+    return this.send(tenant.email, 'rentreminder', {
+      ...locals,
+      user: { contact: tenant },
+      total: money(total),
+      calls: calls.map(({ type, period, duedate, remaining }) => ({ type, period, date: new Date(duedate).toLocaleDateString('fr-FR', { timeZone: 'UTC' }), amount: money(remaining) }))
+    }, 'fr');
+  }
+
   sendToUser(user, model, locals) {
     if (user) {
       return this.send(user.contact.email, model, { ...locals, user }, user.language);

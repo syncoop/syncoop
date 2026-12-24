@@ -44,9 +44,15 @@ class HOAService extends BaseService {
       .then(this.returnResponse)
   }
 
-  addManager (hoaid, email) {
+  getOverview (hoaid) {
     return this.api
-      .post(API_URL + hoaid + '/manager', { email })
+      .get(API_URL + hoaid + '/overview')
+      .then(this.returnResponse)
+  }
+
+  addManager (hoaid, email, role) {
+    return this.api
+      .post(API_URL + hoaid + '/manager', { email, role })
       .then(this.returnResponse)
   }
 

@@ -1,0 +1,323 @@
+<template>
+  <div>
+    <h3 class="text-display-small mb-5">{{ condoStore.properties.name }}</h3>
+    <v-tabs v-model="tab">
+      <v-tab value="company">{{ $t('sci.company') }}</v-tab>
+      <v-tab value="associates">{{ $t('sci.associates') }}</v-tab>
+      <v-tab value="properties">{{ $t('sci.properties') }}</v-tab>
+      <v-tab value="loans">{{ $t('sci.loans') }}</v-tab>
+      <v-tab value="keys">{{ $t('sharekey.list') }}</v-tab>
+    </v-tabs>
+    <v-tabs-window v-model="tab" class="mt-4">
+      <v-tabs-window-item value="company">
+        <v-card>
+          <v-table density="compact">
+            <tbody>
+              <tr v-for="[label, value] in details" :key="label"><th>{{ label }}</th><td>{{ value }}</td></tr>
+            </tbody>
+          </v-table>
+          <v-card-actions v-if="canWrite">
+            <v-btn color="primary" variant="text" @click="editCompany">{{ $t('form.edit') }}</v-btn>
+            <v-spacer></v-spacer>
+            <v-btn color="error" variant="text" @click="removeCompany">{{ $t('form.delete.button') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-tabs-window-item>
+
+      <v-tabs-window-item value="associates">
+        <v-card>
+          <AssociatesTable :associates="associates">
+            <template #actions="{ associate }" v-if="canWrite">
+              <v-btn icon="mdi-pencil" variant="text" size="small" :title="$t('form.edit')" @click="editAssociate(associate)"></v-btn>
+              <v-btn icon="mdi-delete" variant="text" size="small" :title="$t('form.remove')" @click="askRemoval(associate.name, '/associate/' + associate._id)"></v-btn>
+            </template>
+          </AssociatesTable>
+          <v-card-actions v-if="canWrite">
+            <v-btn color="primary" variant="text" @click="editAssociate()">{{ $t('sci.associate_add') }}</v-btn>
+            <v-btn color="primary" variant="text" @click="moveShares" :disabled="associates.length === 0">{{ $t('sci.move') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+        <v-card class="mt-6">
+          <v-card-title>{{ $t('sci.moves') }}</v-card-title>
+          <v-table density="compact">
+            <tbody>
+              <tr v-for="move in moves" :key="move._id">
+                <td>{{ formatDay(move.date) }}</td>
+                <td>{{ getAssociateName(move.from) || $t('sci.move_created') }} → {{ getAssociateName(move.to) || $t('sci.move_canceled') }}</td>
+                <td>{{ move.count }} ({{ $t('sci.right_' + move.right) }})</td>
+                <td>{{ move.note }}</td>
+                <td class="text-right" v-if="canWrite">
+                  <v-btn icon="mdi-delete" variant="text" size="small" :title="$t('form.remove')" @click="askRemoval($t('sci.move') + ' ' + formatDay(move.date), '/move/' + move._id)"></v-btn>
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+        </v-card>
+      </v-tabs-window-item>
+
+      <v-tabs-window-item value="properties">
+        <v-row>
+          <v-col cols="12" sm="6" v-for="property in properties" :key="property._id">
+            <v-card height="100%">
+              <v-card-title>{{ property.label }}</v-card-title>
+              <v-card-subtitle>{{ $t('sci.type_' + property.type) }}<template v-if="property.area"> - {{ property.area }} m²</template></v-card-subtitle>
+              <v-card-text>
+                <div v-if="property.address">{{ property.address.street }}, {{ property.address.postalcode }} {{ property.address.city }}</div>
+                <div v-if="property.energyclass">{{ $t('sci.energyclass') }}: {{ property.energyclass }}</div>
+                <div v-if="property.link">{{ $t('sci.linked') }}</div>
+                <div v-if="property.saledate">{{ $t('sci.sold', { date: formatDay(property.saledate) }) }}</div>
+              </v-card-text>
+              <v-card-actions v-if="canWrite">
+                <v-btn variant="text" @click="editProperty(property)">{{ $t('form.edit') }}</v-btn>
+                <v-btn variant="text" @click="askRemoval(property.label, '/property/' + property._id)">{{ $t('form.remove') }}</v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-col>
+        </v-row>
+        <v-btn v-if="canWrite" class="mt-4" color="primary" @click="editProperty()">{{ $t('form.add') }}</v-btn>
+      </v-tabs-window-item>
+
+      <v-tabs-window-item value="loans">
+        <v-card>
+          <v-table density="compact" v-if="loans.length > 0">
+            <thead>
+              <tr>
+                <th>{{ $t('sci.loan') }}</th><th class="text-right">{{ $t('sci.amount') }}</th><th class="text-right">{{ $t('sci.rate') }}</th>
+                <th class="text-right">{{ $t('sci.payment') }}</th><th class="text-right">{{ $t('sci.remaining') }}</th><th>{{ $t('sci.enddate') }}</th><th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="loan in loans" :key="loan._id">
+                <td>{{ loan.label }}</td>
+                <td class="text-right"><MoneyValue :value="loan.amount" nomark /></td>
+                <td class="text-right">{{ loan.rate }} %</td>
+                <td class="text-right"><MoneyValue :value="loan.payment" nomark /></td>
+                <td class="text-right"><MoneyValue :value="loan.remaining" nomark /></td>
+                <td>{{ formatDay(loan.enddate) }}</td>
+                <td class="text-right text-no-wrap">
+                  <v-btn icon="mdi-table" variant="text" size="small" :title="$t('sci.schedule')" @click="showSchedule(loan)"></v-btn>
+                  <template v-if="canWrite">
+                    <v-btn icon="mdi-pencil" variant="text" size="small" :title="$t('form.edit')" @click="editLoan(loan)"></v-btn>
+                    <v-btn icon="mdi-delete" variant="text" size="small" :title="$t('form.remove')" @click="askRemoval(loan.label, '/loan/' + loan._id)"></v-btn>
+                  </template>
+                </td>
+              </tr>
+            </tbody>
+          </v-table>
+          <v-card-text>{{ $t('sci.loans_help') }}</v-card-text>
+          <v-card-actions v-if="canWrite"><v-btn color="primary" variant="text" @click="editLoan()">{{ $t('form.add') }}</v-btn></v-card-actions>
+        </v-card>
+      </v-tabs-window-item>
+
+      <v-tabs-window-item value="keys">
+        <ShareKeys :condoid="condoid" :items="properties" :readOnly="!canWrite" />
+      </v-tabs-window-item>
+    </v-tabs-window>
+
+    <v-dialog v-model="scheduleShown" max-width="800" scrollable>
+      <v-card>
+        <v-card-title>{{ $t('sci.schedule') }}</v-card-title>
+        <v-card-text>
+          <v-table density="compact">
+            <thead><tr><th>#</th><th>{{ $t('sci.date') }}</th><th v-for="key in scheduleKeys" :key="key" class="text-right">{{ $t('sci.schedule_' + key) }}</th></tr></thead>
+            <tbody>
+              <tr v-for="line in schedule" :key="line.n">
+                <td>{{ line.n }}</td><td>{{ formatDay(line.date) }}</td>
+                <td v-for="key in scheduleKeys" :key="key" class="text-right"><MoneyValue :value="line[key]" nomark /></td>
+              </tr>
+            </tbody>
+          </v-table>
+        </v-card-text>
+        <v-card-actions><v-spacer></v-spacer><v-btn variant="text" @click="scheduleShown = false">{{ $t('form.close') }}</v-btn></v-card-actions>
+      </v-card>
+    </v-dialog>
+    <FormDialog ref="dialog" />
+  </div>
+</template>
+
+<script>
+import FormDialog from '@/components/FormDialog.vue'
+import MoneyValue from '@/components/MoneyValue.vue'
+import AssociatesTable from '@/components/sci/AssociatesTable.vue'
+import ShareKeys from '@/components/ShareKeys.vue'
+import CondominiumService from '@/services/CondominiumService'
+import SCIService from '@/services/SCIService'
+import { formatAmount } from '@/plugins/format'
+import sci, { getToday } from '@/utils/sci'
+
+export default {
+  name: 'SCICompany',
+  mixins: [sci],
+  components: {
+    FormDialog,
+    MoneyValue,
+    AssociatesTable,
+    ShareKeys
+  },
+  data: () => ({
+    tab: 'company',
+    associates: [],
+    moves: [],
+    properties: [],
+    loans: [],
+    schedule: [],
+    scheduleShown: false,
+    scheduleKeys: ['capital', 'interest', 'insurance', 'total', 'remaining']
+  }),
+  computed: {
+    company () {
+      return this.condoStore.properties.company || {}
+    },
+    details () {
+      const { siren, regime, capital, manager, address, majorities, reducedrate } = this.company
+      const majority = key => majorities && this.$t('meeting.assembly.majority_' + majorities[key])
+      return [
+        [this.$t('sci.name'), this.condoStore.properties.name],
+        [this.$t('sci.siren'), siren],
+        [this.$t('sci.regime'), regime && this.$t('sci.regime_' + regime)],
+        [this.$t('sci.capital'), capital && formatAmount(capital) + ' €'],
+        [this.$t('sci.manager'), manager],
+        [this.$t('sci.address'), address && address.street + ', ' + address.postalcode + ' ' + address.city],
+        [this.$t('sci.majority_ordinary'), majority('ordinary')],
+        [this.$t('sci.majority_extraordinary'), majority('extraordinary')],
+        ...(regime === 'is' ? [[this.$t('sci.reducedrate'), this.$t(reducedrate ? 'form.yes' : 'form.no')]] : [])
+      ]
+    }
+  },
+  mounted: function () {
+    this.tab = this.$route.query.tab || (this.canWrite ? 'associates' : 'company')
+    this.refresh()
+  },
+  methods: {
+    async refresh () {
+      try {
+        const [associates, moves, properties, loans] = await Promise.all(['/associates', '/moves', '/properties', '/loans'].map(path => this.get(path)))
+        Object.assign(this, { associates, moves, properties, loans })
+      } catch (error) {
+        this.showError(error)
+      }
+    },
+    getAssociateName (associateid) {
+      return this.associates.find(({ _id }) => _id === associateid)?.name
+    },
+    editCompany () {
+      const majorities = ['simple', 'absolute', 'double', 'unanimity'].map(value => ({ value, label: this.$t('meeting.assembly.majority_' + value) }))
+      const { majorities: current, ...company } = this.company
+      this.openForm({
+        title: this.$t('sci.company'),
+        fields: [
+          { key: 'name', label: this.$t('sci.name'), required: true },
+          { key: 'siren', label: this.$t('sci.siren') },
+          { key: 'capital', label: this.$t('sci.capital'), type: 'money' },
+          { key: 'manager', label: this.$t('sci.manager') },
+          ...(this.regime === 'is' ? [{ key: 'reducedrate', label: this.$t('sci.reducedrate'), hint: this.$t('sci.reducedrate_help'), type: 'checkbox' }] : []),
+          { key: 'ordinary', label: this.$t('sci.majority_ordinary'), type: 'select', items: majorities, required: true, hint: this.$t('sci.majority_help') },
+          { key: 'extraordinary', label: this.$t('sci.majority_extraordinary'), type: 'select', items: majorities, required: true },
+          { key: 'address', label: this.$t('sci.address'), type: 'address' }
+        ],
+        values: { ...company, ...current, name: this.condoStore.properties.name, address: company.address || { country: 'FR' } },
+        save: async ({ name, ordinary, extraordinary, ...values }) => {
+          await SCIService.put(this.condoid, '/company', { name, company: { ...values, majorities: { ordinary, extraordinary } } })
+          this.condoStore.changeCondo(await CondominiumService.getCondo(this.condoid, true))
+        }
+      })
+    },
+    removeCompany () {
+      this.$refs.dialog.open({
+        title: this.$t('form.delete.title'),
+        text: this.$t('sci.removal_company', { name: this.condoStore.properties.name }),
+        confirm: true,
+        save: () => CondominiumService.deleteCondo(this.condoid),
+        saved: () => this.$router.push('/user/dashboard')
+      })
+    },
+    editAssociate (associate = undefined) {
+      const [firstname, ...lastname] = (associate?.name || '').split(' ')
+      const path = '/associate' + (associate ? '/' + associate._id : '')
+      this.openForm({
+        title: this.$t('sci.associate'),
+        text: this.$t('sci.associates_help'),
+        fields: [
+          { key: 'firstname', label: this.$t('sci.firstname') },
+          { key: 'lastname', label: this.$t('sci.lastname') },
+          { key: 'email', label: this.$t('user.email') }
+        ],
+        values: { firstname, lastname: lastname.join(' '), email: associate?.email },
+        save: values => associate ? SCIService.put(this.condoid, path, values) : SCIService.post(this.condoid, path, values)
+      })
+    },
+    moveShares () {
+      const items = this.associates.map(({ _id, name }) => ({ value: _id, label: name }))
+      this.openForm({
+        title: this.$t('sci.move'),
+        text: this.$t('sci.move_help'),
+        fields: ({ from, to }) => [
+          { key: 'date', label: this.$t('sci.date'), type: 'date', required: true },
+          { key: 'from', label: this.$t('sci.move_from'), type: 'select', items, required: !to },
+          { key: 'to', label: this.$t('sci.move_to'), type: 'select', items, required: !from },
+          { key: 'count', label: this.$t('sci.shares'), type: 'number', step: 1, min: 1, required: true },
+          ...(from && to ? [{ key: 'right', label: this.$t('sci.right'), type: 'select', required: true, items: ['full', 'usufruct', 'bare'].map(value => ({ value, label: this.$t('sci.right_' + value) })) }] : []),
+          { key: 'note', label: this.$t('sci.note'), type: 'textarea' }
+        ],
+        values: { date: getToday(), right: 'full' },
+        save: values => SCIService.post(this.condoid, '/move', { ...values, right: values.from && values.to ? values.right : 'full' })
+      })
+    },
+    async editProperty (property = undefined) {
+      let linkable = []
+      try {
+        linkable = await this.get('/linkable')
+      } catch (error) {
+        this.showError(error)
+      }
+      const current = property?.link
+      if (current && !linkable.some(({ estate }) => estate === current.estate)) {
+        linkable = [...linkable, { ...current, label: this.$t('sci.linked') }]
+      }
+      this.openForm({
+        title: this.$t('sci.property'),
+        fields: ({ type }) => [
+          { key: 'label', label: this.$t('sci.label'), required: true },
+          { key: 'type', label: this.$t('sci.type'), type: 'select', required: true, items: ['dwelling', 'commercial', 'parking', 'other'].map(value => ({ value, label: this.$t('sci.type_' + value) })) },
+          { key: 'area', label: this.$t('sci.area'), type: 'number', suffix: 'm²' },
+          ...(type === 'dwelling' ? [{ key: 'energyclass', label: this.$t('sci.energyclass'), type: 'select', items: [...'ABCDEFG'].map(value => ({ value, label: value })), hint: this.$t('sci.energyclass_help') }] : []),
+          { key: 'purchasedate', label: this.$t('sci.purchasedate'), type: 'date' },
+          ...(linkable.length > 0 ? [{ key: 'estate', label: this.$t('sci.link'), type: 'select', items: linkable.map(({ estate, label }) => ({ value: estate, label })), hint: this.$t('sci.link_help') }] : []),
+          { key: 'address', label: this.$t('sci.address_property'), type: 'address' }
+        ],
+        values: { type: 'dwelling', ...property, estate: current?.estate, address: property?.address || { country: 'FR' } },
+        save: ({ estate, link, ...values }) => {
+          const target = linkable.find(item => item.estate === estate) || (estate && link)
+          const body = { ...values, ...(target && { link: { condo: target.condo, estate: target.estate } }) }
+          return property ? SCIService.put(this.condoid, '/property/' + property._id, body) : SCIService.post(this.condoid, '/property', body)
+        }
+      })
+    },
+    editLoan (loan = undefined) {
+      this.openForm({
+        title: this.$t('sci.loan'),
+        text: this.$t('sci.loans_help'),
+        fields: [
+          { key: 'label', label: this.$t('sci.label'), required: true },
+          { key: 'property', label: this.$t('sci.property'), type: 'select', items: this.properties.map(({ _id, label }) => ({ value: _id, label })) },
+          { key: 'amount', label: this.$t('sci.amount'), type: 'money', required: true },
+          { key: 'rate', label: this.$t('sci.rate'), type: 'number', suffix: '%', required: true },
+          { key: 'months', label: this.$t('sci.months'), type: 'number', step: 1, min: 1, required: true },
+          { key: 'firstdate', label: this.$t('sci.firstdate'), type: 'date', required: true },
+          { key: 'insurance', label: this.$t('sci.insurance'), type: 'money' }
+        ],
+        values: loan || {},
+        save: values => loan ? SCIService.put(this.condoid, '/loan/' + loan._id, values) : SCIService.post(this.condoid, '/loan', values)
+      })
+    },
+    async showSchedule ({ _id }) {
+      try {
+        this.schedule = await this.get('/loan/' + _id + '/schedule')
+        this.scheduleShown = true
+      } catch (error) {
+        this.showError(error)
+      }
+    }
+  }
+}
+</script>

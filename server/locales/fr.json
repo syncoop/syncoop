@@ -42,5 +42,15 @@
   "representativelink": "Voir l'ordre du jour",
   "votelink": "Voter",
   "personallink": "Ce lien est personnel : toute personne qui le possède peut voter à votre place. Ne transférez pas cet e-mail.",
-  "representativefooter": "Vous recevez cet e-mail car un copropriétaire vous a choisi comme représentant sur Syncoop."
+  "representativefooter": "Vous recevez cet e-mail car un copropriétaire vous a choisi comme représentant sur Syncoop.",
+  "notif.laterent": "Loyer en retard",
+  "notif.laterent_descr": "Un loyer n'est pas entièrement payé",
+  "rentreminder": "Rappel de loyer impayé",
+  "rentreminder_text": "Sauf erreur de notre part, nous n'avons pas reçu les montants suivants :",
+  "rentreminder_total": "Total dû :",
+  "rentreminder_end": "Si vous avez payé entre-temps, ne tenez pas compte de ce message. Sinon, merci de régler ce montant ou de nous contacter.",
+  "rentreminder_call": "Loyer",
+  "rentreminder_settlement": "Régularisation des charges",
+  "rentreminder_footer": "Vous recevez cet email en tant que locataire d'un bien géré avec Syncoop.",
+  "taxsummary": "Revenus fonciers"
 }

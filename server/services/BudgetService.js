@@ -1,6 +1,7 @@
 import { id } from '../db/connection.js';
 import * as budgets from '../db/budgets.js';
 import { roundAmount } from './AccountingService.js';
+import { sanitizeDivision } from './ExpenseService.js';
 
 export const DEFAULT_REGION = 'en';
 
@@ -15,6 +16,7 @@ export default class BudgetService {
   }
 
   createBudget(condoid, budget) {
+    sanitizeDivision(budget.division);
     budget.condo = id(condoid.toString());
     budget.lastupdate = new Date();
     budget.history = [];
@@ -33,6 +35,7 @@ export default class BudgetService {
     delete budget.history;
     delete budget.condo;
     delete budget.lastupdate;
+    sanitizeDivision(budget.division);
     budget.amount = roundAmount(parseFloat(budget.amount));
     this.logger.info('Updating budget #' + budgetid, budget);
     return budgets.update(id(condoid.toString()), id(budgetid.toString()), budget);
