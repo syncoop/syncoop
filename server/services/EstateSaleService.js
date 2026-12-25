@@ -204,12 +204,18 @@ export default class EstateSaleService {
 
   /** The new owner, and the separation of the accounts when it is asked. */
   changeOwner(condo, estateid, { date, settle, ...owner }) {
-    const day = date ? new Date(date) : new Date();
-    if (!(day <= new Date())) {
+    const wanted = date ? new Date(date) : new Date();
+    if (!(wanted <= new Date())) {
       throw new RuleError('date_future', 'The date cannot be in the future.');
     }
     return change(condo._id, async () => {
       const estate = await this.getEstate(condo, estateid);
+      const start = (estate.owners || []).findLast(({ toDate }) => !toDate)?.fromDate;
+      if (start && toDay(wanted) < toDay(start)) {
+        throw new RuleError('owner_date', 'The date is before the start of the current owner.');
+      }
+      // Both on the same day
+      const day = start && wanted < start ? start : wanted;
       const settled = settle ? await this.settle(condo, estate, day) : undefined;
       const result = await this.container.get('estate').changeOwner(condo._id, estateid, structuredClone(owner), day);
       return { ...result, ...(settled && { settled }) };

@@ -97,6 +97,12 @@ export default class RentalService {
     }
   }
 
+  checkInvoicing({ einvoice, vat, business }) {
+    if (einvoice && vat && !business?.siren) {
+      throw new RuleError('einvoice_data', 'An electronic invoice needs the SIREN number of the tenant.');
+    }
+  }
+
   /** The dwellings are exempted. The rents of the other properties can have the VAT when the company declares it. */
   async checkVat(condoid, property, vat) {
     if (vat && property.type === 'dwelling') {
@@ -110,6 +116,7 @@ export default class RentalService {
   async create(condoid, { rent, charges, callsfrom, ...values }) {
     const property = await this.prepareProperty(condoid, values);
     await this.checkVat(condoid, property, values.vat);
+    this.checkInvoicing(values);
     this.checkDeposit(property, values.deposit || 0, rent);
     const first = await this.getFirstDay(condoid);
     const lease = await runAlone('lease' + condoid, async () => {
@@ -140,6 +147,7 @@ export default class RentalService {
     }
     const { tenants, business, paymentday, deposit, renewaldate, index, note, emails, einvoice } = values;
     this.checkDeposit(await this.prepareProperty(condoid, lease), deposit || 0, lease.terms[0].rent);
+    this.checkInvoicing({ einvoice, vat: lease.vat, business });
     this.logger.info('Updating lease #' + leaseid);
     return sci.leases.update(condoid, leaseid, { ...lease, tenants, business, paymentday, deposit: deposit || 0, renewaldate, index, note, emails, einvoice });
   }
@@ -200,11 +208,15 @@ export default class RentalService {
     return created;
   }
 
-  /** The invoices have a continuous numbering for each year. */
+  /** The invoices have a continuous numbering for each year. The number of an invoice which was removed before being issued is used again. */
   async getInvoiceNumber(condoid, date) {
     const prefix = toDay(date).getUTCFullYear() + '-';
-    const numbers = (await sci.rentcalls.getAll(condoid, { number: { $regex: '^' + prefix } })).map(({ number }) => Number(number.slice(prefix.length)));
-    return prefix + String(Math.max(0, ...numbers) + 1).padStart(4, '0');
+    const numbers = new Set((await sci.rentcalls.getAll(condoid, { number: { $regex: '^' + prefix } })).map(({ number }) => Number(number.slice(prefix.length))));
+    let next = 1;
+    while (numbers.has(next)) {
+      ++next;
+    }
+    return prefix + String(next).padStart(4, '0');
   }
 
   getDueDate(lease, { period, fromdate }) {
@@ -225,8 +237,17 @@ export default class RentalService {
     });
   }
 
-  async removeCalls(calls) {
+  /** An invoice with a document can already be with the tenant: its number cannot be given to another one. */
+  async checkIssued(calls) {
     await this.container.get('einvoice').checkRemoval(calls);
+    const invoices = calls.filter(({ number }) => number);
+    if (invoices.length > 0 && (invoices.some(({ noticed }) => noticed) || await sci.letters.count(invoices[0].condo, { call: { $in: invoices.map(({ _id }) => _id) }, document: { $exists: true } }) > 0)) {
+      throw new RuleError('invoice_issued', 'The invoice was already created or sent.');
+    }
+  }
+
+  async removeCalls(calls) {
+    await this.checkIssued(calls);
     for (const { condo, _id, entry, fromdate } of calls) {
       if (entry) {
         const { exercise } = await this.container.get('accounting').getEntryById(condo, entry) || {};
@@ -254,6 +275,7 @@ export default class RentalService {
     for (const { fromdate } of calls) {
       await this.container.get('scioperation').getExercise(lease.condo, fromdate);
     }
+    await this.checkIssued(calls);
     const result = await sci.leases.update(lease.condo, lease._id, changed);
     await runAlone('calls' + lease._id, () => this.removeCalls(calls));
     await this.createCalls(await sci.leases.getById(lease.condo, lease._id));
@@ -452,12 +474,16 @@ export default class RentalService {
     const { calls } = await this.getAccount(lease);
     for (const call of calls.filter(({ type, total }) => type === 'rent' && total > 0)) {
       if (wanted.notices && !call.noticed && !call.receipt && call.remaining > 0 && toDay(call.duedate) >= today) {
-        const letter = await letters.create(condo, lease._id, { kind: 'notice', call: call._id });
+        // The one of a previous attempt which was not sent
+        const letter = await sci.letters.collection.findOne({ condo: condo._id, call: call._id, kind: 'notice', document: { $exists: true }, sent: { $exists: false } })
+          || await letters.create(condo, lease._id, { kind: 'notice', call: call._id });
         await letters.send(condo, letter._id);
         await sci.rentcalls.set(condo._id, call._id, { noticed: new Date() });
-      } else if (wanted.receipts && !call.receipt && call.remaining === 0 && call.lastpayment >= addDays(today, -RECEIPT_DAYS)) {
+      } else if (wanted.receipts && (!call.receipt || call.receiptpending) && call.remaining === 0 && call.lastpayment >= addDays(today, -RECEIPT_DAYS)) {
+        await sci.rentcalls.set(condo._id, call._id, { receiptpending: true });
         const { receipt } = await this.generateReceipt(condo, call._id);
         await letters.sendDocument(condo, lease, receipt, 'receipt', call.period);
+        await sci.rentcalls.unset(condo._id, call._id, 'receiptpending');
       }
     }
   }

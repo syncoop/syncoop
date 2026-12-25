@@ -140,10 +140,18 @@ describe('Electronic invoices', () => {
       const { data: office } = await c.f('POST', '/lease', { property: shop._id, tenants: [{ firstname: 'Tom', lastname: 'Tenant' }], business: { name: 'Office', siren: '732829320' }, startdate: today, callsfrom: today, enddate: today, paymentday: new Date().getUTCDate() > 28 ? 28 : new Date().getUTCDate(), deposit: 0, rent: 1000, charges: 0, vat: 20 });
       await run();
       expect(platform.state.sent.length).to.equal(sent);
+      // Another lease which cannot be sent does not stop this one, and the managers are told once
+      expectCode(await c.f('PUT', '/lease/' + lease._id, { ...lease, business: { name: 'Nobody' }, einvoice: true }), 'einvoice_data');
+      await context.db.collection('scirentcalls').updateMany({ lease: new ObjectId(lease._id) }, { $set: { duedate: new Date() } });
+      await context.db.collection('einvoices').deleteMany({ lease: new ObjectId(lease._id) });
+      await context.db.collection('scileases').updateOne({ _id: new ObjectId(lease._id) }, { $set: { einvoice: true }, $unset: { 'business.siren': '' } });
+      const refusals = () => context.db.collection('notifications').countDocuments({ condo: new ObjectId(c.condo._id), title: 'notif.einvoice_refused', label: { $regex: 'Boutique' } });
+      const told = await refusals();
       expect((await c.f('PUT', '/lease/' + office._id, { ...office, einvoice: true })).status).to.equal(200);
       await run();
       await run();
       expect(platform.state.sent.length).to.equal(sent + 1);
+      expect(await refusals()).to.equal(told + 1);
       expect((await api('DELETE', c.base + '/einvoices/accounts/superpdp', { token: c.admin.token })).status).to.equal(200);
     });
   });

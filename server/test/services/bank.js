@@ -31,6 +31,10 @@ describe('Bank files', () => {
     expect(debit.transactions.map(pick)).to.deep.equal([['2026-12-30', -45.2, 'PRLV; EDF'], ['2026-12-31', 300, 'VIR ÉMILE']]);
     const single = read('\ufeffDate opération,Montant,Libellé,Tiers\r\n2026-12-30,"-45.20",Facture,"EDF ""Pro"""\r\n');
     expect(single.transactions.map(pick)).to.deep.equal([['2026-12-30', -45.2, 'EDF "Pro" Facture']]);
+    const both = read('Date;Valeur;Libellé;Débit;Crédit\n30/12/2026;31.12.2026;EDF;45,20;\n');
+    expect(both.transactions.map(pick)).to.deep.equal([['2026-12-30', -45.2, 'EDF']]);
+    expect(both.transactions[0].valuedate).to.deep.equal(day('2026-12-31'));
+    expect(read('Date;Libellé;Valeur\n30/12/2026;EDF;-45,20\n').transactions.map(pick)).to.deep.equal([['2026-12-30', -45.2, 'EDF']]);
     expect(() => read('a;b\n1;2')).to.throw().with.property('code', 'bank_columns');
     expect(() => read('%PDF-1.4')).to.throw().with.property('code', 'bank_format');
   });

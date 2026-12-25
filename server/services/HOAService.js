@@ -2,6 +2,7 @@ import db, { id } from '../db/connection.js';
 import * as hoas from '../db/hoas.js';
 import * as condominiums from '../db/condominiums.js';
 import { connectors } from '../db/connectors.js';
+import { connections } from '../db/mail.js';
 import config from '../config.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 
@@ -158,8 +159,9 @@ export default class HOAService {
       throw new RuleError('hoa_not_empty', 'The association still has condominiums.');
     }
     this.logger.info('Removing HOA #' + hoaid);
-    // Its account of the register
+    // Its accounts with the register and the letter providers
     await connectors.remove(id(hoaid.toString()), {});
+    await connections.remove({ hoa: id(hoaid.toString()) });
     return hoas.removeById(id(hoaid.toString()));
   }
 

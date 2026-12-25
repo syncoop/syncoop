@@ -237,6 +237,11 @@ export default class FundraisingService {
         let oldstate = fundraising.state;
         if (newstate === 'published' && oldstate === 'draft') {
           this.checkAmounts(fundraising);
+          for (const budgetid of fundraising.budgets) {
+            if ((await this.container.get('budget').getBudget(condoid, budgetid))?.finished) {
+              throw new RuleError('works_finished', 'These works are finished.');
+            }
+          }
           for (const { division, estates } of await this.getDivisions(fundraising, await this.container.get('condominium').getAllEstates(condoid))) {
             this.container.get('accounting').checkEstateShares(division, estates);
           }

@@ -228,7 +228,7 @@ export default class SCIResultService {
       tax = getCorporateTax({ profit: roundAmount(beforetax + adjustments), previouslosses: await this.getPreviousLosses(condo, exercise), months, reduced: !!condo.company.reducedrate });
       lines.push({ label: 'Impôt sur les sociétés ' + exercise.label, splits: [{ code: '695', debit: tax.tax }, { code: '444', credit: tax.tax }], charge: tax.tax });
     }
-    return { balances, lines: lines.filter(({ charge }) => charge !== 0), beforetax, tax, result: roundAmount(beforetax - tax.tax), taxable: roundAmount(beforetax + adjustments) };
+    return { balances, lines: lines.filter(({ splits }) => splits.some(({ debit, credit }) => debit || credit)), beforetax, tax, result: roundAmount(beforetax - tax.tax), taxable: roundAmount(beforetax + adjustments) };
   }
 
   /** Without depreciation, a property leaves the accounts with the value of its purchase and works. */

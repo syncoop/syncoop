@@ -99,7 +99,9 @@ export default class ClosingService {
     const known = new Map(entries.map((entry) => [entry._id.toString(), entry]));
     return list.flatMap((fundraising) => fundraising.splits.flatMap(({ entries: calls }) => calls.flatMap(({ estate, accountingentries: [callid, refundid] }) => {
       const call = known.get(String(callid));
-      if (!call || (refundid && known.has(String(refundid)))) {
+      const refund = refundid && known.get(String(refundid));
+      // A canceled entry has its own reversal
+      if (!call || call.reversedby || (refund && !refund.reversedby)) {
         return [];
       }
       return fundraising.budgets.map((budget, index) => ({ budget, estate, amount: call.splits[index + 1]?.credit || 0, exercise: call.exercise }));

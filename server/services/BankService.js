@@ -300,13 +300,15 @@ export default class BankService {
       ? await sci.operations.getAll(condo._id, { _id: { $in: links }, state: 'confirmed' })
       : (await accountingentries.getByIds(condo._id, links)).filter(({ state, reversedby }) => state === 'confirmed' && !reversedby);
     const known = new Set(alive.map(({ _id }) => _id.toString()));
-    for (const { _id } of matched.filter((item) => (item.links || []).some((link) => !known.has(link.toString())))) {
-      await this.release(condo, _id);
+    for (const { _id, made, links: all = [] } of matched.filter((item) => (item.links || []).some((link) => !known.has(link.toString())))) {
+      const left = all.filter((link) => known.has(link.toString()));
+      await this.release(condo, _id, ['created', 'confirmed'].includes(made) && left.length > 0 ? { made, links: left } : undefined);
     }
   }
 
-  async release(condo, transactionid) {
-    await transactions.collection.update({ condo: condo._id, _id: transactionid }, { $set: { state: 'new' }, $unset: { links: '', made: '', origin: '' } });
+  /** What a match wrote and is still in the books is in `rest`: the next choice replaces it. */
+  async release(condo, transactionid, rest = undefined) {
+    await transactions.collection.update({ condo: condo._id, _id: transactionid }, { $set: { state: 'new', ...(rest && { rest }) }, $unset: { links: '', made: '', origin: '', ...(!rest && { rest: '' }) } });
   }
 
   async getUsedLinks(condo, accountid) {
@@ -449,6 +451,11 @@ export default class BankService {
       if (!handler) {
         throw new InvalidRequestError('Unknown choice.');
       }
+      if (item.rest) {
+        const chosen = new Set((choice.links || []).map(String));
+        await this.undoLinks(condo, { made: item.rest.made, links: item.rest.links.filter((link) => !chosen.has(link.toString())) });
+        await transactions.unset(condo._id, item._id, 'rest');
+      }
       const { links, made = 'created', origin, rule } = await this[handler](condo, account, item, choice);
       await transactions.set(condo._id, item._id, { state: 'matched', links, made, ...(origin && { origin }) });
       const key = rule && getRuleKey(item);
@@ -490,30 +497,33 @@ export default class BankService {
   undo(condo, transactionid) {
     return change(condo._id, async () => {
       const item = await this.getTransaction(condo, transactionid);
-      const { made, links = [], origin } = item;
-      const accounting = this.container.get('accounting');
-      if (made === 'batch') {
-        await this.container.get('sepa').cancel(condo, origin);
-      } else if (condo.type === 'sci' && ['created', 'confirmed'].includes(made)) {
-        const operations = this.container.get('scioperation');
-        for (const link of links) {
-          await (made === 'created' ? operations.remove(condo._id, link) : operations.update(condo._id, link, { state: 'draft' }));
-        }
-      } else if (['created', 'confirmed', 'expense'].includes(made)) {
-        const entries = await accounting.getEntriesByIds(condo._id, links);
-        await accounting.removeEntries(condo._id, links);
-        if (made === 'expense') {
-          await this.container.get('expense').removeExpense(condo._id, origin);
-        } else if (made === 'confirmed') {
-          // Still to pay
-          for (const { exercise, label, date, type, period, expense, note, splits } of entries) {
-            await accounting.createEntry(condo._id, exercise, { label, date, type, state: 'draft', splits, ...(period && { period }), ...(expense && { expense }), ...(note && { note }) });
-          }
-        }
-      }
-      await this.release(condo, item._id);
+      await this.undoLinks(condo, item);
+      await this.release(condo, item._id, item.rest);
       return { matched: 1 };
     });
+  }
+
+  async undoLinks(condo, { made, links = [], origin }) {
+    const accounting = this.container.get('accounting');
+    if (made === 'batch') {
+      await this.container.get('sepa').cancel(condo, origin);
+    } else if (condo.type === 'sci' && ['created', 'confirmed'].includes(made)) {
+      const operations = this.container.get('scioperation');
+      for (const link of links) {
+        await (made === 'created' ? operations.remove(condo._id, link) : operations.update(condo._id, link, { state: 'draft' }));
+      }
+    } else if (['created', 'confirmed', 'expense'].includes(made)) {
+      const entries = await accounting.getEntriesByIds(condo._id, links);
+      await accounting.removeEntries(condo._id, links);
+      if (made === 'expense') {
+        await this.container.get('expense').removeExpense(condo._id, origin);
+      } else if (made === 'confirmed') {
+        // Still to pay
+        for (const { exercise, label, date, type, period, expense, note, splits } of entries.filter(({ reversedby }) => !reversedby)) {
+          await accounting.createEntry(condo._id, exercise, { label, date, type, state: 'draft', splits, ...(period && { period }), ...(expense && { expense }), ...(note && { note }) });
+        }
+      }
+    }
   }
 
   /* ---- Choices ---- */

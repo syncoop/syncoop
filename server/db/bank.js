@@ -31,7 +31,8 @@ export const transactions = new Store('banktransactions', {
   state: Joi.string().valid('new', 'matched', 'ignored').required(),
   links: Joi.array().items(oid()), // Entries of a condominium, or operations of an SCI
   made: Joi.string().valid('created', 'confirmed', 'found', 'expense', 'batch'), // What the match did in the books, to undo it
-  origin: oid() // The expense or the direct debits it recorded
+  origin: oid(), // The expense or the direct debits it recorded
+  rest: Joi.object().keys({ made: Joi.string().required(), links: Joi.array().items(oid()).required() }) // Still in the books after a part of its match was removed
 });
 transactions.collection.createIndex({ account: 1, fingerprint: 1 }, { unique: true });
 transactions.collection.createIndex({ account: 1, date: 1 });

@@ -171,13 +171,22 @@ export default class EInvoiceService {
 
   /** The rents of the leases for which the manager chose it. */
   async sendAutomatically(condo) {
-    for (const { _id } of await sci.leases.getAll(condo._id, { einvoice: true, vat: { $exists: true } })) {
+    for (const { _id, business } of await sci.leases.getAll(condo._id, { einvoice: true, vat: { $exists: true } })) {
       const known = new Set((await einvoices.getAll(condo._id, { lease: _id })).map(({ call }) => String(call)));
       const calls = await sci.rentcalls.getAll(condo._id, { lease: _id, number: { $exists: true }, duedate: { $gte: addDays(new Date(), -AUTO_DAYS) } }, { duedate: 1 });
       for (const call of calls.filter((item) => !known.has(item._id.toString()) && toDay(item.created) <= new Date())) {
-        const { state, ...invoice } = await this.send(condo, call._id);
-        if (RETRY.includes(state)) {
-          await this.notify(condo, invoice, 'einvoice_refused');
+        try {
+          const { state, ...invoice } = await this.send(condo, call._id);
+          if (RETRY.includes(state)) {
+            await this.notify(condo, invoice, 'einvoice_refused');
+          }
+        } catch (error) {
+          // The other invoices do not wait for this one, and the managers are told once
+          this.logger.warn('The invoice ' + call.number + ' is not sent: ' + error.message);
+          if (!call.einvoicenotified) {
+            await sci.rentcalls.set(condo._id, call._id, { einvoicenotified: new Date() });
+            await this.notify(condo, { number: call.number, partner: { name: business?.name || '?' }, direction: 'out' }, 'einvoice_refused');
+          }
         }
       }
     }

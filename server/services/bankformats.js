@@ -214,10 +214,10 @@ export const normalize = (value) => String(value ?? '').normalize('NFD').replace
 
 const HEADERS = {
   date: /^(date|date (de )?(l )?(operation|comptable|comptabilisation|transaction)|date (d )?operation|booking date|date op)$/,
-  valuedate: /^(date (de )?valeur|value date)$/,
+  valuedate: /^((date (de )?)?valeur|value date)$/,
   debit: /^(montant )?(du )?debit( eur| euros)?$/,
   credit: /^(montant )?(du )?credit( eur| euros)?$/,
-  amount: /^(montant|amount|valeur|montant (en )?(eur|euros?|de l operation|operation))$/,
+  amount: /^(montant|amount|montant (en )?(eur|euros?|de l operation|operation))$/,
   label: /^(libelle.*|label|description|nature de l operation|operation|detail.*|intitule.*|motif|communication|informations? complementaires?)$/,
   counterparty: /^(tiers|contrepartie|nom( du)? (tiers|contrepartie|beneficiaire)|beneficiaire|counterparty|emetteur)$/,
   reference: /^(reference.*|ref.*|numero d operation|n operation)$/,
@@ -234,6 +234,13 @@ function readBankCsv(content) {
         (columns[key] ??= []).push(index);
       }
     });
+    // `Valeur` is the date of value, or the amount when there is no other one
+    if (columns.valuedate && !columns.amount && !columns.debit && !columns.credit) {
+      const index = columns.valuedate.findIndex((position) => normalize(row[position]) === 'valeur');
+      if (index !== -1) {
+        columns.amount = columns.valuedate.splice(index, 1);
+      }
+    }
     return columns;
   };
   const start = rows.findIndex((row) => {

@@ -8,7 +8,7 @@ export default function (app, container) {
   // By address for everything, then by account: several people can share the same address
   const limits = {
     address: createLimiter({ minutes: 15, limit: 100, key: () => [] }),
-    login: createLimiter({ minutes: 15, limit: 10, key: (req) => [String(req.body?.username).toLowerCase()], failures: true }),
+    login: createLimiter({ minutes: 15, limit: 10, key: (req) => [String(req.body?.username).trim().toLowerCase()], failures: true }),
     code: createLimiter({ minutes: 15, limit: 10, key: (req) => [req.user?._id || getSubject(req.body?.challenge)], shared: true, failures: true }),
     email: createLimiter({ minutes: 60, limit: 5, key: (req) => [req.params.email.toLowerCase()], shared: true })
   };

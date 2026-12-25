@@ -129,6 +129,7 @@ const en = {
     funding_used: 'It has entries in a closed accounting year: it cannot be removed anymore.',
     works_loan: 'A loan of these works is not entirely received: record the money first, or remove the loan.',
     date_future: 'The date cannot be in the future.',
+    owner_date: 'The date is before the start of the current owner.',
     simplified_refused: 'The condominium is too large for the simplified accounts.',
     terms_required: 'The current terms of use must be accepted.',
     processing_required: 'The current data processing agreement must be accepted.'
@@ -265,6 +266,7 @@ const fr = {
     funding_used: 'Il existe des écritures dans un exercice clôturé : la suppression n\'est plus possible.',
     works_loan: 'Un emprunt de ces travaux n\'est pas entièrement reçu : enregistrez d\'abord le versement, ou supprimez l\'emprunt.',
     date_future: 'La date ne peut pas être dans le futur.',
+    owner_date: 'La date est avant l\'arrivée du propriétaire actuel.',
     simplified_refused: 'La copropriété est trop grande pour la comptabilité simplifiée.',
     terms_required: 'Les conditions d\'utilisation en vigueur doivent être acceptées.',
     processing_required: 'Le contrat de sous-traitance des données en vigueur doit être accepté.'

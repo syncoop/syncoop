@@ -249,6 +249,16 @@ describe('Online payments', () => {
       expect((await c.f('GET', '/categories')).data.map(({ key }) => key)).to.not.include('online_payout');
       expect((await api('PUT', c.base + '/bank/transaction/' + item._id + '/undo', { token: c.admin.token })).status).to.equal(200);
       expect(await getCodes()).to.include({ 467: -550 }).and.not.have.property('627');
+
+      // A dispute, then it is won
+      const payments = context.db.collection('onlinepayments');
+      const filter = { condo: new ObjectId(c.condo._id) };
+      for (const [refunded, due] of [[550, 550], [0, 0]]) {
+        await payments.updateOne(filter, { $set: { refunded } });
+        await container.get('payment').record(await payments.findOne(filter), false);
+        expect((await visit(link.token)).data.due).to.equal(due);
+      }
+      expect(await getCodes()).to.include({ 467: -550 });
     });
   });
 });

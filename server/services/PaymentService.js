@@ -322,6 +322,8 @@ export default class PaymentService {
     // Some fees are given back
     await create('other_income', 'Remboursement de frais', -fee, { property });
     await create('rent_refund', 'Remboursement', refunded, { lease: target });
+    // A dispute which is won: the money comes back
+    await create('rent', 'Remboursement annulé', -refunded, { lease: target });
     return links;
   }
 
@@ -345,9 +347,10 @@ export default class PaymentService {
     }));
     const list = await payments.collection.find({ reference: { $exists: true }, $or: waiting }, { sort: { checked: 1 }, limit: BATCH });
     for (const payment of list) {
-      const { _id, condo, state, created } = payment;
+      const { _id, condo, kind, state, created } = payment;
       try {
-        if (!(await condominiums.getById(condo)) || (state !== 'paid' && now - created > CHECKS[state][0])) {
+        // The plan of an organisation has no condominium
+        if ((kind !== 'plan' && !(await condominiums.getById(condo))) || (state !== 'paid' && now - created > CHECKS[state][0])) {
           await payments.set(condo, _id, { state: 'expired' });
         } else {
           await this.refresh(payment);

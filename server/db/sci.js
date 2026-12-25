@@ -183,7 +183,9 @@ export const rentcalls = new Store('scirentcalls', {
   charges: Joi.number().required(), // Negative when the tenant paid too much
   entry: oid(),
   receipt: oid(),
-  latenotified: Joi.date()
+  latenotified: Joi.date(),
+  einvoicenotified: Joi.date(), // The managers know that its electronic invoice cannot be sent
+  receiptpending: Joi.boolean() // Its receipt is still to send
 });
 rentcalls.collection.createIndex({ lease: 1, type: 1, period: 1 }, { unique: true });
 
