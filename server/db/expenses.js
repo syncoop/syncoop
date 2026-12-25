@@ -17,6 +17,8 @@ const pubschema = Joi.object().keys({
   amount: Joi.number().required(),
   budget: Joi.objectId().mongoid(),
   division: models.division,
+  document: Joi.objectId().mongoid(), // The file of the invoice
+  invoice: models.invoice,
   note: Joi.string()
 });
 const schema = pubschema.keys({
@@ -54,7 +56,7 @@ function update(condoid, expenseid, expense) {
   const result = schema.validate(expense);
   if (result.error == null) {
     // The whole expense is given: remove the optional values which are not there anymore
-    const missing = ['todate', 'budget', 'note'].filter((field) => expense[field] === undefined);
+    const missing = ['todate', 'budget', 'note', 'document', 'invoice'].filter((field) => expense[field] === undefined);
     const unset = (missing.length > 0) ? { $unset: Object.fromEntries(missing.map((field) => [field, ''])) } : {};
     return expenses.update({ condo: condoid, _id: expenseid }, { $set: expense, ...unset });
   } else {
@@ -66,6 +68,10 @@ function removeById(condoid, expenseid) {
   return expenses.remove({ condo: condoid, _id: expenseid });
 }
 
+function forgetDocument(query) {
+  return expenses.updateAll(query, { $unset: { document: '' } });
+}
+
 export {
   schema,
   validate,
@@ -73,5 +79,6 @@ export {
   getAll,
   getById,
   update,
-  removeById
+  removeById,
+  forgetDocument
 };

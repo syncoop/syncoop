@@ -84,7 +84,7 @@ export default class SCIOperationService {
   /* ---- Operations ---- */
 
   getCategories() {
-    return Object.entries(CATEGORIES).map(([key, { sign, needs, recoverable }]) => ({ key, sign, needs, recoverable: !!recoverable }));
+    return Object.entries(CATEGORIES).filter(([, { hidden }]) => !hidden).map(([key, { sign, needs, recoverable, vat }]) => ({ key, sign, needs, recoverable: !!recoverable, vat: !!vat }));
   }
 
   getAll(condoid, { year, state, lease } = {}) {
@@ -97,7 +97,7 @@ export default class SCIOperationService {
   }
 
   async prepare(condoid, values, previous = {}) {
-    const operation = sci.operations.validate({ ...values, state: values.state || 'confirmed', source: previous.source, entry: undefined, condo: condoid });
+    const operation = sci.operations.validate({ ...values, state: values.state || 'confirmed', source: previous.source, opening: previous.opening, online: previous.online, entry: undefined, condo: condoid });
     const category = CATEGORIES[operation.category];
     if (!category || operation.state === 'dismissed') {
       throw new InvalidRequestError('Unknown category or state.');
@@ -136,7 +136,11 @@ export default class SCIOperationService {
       delete operation.interest;
       delete operation.insurance;
     }
-    const parts = operation.category === 'loan_payment' ? (operation.interest || 0) + (operation.insurance || 0) : Math.max(operation.recoverable || 0, operation.land || 0);
+    if (operation.vat && (!category.vat || !(await this.container.get('condominium').getById(condoid)).company.vat)) {
+      throw new RuleError('vat_company', 'The company does not declare the VAT, or not for this category.');
+    }
+    await this.container.get('invoice').checkDocument(condoid, operation.document);
+    const parts = operation.category === 'loan_payment' ? (operation.interest || 0) + (operation.insurance || 0) : Math.max(operation.recoverable || 0, operation.land || 0) + (operation.vat || 0);
     if (roundAmount(parts) > operation.amount) {
       throw new RuleError('operation_parts', 'A part is higher than the amount.');
     }
@@ -147,22 +151,24 @@ export default class SCIOperationService {
   }
 
   async getLines(operation) {
-    const { category, amount, interest = 0, insurance = 0, land = 0 } = operation;
-    const { sign, code, needs } = CATEGORIES[category];
-    const bank = { code: '512', [sign > 0 ? 'debit' : 'credit']: amount };
+    const { category, amount, interest = 0, insurance = 0, land = 0, vat = 0 } = operation;
+    const { sign, code, needs, vat: vatcode } = CATEGORIES[category];
+    // What existed before the first year: its money is already in the opening balance of the bank
+    const bank = { code: operation.opening ? '110' : (operation.online ? '467' : '512'), [sign > 0 ? 'debit' : 'credit']: amount };
     if (category === 'loan_payment') {
       return [{ code: '164', debit: amount - interest - insurance }, { code: '661', debit: interest }, { code: '616', debit: insurance }, bank];
     }
     if (category === 'purchase') {
-      return [{ code: '211', debit: land }, { code: '213', debit: amount - land }, bank];
+      return [{ code: '211', debit: land }, { code: '213', debit: amount - land - vat }, { code: vatcode, debit: vat }, bank];
     }
     let owner;
     if (['411', '455', '457'].includes(code)) {
       const target = await STORES[needs].getById(operation.condo, operation[needs]);
       owner = { num: target.num, name: target.name || this.container.get('rental').getTenantName(target) };
     }
-    const other = { code, owner, [sign > 0 ? 'credit' : 'debit']: amount };
-    return sign > 0 ? [bank, other] : [other, bank];
+    const side = sign > 0 ? 'credit' : 'debit';
+    const others = [{ code, owner, [side]: amount - vat }, ...(vat ? [{ code: vatcode, [side]: vat }] : [])];
+    return sign > 0 ? [bank, ...others] : [...others, bank];
   }
 
   /** The entry is written first: without it, the operation is not kept. */
@@ -171,16 +177,30 @@ export default class SCIOperationService {
     if (operation.state !== 'confirmed') {
       return undefined;
     }
-    const entry = await this.writeEntry(operation.condo, exercise, { label: operation.label, date: operation.date, type: 'payment' }, await this.getLines(operation));
+    const entry = await this.writeEntry(operation.condo, exercise, { label: operation.label, date: operation.date, type: operation.opening ? 'opening' : 'payment' }, await this.getLines(operation));
     return entry?._id;
   }
 
-  async create(condoid, values) {
-    const operation = await this.prepare(condoid, values);
+  async create(condoid, values, opening = undefined) {
+    const operation = await this.prepare(condoid, values, { opening });
     this.logger.info('Creating new operation for SCI #' + condoid);
     operation.entry = await this.write(operation);
     await this.recordSale(operation);
     return sci.operations.create(operation);
+  }
+
+  /** Paid with a provider, which transfers the money later. */
+  async createOnline(condoid, values, source = undefined) {
+    const count = source ? await sci.operations.count(condoid, { source: { $regex: '^' + source } }) : 0;
+    const operation = await this.prepare(condoid, values, { online: true, ...(source && { source: source + ':' + (count + 1) }) });
+    operation.entry = await this.write(operation);
+    return sci.operations.create(operation);
+  }
+
+  checkSource({ source }) {
+    if (source?.startsWith('online:')) {
+      throw new RuleError('operation_online', 'This payment is refunded with its provider.');
+    }
   }
 
   /** The property and its fixed assets leave the company with the sale. */
@@ -226,6 +246,7 @@ export default class SCIOperationService {
       if (!previous || previous.state === 'dismissed') {
         return null;
       }
+      this.checkSource(previous);
       await this.checkOpened(condoid, previous);
       const operation = await this.prepare(condoid, { ...previous, ...values }, previous);
       operation.entry = await this.write(operation);
@@ -249,6 +270,7 @@ export default class SCIOperationService {
       if (!previous) {
         return { deleted: 0 };
       }
+      this.checkSource(previous);
       await this.checkOpened(condoid, previous);
       this.logger.info('Removing operation #' + operationid);
       await this.recordSale({ condo: condoid }, previous);

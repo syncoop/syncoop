@@ -14,7 +14,9 @@ class UIService {
   /** The errors with a code are the expected ones, they have their own text. */
   showRestError (error, errorTitle = undefined) {
     const key = 'error.codes.' + error?.data?.code
-    useUIStore().showError(i18n.global.te(key) ? i18n.global.t(key) : error, errorTitle)
+    // What the provider answered
+    const reason = error?.data?.details?.reason
+    useUIStore().showError(i18n.global.te(key) ? i18n.global.t(key, error.data.details || {}) + (reason ? ' ' + reason : '') : error, errorTitle)
   }
 }
 

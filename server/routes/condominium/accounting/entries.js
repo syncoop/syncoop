@@ -8,78 +8,63 @@ export default function (app, container) {
   /** Before any change made by the user. */
   const checkChange = (req, res, next) => accounting.checkManualChange(req.condo, { exerciseid: req.params.exerciseid, entryid: req.params.entryid }).then(() => next(), (error) => sendError(res, error));
 
-  const track = function (req, entry, action) {
+  const track = function (req, entry, action, previous = undefined) {
     container.get('track').create({
       user: req.user._id,
       condo: req.params.condoid,
       action: action,
       objecttype: 'accountingentry',
-      objectid: entry
+      objectid: entry,
+      ...(previous && { previous })
     });
   }
 
   app.get('/condominium/:condoid/accounting/exercise/:exerciseid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     accounting.getAllEntriesOnExercise(req.params.condoid, req.params.exerciseid).then(async (entries) => {
       res.json(entries);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.post('/condominium/:condoid/accounting/exercise/:exerciseid/entry', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), checkChange, (req, res) => {
-    accounting.createEntry(req.params.condoid, req.params.exerciseid, req.body).then((entry) => {
+    accounting.createManualEntry(req.condo, req.params.exerciseid, req.body ?? {}).then((entry) => {
       res.json(entry);
       track(req, entry._id, 'created');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.put('/condominium/:condoid/accounting/entry/:entryid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), checkChange, (req, res) => {
-    accounting.updateEntry(req.params.condoid, req.params.entryid, req.body).then((entry) => {
+    let previous;
+    accounting.getEntryById(req.params.condoid, req.params.entryid).then((entry) => {
+      previous = entry;
+      return accounting.updateEntry(req.params.condoid, req.params.entryid, req.body ?? {});
+    }).then((entry) => {
       res.json(entry);
-      track(req, req.params.entryid, 'updated');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+      track(req, req.params.entryid, 'updated', previous);
+    }).catch((error) => sendError(res, error));
   });
 
   app.put('/condominium/:condoid/accounting/entry/:entryid/state', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), checkChange, (req, res) => {
     accounting.updateEntryState(req.params.condoid, req.params.entryid, req.body.state).then((state) => {
       res.json(state);
-      track(req, req.params.entryid, 'updated');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+      track(req, req.params.entryid, ['confirmed', 'canceled'].includes(req.body.state) ? req.body.state : 'updated');
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/:condoid/accounting/entry/:entryid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     accounting.getEntryById(req.params.condoid, req.params.entryid, req.query.withRefs).then(async (entry) => {
       if (entry == null) return res.sendStatus(404);
       res.json(entry);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.delete('/condominium/:condoid/accounting/entry/:entryid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), checkChange, (req, res) => {
-    accounting.removeEntry(req.params.condoid, req.params.entryid).then((removal) => {
+    let previous;
+    accounting.getEntryById(req.params.condoid, req.params.entryid).then((entry) => {
+      previous = entry;
+      return accounting.removeEntry(req.params.condoid, req.params.entryid);
+    }).then((removal) => {
       res.json(removal);
-      track(req, req.params.entryid, 'deleted');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+      track(req, req.params.entryid, removal.reversed ? 'reversed' : 'deleted', previous);
+    }).catch((error) => sendError(res, error));
   });
 }

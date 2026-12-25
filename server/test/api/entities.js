@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { api, createCondominium, createUser, waitFor } from '../helpers.js';
+import { api, createCondominium, createUser, waitFor, localDay } from '../helpers.js';
 import { createSCI } from '../sci.js';
 
 describe('Accountants and share keys', () => {
@@ -54,7 +54,7 @@ describe('Accountants and share keys', () => {
     };
 
     it('Should only charge the estates of the key', async () => {
-      const body = { category, label: 'Lift', fromdate: new Date(Date.now() + 86400000).toISOString(), amount: 100, frequency: { type: 'once', factor: 1 }, division: { type: 'key', key: key._id } };
+      const body = { category, label: 'Lift', fromdate: localDay(1), amount: 100, frequency: { type: 'once', factor: 1 }, division: { type: 'key', key: key._id } };
       const { status, data: expense } = await api('POST', c.base + '/expense', { token, body });
       expect(status, JSON.stringify(expense)).to.equal(200);
       expect((await getEntries('detail')).map(({ splits }) => splits[0].debit)).to.deep.equal([100]);

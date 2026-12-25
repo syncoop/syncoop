@@ -1,3 +1,4 @@
+import { sendError } from '../errors.js';
 import estatesetRoutes from './estateset.js';
 import estateRoutes from './estate.js';
 import documentRoutes from './document.js';
@@ -8,8 +9,18 @@ import accountingRoutes from './accounting/index.js';
 import expenseRoutes from './expense.js';
 import budgetRoutes from './budget.js';
 import fundraisingRoutes from './fundraising.js';
+import fundingRoutes from './funding.js';
 import sciRoutes from './sci.js';
 import sharekeyRoutes from './sharekey.js';
+import bankRoutes from './bank.js';
+import importRoutes from './import.js';
+import mailRoutes from './mail.js';
+import paymentRoutes from './payment.js';
+import einvoiceRoutes from './einvoice.js';
+import invoiceRoutes from './invoice.js';
+import planRoutes from './plan.js';
+import registerRoutes from './register.js';
+import managementRoutes from './management.js';
 import taskRoutes from './task.js';
 
 export default function (app, container) {
@@ -30,7 +41,7 @@ export default function (app, container) {
     if (req.query.withRefs) {
       condominiums.getCondoExtendedInfo(req.condo, req.user._id).then(() => {
         res.json(req.condo);
-      });
+      }).catch((error) => sendError(res, error));
     } else {
       res.json(req.condo);
     }
@@ -42,21 +53,13 @@ export default function (app, container) {
       if (hoa == null) return res.sendStatus(404);
       const { _id, name, address } = hoa;
       res.json({ _id, name, address });
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/list', authService.authenticateAccessToken, (req, res) => {
     condominiums.getAll(req.user._id).then((condos) => {
       res.json(condos);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.post('/condominium/:condoid/properties', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
@@ -65,22 +68,14 @@ export default function (app, container) {
     condominiums.update(req.params.condoid, req.body).then((condo) => {
       res.json(condo);
       track(req, 'updated');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.delete('/condominium/:condoid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     condominiums.remove(req.params.condoid).then((removal) => {
       res.json(removal);
       track(req, 'removed');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   estatesetRoutes(app, container);
@@ -93,7 +88,17 @@ export default function (app, container) {
   expenseRoutes(app, container);
   budgetRoutes(app, container);
   fundraisingRoutes(app, container);
+  fundingRoutes(app, container);
   sciRoutes(app, container);
   sharekeyRoutes(app, container);
+  bankRoutes(app, container);
+  importRoutes(app, container);
+  mailRoutes(app, container);
+  paymentRoutes(app, container);
+  einvoiceRoutes(app, container);
+  invoiceRoutes(app, container);
+  planRoutes(app, container);
+  registerRoutes(app, container);
+  managementRoutes(app, container);
   taskRoutes(app, container);
 }

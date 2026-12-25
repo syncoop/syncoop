@@ -1,12 +1,14 @@
 import app from './app.js';
 import container from './container.js';
 import worker from './worker.js';
+import db from './db/connection.js';
 
 // Background tasks (tracking, notifications...) are not awaited by the routes: log their failures rather than stopping the server
 process.on('unhandledRejection', (error) => {
   console.error('Unhandled rejection', error);
 });
 
+await db.checkReplicaSet();
 worker();
 container.get('externalcontact').check();
 

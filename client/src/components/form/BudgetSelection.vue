@@ -15,7 +15,7 @@ export default {
   mounted: function () {
     CondominiumService.getBudgets(this.condoid).then(
       (budgets) => {
-        this.allbudgets = budgets
+        this.allbudgets = budgets.filter(budget => !budget.finished || this.budgets?.includes(budget._id))
       }
     )
   },

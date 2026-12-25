@@ -1,0 +1,218 @@
+import { id } from '../db/connection.js';
+import * as estates from '../db/estates.js';
+import { sales } from '../db/fundings.js';
+import { roundAmount } from './AccountingService.js';
+import { InvalidRequestError, RuleError } from './errors.js';
+import { getRemaining, getSchedule } from './FundingService.js';
+import { change } from './lock.js';
+import { toDay } from './scirules.js';
+import { getTexts } from './texts.js';
+
+const isSame = (a, b) => String(a) === String(b);
+const sum = (values) => roundAmount(values.reduce((total, value) => total + value, 0));
+// What an owner can owe, by nature
+const KINDS = ['regular', 'works', 'worksfund', 'loan', 'advance', 'previous', 'other'];
+const BUDGET_KINDS = { regular: 'regular', exceptional: 'works', worksfund: 'worksfund' };
+
+const isCurrent = ({ toDate }) => !toDate || toDate > new Date();
+
+/**
+ * Sale of an estate: what the seller and the buyer owe, as in the statement of the article 5 of the decree of March 17th, 1967, and the
+ * separation of their accounts. The article 6-2 says who pays: each call belongs to the owner of its date, and what the approval of the
+ * accounts reveals to the owner of that day.
+ */
+export default class EstateSaleService {
+  constructor(container) {
+    this.container = container;
+    this.logger = container.get('logger');
+  }
+
+  async getEstate(condo, estateid) {
+    const estate = await estates.getById(condo._id, id(estateid.toString()));
+    if (!estate) {
+      throw new InvalidRequestError('Unknown estate.');
+    }
+    return estate;
+  }
+
+  /** What was charged to the estate and paid until a day: [{ date, kind, amount }], positive when it is due. */
+  getMovements(data, estate, day) {
+    const account = data.owner(estate._id)._id;
+    const open = data.exercises.filter(({ state, fromdate }) => state !== 'closed' && toDay(fromdate) <= day).map(({ _id }) => _id.toString());
+    const calls = new Map(data.fundraisings.flatMap((fundraising) => fundraising.splits.flatMap(({ entries }) => entries.map(({ accountingentries: [call] }) => [String(call), fundraising]))));
+    const isFinished = (budgetid) => {
+      const { finished } = data.budgets.find(({ _id }) => isSame(_id, budgetid)) || {};
+      return !!finished && toDay(finished) <= day;
+    };
+    return data.entries.filter((entry) => open.includes(entry.exercise.toString()) && toDay(entry.date) <= day).flatMap((entry) => {
+      const amount = sum(entry.splits.filter(({ accountnumber }) => isSame(accountnumber, account)).map(({ debit = 0, credit = 0 }) => debit - credit));
+      const budget = data.expenses.get(String(entry.expense))?.budget;
+      // The actual expenses replace the calls with the approval of the accounts, or once the works are finished
+      if (amount === 0 || (entry.type === 'detail' && !(budget && isFinished(budget)))) {
+        return [];
+      }
+      const fundraising = calls.get(entry._id.toString());
+      if (fundraising) {
+        return fundraising.budgets.map((budgetid, index) => ({
+          date: entry.date, kind: BUDGET_KINDS[data.budgets.find(({ _id }) => isSame(_id, budgetid))?.type] || 'other', amount: entry.splits[index + 1]?.credit || 0
+        })).filter((item) => item.amount !== 0);
+      }
+      const isAdvance = entry.splits.some(({ accountnumber }) => data.number(accountnumber).code.startsWith('103'));
+      const isAnnuity = entry.splits.some(({ accountnumber }) => data.number(accountnumber).code === '704');
+      const kind = { opening: 'previous', detail: 'works', closing: 'works' }[entry.type] || (isAdvance && 'advance') || (isAnnuity && 'loan') || 'other';
+      return [{ date: entry.date, kind, amount }];
+    });
+  }
+
+  /** The payments go to the oldest debts first, as in the article 9 of the order of March 14th, 2005. */
+  getDues(movements) {
+    const due = Object.fromEntries(KINDS.map((kind) => [kind, 0]));
+    let paid = -sum(movements.filter(({ amount }) => amount < 0).map(({ amount }) => amount));
+    const debts = movements.filter(({ amount }) => amount > 0).sort((a, b) => (b.kind === 'previous') - (a.kind === 'previous') || a.date - b.date);
+    for (const { kind, amount } of debts) {
+      const used = Math.min(paid, amount);
+      paid = roundAmount(paid - used);
+      due[kind] = roundAmount(due[kind] + amount - used);
+    }
+    return { due, overpaid: paid };
+  }
+
+  /** Advances of the estate which can be given back, unlike the works fund: only from the entries between its account and an account 103. */
+  getAdvances(data, estate) {
+    const account = data.owner(estate._id)._id;
+    return sum(data.entries.filter(({ type, splits }) => {
+      const codes = splits.map(({ accountnumber }) => data.number(accountnumber).code);
+      return type !== 'opening' && codes.some((code) => code.startsWith('103')) && codes.every((code) => code.startsWith('103') || code.startsWith('450'));
+    }).flatMap(({ splits }) => splits).filter(({ accountnumber }) => isSame(accountnumber, account)).map(({ debit = 0, credit = 0 }) => debit - credit));
+  }
+
+  /** Every figure of the statement which comes from the books. */
+  async getFigures(condo, estate, date) {
+    const closing = this.container.get('closing');
+    const data = await closing.load(condo);
+    const day = toDay(date);
+    if (!data.exercises.some(({ state, fromdate, todate }) => state !== 'closed' && toDay(fromdate) <= day && toDay(todate) >= day)) {
+      throw new RuleError('entry_date', 'There is no open accounting year for this date.');
+    }
+    const { due, overpaid } = this.getDues(this.getMovements(data, estate, day));
+
+    // The calls which are planned
+    const drafts = new Map((await this.container.get('accounting').getAllEntries(undefined, undefined, 'draft', 'fundraising')).filter((entry) => isSame(entry.condo, condo._id)).map((entry) => [entry._id.toString(), entry]));
+    const known = new Map([...data.entries.map((entry) => [entry._id.toString(), entry]), ...drafts]);
+    const future = { regular: 0, works: 0, worksfund: 0 };
+    const fund = [];
+    for (const { budgets, splits } of data.fundraisings) {
+      for (const { estate: concerned, accountingentries: [call] } of splits.flatMap(({ entries }) => entries)) {
+        const entry = known.get(String(call));
+        if (entry && isSame(concerned, estate._id)) {
+          budgets.forEach((budgetid, index) => {
+            const kind = BUDGET_KINDS[data.budgets.find(({ _id }) => isSame(_id, budgetid))?.type];
+            const amount = entry.splits[index + 1]?.credit || 0;
+            if (kind && toDay(entry.date) > day) {
+              future[kind] = roundAmount(future[kind] + amount);
+            } else if (kind === 'worksfund' && !entry.reversedby) {
+              fund.push(amount);
+            }
+          });
+        }
+      }
+    }
+
+    const loans = data.fundings.filter(({ type }) => type === 'loan').map((loan) => {
+      const find = (amount) => closing.divideFunding(loan, amount).find((part) => isSame(part.estate, estate._id))?.amount || 0;
+      return { label: loan.label, amount: find(getRemaining(loan, date)), next: find(getSchedule(loan)[loan.done]?.total || 0) };
+    }).filter(({ amount }) => amount !== 0);
+
+    // Quota of the estate in the two last years
+    const account = data.owner(estate._id)._id;
+    const years = data.exercises.filter(({ todate }) => toDay(todate) < day).slice(-2).map((exercise) => {
+      const total = (test) => sum(closing.getExerciseEntries(data, exercise).filter((entry) => entry.type === 'detail' && test(data.expenses.get(String(entry.expense))))
+        .flatMap(({ splits }) => splits).filter(({ accountnumber }) => isSame(accountnumber, account)).map(({ debit = 0, credit = 0 }) => debit - credit));
+      const isWorks = (expense) => data.budgets.some(({ _id, type }) => type === 'exceptional' && isSame(_id, expense?.budget));
+      const called = closing.getAllCalls(data).filter((call) => isSame(call.exercise, exercise._id) && isSame(call.estate, estate._id) && data.budgets.find(({ _id }) => isSame(_id, call.budget))?.type === 'regular');
+      return { label: exercise.label, budget: sum(called.map(({ amount }) => amount)), current: total((expense) => !isWorks(expense)), works: total(isWorks) };
+    });
+    return { due, overpaid, advances: Math.max(0, this.getAdvances(data, estate)), future, loans, worksfund: sum(fund), years };
+  }
+
+  async getSellers(estate) {
+    return Promise.all((estate.owners || []).filter(isCurrent).map(async ({ user, guest }) => {
+      const person = await this.container.get(user ? 'user' : 'guest').getById(user || guest);
+      return { ...(user ? { user } : { guest }), name: person ? person.contact.firstname + ' ' + person.contact.lastname : '' };
+    }));
+  }
+
+  async create(condo, estateid, { date, deferred, guarantee, accelerated, litigation }) {
+    const estate = await this.getEstate(condo, estateid);
+    const values = sales.validate({ condo: condo._id, estate: estate._id, date, deferred, guarantee, accelerated, litigation, sellers: await this.getSellers(estate), figures: {} });
+    this.logger.info('Creating the statement of the sale of estate #' + estateid);
+    return sales.create({ ...values, figures: await this.getFigures(condo, estate, values.date) });
+  }
+
+  getAll(condo, estateid) {
+    return sales.getAll(condo._id, { estate: id(estateid.toString()) }, { created: -1 });
+  }
+
+  getById(condo, saleid) {
+    return sales.getById(condo._id, id(saleid.toString()));
+  }
+
+  /** Only for the seller and the managers. */
+  async generateDocument(condo, saleid) {
+    const sale = await this.getById(condo, saleid);
+    if (!sale) {
+      return null;
+    }
+    const estate = await this.getEstate(condo, sale.estate);
+    const user = await this.container.get('fundraising').getManagerUser(condo);
+    const documents = this.container.get('document');
+    const doc = await documents.generatePDF(condo._id, 'estatesale', { condoid: condo._id, saleid: sale._id }, user, '#estatesale');
+    await documents.create(condo._id, doc._id, {
+      name: getTexts(user).estatesale + ' - ' + getTexts(user).estate + ' ' + estate.num, filetype: doc.filetype, category: 'fundraisings', forusers: sale.sellers.filter((seller) => seller.user).map((seller) => seller.user)
+    });
+    return { document: doc._id };
+  }
+
+  /**
+   * The estate starts again from zero with its new owner: what the seller still owes, or gets back with their advances, moves to an account of
+   * their own. It has no estate, so nothing else is charged to it.
+   */
+  async settle(condo, estate, date) {
+    const accounting = this.container.get('accounting');
+    const sellers = await this.getSellers(estate);
+    if (sellers.length === 0) {
+      return undefined;
+    }
+    const { due, overpaid, advances } = await this.getFigures(condo, estate, date);
+    const amount = roundAmount(sum(Object.values(due)) - overpaid - advances);
+    if (amount === 0) {
+      return undefined;
+    }
+    const parent = await accounting.findAccountingNumber(condo.region, 'thirdparty', '450');
+    const account = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
+    const others = (await accounting.getAllAccountingNumbers(condo.region, 'thirdparty', parent._id, condo._id)).filter(({ code }) => code.startsWith(account.code + '-A'));
+    const seller = await accounting.createAccountingNumber({
+      label: 'Ancien copropriétaire - ' + sellers.map(({ name }) => name).join(', '), region: condo.region, nclass: 'thirdparty', code: account.code + '-A' + (others.length + 1), parent: parent._id
+    }, condo._id);
+    const exercise = await this.container.get('funding').findExercise(condo._id, date);
+    const [debit, credit] = amount > 0 ? [seller._id, account._id] : [account._id, seller._id];
+    await accounting.createEntry(condo._id, exercise._id, {
+      label: 'Vente du lot ' + estate.num, date: toDay(date), type: 'transfer', splits: [{ accountnumber: debit, debit: Math.abs(amount) }, { accountnumber: credit, credit: Math.abs(amount) }]
+    });
+    return { account: seller.code, amount };
+  }
+
+  /** The new owner, and the separation of the accounts when it is asked. */
+  changeOwner(condo, estateid, { date, settle, ...owner }) {
+    const day = date ? new Date(date) : new Date();
+    if (!(day <= new Date())) {
+      throw new RuleError('date_future', 'The date cannot be in the future.');
+    }
+    return change(condo._id, async () => {
+      const estate = await this.getEstate(condo, estateid);
+      const settled = settle ? await this.settle(condo, estate, day) : undefined;
+      const result = await this.container.get('estate').changeOwner(condo._id, estateid, structuredClone(owner), day);
+      return { ...result, ...(settled && { settled }) };
+    });
+  }
+}

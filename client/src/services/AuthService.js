@@ -12,13 +12,22 @@ class AuthService {
         password: password
       })
       .then(response => {
-        if (response && response.data.accessToken) {
-          localStorage.setItem('user', JSON.stringify(response.data))
-          return response.data
-        }
-
-        throw new Error('No access token returned.')
+        // The second step is still to do
+        return response.data.twofactor ? response.data : this.saveSession(response)
       })
+  }
+
+  loginTwoFactor (challenge, code) {
+    return axios.post(API_URL + 'twofactor', { challenge, code }).then(response => this.saveSession(response))
+  }
+
+  saveSession (response) {
+    if (response && response.data.accessToken) {
+      localStorage.setItem('user', JSON.stringify(response.data))
+      return response.data
+    }
+
+    throw new Error('No access token returned.')
   }
 
   logout () {
@@ -36,6 +45,10 @@ class AuthService {
       .then(response => {
         return response.data
       })
+  }
+
+  confirmEmail (code) {
+    return axios.put(API_URL + 'confirmemail/' + encodeURIComponent(code)).then(response => response.data)
   }
 
   lostPassword (email) {

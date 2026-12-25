@@ -1,0 +1,10 @@
+extends ../layout
+
+block title
+  = t('newemail')
+
+block content
+  p(style=text)= t('newemailtext')
+  +button(t('newemaillink'))
+  +fallback
+  p(style=small)= `${t('linkexpire')} ${t('newemailignore')}`

@@ -4,6 +4,7 @@
       <v-card>
         <v-card-title>{{ $t('expense.title') }}</v-card-title>
         <v-card-text>
+          <InvoiceFile v-if="condoStore.canAudit" ref="invoice" v-model="expense.document" :condoid="condoid" :disabled="sending" :readonly="!condoStore.hasWritePermission" @read="onRead" />
           <v-select v-model="expense.category" :label="$t('expense.category.title')" required clearable
             :items="categories" item-title="label" item-value="_id" :rules="$rules('required', $t('expense.category.title'))"></v-select>
           <v-text-field v-model="expense.label" :disabled="sending" :label="$t('expense.label')"
@@ -13,6 +14,7 @@
           <v-select v-model="expense.budget" :label="$t('budget.title')" clearable
             :items="budgets" item-title="label" item-value="_id"></v-select>
           <DateField v-model="expense.fromdate" :disabled="sending" :label="$t('expense.fromdate')" :rules="$rules('required', $t('expense.fromdate'))"></DateField>
+          <DuplicateWarning v-if="!expenseid && condoStore.hasWritePermission" :condoid="condoid" :values="{ ...expense.invoice, date: expense.fromdate, total: Number(expense.amount) }" />
           <DateField v-model="expense.todate" :disabled="sending" :label="$t('expense.todate')"></DateField>
           <v-expansion-panels multiple v-model="panel">
             <v-expansion-panel key="0">
@@ -68,20 +70,25 @@
 <script>
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
+import DuplicateWarning from '@/components/DuplicateWarning.vue'
 import Division from './Division.vue'
 import EstateSharesDialog from './EstateSharesDialog.vue'
+import InvoiceFile from './InvoiceFile.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import ExpenseService from '@/services/ExpenseService'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
+import { getInvoiceLabel, getInvoiceSource } from '@/utils/invoice'
 
 export default {
   name: 'Expense',
   props: ['condoid', 'expenseid'],
   components: {
     Division,
+    DuplicateWarning,
     EstateSharesDialog,
-    GenericDeleteButton
+    GenericDeleteButton,
+    InvoiceFile
   },
   data: () => ({
     showSuccess: false,
@@ -116,7 +123,7 @@ export default {
 
     CondominiumService.getBudgets(this.condoid).then(
       (budgets) => {
-        this.budgets = budgets.filter(budget => budget.type === 'regular' || budget.history.length < 1)
+        this.budgets = budgets.filter(budget => budget._id === this.expense.budget || (budget.type !== 'worksfund' && !budget.finished))
       },
       UIService.showRestError
     )
@@ -132,9 +139,29 @@ export default {
     }
   },
   methods: {
-    onSubmit () {
+    /** Only a proposal: nothing is saved before the form is. */
+    onRead ({ fields, category }) {
+      const { credit, total, date } = fields
+      this.expense.invoice = getInvoiceSource(fields)
+      this.expense.label = getInvoiceLabel(fields) || this.expense.label
+      if (date) {
+        this.expense.fromdate = date.slice(0, 10)
+      }
+      if (total && !credit) {
+        this.expense.amount = total
+      }
+      if (this.categories.some(({ _id }) => _id === category)) {
+        this.expense.category = category
+      }
+    },
+    async onSubmit () {
       this.showSuccess = false
       this.sending = true
+      try {
+        this.expense.document = await this.$refs.invoice?.save(this.expense.label)
+      } catch (error) {
+        return this.onSubmitError(error)
+      }
 
       if (this.expenseid) {
         CondominiumService.updateExpense(this.condoid, this.expenseid, this.expense).then(

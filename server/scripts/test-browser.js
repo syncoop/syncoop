@@ -1,0 +1,946 @@
+// Use the built application in a real browser, with its own database: every page is opened, and the main actions are done with the mouse and the keyboard.
+// Usage: npm run test:browser -- [folder for the screenshots and the documents]
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import net from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { MongoClient, ObjectId } from 'mongodb';
+import puppeteer from 'puppeteer';
+import { createInvoicePDF, drawInvoice } from '../test/invoicefile.js';
+import { getCode, getCounter } from '../services/totp.js';
+
+const server = path.resolve(import.meta.dirname, '..');
+const client = path.resolve(server, '../client');
+const output = process.argv[2] && path.resolve(process.argv[2]);
+const data = mkdtempSync(path.join(tmpdir(), 'syncoop-browser-'));
+const [DB_PORT, API_PORT, WEB_PORT, MAIL_PORT] = [27317, 4300, 8380, 2525];
+const API = 'http://localhost:' + API_PORT;
+const WEB = 'http://localhost:' + WEB_PORT;
+const env = {
+  ...process.env, NODE_ENV: 'test', PORT: String(API_PORT), TOKEN_SECRET: 'only-for-this-test', MONGODB_URI: 'mongodb://127.0.0.1:' + DB_PORT + '/syncoop', WEBSITE_ROOT: WEB, PDF_ROOT: WEB, UPLOAD_DIRECTORY: path.join(data, 'uploads'),
+  VITE_API_BASE: API, SMTP_HOST: '127.0.0.1', SMTP_PORT: String(MAIL_PORT), SMTP_USER: '', EMAIL_FROM: 'syncoop@example.com', LIMIT_ATTEMPTS: 'false',
+  MCP: 'true', CHARGE_PAYMENTS: 'true', PLAN_PRICE: '100', PLAN_PRICE_PERSON: '15', PLAN_PRO_PRICE: '200', PLAN_PRO_PRICE_ENTITY: '20', PLAN_MAIL_PROVIDER: 'mysendingbox', PLAN_MAIL_KEY: 'test_1', PLAN_LETTER_PRICE: '10', PLAN_IBAN: 'FR7630006000011234567890189', PLAN_SELLER_NAME: 'Exploitant du Test', PLAN_SELLER_ADDRESS: '1 rue du Test\n67000 Strasbourg', PLAN_SELLER_SIREN: '552100554', PLAN_SELLER_VAT: 'FR96552100554'
+};
+const PASSWORD = 'long-password-1';
+const address = { street: '1 rue du Test', city: 'Strasbourg', postalcode: '67000', country: 'FR' };
+const DAY = 86400000;
+const YEAR = new Date().getUTCFullYear();
+const day = (offset) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
+const wait = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
+const processes = [];
+const problems = [];
+const emails = [];
+/** Only what is needed to receive the emails of the server. */
+const mailbox = net.createServer((socket) => {
+  let text = '';
+  let content = false;
+  const answer = (line) => socket.write(line + '\r\n');
+  socket.on('error', () => undefined);
+  answer('220 test');
+  socket.on('data', (chunk) => {
+    text += chunk.toString('latin1');
+    for (let end; (end = text.indexOf(content ? '\r\n.\r\n' : '\r\n')) >= 0;) {
+      const part = text.slice(0, end);
+      text = text.slice(end + (content ? 5 : 2));
+      if (content) {
+        emails.push(part.replace(/=\r\n/g, '').replace(/=([0-9A-F]{2})/g, (_, code) => String.fromCharCode(parseInt(code, 16))));
+        content = false;
+        answer('250 ok');
+      } else if (/^DATA/i.test(part)) {
+        content = true;
+        answer('354 go');
+      } else if (/^QUIT/i.test(part)) {
+        answer('221 bye');
+        socket.end();
+      } else {
+        answer('250 ok');
+      }
+    }
+  });
+});
+let browser;
+let db;
+
+function start(cwd, ...args) {
+  const log = openSync(path.join(data, processes.length + '.log'), 'w');
+  const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', log, log] });
+  processes.push(child);
+  return child;
+}
+const ended = (child) => new Promise((resolve) => child.on('exit', resolve));
+
+async function waitForPort(port) {
+  for (const end = Date.now() + 60000; Date.now() < end; await wait(150)) {
+    for (const host of ['127.0.0.1', '::1']) {
+      const open = await new Promise((resolve) => {
+        const socket = net.connect(port, host, () => { socket.destroy(); resolve(true); });
+        socket.on('error', () => resolve(false));
+      });
+      if (open) {
+        return;
+      }
+    }
+  }
+  throw new Error('Nothing listens on port ' + port);
+}
+
+const api = (token) => async (method, url, body) => {
+  const response = await fetch(API + url, { method, headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) }, body: body && JSON.stringify(body) });
+  const text = await response.text();
+  if (!response.ok) {
+    throw new Error(method + ' ' + url + ' ' + response.status + ' ' + text.slice(0, 300));
+  }
+  return text ? JSON.parse(text) : undefined;
+};
+
+/** A page with the actions of a user. The fields and the buttons are found by what is written on them. */
+async function openPage(session = undefined) {
+  const context = await browser.createBrowserContext();
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  await page.setViewport({ width: 1400, height: 1000 });
+  const report = (text) => problems.push(new URL(page.url()).pathname + ': ' + text);
+  page.on('pageerror', (error) => report(String(error).slice(0, 300)));
+  page.on('response', (response) => response.status() >= 400 && report('HTTP ' + response.status() + ' ' + response.url()));
+  page.on('console', (message) => ['error', 'warn'].includes(message.type()) && !/Failed to load resource|Invalid keyframe/.test(message.text()) && report(message.text().slice(0, 300)));
+  await page.evaluateOnNewDocument(() => localStorage.setItem('lang', 'fr'));
+  if (session) {
+    await page.evaluateOnNewDocument((value) => localStorage.setItem('user', value), session);
+  }
+  const settle = async () => {
+    await wait(250);
+    await page.waitForNetworkIdle({ idleTime: 250 });
+    await wait(150);
+  };
+  const find = async (script, what, ...args) => {
+    for (const end = Date.now() + 8000; Date.now() < end; await wait(100)) {
+      const element = (await page.evaluateHandle(script, ...args)).asElement();
+      if (element) {
+        return element;
+      }
+    }
+    await actions.shot('failure-' + Date.now());
+    throw new Error('Cannot find ' + what + ' on ' + page.url());
+  };
+  const actions = {
+    page,
+    shot: (name) => output && page.screenshot({ path: path.join(output, name + '.png') }),
+    go: async (url) => {
+      await page.evaluate((url) => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(url).then(() => undefined), url);
+      await settle();
+    },
+    press: async (text) => {
+      const element = await find((text) => [...document.querySelectorAll('button, .v-btn, .v-tab')].filter((item) => (item.innerText.trim().toLowerCase() === text.toLowerCase() || item.title === text) && item.offsetParent && !item.disabled).pop(), 'the button ' + text, text);
+      await element.evaluate((item) => item.click());
+      await settle();
+    },
+    fill: async (label, value) => {
+      const element = await find((label) => [...document.querySelectorAll('.v-input')].filter((item) => item.offsetParent && [...item.querySelectorAll('label')].some((other) => other.innerText.trim() === label)).pop()?.querySelector('input, textarea'), 'the field ' + label, label);
+      await element.evaluate((item) => item.select());
+      await element.type(String(value));
+      await page.keyboard.press('Tab');
+    },
+    upload: async (label, file) => (await find((label) => [...document.querySelectorAll('.v-file-input')].filter((item) => item.innerText.includes(label)).pop()?.querySelector('input[type=file]'), 'the file ' + label, label)).uploadFile(file),
+    pick: async (label, option) => {
+      const field = await find((label) => [...document.querySelectorAll('.v-select')].filter((item) => item.offsetParent && [...item.querySelectorAll('label')].some((other) => other.innerText.trim() === label)).pop()?.querySelector('.v-field'), 'the list ' + label, label);
+      await field.click();
+      const item = await find((option) => {
+        const items = [...document.querySelectorAll('.v-overlay .v-list-item')].filter((other) => other.offsetParent);
+        const found = items.find((other) => other.innerText.trim().includes(option));
+        if (!found && items.length > 0) {
+          items.at(-1).closest('.v-list').scrollTop += 200;
+        }
+        return found;
+      }, 'the choice ' + option, option);
+      await item.evaluate((other) => other.click());
+      await settle();
+    },
+    text: () => page.$eval('main', (main) => main.innerText.replace(/\s+/g, ' ')),
+    expect: async (text) => {
+      for (const end = Date.now() + 8000; Date.now() < end; await wait(100)) {
+        if ((await page.$eval('body', (body) => body.innerText.replace(/\s+/g, ' '))).toLowerCase().includes(text.toLowerCase())) {
+          return;
+        }
+      }
+      await actions.shot('failure-' + Date.now());
+      throw new Error('"' + text + '" is not on ' + page.url() + ': ' + (await actions.text()).slice(0, 600));
+    }
+  };
+  await page.goto(WEB + '/home', { waitUntil: 'load', timeout: 90000 });
+  return actions;
+}
+
+/** Run an action which creates a document in a condominium, and keep it. */
+async function keepDocument(condoid, name, action) {
+  const folder = path.join(env.UPLOAD_DIRECTORY, condoid);
+  const getDocuments = () => (existsSync(folder) ? readdirSync(folder).filter((file) => file.endsWith('.pdf')) : []);
+  const before = getDocuments();
+  await action();
+  for (const end = Date.now() + 30000; Date.now() < end; await wait(200)) {
+    const created = getDocuments().find((file) => !before.includes(file));
+    if (created) {
+      await wait(300);
+      if (!readFileSync(path.join(folder, created)).subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+        throw new Error(name + ' is not a PDF document');
+      }
+      if (output) {
+        copyFileSync(path.join(folder, created), path.join(output, name + '.pdf'));
+      }
+      return;
+    }
+  }
+  throw new Error('The document ' + name + ' was not created');
+}
+
+async function step(name, action) {
+  const time = Date.now();
+  let state = 'ok';
+  try {
+    await action();
+  } catch (error) {
+    // The next steps can still be useful
+    problems.push(name + ': ' + error.stack.split('\n').filter((line) => !line.includes('node:') && !line.includes('node_modules')).join('\n'));
+    state = 'FAILED';
+  }
+  console.log(state + ' ' + name + ' (' + ((Date.now() - time) / 1000).toFixed(1) + ' s)');
+}
+
+/** Import, bank, direct debits, calls for funds and every page of a condominium. */
+async function useCondominium(user, call, hoa) {
+  let condo;
+  let base;
+  await step('import of a condominium', async () => {
+    condo = await call('POST', '/hoa/' + hoa._id + '/condominium', { condo: { name: 'Résidence des Lilas', region: 'fr', unit_surface: 'meter', unit_money: 'euro' }, estatesets: [{ type: 'building', address }], nbestates: 0, exercise: { fromdate: new Date(YEAR, 0, 1).toISOString() } });
+    base = '/condominium/' + condo._id;
+    const file = path.join(data, 'lots.csv');
+    writeFileSync(file, '\ufeffLot;Type;Surface;Tantièmes;Nom;Prénom;E-mail;Solde dû\r\n1;Appartement;65,5;600;Dupont;Claude;claude@example.com;300\r\n2;Commerce;40;400;Martin;Alex;;0\r\n');
+    await user.go(base + '/details');
+    await user.press('Importer depuis un tableur');
+    await user.upload('Tableur', file);
+    await user.expect('2 lot(s)');
+    await user.fill('512 - Banque', 700);
+    await user.fill('105 - Fonds de travaux', 1000);
+    await user.shot('import');
+    await user.press('Importer');
+    await user.expect('Dupont');
+  });
+
+  await step('bank statement', async () => {
+    const file = path.join(data, 'bank.csv');
+    const date = (offset) => day(offset).split('-').reverse().join('/');
+    writeFileSync(file, 'Date;Libellé;Montant\r\n' + date(-3) + ';VIR CLAUDE DUPONT CHARGES;300,00\r\n' + date(-2) + ';PRLV COMPAGNIE DES EAUX;-85,40\r\n');
+    await user.go(base + '/bank');
+    await user.press('Importer un relevé');
+    await user.upload('Relevé', file);
+    await user.press('Enregistrer');
+    await user.expect('2 nouveau(x) mouvement(s)');
+    await user.press('Enregistrer');
+    await user.press('Confirmer les 1 suggestion(s) évidente(s)');
+    await user.shot('bank');
+    await user.press("Choisir de quoi il s'agit");
+    await user.pick('Ce mouvement est', 'Une dépense');
+    await user.pick('Catégorie', 'Eau');
+    await user.shot('bank-choice');
+    await user.press('Enregistrer');
+    await user.expect('Tous les mouvements sont rapprochés');
+    await user.press('Rapprochement');
+    await user.shot('reconciliation');
+  });
+
+  await step('direct debits', async () => {
+    const iban = 'FR1420041010050500013M02606';
+    await user.go(base + '/debits');
+    await user.press('Modifier');
+    for (const [label, value] of [['Identifiant créancier SEPA', 'FR72ZZZ123456'], ['IBAN', iban], ['Ville', 'Strasbourg']]) {
+      await user.fill(label, value);
+    }
+    await user.press('Enregistrer');
+    await user.press('Ajouter un mandat');
+    await user.pick('Lot ou bail', 'Dupont');
+    for (const [label, value] of [['Nom du titulaire du compte', 'Claude Dupont'], ['IBAN', iban], ['Ville', 'Strasbourg']]) {
+      await user.fill(label, value);
+    }
+    await user.press('Enregistrer');
+    await user.press('Préparer un fichier');
+    await user.fill('1 - Claude Dupont - ' + (await call('GET', base + '/debits/mandates'))[0].reference, 50);
+    await user.press('Enregistrer');
+    await user.expect('Résidence des Lilas (1)');
+    await user.shot('debits');
+  });
+
+  await step('works fund, call for funds and approval', async () => {
+    const works = await call('POST', base + '/budget', { label: 'Toiture', type: 'exceptional', amount: 2000, division: { type: 'fraction' } });
+    await user.go(base + '/expenses');
+    await user.press('Emprunts et subventions');
+    await user.expect('Utiliser le fonds de travaux');
+    await user.press((await user.page.$$eval('button', (list) => list.map((item) => item.innerText.trim()).find((text) => /^utiliser le fonds/i.test(text)))));
+    await user.fill('Libellé', 'Fonds pour la toiture');
+    await user.fill('Montant', 400);
+    await user.press('Enregistrer');
+    await user.expect('Fonds pour la toiture');
+    const fundraising = await call('POST', base + '/fundraising', { label: 'Appel', budgets: [works._id], splits: 1 });
+    await call('PUT', base + '/fundraising/' + fundraising._id + '/state', { state: 'published' });
+    // The task of every hour, which calls what is due
+    await keepDocument(condo._id, 'call', async () => {
+      if (await ended(start(server, 'jobs/fundraisings.js')) !== 0) {
+        throw new Error('The task of the calls failed');
+      }
+    });
+    await user.go(base + '/accounting');
+    await user.press('Exercice comptable');
+    await user.shot('exercises');
+  });
+
+  await step('letters', async () => {
+    const waitEmail = async (to, pattern) => {
+      for (const end = Date.now() + 30000; Date.now() < end; await wait(200)) {
+        const found = emails.filter((email) => email.includes(to)).map((email) => email.match(pattern)?.[1]).filter(Boolean).at(-1);
+        if (found) {
+          return found;
+        }
+      }
+      throw new Error('No email to ' + to + ' with ' + pattern);
+    };
+    const keep = async (name, url, headers) => {
+      const response = await fetch(API + url, { headers });
+      const content = Buffer.from(await response.arrayBuffer());
+      if (!response.ok || !content.subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+        throw new Error(name + ' is not a PDF document');
+      }
+      if (output) {
+        writeFileSync(path.join(output, name + '.pdf'), content);
+      }
+    };
+    const assembly = base + '/meeting/assembly';
+    const { _id } = await call('POST', assembly, { label: 'Assemblée annuelle', type: 'ordinary', date: day(40) + 'T18:00:00Z', place: 'Salle des fêtes', consultation: 'Sur rendez-vous' });
+    await call('POST', assembly + '/' + _id + '/agenda/create', { level: 0, label: 'Approbation des comptes', description: 'Comptes de l\'exercice', majority: 'simple', state: 'opened' });
+    await call('PUT', assembly + '/' + _id + '/state', { state: 'published' });
+    const { convocation } = await call('POST', assembly + '/' + _id + '/convocation');
+    await user.go(base + '/document/' + convocation);
+    await user.press('Envoyer');
+    await user.expect('au moins 21 jours');
+    await user.pick("Mode d'envoi", 'Remise numérique avec preuve');
+    await user.expect("Pas d'adresse e-mail");
+    await user.expect("n'est pas un prestataire qualifié");
+    await user.page.$$eval('.v-dialog .v-checkbox', (list) => list.find((item) => item.innerText.includes("J'ai compris")).querySelector('input').click());
+    await user.shot('mail-dialog');
+    await user.press('Envoyer (1)');
+    const token = await waitEmail('claude@example.com', /\/delivery\/([0-9a-f]{24}-[0-9a-f]{64})/);
+    const recipient = await openPage();
+    await recipient.go('/delivery/' + token);
+    await recipient.expect('un document vous attend');
+    if (/Lilas|Assemblée/.test(await recipient.text())) {
+      throw new Error('The sender is shown before the answer');
+    }
+    await recipient.press('Recevoir un code par e-mail');
+    await recipient.shot('delivery-code');
+    await recipient.fill('Code', await waitEmail('claude@example.com', />\s*(\d{6})\s*</));
+    await recipient.press('Accepter et lire');
+    await recipient.expect('Vous avez accepté ce document');
+    await recipient.shot('delivery-accepted');
+    await keep('delivery-letter', '/delivery/letter', { 'Delivery-Token': token });
+    await keep('delivery-proof', '/delivery/proof', { 'Delivery-Token': token });
+    await recipient.page.browserContext().close();
+    await user.go(base + '/document');
+    await user.go(base + '/mail');
+    await user.expect('Reçu');
+    await user.shot('mail');
+    await user.press('Afficher');
+    await user.expect('Preuve de dépôt');
+    await user.shot('mail-letter');
+    await user.press('Fermer');
+    await user.press('Choix des personnes');
+    await user.press('Modifier');
+    await user.pick('Choix', 'Demande le papier');
+    await user.press('Enregistrer');
+    await user.expect('Demande le papier');
+    await user.shot('mail-people');
+    await user.go('/hoa/' + hoa._id + '/settings');
+    await user.press('Courriers');
+    await user.expect('Maileva');
+    await user.shot('mail-providers');
+    await user.press('Connecter');
+    await user.shot('mail-provider');
+    await user.press('Annuler');
+  });
+
+  await step('payments, invoices and register', async () => {
+    await user.go(base + '/payments');
+    await user.press('Liens des payeurs');
+    await user.shot('payment-links');
+    await user.press('Prestataires');
+    for (const name of ['Stripe', 'Mollie', 'PayPal']) {
+      await user.expect(name);
+    }
+    await user.press('Connecter');
+    await user.press('Annuler');
+    await user.shot('payment-providers');
+    const [link] = await call('GET', base + '/payments/links');
+    const payer = await openPage();
+    await payer.go('/pay/' + link.token);
+    await payer.expect('À payer');
+    await payer.expect('IBAN');
+    await payer.shot('pay');
+    await payer.page.browserContext().close();
+    const now = new Date();
+    await db.collection('einvoices').insertOne({ condo: new ObjectId(condo._id), direction: 'in', provider: 'superpdp', test: false, state: 'received', events: [], reference: '1', number: 'F-1', date: now, partner: { name: 'Plombier du Test', siren: '552100554' }, total: 120, vat: 20, created: now });
+    await user.go(base + '/einvoices');
+    await user.expect('Plombier du Test');
+    await user.press('Enregistrer');
+    await user.expect('Garder seulement le document');
+    await user.shot('einvoice-record');
+    await user.press('Annuler');
+    await user.press('Refuser');
+    await user.press('Annuler');
+    await user.press('Prestataires');
+    await user.expect('SUPER PDP');
+    await user.shot('einvoice-providers');
+    await user.go(base + '/details');
+    await user.press('Propriétés');
+    await user.expect('Registre national');
+    await user.press('Modifier');
+    await user.fill("Numéro d'immatriculation", 'AA1234567');
+    await user.press('Enregistrer');
+    await user.expect('AA1234567');
+    await user.press('Mise à jour annuelle');
+    await user.press('Enregistrer');
+    await user.expect('Fonds de travaux');
+    await user.shot('register');
+    await user.page.$$eval('details', (list) => list.forEach((item) => { item.open = true; }));
+    await user.press('Connecter');
+    await user.expect('Certificat et clé privée');
+    await user.shot('register-certificate');
+    await user.press('Annuler');
+    await user.page.$$eval('details', (list) => list.at(-1)?.scrollIntoView());
+    await user.shot('register-declaration');
+  });
+
+  await step('plan of the service', async () => {
+    await user.go(base + '/plan');
+    await user.expect('lettres recommandées papier');
+    await user.press('Commander');
+    await user.fill('Lettres en plus (10,00 € HT chacune)', '5');
+    await user.page.$$eval('.v-dialog input[type=checkbox]', ([box]) => box.click());
+    await user.shot('plan-order');
+    await user.press('Enregistrer');
+    await user.expect('Annuler la commande');
+    await user.shot('plan-pay');
+    await user.go('/admin/plan');
+    await user.expect('Résidence des Lilas');
+    await user.press('Virement reçu');
+    await keepDocument(condo._id, 'plan-invoice', () => user.press('Enregistrer'));
+    await user.expect('Payée');
+    await user.shot('plan-admin');
+    await user.go(base + '/plan');
+    await user.expect('Prolonger');
+    await user.expect('Lettres restantes');
+    await user.shot('plan');
+    await user.press('Acheter des lettres');
+    await user.expect('Total : 120,00 € TTC');
+    await user.shot('plan-letters');
+    await user.press('Annuler');
+    await user.go('/hoa/' + hoa._id + '/plan');
+    await user.expect('copropriétés et SCI');
+    await user.press('Commander');
+    await user.fill("SIREN de l'organisation", '552100554');
+    await user.page.$$eval('.v-dialog input[type=checkbox]', ([box]) => box.click());
+    await user.shot('plan-pro-order');
+    await user.press('Enregistrer');
+    await user.expect('Annuler la commande');
+    await user.shot('plan-pro');
+  });
+
+  await step('expense of an invoice', async () => {
+    const [pdf, photo] = ['invoice.pdf', 'invoice.jpg'].map((name) => path.join(data, name));
+    const read = async (file) => {
+      await user.go(base + '/expenses');
+      await user.go(base + '/expense/create');
+      await user.upload('Fichier de la facture (PDF ou photo)', file);
+      await user.press('Lire la facture');
+      await user.expect('Vérifiez');
+    };
+    await read(photo);
+    await user.expect("Lu sur l'image du document");
+    await user.pick('Catégorie de dépense', 'Eau');
+    await user.shot('invoice-expense');
+    await keepDocument(condo._id, 'invoice-photo', () => user.press('Créer'));
+    await user.expect('SARL Plomberie Martin - F-2026-0142');
+    const [expense] = (await call('GET', base + '/expenses')).filter(({ invoice }) => invoice?.number === 'F-2026-0142');
+    if (expense?.amount !== 1100 || expense.fromdate.slice(0, 10) !== YEAR + '-01-12') {
+      throw new Error('The invoice is not read: ' + JSON.stringify(expense));
+    }
+    await read(pdf);
+    await user.expect('peut-être déjà enregistrée');
+    await user.shot('invoice-duplicate');
+    await user.go(base + '/expense/' + expense._id);
+    await user.shot('invoice-attached');
+    await user.press('Ouvrir la facture');
+    await user.expect('SARL Plomberie Martin - F-2026-0142');
+  });
+
+  const { _id: estate } = (await call('GET', base + '/places'))[0];
+  // An old debt of the first owner
+  const numbers = await call('GET', base + '/accounting/numbers');
+  const { _id: year } = await call('GET', base + '/accounting/exercise/current');
+  const getNumber = (code) => numbers.find((number) => number.code === code)._id;
+  await call('POST', base + '/accounting/exercise/' + year + '/entry', { label: 'Solde ancien', date: new Date(Date.now() - 40 * DAY).toISOString(), splits: [{ accountnumber: getNumber('450-1'), debit: 210 }, { accountnumber: getNumber('512-01'), credit: 210 }] });
+  await useManagement(user, call, base, condo._id, { prefix: 'condominium', place: { label: 'Lot', name: 'Lot #1', reading: 'Lot #1', person: 'Dupont', late: estate } });
+
+  await step('documents and steps of an assembly', async () => {
+    await user.go(base + '/document');
+    // The button of each document has the same name
+    await (await user.page.$$('main .v-tab'))[1].click();
+    await wait(500);
+    await user.upload('Fichier', path.join(data, 'invoice.jpg'));
+    await user.pick('Catégorie', 'Divers');
+    await user.press('Envoyer');
+    await user.expect('invoice.jpg');
+    await user.shot('document-upload');
+    const assembly = await call('POST', base + '/meeting/assembly', { label: 'Assemblée du Test', type: 'ordinary', date: new Date(Date.now() + 40 * DAY).toISOString(), place: 'Salle des fêtes' });
+    await user.go(base + '/meeting/' + assembly._id);
+    await user.press('Étapes');
+    await user.expect("Joindre les comptes de l'exercice");
+    await user.shot('assembly-steps');
+  });
+
+  await step('co-owner: problem, chosen document and departure', async () => {
+    const { terms } = await db.collection('users').findOne({ username: 'manager' });
+    await api()('POST', '/auth/register', { username: 'coowner', password: PASSWORD, contact: { firstname: 'Alex', lastname: 'Martin', email: 'coowner@example.com' }, language: 'fr', terms: terms.version });
+    await db.collection('users').updateOne({ username: 'coowner' }, { $set: { state: 'active' } });
+    const { _id: second } = (await call('GET', base + '/estates'))[1];
+    await call('POST', base + '/estate/' + second + '/owner', { type: 'user', user: { email: 'coowner@example.com' } });
+    await user.go(base + '/task');
+    await user.go(base + '/document');
+    await (await user.page.$$('main .v-tab'))[1].click();
+    await wait(500);
+    await user.upload('Fichier', path.join(data, 'invoice.pdf'));
+    await user.pick('Catégorie', 'Divers');
+    await user.page.evaluate(() => [...document.querySelectorAll('.v-checkbox input')].filter((item) => item.offsetParent).pop().click());
+    await user.pick('Qui peut le voir', 'Alex Martin');
+    await user.page.keyboard.press('Escape');
+    await user.shot('document-readers');
+    await user.press('Envoyer');
+    await user.expect('invoice.pdf');
+
+    const signed = await api()('POST', '/auth/login', { username: 'coowner', password: PASSWORD });
+    const owner = await openPage(JSON.stringify(signed));
+    await owner.go(base + '/document');
+    await owner.expect('invoice.pdf');
+    await owner.go(base + '/matters');
+    await owner.press('Signaler un problème');
+    await owner.fill("De quoi s'agit-il ?", 'Ampoule grillée');
+    await owner.upload('Photos ou fichiers PDF', path.join(data, 'invoice.jpg'));
+    await owner.press('Enregistrer');
+    await owner.expect('Ampoule grillée');
+    await owner.shot('coowner-matter');
+    for (const page of ['dashboard', 'matters', 'calendar', 'poll', 'logbook']) {
+      await owner.go(base + '/' + page);
+    }
+    await owner.page.close();
+
+    const assembly = await call('POST', base + '/meeting/assembly', { label: 'Assemblée avec départ', type: 'ordinary', date: new Date(Date.now() + 40 * DAY).toISOString(), place: 'Salle des fêtes', consultation: 'Les lundis' });
+    const link = base + '/meeting/assembly/' + assembly._id;
+    await call('POST', link + '/agenda/create', { level: 1, label: 'Budget', description: 'Vote', majority: 'simple', state: 'opened' });
+    for (const state of ['published', 'opened']) {
+      await call('PUT', link + '/state', { state });
+    }
+    await user.go(base + '/meeting/' + assembly._id);
+    await user.press('Participants');
+    for (const type of ['Arrivée', 'Départ']) {
+      await user.press(type);
+      await user.pick('Avant le vote de', 'Budget');
+      await user.press('Enregistrer');
+    }
+    await user.expect('Parti');
+    await user.shot('assembly-departure');
+  });
+
+  await step('pages of a condominium', async () => {
+    const [{ _id: estate }] = await call('GET', base + '/estates');
+    const { _id: exercise } = await call('GET', base + '/accounting/exercise/current');
+    const pages = ['dashboard', 'details', 'task', 'expenses', 'expense/create', 'budget/create', 'fundraisings', 'fundraising/create', 'accounting', 'accounting/cashbook', 'accounting/exercise/' + exercise + '/statements', 'accounting/exercise/' + exercise + '/entry/create', 'meeting', 'meeting/create/ordinary', 'document', 'message', 'notification', 'estate/' + estate, 'estate/' + estate + '/owner'];
+    for (const page of pages) {
+      await user.go(base + '/' + page);
+    }
+    for (const page of ['/user/dashboard', '/user/profile', '/user/data', '/user/notifications', '/hoa/' + hoa._id + '/dashboard', '/hoa/' + hoa._id + '/settings', '/terms', '/privacy', '/processing', '/legal', '/help', '/about']) {
+      await user.go(page);
+    }
+  });
+}
+
+/** The pages shared by a condominium and an SCI, with the mouse and the keyboard. */
+async function useManagement(user, call, base, condoid, { place, prefix }) {
+  await step(prefix + ': incident, quote and supplier', async () => {
+    await user.go(base + '/suppliers');
+    await user.press('Ajouter un fournisseur');
+    await user.fill('Nom', 'Toitures du Test');
+    await user.fill('Téléphone', '0102030405');
+    await user.shot(prefix + '-supplier-form');
+    await user.press('Enregistrer');
+    await user.press('Ajouter un contrat');
+    await user.fill('Nom', 'Entretien de la chaudière');
+    await user.pick('Fournisseur', 'Toitures du Test');
+    await user.fill('Montant annuel', 480);
+    await user.press('Enregistrer');
+    await user.expect('Entretien de la chaudière');
+    await user.shot(prefix + '-suppliers');
+    await user.go(base + '/matters');
+    await user.press('Nouvelle intervention');
+    await user.fill("De quoi s'agit-il ?", 'Fuite du toit');
+    await user.fill('Endroit', 'Combles');
+    await user.pick(place.label, place.name);
+    await user.upload('Photos ou fichiers PDF', path.join(data, 'invoice.jpg'));
+    await user.shot(prefix + '-matter-form');
+    await user.press('Enregistrer');
+    await user.expect('n° 1 - Fuite du toit');
+    await user.press('Ajouter un devis');
+    await user.fill('Nom', 'Réparation');
+    await user.pick('Fournisseur', 'Toitures du Test');
+    await user.fill('Montant', 350);
+    await user.press('Enregistrer');
+    await user.press('Retenir');
+    await user.expect('Commandé');
+    await user.fill('Message', 'Le couvreur passe lundi.');
+    await user.press('Envoyer');
+    await user.expect('Le couvreur passe lundi.');
+    await user.press("Changer l'état");
+    await user.pick("Changer l'état", 'Terminé');
+    await user.press('Enregistrer');
+    await user.shot(prefix + '-matter');
+    if (!await user.page.evaluate(() => [...document.querySelectorAll('.matter-file img')].some((image) => image.naturalWidth > 0))) {
+      throw new Error('The photo is not shown');
+    }
+    await user.go(base + '/logbook');
+    await user.expect('Fuite du toit (n° 1)');
+    await user.press('Ajouter une ligne');
+    await user.pick('Rubrique', 'Diagnostics');
+    await user.fill('Nom', 'Amiante');
+    await user.press('Enregistrer');
+    await user.expect('Amiante');
+    await user.shot(prefix + '-logbook');
+    await keepDocument(condoid, prefix + '-logbook', () => user.press('Créer le document'));
+  });
+
+  await step(prefix + ': meters, calendar, poll and letter', async () => {
+    await user.go(base + '/meters');
+    await user.press('Ajouter un compteur');
+    await user.fill('Numéro', 'EF-1');
+    await user.pick(place.label, place.name);
+    await user.press('Enregistrer');
+    await call('POST', base + '/meters/readings', { date: day(-30), values: [{ meter: (await call('GET', base + '/meters'))[0]._id, value: 10 }] });
+    await user.go(base + '/calendar');
+    await user.go(base + '/meters');
+    await user.press('Noter les relevés');
+    await user.fill(place.reading + ' - EF-1', 25.5);
+    await user.shot(prefix + '-readings');
+    await user.press('Enregistrer');
+    await user.expect('15,5');
+    await user.shot(prefix + '-meters');
+    await user.go(base + '/calendar');
+    await user.press('Ajouter une date');
+    await user.fill('Nom', 'Fête des voisins');
+    await user.press('Enregistrer');
+    await user.expect('Fête des voisins');
+    await user.shot(prefix + '-calendar');
+    await user.go(base + '/poll');
+    await user.press('Nouveau sondage');
+    await user.fill('Question', 'Quelle couleur ?');
+    await user.fill('Réponses', 'Bleu\nRouge');
+    await user.press('Enregistrer');
+    await user.expect('Quelle couleur ?');
+    await user.shot(prefix + '-poll');
+    await user.go(base + '/letters');
+    await user.pick('Modèle', 'Accès au logement');
+    await user.pick('Destinataires', place.person);
+    await user.page.keyboard.press('Escape');
+    await user.shot(prefix + '-letter');
+    await keepDocument(condoid, prefix + '-letter', () => user.press('Créer les lettres'));
+    await user.expect('Lettres à envoyer');
+  });
+
+  await step(prefix + ': late payments', async () => {
+    await user.go(base + '/late?target=' + place.late);
+    await user.shot(prefix + '-late');
+    await (await user.page.$('.v-expansion-panel-title')).click();
+    await wait(400);
+    await user.shot(prefix + '-late-details');
+    await user.press('Mise en demeure');
+    await keepDocument(condoid, prefix + '-formalnotice', () => user.press('Oui'));
+    await user.expect('Mise en demeure');
+    await user.go(base + '/dashboard');
+    await user.expect('Premiers pas');
+    await user.shot(prefix + '-guide');
+    // On a phone, the menu is behind a button
+    await user.page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true });
+    await user.go(base + '/matters');
+    await user.press('Ouvrir le menu');
+    await user.expect('Quotidien');
+    await user.shot(prefix + '-phone');
+    await user.page.setViewport({ width: 1400, height: 1000 });
+    await user.go(base + '/dashboard');
+  });
+}
+
+/** VAT, tax forms, documents of the leases and every page of an SCI. */
+async function useCompany(user, call, hoa) {
+  let sci;
+  let company;
+  let lease;
+  await step('SCI with VAT', async () => {
+    const created = await call('POST', '/hoa/' + hoa._id + '/sci', { name: 'SCI des Roses', company: { regime: 'is', siren: '732829320', capital: 1000, manager: 'Camille Test', address, vat: 'quarter' }, exercise: { fromdate: (YEAR - 1) + '-01-01', todate: (YEAR - 1) + '-12-31' }, associates: [{ firstname: 'Camille', lastname: 'Test', email: 'manager@example.com', shares: 60 }, { firstname: 'Alix', lastname: 'Test', shares: 40 }] });
+    company = created._id;
+    sci = '/condominium/' + company;
+    await user.go(sci + '/details?tab=properties');
+    await user.press('Ajouter');
+    await user.fill('Libellé', 'Appartement rue du Test');
+    await user.fill('Surface', 45);
+    await user.fill('Rue', '2 rue du Test');
+    await user.fill('Code Postal', '67000');
+    await user.fill('Ville', 'Strasbourg');
+    await user.press('Enregistrer');
+    const shop = await call('POST', sci + '/sci/property', { label: 'Boutique', type: 'commercial', address, purchasedate: (YEAR - 1) + '-01-01' });
+    const flat = (await call('GET', sci + '/sci/properties')).find(({ type }) => type === 'dwelling');
+    const tenants = [{ firstname: 'Tom', lastname: 'Locataire', email: 'tom@example.com' }];
+    lease = await call('POST', sci + '/sci/lease', { property: flat._id, tenants, startdate: YEAR + '-01-01', rent: 600, charges: 60, deposit: 600, index: { type: 'IRL', quarter: (YEAR - 1) + '-T3', value: 145 } });
+    const commercial = await call('POST', sci + '/sci/lease', { property: shop._id, tenants, business: { name: 'Boutique du Test SARL', siren: '552100554' }, startdate: (YEAR - 1) + '-01-01', rent: 1000, charges: 100, deposit: 0, vat: 20 });
+    await call('POST', sci + '/sci/operation', { category: 'rent', label: 'Loyer', date: (YEAR - 1) + '-01-10', amount: 1320, lease: commercial._id });
+    await user.go(sci + '/lease/' + commercial._id);
+    await keepDocument(company, 'invoice', () => user.press('Facture'));
+    await user.press('Facture électronique (fichier)');
+    await user.shot('lease-vat');
+    await user.press('Modifier');
+    await user.expect('Envoyer les factures à la plateforme automatiquement');
+    await user.press('Annuler');
+    await user.go(sci + '/result?tab=vat');
+    await user.expect('TVA à payer');
+    await user.shot('vat');
+    await user.press('La déclaration est envoyée');
+    await user.press('Oui');
+    await user.expect('Déclarée');
+    await user.press('Liasse fiscale');
+    await user.expect('2033-B');
+    await user.shot('forms');
+    await user.press('Rentabilité');
+    await user.expect('Rendement net');
+    await user.shot('profitability');
+  });
+
+  await step('documents of a lease', async () => {
+    await user.go(sci + '/lease/' + lease._id);
+    await user.press('Contrat de location');
+    for (const [label, value] of [['Période de construction', '1975 à 1989'], ['Nombre de pièces principales', 2], ['Équipements', 'Cuisine équipée'], ['Fait à', 'Strasbourg']]) {
+      await user.fill(label, value);
+    }
+    await user.shot('lease-form');
+    await keepDocument(company, 'lease', () => user.press('Enregistrer'));
+    await user.press('Acte de cautionnement');
+    await user.fill('Prénom et nom de la caution', 'Lou Caution');
+    await user.fill('Adresse de la caution', '3 rue du Test, 67000 Strasbourg');
+    await keepDocument(company, 'guarantee', () => user.press('Enregistrer'));
+    await keepDocument(company, 'insurance', () => user.press("Demande d'attestation d'assurance"));
+    await user.press('Mise en demeure');
+    await keepDocument(company, 'formalnotice', () => user.press('Enregistrer'));
+    for (const [button, name] of [["État des lieux d'entrée", 'inspection-in'], ['État des lieux de sortie', 'inspection-out']]) {
+      await user.press(button);
+      await user.shot(name);
+      await user.press('Enregistrer');
+      await keepDocument(company, name, () => user.press('Créer le document'));
+    }
+    await user.shot('lease');
+  });
+
+  await step('operation of an invoice', async () => {
+    await user.go(sci + '/operations');
+    await user.press('Depuis une facture');
+    await user.upload('Fichier de la facture (PDF ou photo)', path.join(data, 'invoice.pdf'));
+    await user.press('Enregistrer');
+    await user.expect('Lu dans le texte du document');
+    await user.pick('Catégorie', 'Entretien');
+    await user.shot('sci-invoice');
+    await keepDocument(company, 'sci-invoice', () => user.press('Enregistrer'));
+    await user.expect('SARL Plomberie Martin - F-2026-0142');
+    const { state, document, vat } = await db.collection('scioperations').findOne({ condo: new ObjectId(company), 'invoice.number': 'F-2026-0142' });
+    if (state !== 'draft' || !document || vat !== 100) {
+      throw new Error('The operation of the invoice is not complete');
+    }
+  });
+
+  await useManagement(user, call, sci, company, { prefix: 'company', place: { label: 'Bien', name: 'Appartement rue du Test', reading: 'Appartement rue du Test', person: 'Locataire', late: lease._id } });
+
+  await step('opening balances of an SCI', async () => {
+    await user.go(sci + '/result?tab=accounts');
+    await user.pick('Exercice comptable', String(YEAR - 1));
+    await user.press('Soldes de reprise');
+    await user.fill('Banque', 5000);
+    await user.shot('opening');
+    await user.press('Enregistrer');
+    if (await db.collection('accountingentries').countDocuments({ condo: new ObjectId(company), type: 'opening' }) === 0) {
+      throw new Error('The opening balances are not recorded');
+    }
+  });
+
+  await step('pages of an SCI', async () => {
+    for (const page of ['dashboard', 'details', 'details?tab=associates', 'details?tab=loans', 'rentals', 'operations', 'bank', 'debits', 'payments', 'einvoices', 'einvoices?tab=out', 'mail', 'deadlines', 'result?tab=assets', 'accounting', 'meeting', 'document', 'task']) {
+      await user.go(sci + '/' + page);
+      await user.shot('sci-' + page.replace(/\W+/g, '-'));
+    }
+  });
+}
+
+try {
+  mkdirSync(env.UPLOAD_DIRECTORY);
+  const lines = ['SARL Plomberie Martin', 'SIRET 732 829 320 00074', 'Facture n° F-2026-0142 du 12/01/' + YEAR, 'Total HT 1 000,00', 'TVA 10 % 100,00', 'Total TTC 1 100,00'];
+  writeFileSync(path.join(data, 'invoice.pdf'), createInvoicePDF({ lines }));
+  writeFileSync(path.join(data, 'invoice.jpg'), drawInvoice(lines.map((line, index) => [line, 80, 120 + 90 * index]), 'image/jpeg'));
+  mailbox.listen(MAIL_PORT, '127.0.0.1');
+  if (output) {
+    mkdirSync(output, { recursive: true });
+  }
+  // The same files as in production
+  const vite = 'node_modules/vite/bin/vite.js';
+  const build = ended(start(client, vite, 'build', '--outDir', path.join(data, 'web')));
+  start(server, 'scripts/dev-db.js', String(DB_PORT), path.join(data, 'db'));
+  await waitForPort(DB_PORT);
+  if (await ended(start(server, 'scripts/dev-seed.js')) !== 0) {
+    throw new Error('The database is not ready');
+  }
+  if (await build !== 0) {
+    throw new Error('The client cannot be built');
+  }
+  start(server, 'index.js');
+  start(client, vite, 'preview', '--outDir', path.join(data, 'web'), '--port', String(WEB_PORT), '--strictPort');
+  await Promise.all([waitForPort(API_PORT), waitForPort(WEB_PORT)]);
+  const mongo = await new MongoClient(env.MONGODB_URI).connect();
+  db = mongo.db();
+  const { terms, processing } = Object.fromEntries([...readFileSync(path.join(server, 'config.js'), 'utf8').matchAll(/(terms|processing): '([\d-]+)'/g)].map(([, key, value]) => [key, value]));
+  browser = await puppeteer.launch({ headless: true, args: (process.env.BROWSER_ARGUMENTS || '').split(' ').filter(Boolean) });
+  const user = await openPage();
+  let secret;
+  let call;
+
+  await step('registration and sign-in', async () => {
+    await api()('POST', '/auth/register', { username: 'manager', password: PASSWORD, contact: { firstname: 'Camille', lastname: 'Test', email: 'manager@example.com' }, language: 'fr', terms });
+    await db.collection('users').updateOne({ username: 'manager' }, { $set: { state: 'active' }, $addToSet: { roles: 'ROLE_ADMIN' } });
+    await user.go('/login');
+    await user.fill("Nom d'utilisateur", 'manager');
+    await user.fill('Mot de passe', PASSWORD);
+    await user.press('Authentification');
+    if (!user.page.url().endsWith('/user/dashboard')) {
+      throw new Error('Not signed in: ' + await user.text());
+    }
+    const { accessToken } = await user.page.evaluate(() => JSON.parse(localStorage.getItem('user')));
+    call = api(accessToken);
+  });
+
+  await step('two-step sign-in', async () => {
+    await user.go('/user/security');
+    await user.press('Activer');
+    secret = await user.page.$eval('code', (element) => element.innerText.trim());
+    await user.shot('twofactor');
+    await user.fill('Code', getCode(secret, getCounter()));
+    await user.press('Activer');
+    await user.expect('codes de secours');
+    await user.press('Je les ai conservés');
+    const other = await openPage();
+    await other.go('/login');
+    await other.fill("Nom d'utilisateur", 'manager');
+    await other.fill('Mot de passe', PASSWORD);
+    await other.press('Authentification');
+    // A code is only used once: the next one is accepted early
+    await other.fill('Code', getCode(secret, getCounter() + 1));
+    await other.press('Authentification');
+    if (!other.page.url().endsWith('/user/dashboard')) {
+      throw new Error('The code is refused: ' + await other.text());
+    }
+    // The first session has to sign in again
+    await db.collection('users').updateOne({ username: 'manager' }, { $set: { 'twofactor.counter': 0 } });
+    const session = await other.page.evaluate(() => localStorage.getItem('user'));
+    await user.page.evaluate((value) => localStorage.setItem('user', value), session);
+    await user.page.reload({ waitUntil: 'networkidle0' });
+    call = api(JSON.parse(session).accessToken);
+    await other.page.close();
+  });
+
+  await step('connection of an assistant', async () => {
+    // What an application on the computer of the user does
+    let received;
+    const callback = createServer((request, response) => {
+      if (request.url.startsWith('/callback')) {
+        received = new URL(request.url, 'http://127.0.0.1').searchParams;
+      }
+      response.end('<main>Connecté</main>');
+    });
+    await new Promise((resolve) => callback.listen(0, '127.0.0.1', resolve));
+    const redirect = 'http://127.0.0.1:' + callback.address().port + '/callback';
+    const send = async (path, body, headers = {}) => {
+      const response = await fetch(WEB + path, { method: 'POST', headers, body });
+      // The answers of the previous protocol are events
+      const text = (await response.text()).replace(/^event: message\s+data: /, '');
+      return { status: response.status, headers: response.headers, data: JSON.parse(text) };
+    };
+    const json = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
+    const { status, headers } = await send('/mcp', '{}', json);
+    const [, resource] = headers.get('www-authenticate').match(/resource_metadata="([^"]+)"/);
+    const { authorization_servers: [issuer] } = await (await fetch(resource)).json();
+    const server = await (await fetch(new URL('/.well-known/oauth-authorization-server', issuer))).json();
+    const { data: { client_id: client } } = await send('/oauth/register', JSON.stringify({ client_name: 'Assistant de test', redirect_uris: [redirect] }), json);
+    const verifier = randomBytes(32).toString('base64url');
+    const query = new URLSearchParams({ client_id: client, redirect_uri: redirect, response_type: 'code', state: 'abc', scope: 'read', resource: WEB + '/mcp', code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' });
+    const { pathname } = new URL(server.authorization_endpoint);
+
+    const visitor = await openPage();
+    await visitor.go(pathname + '?' + query);
+    await visitor.fill("Nom d'utilisateur", 'manager');
+    await visitor.fill('Mot de passe', PASSWORD);
+    await visitor.press('Authentification');
+    await visitor.fill('Code', getCode(secret, getCounter()));
+    await visitor.press('Authentification');
+    await visitor.expect('Assistant de test');
+    await visitor.shot('assistant-authorize');
+    await visitor.press('Autoriser');
+    for (const end = Date.now() + 8000; !received && Date.now() < end;) {
+      await wait(100);
+    }
+    await visitor.page.close();
+    callback.close();
+    const { data: tokens } = await send('/oauth/token', new URLSearchParams({ grant_type: 'authorization_code', code: received.get('code'), client_id: client, redirect_uri: redirect, code_verifier: verifier, resource: WEB + '/mcp' }));
+    const { data: answer } = await send('/mcp', JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_entities', arguments: {} } }), { ...json, Authorization: 'Bearer ' + tokens.access_token });
+    if (status !== 401 || received.get('state') !== 'abc' || received.get('iss') !== server.issuer || answer.result?.content[0].text !== '[]') {
+      throw new Error('The assistant is not connected: ' + JSON.stringify([status, tokens, answer]));
+    }
+    await user.go('/user/dashboard');
+    await user.go('/user/security');
+    await user.expect('Assistant de test');
+    await user.shot('assistant-list');
+    await user.press('Déconnecter');
+    await user.expect("Aucun assistant n'est connecté");
+  });
+
+  const hoa = await call('POST', '/hoa', { name: 'Syndicat des Lilas', address, processing });
+  // A condominium and an SCI at the same time, as two people would do
+  const session = await user.page.evaluate(() => localStorage.getItem('user'));
+  const other = await openPage(session);
+  await Promise.all([useCondominium(user, call, hoa), useCompany(other, call, hoa)]);
+  await mongo.close();
+} catch (error) {
+  problems.push(error.stack);
+} finally {
+  await browser?.close();
+  for (const child of processes.reverse()) {
+    if (child.exitCode === null) {
+      child.kill();
+      await Promise.race([ended(child), wait(5000)]);
+    }
+  }
+}
+if (problems.length > 0) {
+  console.error([...new Set(problems)].join('\n'));
+  console.error('The logs are in ' + data);
+  process.exit(1);
+}
+rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+console.log('Everything works in the browser.');
+process.exit();

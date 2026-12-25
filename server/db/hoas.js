@@ -10,11 +10,13 @@ const schema = Joi.object().keys({
   address: models.address,
   owner: Joi.objectId().mongoid().required(),
   users: Joi.array().items(Joi.objectId().mongoid()),
-  accountants: Joi.array().items(Joi.objectId().mongoid()) // They see everything, and change nothing
+  accountants: Joi.array().items(Joi.objectId().mongoid()), // They see everything, and change nothing
+  twofactor: Joi.boolean(), // The managers and the accountants need the two-step sign-in
+  processing: Joi.object().keys({ version: Joi.string().required(), date: Joi.date().required(), user: Joi.objectId().mongoid().required() }) // Accepted data processing agreement
 });
 
 // The owner and the managers are never changed with the properties
-const updateschema = schema.fork(['owner', 'users', 'accountants'], (s) => s.forbidden());
+const updateschema = schema.fork(['owner', 'users', 'accountants', 'processing', 'twofactor'], (s) => s.forbidden());
 
 const hoas = db.get('hoas');
 
@@ -56,6 +58,14 @@ function removeUser(hoaid, userid) {
   return hoas.update({ _id: hoaid }, { $pull: { users: userid, accountants: userid } });
 }
 
+function setProcessing(hoaid, processing) {
+  return hoas.update({ _id: hoaid }, { $set: { processing } });
+}
+
+function setTwoFactor(hoaid, twofactor) {
+  return hoas.update({ _id: hoaid }, { $set: { twofactor } });
+}
+
 function removeById(hoaid) {
   return hoas.remove({ _id: hoaid });
 }
@@ -72,5 +82,7 @@ export {
   update,
   addUser,
   removeUser,
+  setProcessing,
+  setTwoFactor,
   removeById
 };

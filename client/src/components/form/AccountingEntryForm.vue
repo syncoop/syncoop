@@ -5,12 +5,14 @@
         <v-card-title class="d-flex align-center">
           {{ $t('accounting.entry.title') }}
           <v-spacer></v-spacer>
+          <v-chip class="ma-2" size="small" color="error" v-if="entry.reversedby">{{ $t('books.reversed') }}</v-chip>
+          <v-chip class="ma-2" size="small" v-if="entry.reversal">{{ $t('books.reversal') }}</v-chip>
           <v-chip class="ma-2" size="small" v-if="entry.state">{{ $t('accounting.entry.state.' + entry.state) }}</v-chip>
           <v-btn class="ma-2" v-if="update && entry.state === 'draft'" @click="changeState('confirmed')" color="primary" size="small">{{ $t('form.confirm') }}</v-btn>
           <v-btn class="ma-2" v-if="update && entry.state === 'draft'" @click="changeState('canceled')" color="error" size="small">{{ $t('form.cancel') }}</v-btn>
         </v-card-title>
         <v-card-subtitle v-if="update">
-          <span class="text-body-small">{{ $t('accounting.entry.id') }} {{ entry._id }}</span>
+          <span class="text-body-small"><template v-if="entry.num">{{ $t('books.num') }} {{ entry.num }}</template><template v-else>{{ $t('accounting.entry.id') }} {{ entry._id }}</template></span>
         </v-card-subtitle>
 
         <v-card-text>
@@ -64,7 +66,8 @@
 
       <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
     </v-form>
-    <GenericDeleteButton @delete="onDelete" v-if="update" :disabled="checkDisabled" />
+    <GenericDeleteButton @delete="onDelete" v-if="update && entry.state !== 'confirmed'" :disabled="sending" />
+    <GenericDeleteButton @delete="onDelete" v-if="canReverse" :disabled="sending" :label="$t('books.reverse')" :text="$t('books.reverse_text')" />
   </div>
 </template>
 
@@ -94,6 +97,11 @@ export default {
     )
   },
   computed: {
+    // The books keep the confirmed entries: they are canceled by another one
+    canReverse () {
+      const { state, reversal, reversedby, type } = this.entry
+      return this.update && state === 'confirmed' && !reversal && !reversedby && !['opening', 'closing'].includes(type)
+    },
     checkDisabled () {
       return (this.sending || (this.update && this.entry.state !== 'draft'))
     }

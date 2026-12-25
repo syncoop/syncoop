@@ -1,4 +1,14 @@
 import { createI18n } from 'vue-i18n'
+import banking from './banking'
+import books from './books'
+import funding from './funding'
+import legal from './legal'
+import mail from './mail'
+import assistant from './assistant'
+import connect from './connect'
+import invoice from './invoice'
+import management from './management'
+import rentals from './rentals'
 import sci from './sci'
 const messages = {
   en: {
@@ -33,6 +43,8 @@ const messages = {
       terms: 'Terms of Use',
       privacy: 'Privacy Policy',
       trademark: 'Trademark',
+      legalnotice: 'Legal Notice',
+      processing: 'Data Processing Agreement',
       license: 'License'
     },
     form: {
@@ -383,7 +395,8 @@ const messages = {
       label: 'Label',
       type: 'Type',
       type_regular: 'Regular',
-      type_exceptional: 'Exceptional',
+      type_exceptional: 'Works and exceptional',
+      type_worksfund: 'Works fund',
       amount: 'Amount',
       create: 'Create new budget',
       history: 'Budget History'
@@ -603,7 +616,6 @@ const messages = {
       sci_close: 'Close the accounting year {label}',
       sci_return: 'Prepare the return of the property income {label}',
       sci_allocate: 'Allocate the result {label}',
-      rent_late: 'Late rent: {label}',
       rent_revision: 'Revise the rent: {label}',
       rent_deposit: 'Give back the deposit: {label}'
     },
@@ -641,7 +653,7 @@ const messages = {
     error: {
       codes: {
         key_empty: 'At least one share is needed.',
-        key_used: 'The share key is used by expenses, budgets or operations.',
+        key_used: 'The share key is used by expenses, budgets, loans, subsidies or operations.',
         key_unknown: 'The share key does not exist anymore.',
         sci_noexercise: 'There is no accounting year for this date.',
         sci_closed: 'The accounting year is closed.',
@@ -669,8 +681,6 @@ const messages = {
         revision_quarter: 'The new index must be the one of the same quarter, of a later year.',
         settlement_refused: 'The charges of this year are already settled, or there is no difference.',
         receipt_unpaid: 'A receipt is only possible for a rent entirely paid.',
-        reminder_none: 'Nothing is late.',
-        reminder_unsent: 'The tenant has no email address, or the email could not be sent.',
         asset_land: 'The land is not depreciated.',
         close_early: 'The year is not over, or is not opened.',
         close_drafts: 'Some operations or entries of the year are still to confirm.',
@@ -779,6 +789,8 @@ const messages = {
       terms: 'Conditions d\'utilisation',
       privacy: 'Politique de confidentialité',
       trademark: 'Marque',
+      legalnotice: 'Mentions légales',
+      processing: 'Contrat de sous-traitance des données',
       license: 'Licence'
     },
     form: {
@@ -1129,7 +1141,8 @@ const messages = {
       label: 'Libellé',
       type: 'Type',
       type_regular: 'Courant',
-      type_exceptional: 'Exceptionnel',
+      type_exceptional: 'Travaux et exceptionnel',
+      type_worksfund: 'Fonds de travaux',
       amount: 'Montant',
       create: 'Créer un budget',
       history: 'Historique des budgets'
@@ -1349,7 +1362,6 @@ const messages = {
       sci_close: 'Clôturer l\'exercice {label}',
       sci_return: 'Préparer la déclaration des revenus fonciers {label}',
       sci_allocate: 'Affecter le résultat {label}',
-      rent_late: 'Loyer en retard : {label}',
       rent_revision: 'Réviser le loyer : {label}',
       rent_deposit: 'Rendre le dépôt de garantie : {label}'
     },
@@ -1387,7 +1399,7 @@ const messages = {
     error: {
       codes: {
         key_empty: 'Au moins une part est nécessaire.',
-        key_used: 'La clé de répartition est utilisée par des dépenses, des budgets ou des opérations.',
+        key_used: 'La clé de répartition est utilisée par des dépenses, des budgets, des emprunts, des subventions ou des opérations.',
         key_unknown: 'La clé de répartition n\'existe plus.',
         sci_noexercise: 'Aucun exercice comptable ne correspond à cette date.',
         sci_closed: 'L\'exercice comptable est clôturé.',
@@ -1415,8 +1427,6 @@ const messages = {
         revision_quarter: 'Le nouvel indice doit être celui du même trimestre, d\'une année suivante.',
         settlement_refused: 'Les charges de cette année sont déjà régularisées, ou il n\'y a pas d\'écart.',
         receipt_unpaid: 'Une quittance n\'est possible que pour un loyer entièrement payé.',
-        reminder_none: 'Rien n\'est en retard.',
-        reminder_unsent: 'Le locataire n\'a pas d\'adresse e-mail, ou l\'e-mail n\'a pas pu être envoyé.',
         asset_land: 'Le terrain ne s\'amortit pas.',
         close_early: 'L\'exercice n\'est pas terminé, ou n\'est pas ouvert.',
         close_drafts: 'Des opérations ou des écritures de l\'exercice restent à confirmer.',
@@ -1497,6 +1507,31 @@ const messages = {
 
 messages.en.sci = sci.en
 messages.fr.sci = sci.fr
+const groups = ['en', 'fr'].flatMap(language => [books, funding].map(source => [language, { ...source[language], legal: legal[language] }]))
+for (const [language, { codes, ...texts }] of groups) {
+  Object.assign(messages[language], texts)
+  Object.assign(messages[language].error.codes, codes)
+}
+
+/** Texts of the more recent pages, inside the existing groups. */
+const merge = (target, source) => {
+  for (const [key, value] of Object.entries(source)) {
+    if (typeof value === 'object') {
+      merge(target[key] ??= {}, value)
+    } else {
+      target[key] = value
+    }
+  }
+}
+for (const language of ['en', 'fr']) {
+  merge(messages[language], banking[language])
+  merge(messages[language], rentals[language])
+  merge(messages[language], mail[language])
+  merge(messages[language], connect[language])
+  merge(messages[language], invoice[language])
+  merge(messages[language], assistant[language])
+  merge(messages[language], management[language])
+}
 
 const i18n = createI18n({
   legacy: false,

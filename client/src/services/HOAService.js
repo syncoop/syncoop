@@ -32,6 +32,19 @@ class HOAService extends BaseService {
       .then(this.returnResponse)
   }
 
+  acceptProcessing (hoaid, version) {
+    return this.api
+      .put(API_URL + hoaid + '/processing', { version })
+      .then(this.returnResponse)
+  }
+
+  /** Only the managers with a two-step sign-in can open it. */
+  requireTwoFactor (hoaid, required) {
+    return this.api
+      .put(API_URL + hoaid + '/twofactor', { required })
+      .then(this.returnResponse)
+  }
+
   deleteHOA (hoaid) {
     return this.api
       .delete(API_URL + hoaid)
@@ -68,9 +81,15 @@ class HOAService extends BaseService {
       .then(this.returnResponse)
   }
 
-  getCondos (hoaid) {
+  getCondos (hoaid, archived = false) {
     return this.api
-      .get(API_URL + hoaid + '/condominiums')
+      .get(API_URL + hoaid + '/condominiums' + (archived ? '?archived=true' : ''))
+      .then(this.returnResponse)
+  }
+
+  restoreCondo (hoaid, condoid) {
+    return this.api
+      .put(API_URL + hoaid + '/condominium/' + condoid + '/restore')
       .then(this.returnResponse)
   }
 }

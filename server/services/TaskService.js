@@ -37,8 +37,15 @@ export default class TaskService {
    */
   async getSuggestions(condo, userid, isManager) {
     const assemblies = await this.container.get('assembly').getAll(condo._id);
-    const suggestions = this.getVoteSuggestions(assemblies, userid);
-    return isManager ? [...suggestions, ...await this.getManagerSuggestions(condo, assemblies)] : suggestions;
+    const suggestions = [...this.getVoteSuggestions(assemblies, userid), ...await this.container.get('life').getSuggestions(condo, userid)];
+    if (!isManager) {
+      return suggestions;
+    }
+    const shared = [];
+    for (const name of ['matter', 'late', 'guide', 'supplier', 'logbook']) {
+      shared.push(...await this.container.get(name).getSuggestions(condo));
+    }
+    return [...suggestions, ...await this.getManagerSuggestions(condo, assemblies), ...shared];
   }
 
   getVoteSuggestions(assemblies, userid) {
@@ -87,6 +94,14 @@ export default class TaskService {
       const payments = await accounting.getAllEntriesOnExercise(condo._id, exercise._id, undefined, undefined, now, 'draft', 'payment');
       addCount('payment', payments.length, { target: exercise._id });
     }
+
+    // The assembly has six months to decide (law of July 10th, 1965, article 14-3)
+    const [closed] = (await accounting.getAllExercises(condo._id, ['closed'])).sort((a, b) => b.todate - a.todate);
+    if (closed && !closed.approval) {
+      suggestions.push({ type: 'exercise_approve', label: closed.label, date: closed.todate, target: closed._id });
+    }
+
+    suggestions.push(...await this.container.get('bank').getSuggestions(condo), ...await this.container.get('einvoice').getSuggestions(condo));
 
     const fundraisings = await this.container.get('fundraising').getAll(condo._id);
     fundraisings.filter(({ state }) => state === 'draft').forEach(({ _id, label }) => {

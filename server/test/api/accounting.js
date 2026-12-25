@@ -46,8 +46,12 @@ describe('Accounting API', () => {
     expect((await api('GET', url, { token })).data.state).to.equal('confirmed');
     const list = await api('GET', c.base + '/accounting/exercise/' + exercise._id + '/entries', { token });
     expect(list.data).to.have.length(1);
-    await api('DELETE', url, { token });
-    expect((await api('GET', url, { token })).status).to.equal(404);
+    // Once confirmed, it stays in the books with another one which cancels it
+    expect((await api('DELETE', url, { token })).data).to.include({ deleted: 0, reversed: 1 });
+    const { data: both } = await api('GET', c.base + '/accounting/exercise/' + exercise._id + '/entries', { token });
+    expect(both.map(({ num }) => num)).to.deep.equal([1, 2]);
+    expect(both[1]).to.include({ reversal: both[0]._id });
+    expect(both[1].splits.map(({ credit, debit }) => [debit, credit])).to.deep.equal([[undefined, 10.5], [10.5, undefined]]);
   });
 
   it('Should create an expense and its accounting entries', async () => {
@@ -68,7 +72,8 @@ describe('Accounting API', () => {
     // The invoice, its payment and one detail per estate
     const entries = await waitFor(async () => {
       const res = await api('GET', c.base + '/accounting/exercise/' + exercise._id + '/entries', { token });
-      return res.data.length === 4 && res.data;
+      const list = res.data.filter(({ expense }) => expense);
+      return list.length === 4 && list;
     }, 'Missing expense entries');
     expect(entries.filter((entry) => entry.type === 'detail').map((entry) => entry.splits[0].debit).sort()).to.deep.equal([40, 60]);
   });

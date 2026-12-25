@@ -1,13 +1,13 @@
-import { id } from '../db/connection.js';
+import db, { id } from '../db/connection.js';
 import * as condominiums from '../db/condominiums.js';
 import * as hoas from '../db/hoas.js';
 import * as estates from '../db/estates.js';
 import * as sci from '../db/sci.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { runAlone } from './lock.js';
+import { change, runAlone } from './lock.js';
 import { SCI_NUMBERS } from './scichart.js';
-import { SCI_REGION, addDays, addMonths, getHoldings, getLoanSchedule, getShareTotal, toDay } from './scirules.js';
+import { addDays, addMonths, getHoldings, getLoanSchedule, getShareTotal, getToday, SCI_REGION, toDay } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
 const isCurrent = ({ toDate }) => !toDate || new Date(toDate) > new Date();
@@ -56,15 +56,18 @@ export default class SCIService {
       people.push({ ...await this.preparePerson(associate), shares });
     }
     await this.ensureChart();
-
     this.logger.info('Creating new SCI for HOA #' + hoaid);
+    return db.transaction(() => this.write(hoaid, name, values, first, people));
+  }
+
+  async write(hoaid, name, values, first, people) {
     const condo = await condominiums.create(id(hoaid.toString()), {
       name: name.trim(), type: 'sci', region: SCI_REGION, unit_surface: 'meter', unit_money: 'euro', company: values
     });
     const accounting = this.container.get('accounting');
     const bank = await accounting.findAccountingNumber(SCI_REGION, 'financial', '512');
     await accounting.createAccountingNumber({ label: bank.label + ' ' + condo.name, region: SCI_REGION, nclass: 'financial', code: '512-01', parent: bank._id }, condo._id);
-    const { _id } = await accounting.createExercise(condo._id, first, SCI_REGION);
+    const { _id } = await accounting.createExercise(condo._id, { ...first }, SCI_REGION);
     await accounting.updateExerciseState(condo._id, _id, 'opened');
 
     const created = [];
@@ -169,7 +172,7 @@ export default class SCIService {
     const result = [];
     for (const { condo: condoid } of await sci.associates.collection.find({ user: id(userid.toString()) })) {
       const condo = await this.isAssociate(condoid, userid) && await condominiums.getById(condoid);
-      if (condo && !result.some(({ _id }) => isSame(_id, condo._id))) {
+      if (condo && !condo.archived && !result.some(({ _id }) => isSame(_id, condo._id))) {
         result.push(condo);
       }
     }
@@ -289,7 +292,7 @@ export default class SCIService {
     const allowed = [...await condominium.getManagers(origin), ...(estate.owners || []).filter((owner) => owner.user && isCurrent(owner)).map(({ user }) => user.toString())];
     for (const property of await sci.properties.collection.find({ 'link.estate': estate._id })) {
       const condo = await condominiums.getById(property.condo);
-      if (!(amount > 0) || !condo || !(await condominium.getManagers(condo)).some((manager) => allowed.includes(manager))) {
+      if (!(amount > 0) || !condo || condo.archived || !(await condominium.getManagers(condo)).some((manager) => allowed.includes(manager))) {
         continue;
       }
       await this.container.get('scioperation').createDraft({
@@ -303,7 +306,7 @@ export default class SCIService {
   async getLoans(condoid) {
     return (await sci.loans.getAll(condoid)).map((loan) => {
       const schedule = getLoanSchedule(loan);
-      const today = toDay(new Date());
+      const today = getToday();
       return { ...loan, payment: schedule[0].total, remaining: (schedule.findLast(({ date }) => date <= today) || { remaining: loan.amount }).remaining, enddate: schedule.at(-1).date };
     });
   }
@@ -344,7 +347,7 @@ export default class SCIService {
   async prepareLoanPayments(loan) {
     const exercises = await this.container.get('accounting').getAllExercises(loan.condo, ['draft', 'opened']);
     const from = Math.min(...exercises.map(({ fromdate }) => fromdate.getTime()));
-    const today = toDay(new Date());
+    const today = getToday();
     for (const { n, date, interest, insurance, total } of getLoanSchedule(loan).filter(({ date }) => date >= from && date <= today)) {
       await this.container.get('scioperation').createDraft({
         condo: loan.condo, date, category: 'loan_payment', label: loan.label + ' ' + n + '/' + loan.months, amount: total, interest, insurance, loan: loan._id, property: loan.property,
@@ -383,6 +386,8 @@ export default class SCIService {
     if (exercise && toDay(now) > exercise.todate) {
       suggestions.push({ type: 'sci_close', label: exercise.label, date: exercise.todate });
     }
+    suggestions.push(...await this.container.get('bank').getSuggestions(condo), ...await this.container.get('einvoice').getSuggestions(condo));
+    suggestions.push(...await this.container.get('scireport').getSuggestions(condo));
     // The return about a year is sent during the following spring
     const year = now.getUTCFullYear() - 1;
     const exercises = await this.container.get('accounting').getAllExercises(condo._id);
@@ -397,11 +402,11 @@ export default class SCIService {
 
   /** Every day: prepare the rents, the loan payments, and tell the managers about the late rents. */
   async runDaily() {
-    for (const condo of await condominiums.getAllByType('sci')) {
+    for (const condo of (await condominiums.getAllByType('sci')).filter(({ archived }) => !archived)) {
       try {
         await this.container.get('rental').runDaily(condo);
         for (const loan of await sci.loans.getAll(condo._id)) {
-          await this.prepareLoanPayments(loan);
+          await change(condo._id, () => this.prepareLoanPayments(loan));
         }
       } catch (error) {
         this.logger.error(error);

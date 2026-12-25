@@ -1,3 +1,6 @@
+import { sendError } from '../../errors.js';
+import { parseHistory } from './history.js';
+
 export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
@@ -20,44 +23,28 @@ export default function (app, container) {
       accounting.getAllAccountingNumbers(req.condo.region, undefined, undefined, req.params.condoid)
     ]).then(([numbers, condonumbers]) => {
       res.json(numbers.concat(condonumbers));
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/:condoid/accounting/number/:numberid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     accounting.getAccountingNumber(req.params.numberid, req.params.condoid).then(async (account) => {
       res.json(account);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/:condoid/accounting/exercise/:exerciseid/number/:numberid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     accounting.getAllEntriesOnExercise(req.params.condoid, req.params.exerciseid, req.params.numberid, req.query.fromdate, req.query.todate, req.query.state, req.query.type, req.query.withRefs).then(async (entries) => {
       res.json(entries);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/:condoid/accounting/exercise/:exerciseid/number/:numberid/account', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     let withEntries;
     if (req.query.withEntries) {
-      withEntries = JSON.parse(req.query.withEntries);
+      withEntries = parseHistory(req.query.withEntries);
     }
     accounting.getAccountByAccountingNumber(req.params.condoid, req.params.exerciseid, req.params.numberid, req.query.withRefs, withEntries).then(async (account) => {
       res.json(account);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 }

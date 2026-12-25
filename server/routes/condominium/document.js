@@ -1,4 +1,7 @@
+import { sendError } from '../errors.js';
 import { id } from '../../db/connection.js';
+import { MIME } from '../../services/files.js';
+import { receiveFile } from './route.js';
 
 export default function (app, container) {
   const authService = container.get('authentication');
@@ -24,63 +27,50 @@ export default function (app, container) {
     // TODO: add filters support like req.query.year, req.query.category etc...
     getReader(req).then((reader) => documents.getAll(req.params.condoid, reader)).then(async (docs) => {
       res.json(docs);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/:condoid/document/categories', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    documents.getCategories(req.params.condoid).then((categories) => {
-      res.json(categories);
-    });
+    documents.getCategories(req.params.condoid).then((categories) => res.json(categories)).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/document/upload', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), documents.docupload.single('file'), (req, res) => {
-    delete req.body.file;
-    req.body.filetype = req.doc.filetype;
-    documents.create(req.params.condoid, req.doc._id, req.body).then((doc) => {
+  app.post('/condominium/:condoid/document/upload', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), receiveFile, (req, res) => {
+    documents.upload(req.condo, req.file?.buffer, req.body ?? {}).then((doc) => {
       res.json(doc);
       track(req, doc._id, 'created');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.get('/condominium/:condoid/document/readers', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    documents.getMembers(req.condo).then((list) => res.json(list)).catch((error) => sendError(res, error));
+  });
+
+  app.put('/condominium/:condoid/document/:docid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    documents.update(req.condo, req.params.docid, req.body ?? {}).then((result) => {
+      if (!result.matched) return res.sendStatus(404);
+      res.json(result);
+      track(req, req.params.docid, 'updated');
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/:condoid/document/:docid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     getReader(req).then((reader) => documents.getById(req.params.condoid, req.params.docid, reader)).then((doc) => {
       if (doc == null) return res.sendStatus(404);
       res.json(doc);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/:condoid/document/:docid/download', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     getReader(req).then((reader) => documents.downloadById(req.params.condoid, req.params.docid, reader)).then((doc) => {
       if (doc == null) return res.sendStatus(404);
-      res.contentType('application/pdf');
-      res.end(doc, 'binary');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+      res.contentType(MIME[doc.filetype]).set({ 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'attachment' }).send(doc.content);
+    }).catch((error) => sendError(res, error));
   });
 
   app.delete('/condominium/:condoid/document/:docid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     documents.remove(req.params.condoid, req.params.docid).then((removal) => {
       res.json(removal);
       track(req, req.params.docid, 'deleted');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 }

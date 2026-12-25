@@ -1,0 +1,90 @@
+# Revue juridique
+
+Document pour un avocat. L'application gère des copropriétés et des SCI, pour des bénévoles et des professionnels, avec un accent sur le droit français et alsacien-mosellan. Rien ici n'a encore été vérifié par un professionnel.
+
+## 1. Textes à relire
+
+Les anciennes pages étaient des modèles américains : panier d'achat, publicité par e-mail, licence mondiale et irrévocable sur le contenu des utilisateurs. Elles ne décrivaient pas l'application. De nouveaux projets les remplacent, en français et en anglais, dans `client/src/plugins/legal.js`.
+
+Les trois pages (avec le contrat de sous-traitance) affichent « Projet » tant que `VITE_LEGAL_REVIEWED=true` n'est pas défini dans la configuration du client.
+
+- [ ] Conditions d'utilisation : responsabilité, suspension, droit applicable, tribunaux, clauses pour les consommateurs.
+- [ ] Politique de confidentialité : bases légales, durées, destinataires.
+- [ ] Mentions légales : la page `/legal` existe, avec les [informations demandées](https://www.simonnetavocat.fr/mentions-legales-dun-site-internet-obligations-sanctions-et-modele/). Elle signale ce que l'exploitant doit encore renseigner (`client/.env.example`).
+- [ ] Contrat de sous-traitance (article 28 du RGPD) : projet sur la page `/processing`, sur le plan des [clauses de la CNIL](https://www.cnil.fr/fr/sous-traitance-exemple-de-clauses). À relire en particulier : 48 heures pour signaler une violation, 30 jours pour annoncer un nouveau sous-traitant, pas de transfert hors de l'Union européenne, formation du personnel. L'exploitant doit pouvoir tenir ces engagements.
+- [ ] Registre des traitements, et lieu d'hébergement des données : à compléter par l'exploitant.
+- [ ] Acceptation des conditions : une case à l'inscription, redemandée quand la version change. La version et la date sont conservées, puis supprimées avec le compte. Faut-il garder cette preuve plus longtemps ?
+- [ ] Contrat de sous-traitance : accepté par le créateur de l'organisation, avec la version, la date et son identifiant. Ce bénévole ou gestionnaire a-t-il le pouvoir d'engager le syndicat ?
+- [ ] Vente à des consommateurs : médiateur à indiquer (`VITE_LEGAL_MEDIATOR`).
+
+- [ ] « Remise numérique avec preuve » : le nom et les avertissements suffisent-ils à éviter toute confusion avec une lettre recommandée électronique (article L. 101 du code des postes, amende jusqu'à 375 000 € pour une société) ? Voir [l'étude](etude-envois-et-factures.md).
+- [ ] Lettres recommandées comprises dans l'offre : contrat du prestataire (envoi pour le compte de clients), mandat donné par la copropriété, responsabilité si une lettre part en retard ou se perd, perte des lettres non utilisées, prestataire à ajouter aux sous-traitants de la page `/processing` (à la suite de `VITE_LEGAL_STORAGE`). L'expéditeur indiqué est bien la copropriété ou la SCI.
+- [ ] Offre Pro : un syndic professionnel ne peut pas refacturer librement son logiciel à ses copropriétés (contrat type). Les lettres, elles, sont en principe des frais remboursables.
+- [ ] Offre payante (absente par défaut) : conditions de vente à écrire (`PLAN_TERMS_URL`), pouvoir du gestionnaire de commander, rétractation, mentions de la facture (`PLAN_SELLER_NOTE`), pénalités de retard. Un syndic professionnel peut-il la faire payer à la copropriété, ou est-elle comprise dans son forfait ?
+- [ ] Assistants IA (désactivés par défaut) : un gestionnaire peut envoyer les noms et les comptes des copropriétaires et des locataires au fournisseur de son assistant, parfois hors de l'Union européenne. L'avertissement affiché et le contrat de sous-traitance suffisent-ils ? Faut-il l'accord de l'assemblée, ou réserver cette connexion à certains gestionnaires ?
+- [ ] Lecture des factures : faite sur le serveur par défaut, sans rien envoyer. Si l'exploitant choisit un service externe (`INVOICE_READER`), le document lui est envoyé, parfois hors de l'Union européenne et avec 30 jours de conservation. Le gestionnaire en est averti et peut refuser à chaque document : cela vaut-il l'accord écrit que prévoit le contrat de sous-traitance ? L'exploitant doit signer le contrat de ce service et l'ajouter à ses sous-traitants.
+- [ ] Facture jointe à une dépense : visible des seuls gestionnaires et comptables. Les copropriétaires peuvent consulter les pièces justificatives avant l'assemblée (article 18-1 de la loi de 1965) : l'application ne l'organise pas encore.
+- [ ] Déclaration directe au registre des copropriétés : l'application garde, chiffrés, le certificat et la clé privée du syndic. Son autorité de certification le permet-elle ?
+- [ ] Paiement en ligne des charges (désactivé par défaut) : chaque copropriété ou SCI a son propre contrat avec le prestataire, et l'exploitant ne touche jamais l'argent. Est-ce suffisant pour ne pas être un service de paiement ? Un syndic professionnel peut-il proposer ces prestataires sur le compte séparé ?
+- [ ] Lien de paiement personnel, sans mot de passe : il montre le montant dû et l'IBAN à qui le possède. Acceptable ?
+- [ ] Cinq ans de conservation des courriers et de l'adresse réseau du destinataire, même après la suppression de son compte : durée justifiée ?
+
+## 2. Données personnelles : ce que fait l'application
+
+| Donnée | Conservation | Ensuite |
+|---|---|---|
+| Compte utilisateur | Jusqu'à sa suppression par la personne | Seul le nom reste dans les lots, les parts et les assemblées |
+| Compte jamais confirmé | 30 jours | Supprimé |
+| Notifications | 1 an, réglable | Supprimées |
+| Mandat de prélèvement (IBAN) | 430 jours après sa révocation | Supprimé |
+| Courriers et leurs preuves | 5 ans, réglable (1 an au moins) | Supprimés avec leurs fichiers |
+| Mouvements bancaires | Pas de suppression automatique | À décider |
+| E-mail et téléphone d'un locataire | 3 ans après la fin du bail, réglable | Effacés, le nom reste |
+| Relances et mises en demeure | Pas de suppression automatique | À décider |
+| Problèmes signalés, photos et messages | Pas de suppression automatique ; un compte supprimé n'y est plus nommé | À décider |
+| Réponses aux sondages | Jusqu'à la suppression du sondage ou du compte | Supprimées |
+| Relevés des compteurs | Pas de suppression automatique | À décider |
+| Comptes, documents, procès-verbaux | Pas de suppression automatique | À décider |
+
+La durée pour les locataires suit le [référentiel de la CNIL sur la gestion locative](https://www.cnil.fr/sites/cnil/files/atoms/files/referentiel_relatif_aux_traitements_de_donnees_personnelles_mis_en_oeuvre_dans_le_cadre_de_la_gestion_locative.pdf) : au plus 3 ans en gestion directe, 5 ans par un professionnel. Il n'est pas obligatoire.
+
+- [ ] Ces durées conviennent-elles, y compris pour les professionnels ?
+- [ ] Photos des incidents : la position et les autres données du téléphone sont retirées, pas les visages ni les plaques. L'écran demande de les éviter.
+- [ ] Sondage anonyme : les noms ne sont montrés à personne, mais ils sont enregistrés pour ne compter chacun qu'une fois. Ce n'est donc pas un anonymat au sens du RGPD : le mot convient-il ?
+- [ ] Les relevés d'un compteur d'eau ou de chauffage renseignent sur les habitudes d'un logement : ils sont réservés aux gestionnaires et aux comptables.
+- [ ] Quand effacer les noms des anciens locataires et copropriétaires ? Rien n'est automatique.
+- [ ] Les copropriétaires d'une même copropriété voient leurs coordonnées respectives (choix du projet). Faut-il leur accord ?
+- [ ] Les documents déjà générés (quittances, procès-verbaux, convocations) ne sont pas modifiés par un effacement.
+- [ ] L'historique des actions garde l'identifiant technique d'un compte supprimé, sans durée définie.
+- [ ] Les sauvegardes gardent les données effacées : durée à fixer par l'exploitant.
+
+## 3. Règles de fond
+
+- [ ] **Loi du 2 janvier 1970 (loi Hoguet)** : obligations des utilisateurs professionnels, et de l'exploitant s'il rend d'autres services que l'hébergement.
+- [ ] **Assemblées** : majorités, limites des pouvoirs, second vote, vote par correspondance, délais et contenu des convocations, contenu du procès-verbal.
+- [ ] **Indivision et usufruit en copropriété** : représentation et droit de vote.
+- [ ] **SCI** : usufruitier votant sur l'affectation du résultat, nu-propriétaire sur le reste (article 1844 du code civil) ; majorités prévues par les statuts.
+- [ ] **État daté** (article 5 du décret du 17 mars 1967) : trois parties et une annexe. La version lue du décret est [ancienne](https://guidecopro.fr/wp-content/uploads/2025/09/decret-du-17-mars-1967-1.pdf) ; la [modification de décembre 2025](https://www.avocats-gloria.com/actualites/fonds-de-travaux-de-copropriete-ce-que-lacquereur-dun-lot-finance-sans-le-recuperer) est connue par un article seulement. À vérifier :
+  - la quote-part restante des emprunts est inscrite dans les sommes dues par le vendeur, sans distinguer le type d'emprunt, et n'est pas appelée à la vente ;
+  - une provision est exigible à la date de son écriture ;
+  - les échéances différées, les versements d'une caution et les procédures sont saisis à la main ;
+  - seuls les appels déjà planifiés figurent dans la partie de l'acquéreur ;
+  - l'opposition au prix de vente (article 20 de la loi de 1965) et le pré-état daté ne sont pas produits.
+- [ ] **Baux** : révision annuelle, blocage pour les classes F et G, plafond du dépôt de garantie, régularisation des charges, quittances.
+- [ ] **Contrats produits pour les SCI** (`client/src/utils/leasetext.js`) : location vide ou meublée, bail commercial, acte de cautionnement, état des lieux, mise en demeure, quittance et facture. La clause résolutoire suit le [décret du 6 juillet 2026](https://www.service-public.gouv.fr/particuliers/actualites/A19067), applicable depuis le 1er octobre 2026 et connu seulement par des articles. La notice d'information à annexer n'est pas fournie. L'application rappelle que ce sont des modèles.
+- [ ] **Quittances et avis envoyés par e-mail** : envoi automatique au choix du gestionnaire. La quittance suppose l'accord du locataire, que l'application ne vérifie pas.
+- [ ] **Prélèvements** : préavis de 14 jours, preuve du mandat papier, délai de contestation de 13 mois.
+- [ ] **Convocations, procès-verbaux et mises en demeure en copropriété** : l'application les imprime, elle ne les notifie pas. La mention sur l'envoi postal (décret du 22 décembre 2025, connu par des articles) figure sur les convocations et les appels de fonds. Voir `etude-envois-et-factures.md`.
+- [ ] **Impayés de copropriété** : texte de la mise en demeure (`server/services/LetterService.js` et `server/locales/fr.json`, clés `formalnotice_*`) : délai de 30 jours à compter du lendemain de la première présentation, exigibilité des autres provisions (article 19-2 de la loi de 1965), intérêts (article 36 du décret de 1967), frais à la charge du débiteur (article 10-1). Les articles n'ont pas pu être relus sur Légifrance, qui refuse la lecture automatique. Points à vérifier :
+  - les paiements sont affectés aux sommes les plus anciennes, sans demander au débiteur ce qu'il a choisi (article 1342-10 du code civil) ;
+  - la mise en demeure ne doit réclamer que des sommes déjà exigibles : l'application y met tout ce qui est échu, y compris les régularisations et les travaux ;
+  - les rythmes proposés (7 jours, 15 jours, 30 jours) sont des choix du projet, sauf le dernier ;
+  - rien n'est envoyé sans l'action d'un gestionnaire, et les frais de relance ne sont pas calculés.
+- [ ] **Carnet d'entretien** : contenu du décret n° 2001-477 du 30 mai 2001. Le document créé est visible de tous les copropriétaires. Le plan pluriannuel de travaux et le diagnostic technique global y sont de simples lignes : le vote et la mise à jour tous les dix ans ne sont pas suivis.
+- [ ] **Arrivées et départs pendant l'assemblée** (article 17 du décret de 1967) : l'heure et le vote suivant figurent au procès-verbal. Un copropriétaire parti est absent pour les votes suivants. Peut-il encore donner un pouvoir en partant ?
+- [ ] **Étapes de l'assemblée** : 21 jours en copropriété, 15 jours en SCI, un mois pour notifier le procès-verbal, deux mois pour contester. Les dates sont comptées en jours entiers, sans jour férié ni prolongation, et la fin du délai se calcule sur la dernière lettre reçue connue de l'application.
+- [ ] **Compteurs** : la clé répartit selon la consommation. La part fixe des frais communs du chauffage (30 % en général) reste à répartir à part par le gestionnaire, selon le règlement de copropriété.
+- [ ] **Sondages** : présentés comme un simple avis, sans valeur de vote.
+- [ ] **Sinistres** : l'application rappelle les délais habituels de déclaration (5 jours ouvrés, 2 pour un vol), que le contrat peut changer.
+- [ ] **Lien de vote reçu par e-mail** : valeur.
+- [ ] **Annexes comptables** : à joindre à la convocation puis au procès-verbal. L'application les génère, mais ne les joint pas elle-même.

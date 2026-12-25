@@ -60,15 +60,18 @@
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
+        <v-card-text v-if="budget.finished"><v-alert type="info" variant="tonal">{{ $t('books.finished', { date: $date(budget.finished) }) }}</v-alert></v-card-text>
+
         <v-card-actions>
           <v-btn type="submit" :disabled="sending" color="primary" v-if="!budgetid" variant="text">{{ $t('form.create') }}</v-btn>
-          <v-btn type="submit" :disabled="sending" color="primary" v-if="budgetid" variant="text">{{ $t('form.update.button') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="budgetid && !budget.finished" variant="text">{{ $t('form.update.button') }}</v-btn>
         </v-card-actions>
       </v-card>
 
       <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
     </v-form>
-    <GenericDeleteButton @delete="onDelete" v-if="budgetid" />
+    <GenericDeleteButton @delete="onFinish" v-if="budgetid && budget.type === 'exceptional' && !budget.finished" :disabled="sending" :label="$t('books.finish')" :text="$t('books.finish_text')" />
+    <GenericDeleteButton @delete="onDelete" v-if="budgetid && !budget.finished" />
   </div>
 </template>
 
@@ -109,7 +112,8 @@ export default {
   mounted: function () {
     this.budgetTypes = [
       { label: this.$t('budget.type_regular'), value: 'regular' },
-      { label: this.$t('budget.type_exceptional'), value: 'exceptional' }
+      { label: this.$t('budget.type_exceptional'), value: 'exceptional' },
+      { label: this.$t('budget.type_worksfund'), value: 'worksfund' }
     ]
 
     this.locale = this.condoStore.locale
@@ -172,6 +176,17 @@ export default {
           }
         )
       }
+    },
+    onFinish () {
+      this.sending = true
+      CondominiumService.finishWorks(this.condoid, this.budgetid).then(
+        ({ finished }) => {
+          this.budget.finished = finished
+        },
+        UIService.showRestError
+      ).finally(() => {
+        this.sending = false
+      })
     },
     onDelete () {
       this.showSuccess = false

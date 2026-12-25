@@ -132,7 +132,7 @@ describe('Emails', () => {
     it('Should not fail nor send the password in clear when the server is not usable', async () => {
       const service = new EmailService(container, {
         from: 'me@test.com',
-        smtp: { host: '127.0.0.1', port: smtp.port, secure: false, requireTLS: true, auth: { user: 'me', pass: 'secret' } }
+        smtp: { host: '127.0.0.1', port: smtp.port, secure: false, requireTLS: true, auth: { user: 'me', pass: 'long-secret-1' } }
       });
       expect(await service.check()).to.equal(false);
       expect(await service.sendPasswordChanged(bob)).to.equal(undefined);

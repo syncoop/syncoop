@@ -1,0 +1,12 @@
+extends ../layout
+
+block title
+  = t('deliverycode')
+
+block content
+  p(style=text)= t('deliverycode_text')
+  p(style=font + ' font-size: 32px; line-height: 40px; font-weight: bold; letter-spacing: 6px; color: #212121; margin: 0 0 24px 0;')= code
+  p(style=small)= t('deliverycode_ignore')
+
+block footertext
+  = t('delivery_footer')

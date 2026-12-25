@@ -3,7 +3,7 @@ import * as sharekeys from '../db/sharekeys.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 
 // Where a key can be used, with its field
-const USAGES = { expenses: 'division.key', budgets: 'division.key', scioperations: 'key' };
+const USAGES = { expenses: 'division.key', budgets: 'division.key', scioperations: 'key', fundings: 'division.key' };
 
 export default class ShareKeyService {
   constructor(container) {
@@ -49,7 +49,7 @@ export default class ShareKeyService {
     const key = id(keyid.toString());
     for (const [collection, field] of Object.entries(USAGES)) {
       if (await db.get(collection).count({ condo, [field]: key }) > 0) {
-        throw new RuleError('key_used', 'The key is used by an expense or a budget.');
+        throw new RuleError('key_used', 'The key is used by an expense, a budget, a loan or a subsidy.');
       }
     }
     this.logger.info('Removing share key #' + keyid);

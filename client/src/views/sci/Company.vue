@@ -169,7 +169,7 @@ export default {
       return this.condoStore.properties.company || {}
     },
     details () {
-      const { siren, regime, capital, manager, address, majorities, reducedrate } = this.company
+      const { siren, regime, capital, manager, address, majorities, reducedrate, vat } = this.company
       const majority = key => majorities && this.$t('meeting.assembly.majority_' + majorities[key])
       return [
         [this.$t('sci.name'), this.condoStore.properties.name],
@@ -180,6 +180,7 @@ export default {
         [this.$t('sci.address'), address && address.street + ', ' + address.postalcode + ' ' + address.city],
         [this.$t('sci.majority_ordinary'), majority('ordinary')],
         [this.$t('sci.majority_extraordinary'), majority('extraordinary')],
+        [this.$t('sci.vat.title'), this.$t('sci.vat.' + (vat || 'none'))],
         ...(regime === 'is' ? [[this.$t('sci.reducedrate'), this.$t(reducedrate ? 'form.yes' : 'form.no')]] : [])
       ]
     }
@@ -211,13 +212,14 @@ export default {
           { key: 'capital', label: this.$t('sci.capital'), type: 'money' },
           { key: 'manager', label: this.$t('sci.manager') },
           ...(this.regime === 'is' ? [{ key: 'reducedrate', label: this.$t('sci.reducedrate'), hint: this.$t('sci.reducedrate_help'), type: 'checkbox' }] : []),
+          { key: 'vat', label: this.$t('sci.vat.title'), type: 'select', items: ['month', 'quarter'].map(value => ({ value, label: this.$t('sci.vat.' + value) })), hint: this.$t('sci.vat.help') },
           { key: 'ordinary', label: this.$t('sci.majority_ordinary'), type: 'select', items: majorities, required: true, hint: this.$t('sci.majority_help') },
           { key: 'extraordinary', label: this.$t('sci.majority_extraordinary'), type: 'select', items: majorities, required: true },
           { key: 'address', label: this.$t('sci.address'), type: 'address' }
         ],
         values: { ...company, ...current, name: this.condoStore.properties.name, address: company.address || { country: 'FR' } },
-        save: async ({ name, ordinary, extraordinary, ...values }) => {
-          await SCIService.put(this.condoid, '/company', { name, company: { ...values, majorities: { ordinary, extraordinary } } })
+        save: async ({ name, ordinary, extraordinary, vat, ...values }) => {
+          await SCIService.put(this.condoid, '/company', { name, company: { ...values, ...(vat && { vat }), majorities: { ordinary, extraordinary } } })
           this.condoStore.changeCondo(await CondominiumService.getCondo(this.condoid, true))
         }
       })
@@ -225,7 +227,7 @@ export default {
     removeCompany () {
       this.$refs.dialog.open({
         title: this.$t('form.delete.title'),
-        text: this.$t('sci.removal_company', { name: this.condoStore.properties.name }),
+        text: this.$t('sci.removal_company', { name: this.condoStore.properties.name }) + '\n\n' + this.$t('books.archive_text'),
         confirm: true,
         save: () => CondominiumService.deleteCondo(this.condoid),
         saved: () => this.$router.push('/user/dashboard')

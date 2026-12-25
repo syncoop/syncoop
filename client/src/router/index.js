@@ -12,6 +12,8 @@ import LostPassword from '../views/User/LostPassword.vue'
 import ResetPassword from '../views/User/ResetPassword.vue'
 import UserDashboard from '../views/User/Dashboard.vue'
 import UserProfile from '../views/User/Profile.vue'
+import UserPersonalData from '../views/User/PersonalData.vue'
+import UserAuthorize from '../views/User/Authorize.vue'
 import UserSecurity from '../views/User/Security.vue'
 import HOACreate from '../views/HOA/Create.vue'
 import HOADashboard from '../views/HOA/Dashboard.vue'
@@ -54,6 +56,11 @@ import AssemblyAttendanceSheetPDF from '../views/Condominium/pdf/AssemblyAttenda
 import AssemblyConvocationPDF from '../views/Condominium/pdf/AssemblyConvocation.vue'
 import AssemblyMinutesPDF from '../views/Condominium/pdf/AssemblyMinutes.vue'
 import AccountingExerciseLedgerPDF from '../views/Condominium/pdf/AccountingExerciseLedger.vue'
+import CashBook from '../views/Condominium/CashBook.vue'
+import CashBookPDF from '../views/Condominium/pdf/CashBook.vue'
+import EstateSalePDF from '../views/Condominium/pdf/EstateSale.vue'
+import AccountingStatements from '../views/Condominium/AccountingStatements.vue'
+import AccountingStatementsPDF from '../views/Condominium/pdf/AccountingStatements.vue'
 import AccountingExerciseBalancePDF from '../views/Condominium/pdf/AccountingExerciseBalance.vue'
 import CondoTasks from '../views/Condominium/Tasks.vue'
 import AdminDashboard from '../views/Admin/Dashboard.vue'
@@ -62,6 +69,12 @@ import AdminAccountingNumbers from '../views/Admin/AccountingNumbers.vue'
 import CreateAccountingNumber from '../views/Admin/CreateAccountingNumber.vue'
 import AccountingNumber from '../views/Admin/AccountingNumber.vue'
 import AdminExpenseCategories from '../views/Admin/ExpenseCategories.vue'
+import BankPage from '../views/Condominium/Bank.vue'
+import MailPage from '../views/Condominium/Mail.vue'
+import DebitsPage from '../views/Condominium/Debits.vue'
+import BankCallback from '../views/BankCallback.vue'
+import SCIDeadlines from '../views/sci/Deadlines.vue'
+import LeaseLetterPDF from '../views/Condominium/pdf/LeaseLetter.vue'
 import SCIDashboard from '../views/sci/Dashboard.vue'
 import SCICompany from '../views/sci/Company.vue'
 import SCIRentals from '../views/sci/Rentals.vue'
@@ -122,16 +135,46 @@ const routes = [
         component: UserConfirm
       },
       {
+        path: 'confirmemail/:code',
+        name: 'Confirm Email',
+        meta: { breadCrumb: 'user.newemail.title' },
+        component: UserConfirm
+      },
+      {
+        path: 'bank/callback',
+        name: 'Bank Callback',
+        meta: { breadCrumb: 'bank.connect', requiresAuth: true },
+        component: BankCallback
+      },
+      {
         path: 'vote/:token',
         name: 'Representative Vote',
         meta: { breadCrumb: 'meeting.assembly.vote' },
         component: () => import('../views/RepresentativeVote.vue')
       },
       {
+        path: 'pay/:token',
+        name: 'Online Payment',
+        meta: { breadCrumb: 'online.title' },
+        component: () => import('../views/Pay.vue')
+      },
+      {
+        path: 'delivery/:token',
+        name: 'Digital Delivery',
+        meta: { breadCrumb: 'mail.tracked' },
+        component: () => import('../views/Delivery.vue')
+      },
+      {
         path: 'about',
         name: 'About',
         meta: { breadCrumb: 'menu.about' },
         component: () => import('../views/About.vue')
+      },
+      {
+        path: 'authorize',
+        name: 'Authorize',
+        meta: { breadCrumb: 'assistant.authorize', requiresAuth: true },
+        component: UserAuthorize
       },
       {
         path: 'help',
@@ -144,6 +187,18 @@ const routes = [
         name: 'Privacy',
         meta: { breadCrumb: 'menu.privacy' },
         component: () => import('../views/Privacy.vue')
+      },
+      {
+        path: 'legal',
+        name: 'Legal Notice',
+        meta: { breadCrumb: 'menu.legalnotice' },
+        component: () => import('../views/LegalNotice.vue')
+      },
+      {
+        path: 'processing',
+        name: 'Data Processing',
+        meta: { breadCrumb: 'menu.processing' },
+        component: () => import('../views/Processing.vue')
       },
       {
         path: 'terms',
@@ -182,6 +237,12 @@ const routes = [
         name: 'User Profile',
         meta: { breadCrumb: 'user.profile.title' },
         component: UserProfile
+      },
+      {
+        path: 'data',
+        name: 'User Data',
+        meta: { breadCrumb: 'privacy.title' },
+        component: UserPersonalData
       },
       {
         path: 'security',
@@ -242,6 +303,12 @@ const routes = [
         name: 'HOA Settings',
         meta: { breadCrumb: 'menu.settings' },
         component: HOASettings
+      },
+      {
+        path: 'plan',
+        name: 'HOA Plan',
+        meta: { breadCrumb: 'plan.title_pro' },
+        component: () => import('../views/Condominium/Plan.vue')
       }
     ],
     meta: {
@@ -290,6 +357,102 @@ const routes = [
         name: 'SCI Result',
         meta: { breadCrumb: 'sci.result' },
         component: SCIResult
+      },
+      {
+        path: 'deadlines',
+        name: 'SCI Deadlines',
+        meta: { breadCrumb: 'sci.deadlines.title' },
+        component: SCIDeadlines
+      },
+      {
+        path: 'bank',
+        name: 'Bank',
+        meta: { breadCrumb: 'bank.title' },
+        component: BankPage
+      },
+      {
+        path: 'payments',
+        name: 'Online Payments',
+        meta: { breadCrumb: 'online.title' },
+        component: () => import('../views/Condominium/Payments.vue')
+      },
+      {
+        path: 'plan',
+        name: 'Plan',
+        meta: { breadCrumb: 'plan.title' },
+        component: () => import('../views/Condominium/Plan.vue')
+      },
+      {
+        path: 'einvoices',
+        name: 'Electronic Invoices',
+        meta: { breadCrumb: 'einvoice.title' },
+        component: () => import('../views/Condominium/EInvoices.vue')
+      },
+      {
+        path: 'mail',
+        name: 'Letters',
+        meta: { breadCrumb: 'mail.title' },
+        component: MailPage
+      },
+      {
+        path: 'debits',
+        name: 'Direct Debits',
+        meta: { breadCrumb: 'debits.title' },
+        component: DebitsPage
+      },
+      {
+        path: 'late',
+        name: 'Late Payments',
+        meta: { breadCrumb: 'late.title' },
+        component: () => import('../views/management/Late.vue')
+      },
+      {
+        path: 'matters',
+        name: 'Matters',
+        meta: { breadCrumb: 'matter.title' },
+        component: () => import('../views/management/Matters.vue')
+      },
+      {
+        path: 'matter/:matterid',
+        name: 'Matter',
+        meta: { breadCrumb: 'matter.one' },
+        component: () => import('../views/management/Matter.vue')
+      },
+      {
+        path: 'suppliers',
+        name: 'Suppliers',
+        meta: { breadCrumb: 'supplier.title' },
+        component: () => import('../views/management/Suppliers.vue')
+      },
+      {
+        path: 'logbook',
+        name: 'Maintenance Log',
+        meta: { breadCrumb: 'logbook.title' },
+        component: () => import('../views/management/Logbook.vue')
+      },
+      {
+        path: 'meters',
+        name: 'Meters',
+        meta: { breadCrumb: 'meter.title' },
+        component: () => import('../views/management/Meters.vue')
+      },
+      {
+        path: 'calendar',
+        name: 'Calendar',
+        meta: { breadCrumb: 'calendar.title' },
+        component: () => import('../views/management/Calendar.vue')
+      },
+      {
+        path: 'poll',
+        name: 'Polls',
+        meta: { breadCrumb: 'poll.title' },
+        component: () => import('../views/management/Polls.vue')
+      },
+      {
+        path: 'letters',
+        name: 'Write Letters',
+        meta: { breadCrumb: 'letter.title' },
+        component: () => import('../views/management/Letters.vue')
       },
       {
         path: 'estateset/create',
@@ -442,6 +605,12 @@ const routes = [
         component: Accounting
       },
       {
+        path: 'accounting/cashbook/:exerciseid?',
+        name: 'Cash Book',
+        meta: { breadCrumb: 'cashbook.title' },
+        component: CashBook
+      },
+      {
         path: 'accounting/exercise/create',
         name: 'Create Accounting Exercise',
         meta: { breadCrumb: 'accounting.exercise.new.title' },
@@ -458,6 +627,12 @@ const routes = [
         name: 'Accounting Exercise Edit',
         meta: { breadCrumb: 'accounting.exercise.title' },
         component: AccountingExercise
+      },
+      {
+        path: 'accounting/exercise/:exerciseid/statements',
+        name: 'Accounting Statements',
+        meta: { breadCrumb: 'books.statements' },
+        component: AccountingStatements
       },
       {
         path: 'accounting/exercise/:exerciseid/entry/create',
@@ -516,6 +691,21 @@ const routes = [
         component: AccountingExerciseBalancePDF
       },
       {
+        path: 'accounting/exercise/:exerciseid/statements',
+        name: 'Accounting Statements PDF',
+        component: AccountingStatementsPDF
+      },
+      {
+        path: 'accounting/exercise/:exerciseid/cashbook',
+        name: 'Cash Book PDF',
+        component: CashBookPDF
+      },
+      {
+        path: 'sale/:saleid',
+        name: 'Estate Sale',
+        component: EstateSalePDF
+      },
+      {
         path: 'meeting/:assemblyid/minutes',
         name: 'Assembly Minutes',
         component: AssemblyMinutesPDF
@@ -534,6 +724,11 @@ const routes = [
         path: 'receipt/:callid',
         name: 'Rent Receipt',
         component: RentReceiptPDF
+      },
+      {
+        path: 'letter/:letterid',
+        name: 'Lease Letter',
+        component: LeaseLetterPDF
       },
       {
         path: 'income/:year',
@@ -591,6 +786,12 @@ const routes = [
         component: AccountingNumber
       },
       {
+        path: 'plan',
+        name: 'Manage Plan',
+        meta: { breadCrumb: 'plan.title' },
+        component: () => import('../views/Admin/Plan.vue')
+      },
+      {
         path: 'expensecategories',
         name: 'Manage Expense Categories',
         meta: { breadCrumb: 'admin.expensecategories' },
@@ -613,7 +814,7 @@ const router = createRouter({
 router.beforeEach((to) => {
   const { status } = useAuthStore()
   if ((to.meta.requiresAuth && !status.loggedIn) || (to.meta.requiresAdmin && !status.isAdmin)) {
-    return '/login'
+    return { path: '/login', query: to.path === '/authorize' ? { redirect: to.fullPath } : {} }
   }
 })
 

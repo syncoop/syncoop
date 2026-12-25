@@ -94,10 +94,11 @@ function hasOwner(condoid, ownertype, ownerid) {
   return estates.findOne({ condo: condoid, ['owners.' + ownertype]: ownerid }).then((estate) => estate !== null);
 }
 
+/** The previous owners leave the day the new one comes. */
 function changeOwner(condoid, estateid, owner) {
   return estates.update({ condo: condoid, _id: estateid, 'owners.toDate': null }, {
     '$set': {
-      'owners.$.toDate': new Date()
+      'owners.$.toDate': owner.fromDate
     }
   }).then(() =>
     estates.update({ condo: condoid, _id: estateid }, {

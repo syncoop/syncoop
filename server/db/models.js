@@ -26,6 +26,14 @@ const division = Joi.object().keys({
   estates: Joi.array().items(Joi.objectId().mongoid()).sparse()
 });
 
+/** What an expense or an operation keeps of its invoice, to recognise another one. */
+const invoice = Joi.object().keys({
+  supplier: Joi.string().trim().max(300),
+  siren: Joi.string().pattern(/^\d{9}$/),
+  number: Joi.string().trim().max(100),
+  date: Joi.date()
+});
+
 function mongoflatten (obj, prefix = undefined) {
   let flat = {};
   if (obj !== undefined) {
@@ -49,5 +57,6 @@ export {
   address,
   contact,
   division,
+  invoice,
   mongoflatten
 };

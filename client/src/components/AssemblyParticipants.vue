@@ -12,6 +12,10 @@
           <v-btn v-if="participant.attend || participant.procuration || participant.correspondence" size="small" class="ma-1" :disabled="sending" @click="attend(participant, { type: 'absent' })">{{ $t('meeting.assembly.absent') }}</v-btn>
           <v-btn v-if="condoStore.hasWritePermission && assembly.correspondencedeadline" size="small" class="ma-1" prepend-icon="mdi-email-check" :disabled="sending" @click="showCorrespondenceDialog(participant)">{{ $t('meeting.assembly.correspondence') }}</v-btn>
         </template>
+        <template v-if="assembly.state === 'opened' && condoStore.hasWritePermission && participant.code">
+          <v-btn v-if="participant.left || !isThere(participant)" size="small" class="ma-1" prepend-icon="mdi-login" @click="move(participant, 'arrival')">{{ $t('meeting.assembly.arrival') }}</v-btn>
+          <v-btn v-else-if="!participant.correspondence" size="small" class="ma-1" prepend-icon="mdi-logout" @click="move(participant, 'departure')">{{ $t('meeting.assembly.departure') }}</v-btn>
+        </template>
         <v-btn v-if="canSendLink(participant)" size="small" class="ma-1" prepend-icon="mdi-email-fast" :disabled="sending" @click="sendLink(participant)">{{ $t('meeting.assembly.link_send') }}</v-btn>
         <v-btn v-if="canVote(participant)" color="primary" @click="$router.push(getVoteLink(participant))" :title="$t('meeting.assembly.vote')" icon variant="text">
           <v-icon>mdi-vote</v-icon>
@@ -41,6 +45,7 @@
         </v-form>
       </v-card>
     </v-dialog>
+    <FormDialog ref="dialog" />
     <v-snackbar v-model="showSent">{{ $t('meeting.assembly.link_sent') }}</v-snackbar>
   </div>
 </template>
@@ -48,8 +53,10 @@
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import { useCondoStore } from '@/store/condo'
+import FormDialog from '@/components/FormDialog.vue'
 import DateField from '@/components/form/DateField.vue'
 import UserOrGuestSelection from '@/components/form/UserOrGuestSelection.vue'
+import ConnectorService from '@/services/ConnectorService'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
 import { getName } from '@/utils/assembly'
@@ -57,6 +64,7 @@ import { getName } from '@/utils/assembly'
 export default {
   components: {
     DateField,
+    FormDialog,
     UserOrGuestSelection
   },
   props: ['assembly'],
@@ -91,6 +99,9 @@ export default {
   methods: {
     getName,
     getAttendance (participant) {
+      if (participant.left) {
+        return this.$t('meeting.assembly.left')
+      }
       if (participant.procuration) {
         return this.$t('meeting.assembly.representedby', { name: getName(participant.refs?.procuration) })
       }
@@ -102,6 +113,19 @@ export default {
     canAttend (participant) {
       return ['published', 'opened'].includes(this.assembly.state) && participant.code && (!participant.confirmed?.length || !!participant.correspondence) &&
         (this.condoStore.hasWritePermission || (participant.owner === this.authStore.user._id && !participant.correspondence))
+    },
+    isThere ({ attend, procuration, correspondence }) {
+      return attend || !!procuration || !!correspondence
+    },
+    /** The minutes say who arrived or left, and before which vote. */
+    move (participant, type) {
+      const items = this.assembly.agenda.filter(({ majority, ended }) => majority !== 'none' && !ended).map(({ _id, label }) => ({ value: _id, label }))
+      this.$refs.dialog.open({
+        title: this.$t('meeting.assembly.' + type) + ': ' + getName(participant.refs?.owner), text: this.$t('meeting.assembly.' + type + '_help'),
+        fields: [{ key: 'agendaitem', label: this.$t('meeting.assembly.movement_item'), type: 'select', items }], values: {},
+        save: values => ConnectorService.call(this.assembly.condo, 'post', '/meeting/assembly/' + this.assembly._id + '/participant/' + encodeURIComponent(participant.code) + '/movement', { ...values, type }),
+        saved: () => this.$emit('changed')
+      })
     },
     /** The votes received by correspondence can be recorded before the assembly. */
     canVote ({ canvote, code, correspondence }) {

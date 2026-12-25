@@ -163,6 +163,13 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/movement', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), checkParticipant('vote'), (req, res) => {
+    assemblies.addMovement(req.assembly, req.participant, req.body ?? {}).then((result) => {
+      res.json(result);
+      track(req, req.params.assemblyid, 'updated');
+    }).catch((error) => sendError(res, error));
+  });
+
   app.post('/condominium/:condoid/meeting/assembly/:assemblyid/convocation', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     assemblies.generateConvocation(req.params.condoid, req.params.assemblyid).then((result) => {
       if (result == null) return res.sendStatus(404);

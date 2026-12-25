@@ -1,4 +1,4 @@
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { MongoClient } from 'mongodb';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -20,11 +20,13 @@ export const mochaHooks = {
     this.timeout(300000); // The first run downloads the MongoDB binary
     let uri = process.env.TEST_MONGODB_URI;
     if (!process.env.TEST_API_BASE) {
-      mongod = await MongoMemoryServer.create();
+      mongod = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' }, instanceOpts: [{ launchTimeout: 60000 }] });
       uri = mongod.getUri('syncoop_test');
       process.env.NODE_ENV = 'test';
       process.env.MONGODB_URI = uri;
       process.env.TOKEN_SECRET = 'test-secret';
+      process.env.LIMIT_ATTEMPTS = 'false'; // All the tests have the same address
+      process.env.MCP = 'true';
       delete process.env.SMTP_HOST; // Never send a real email
       uploads = await mkdtemp(path.join(tmpdir(), 'syncoop-test-'));
       process.env.UPLOAD_DIRECTORY = uploads;

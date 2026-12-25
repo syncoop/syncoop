@@ -5,7 +5,9 @@ import config from '../config.js';
 
 const users = db.get('users');
 
-const pwdschema = Joi.string().required().min(4);
+// Only the first 72 bytes would be used
+const pwdschema = Joi.string().required().min(config.passwordMin).max(72, 'utf8');
+const emailschema = Joi.string().email().required();
 const stateschema = Joi.string().valid('active', 'unconfirmed', 'blocked').required();
 const notificationentry = Joi.object().keys({
   enabled: Joi.boolean().required(),
@@ -27,18 +29,23 @@ const restschema = pubschema.keys({
     address: Joi.alternatives(Joi.object().max(0), models.address)
   }).fork(['email'], (s) => s.required()),
   state: stateschema,
-  roles: Joi.array().items(Joi.string().valid('ROLE_USER', 'ROLE_ADMIN')).required(),
-  confirmcode: Joi.string(),
-  confirmexpire: Joi.date()
+  roles: Joi.array().items(Joi.string().valid('ROLE_USER', 'ROLE_ADMIN')).required()
 });
 const schema = restschema.keys({
   password: pwdschema,
   created: Joi.date().required(),
-  salt: Joi.string()
+  terms: Joi.object().keys({ version: Joi.string().required(), date: Joi.date().required() }), // Accepted terms of use
+  salt: Joi.string(),
+  confirmcode: Joi.string(),
+  confirmexpire: Joi.date()
 });
 
 // Never returned unless explicitly requested: the confirmation code allows to reset the password
-const secretfields = { password: 0, salt: 0, confirmcode: 0, confirmexpire: 0 };
+const secretfields = {
+  password: 0, salt: 0, confirmcode: 0, confirmexpire: 0, 'newemail.code': 0, 'twofactor.secret': 0, 'twofactor.counter': 0, 'twofactor.recovery': 0
+};
+// The sessions opened before are not valid anymore
+const closeSessions = { $inc: { sessionversion: 1 } };
 
 users.createIndex('username', { unique: true });
 users.createIndex('contact.email', { unique: true });
@@ -57,6 +64,10 @@ function getAll(offset, limit, criteria) {
 }
 
 function getByUsernameOrEmail(username, secrets = false) {
+  // An object would be a query
+  if (typeof username !== 'string') {
+    return Promise.resolve(null);
+  }
   // This is safe because @ character is not allowed on username
   return users.findOne({ $or: [ { username: username }, { 'contact.email': username } ] }, (!secrets) ? { projection: secretfields } : undefined);
 }
@@ -76,7 +87,7 @@ function create(user) {
 }
 
 function update (username, user) {
-  const result = pubschema.validate(user);
+  const result = pubschema.fork(['username', 'contact'], (s) => s.optional()).validate(user);
   if (result.error == null) {
     return users.update({ username: username }, { $set: user });
   } else {
@@ -87,7 +98,8 @@ function update (username, user) {
 function updateById (userid, user) {
   const result = restschema.validate(user);
   if (result.error == null) {
-    return users.update({ _id: userid }, { $set: user });
+    // Even an administrator who is already logged in must lose a role at once
+    return users.update({ _id: userid }, { $set: user, ...(user.state !== 'active' && closeSessions) });
   } else {
     return Promise.reject(result.error);
   }
@@ -99,14 +111,44 @@ function validatePassword(password) {
   return (result.error == null) ? Promise.resolve() : Promise.reject(result.error);
 }
 
-function updatePassword(username, newpassword) {
-  const result = pwdschema.validate(newpassword);
-  if (result.error == null) {
-    // A confirmation code cannot be used anymore once the password changed
-    return users.update({ username: username }, { $set: { password: newpassword }, $unset: { confirmcode: '', confirmexpire: '' } });
-  } else {
-    return Promise.reject(result.error);
+/** The password is already hashed. */
+function updatePassword(username, password) {
+  // A confirmation code cannot be used anymore once the password changed
+  return users.update({ username: username }, { $set: { password }, $unset: { confirmcode: '', confirmexpire: '' }, ...closeSessions });
+}
+
+function validateEmail(email) {
+  const result = emailschema.validate(email);
+  if (result.error) {
+    throw result.error;
   }
+}
+
+/** { email, code, expires } */
+function setNewEmail(userid, newemail) {
+  return users.update({ _id: userid }, { $set: { newemail } });
+}
+
+function getByNewEmailCode(code) {
+  return users.findOne({ 'newemail.code': code, 'newemail.expires': { $gt: new Date() } });
+}
+
+function replaceEmail(userid, email) {
+  return users.update({ _id: userid }, { $set: { 'contact.email': email }, $unset: { newemail: '' } });
+}
+
+/** { secret, enabled, counter, recovery }, or nothing to disable it. */
+function setTwoFactor(userid, twofactor = undefined) {
+  return users.update({ _id: userid }, twofactor ? { $set: { twofactor } } : { $unset: { twofactor: '' } });
+}
+
+/** Returns false when the code was used in the meantime. */
+async function useCode(userid, counter) {
+  return (await users.update({ _id: userid, 'twofactor.counter': { $lt: counter } }, { $set: { 'twofactor.counter': counter } })).matched > 0;
+}
+
+async function useRecoveryCode(userid, hash) {
+  return (await users.update({ _id: userid, 'twofactor.recovery': hash }, { $pull: { 'twofactor.recovery': hash } })).matched > 0;
 }
 
 function updateConfirmCode(userid, code, expire) {
@@ -120,6 +162,10 @@ function updateState (username, state) {
   } else {
     return Promise.reject(result.error);
   }
+}
+
+function setTerms (userid, version) {
+  return users.update({ _id: userid }, { $set: { terms: { version, date: new Date() } } });
 }
 
 function removeAll () {
@@ -137,7 +183,15 @@ export {
   getById,
   validatePassword,
   updatePassword,
+  validateEmail,
+  setNewEmail,
+  getByNewEmailCode,
+  replaceEmail,
+  setTwoFactor,
+  useCode,
+  useRecoveryCode,
   updateConfirmCode,
   updateState,
+  setTerms,
   removeAll
 };

@@ -35,6 +35,17 @@
         </v-card>
       </v-col>
     </v-row>
+
+    <template v-if="archives.length > 0">
+      <h4 class="text-headline-small mt-8 mb-2">{{ $t('books.archived') }}</h4>
+      <v-list>
+        <v-list-item v-for="condo in archives" :key="condo._id" :title="condo.name" :subtitle="$t(condo.type === 'sci' ? 'sci.short' : 'condo.title')">
+          <template v-slot:append>
+            <v-btn variant="text" color="primary" @click="restore(condo)">{{ $t('books.restore') }}</v-btn>
+          </template>
+        </v-list-item>
+      </v-list>
+    </template>
   </div>
 </template>
 
@@ -50,6 +61,7 @@ export default {
   props: ['hoaid'],
   data: () => ({
     condos: [],
+    archives: [],
     hoa: null
   }),
   computed: {
@@ -59,11 +71,32 @@ export default {
       return !!this.hoa && this.hoa.owner === this.authStore.user?._id
     }
   },
+  methods: {
+    async loadArchives () {
+      if (this.isOwner) {
+        try {
+          this.archives = await HOAService.getCondos(this.hoaid, true)
+        } catch (error) {
+          UIService.showRestError(error, this.$t('error.dataloading'))
+        }
+      }
+    },
+    async restore (condo) {
+      try {
+        await HOAService.restoreCondo(this.hoaid, condo._id)
+        this.condos = await HOAService.getCondos(this.hoaid)
+        await this.loadArchives()
+      } catch (error) {
+        UIService.showRestError(error)
+      }
+    }
+  },
   mounted: function () {
     if (this.hoaid) {
       HOAService.getHOA(this.hoaid).then(
         (hoa) => {
           this.hoa = hoa
+          this.loadArchives()
         },
         error => {
           UIService.showRestError(error, this.$t('error.dataloading'))

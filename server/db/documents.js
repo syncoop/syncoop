@@ -6,10 +6,11 @@ const Joi = BaseJoi.extend(joiObjectId);
 
 const schema = Joi.object().keys({
   name: Joi.string().required(),
-  filetype: Joi.string().valid('pdf').required(),
+  filetype: Joi.string().valid('pdf', 'jpg', 'docx', 'xlsx', 'odt', 'ods').required(),
   category: Joi.string(),
   condo: Joi.objectId().mongoid().required(),
   // The managers and only these users can see the document, or every co-owner without it
+  uploaded: Joi.boolean(), // Added by a manager, who can change who sees it
   forusers: Joi.array().items(Joi.objectId().mongoid())
 });
 
@@ -40,6 +41,11 @@ function getAll(condoid, reader) {
   return documents.find({ condo: condoid, ...getReaderFilter(reader) });
 }
 
+async function update(condoid, docid, values, forusers) {
+  Joi.assert(values, schema.fork(['condo', 'filetype'], (field) => field.optional()));
+  return documents.update({ condo: condoid, _id: docid, uploaded: true }, forusers ? { $set: { ...values, forusers } } : { $set: values, $unset: { forusers: '' } });
+}
+
 function removeById(condoid, docid) {
   return documents.remove({ condo: condoid, _id: docid });
 }
@@ -47,6 +53,7 @@ function removeById(condoid, docid) {
 export {
   schema,
   create,
+  update,
   getById,
   getAll,
   removeById

@@ -63,6 +63,9 @@
         <AccountingAccountHistory :condoid="condo._id" :account="account" v-if="account" view='table' />
       </v-col>
     </v-row>
+    <v-row v-if="condo.region === 'fr'">
+      <v-col><small>{{ $t('notice.paper_fr') }}</small></v-col>
+    </v-row>
   </div>
 </template>
 

@@ -1,0 +1,74 @@
+doctype html
+html(lang=language)
+  head
+    meta(charset='utf-8')
+    title= t('logbook')
+    style.
+      body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 10.5pt; line-height: 1.4; color: #212121; }
+      h1 { font-size: 20pt; margin: 0 0 2mm; }
+      h2 { font-size: 13pt; margin: 9mm 0 2mm; page-break-after: avoid; }
+      table { width: 100%; border-collapse: collapse; }
+      tr { page-break-inside: avoid; }
+      th, td { text-align: left; vertical-align: top; padding: 1.5mm 2mm; border-bottom: 0.2mm solid #ddd; }
+      .amount { text-align: right; white-space: nowrap; }
+      .small { font-size: 9pt; color: #555; }
+  body
+    h1= t('logbook')
+    p
+      strong= condo.name
+      each building in buildings
+        if building.address
+          br
+          = building.address.street + ', ' + building.address.postalcode + ' ' + building.address.city
+    p= t('logbook_manager') + ' ' + sender.name + (sender.address ? ', ' + sender.address.street + ', ' + sender.address.postalcode + ' ' + sender.address.city : '')
+    p.small= t('logbook_date') + ' ' + date
+    h2= t('logbook_contracts')
+    if contracts.length
+      table
+        thead
+          tr
+            th= t('logbook_label')
+            th= t('logbook_company')
+            th= t('logbook_reference')
+            th= t('logbook_end')
+        tbody
+          each contract in contracts
+            tr
+              td= contract.label
+              td= contract.company
+              td= contract.reference
+              td= day(contract.end)
+    else
+      p= t('logbook_none')
+    each section in sections
+      h2= t('logbook_' + section.type)
+      if section.entries.length
+        table
+          thead
+            tr
+              th= t('logbook_day')
+              th= t('logbook_label')
+              th= t('logbook_company')
+              th.amount= t('logbook_cost')
+          tbody
+            each entry in section.entries
+              tr
+                td= day(entry.date)
+                td
+                  = entry.title
+                  if entry.target
+                    br
+                    span.small= places.get(String(entry.target))
+                  if entry.reference
+                    br
+                    span.small= t('logbook_reference') + ' : ' + entry.reference
+                  if entry.until
+                    br
+                    span.small= t('logbook_until') + ' ' + day(entry.until)
+                  if entry.note
+                    br
+                    span.small= entry.note
+                td= entry.company
+                td.amount= money(entry.cost)
+      else
+        p= t('logbook_none')

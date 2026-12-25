@@ -51,6 +51,25 @@ function update(condoid, exerciseid, exercise) {
   }
 }
 
+const approvalschema = Joi.object().keys({
+  state: Joi.string().valid('approved', 'refused').required(),
+  date: Joi.date().required(),
+  assembly: Joi.objectId().mongoid(),
+  note: Joi.string().trim().allow('').max(2000)
+});
+
+/** Decision of the assembly about the accounts, or undefined to forget it. */
+async function setApproval(condoid, exerciseid, approval) {
+  if (!approval) {
+    return exercises.update({ condo: condoid, _id: exerciseid }, { $unset: { approval: '' } });
+  }
+  const { value, error } = approvalschema.validate(approval);
+  if (error) {
+    throw error;
+  }
+  return exercises.update({ condo: condoid, _id: exerciseid }, { $set: { approval: value } });
+}
+
 function updateState(condoid, exerciseid, newstate) {
   const result = statesexercise.validate(newstate);
   if (result.error == null) {
@@ -58,6 +77,11 @@ function updateState(condoid, exerciseid, newstate) {
   } else {
     return Promise.reject(result.error);
   }
+}
+
+/** Reserve the numbers of new entries, and return the last one. */
+async function reserveNumbers(condoid, exerciseid, count) {
+  return (await exercises.increment({ condo: condoid, _id: exerciseid }, { lastnum: count })).lastnum;
 }
 
 function removeById(condoid, exerciseid) {
@@ -72,5 +96,7 @@ export {
   getById,
   update,
   updateState,
+  setApproval,
+  reserveNumbers,
   removeById
 };

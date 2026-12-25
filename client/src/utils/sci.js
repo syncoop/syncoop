@@ -15,8 +15,18 @@ export function formatDay (value) {
   return value ? formatDate(String(value).slice(0, 10) + 'T00:00') : ''
 }
 
-export function getTenantName (tenants) {
-  return (tenants || []).map(({ firstname, lastname }) => firstname + ' ' + lastname).join(', ')
+/** The end of a plan is stored as the first day without it. */
+export function formatLastDay (value) {
+  return formatDay(new Date(new Date(value) - 86400000).toISOString())
+}
+
+export function getTenantName ({ tenants, business }) {
+  return business?.name || (tenants || []).map(({ firstname, lastname }) => firstname + ' ' + lastname).join(', ')
+}
+
+/** The VAT number of a French company comes from its SIREN number. */
+export function getVatNumber (siren) {
+  return 'FR' + String((12 + 3 * (Number(siren) % 97)) % 97).padStart(2, '0') + siren
 }
 
 /** Shared by the pages of an SCI, which contain `<FormDialog ref="dialog" />`. */
@@ -38,6 +48,7 @@ export default {
   },
   methods: {
     formatDay,
+    formatLastDay,
     getTenantName,
     get (path, params) {
       return SCIService.get(this.condoid, path, params)
@@ -59,7 +70,7 @@ export default {
       }
     },
     openForm (options) {
-      this.$refs.dialog.open({ ...options, saved: () => this.refresh() })
+      this.$refs.dialog.open({ saved: () => this.refresh(), ...options })
     },
     askRemoval (name, path) {
       this.openForm({

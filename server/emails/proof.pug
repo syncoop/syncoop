@@ -1,0 +1,62 @@
+mixin line(label, value)
+  if value
+    tr
+      th= label
+      td= value
+
+doctype html
+html(lang=language)
+  head
+    meta(charset='utf-8')
+    title= title
+    style.
+      body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 11pt; line-height: 1.45; color: #212121; }
+      h1 { font-size: 20pt; margin: 0 0 4mm; }
+      h2 { font-size: 12pt; margin: 7mm 0 2mm; }
+      header { border-bottom: 1mm solid #1976d2; margin-bottom: 7mm; padding-bottom: 2mm; color: #555; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; vertical-align: top; padding: 1.6mm 2mm; border-bottom: 0.2mm solid #ddd; }
+      th { width: 34%; font-weight: normal; color: #555; }
+      code { font-size: 8.5pt; word-break: break-all; }
+      .notice { margin-top: 8mm; border: 0.3mm solid #888; padding: 3mm 4mm; font-size: 10pt; }
+      .small { font-size: 9.5pt; color: #555; }
+  body
+    header= `${t('proof_service')} - ${operator}`
+    h1= title
+    table
+      tbody
+        +line(t('proof_number'), number)
+        tr
+          th= t('proof_date')
+          td
+            = date
+            br
+            span.small= iso
+        +line(t('proof_sender'), `${sender.name} - ${sender.email}`)
+        +line(t('proof_recipient'), `${recipient.name} - ${recipient.email}`)
+        +line(t('proof_subject'), subject)
+        tr
+          th= t('proof_hash')
+          td: code= hash
+        if previous
+          tr
+            th= t('proof_previous')
+            td: code= previous
+        if event.identity
+          +line(t('proof_identity'), t('proof_identity_' + event.identity))
+          +line(t('proof_ip'), event.ip)
+    h2= t('proof_steps')
+    table
+      tbody
+        each step in steps
+          +line(step.date, step.label)
+    h2= t('proof_seal')
+    p.small
+      if seal.own
+        = t('proof_seal_own') + ' '
+        code= seal.fingerprint
+      else
+        = t('proof_seal_issued') + ' ' + seal.issuer
+      br
+      = t(stamped ? 'proof_time_stamped' : 'proof_time_own')
+    p.notice= t('proof_notice')

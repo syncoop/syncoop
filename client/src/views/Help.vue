@@ -12,7 +12,7 @@
 export default {
   name: 'Help',
   data: () => ({
-    steps: ['hoa', 'estates', 'finance', 'share']
+    steps: ['hoa', 'estates', 'finance', 'share', 'follow', 'phone']
   })
 }
 </script>

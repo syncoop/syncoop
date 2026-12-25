@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import Email from 'email-templates';
 import nodemailer from 'nodemailer';
 import config from '../config.js';
+import { getTexts } from './texts.js';
 
 const DEFAULT_LANGUAGE = 'en';
 // Part of each email: a link to the website would often be blocked, and does not work from a local instance
@@ -84,6 +85,11 @@ export default class EmailExternalContactService {
     });
   }
 
+  /** To the new address, to check that it is really the one of the user. */
+  sendNewEmail(user, email, code) {
+    return this.send(email, 'newemail', { user, link: config.websiteRoot + '/confirmemail/' + code }, user.language);
+  }
+
   sendPasswordChanged(user) {
     return this.sendToUser(user, 'passwordchanged', { link: config.websiteRoot + '/lostpassword' });
   }
@@ -104,15 +110,30 @@ export default class EmailExternalContactService {
     }, language);
   }
 
-  /** An SCI is always in France. Returns undefined when the email is not sent. */
-  sendRentReminder(tenant, { calls, total, ...locals }) {
-    const money = (amount) => amount.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
-    return this.send(tenant.email, 'rentreminder', {
-      ...locals,
-      user: { contact: tenant },
-      total: money(total),
-      calls: calls.map(({ type, period, duedate, remaining }) => ({ type, period, date: new Date(duedate).toLocaleDateString('fr-FR', { timeZone: 'UTC' }), amount: money(remaining) }))
-    }, 'fr');
+  /** Before or after the date of a payment, to a co-owner or a tenant. Returns undefined when the email is not sent. */
+  sendPaymentReminder(person, { kind, lines, total, isLease, ...locals }, language) {
+    const french = language === 'fr';
+    const money = (amount) => amount.toLocaleString(french ? 'fr-FR' : 'en-GB', { style: 'currency', currency: 'EUR' });
+    const texts = getTexts({ language });
+    const getLabel = ({ type, label }) => (isLease ? texts[type === 'settlement' ? 'reminder_settlement' : 'reminder_rent'] + ' ' + label : label);
+    return this.send(person.email, 'paymentreminder', {
+      ...locals, isLease, before: kind === 'before', user: { contact: person }, total: money(total),
+      lines: lines.map((line) => ({ label: getLabel(line), date: new Date(line.duedate).toLocaleDateString(french ? 'fr-FR' : 'en-GB', { timeZone: 'UTC' }), amount: money(line.remaining) }))
+    }, language);
+  }
+
+  /** A document of a lease, attached to the email. */
+  sendLeaseDocument(tenant, { kind, period, file, ...locals }) {
+    return this.send(tenant.email, 'leasedocument', { ...locals, kind, period, user: { contact: tenant } }, 'fr', [file]);
+  }
+
+  /** Somebody has a letter to read: they only know from whom once they answered. */
+  sendDelivery(recipient, { token, ...locals }, language) {
+    return this.send(recipient.email, 'delivery', { ...locals, user: { contact: { firstname: recipient.firstname || recipient.company } }, link: config.websiteRoot + '/delivery/' + token }, language);
+  }
+
+  sendDeliveryCode(recipient, code, language) {
+    return this.send(recipient.email, 'deliverycode', { code, user: { contact: { firstname: recipient.firstname || recipient.company } } }, language);
   }
 
   sendToUser(user, model, locals) {
@@ -152,13 +173,13 @@ export default class EmailExternalContactService {
   /**
    * The emails are sent in the background: a failure is logged, and returns undefined.
    */
-  send(toemail, model, locals, language = DEFAULT_LANGUAGE) {
+  send(toemail, model, locals, language = DEFAULT_LANGUAGE, files = []) {
     const locale = LANGUAGES.includes(language) ? language : DEFAULT_LANGUAGE;
     const sending = this.emails[locale].send({
       template: model,
       message: {
         to: toemail,
-        attachments: [LOGO]
+        attachments: [LOGO, ...files]
       },
       locals: {
         ...locals,

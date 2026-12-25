@@ -1,4 +1,5 @@
 import * as sci from '../../db/sci.js';
+import { change } from '../../services/lock.js';
 import { sendError } from '../errors.js';
 
 /** Everything about an SCI, below `/condominium/:condoid/sci`. */
@@ -12,16 +13,18 @@ export default function (app, container) {
 
   /**
    * The handler returns what to send, or null (nothing changed, nothing found) for an unknown object.
-   * The changes are tracked with the type of the object.
+   * The changes are tracked with the type of the object, and are written entirely or not at all. The documents and the emails take time and
+   * leave the database: they are `external`.
    */
-  const route = function (method, path, permission, handler, objecttype = undefined) {
+  const route = function (method, path, permission, handler, objecttype = undefined, external = false) {
     app[method]('/condominium/:condoid/sci' + path, authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, permission), async (req, res) => {
       if (req.condo.type !== 'sci') {
         return res.sendStatus(404);
       }
       try {
         const itemid = req.params.itemid ? sci.toId(req.params.itemid) : undefined;
-        const result = await handler(req.condo, { req, itemid, body: req.body ?? {}, query: req.query });
+        const run = () => handler(req.condo, { req, itemid, body: req.body ?? {}, query: req.query });
+        const result = await (method === 'get' || external ? run() : change(req.condo._id, run));
         if (result === null || result === undefined || result.matched === 0 || result.deleted === 0) {
           return res.sendStatus(404);
         }
@@ -66,8 +69,10 @@ export default function (app, container) {
   route('put', '/operation/:itemid/confirm', 'write', (condo, { body, itemid }) => operations.confirm(condo._id, itemid, body.date), 'scioperation');
   route('delete', '/operation/:itemid', 'write', (condo, { itemid }) => operations.remove(condo._id, itemid), 'scioperation');
 
-  route('get', '/leases', 'read', (condo) => rentals.getAll(condo._id));
-  route('get', '/lease/:itemid', 'read', (condo, { itemid }) => rentals.getById(condo._id, itemid));
+  // Only the managers write to the tenants: the associates and the accountants don't need how to contact them
+  const hideContacts = (req, lease) => (!lease || req.permissions.includes('write') ? lease : { ...lease, tenants: lease.tenants.map(({ firstname, lastname }) => ({ firstname, lastname })) });
+  route('get', '/leases', 'read', async (condo, { req }) => (await rentals.getAll(condo._id)).map((lease) => hideContacts(req, lease)));
+  route('get', '/lease/:itemid', 'read', async (condo, { req, itemid }) => hideContacts(req, await rentals.getById(condo._id, itemid)));
   route('post', '/lease', 'write', (condo, { body }) => rentals.create(condo._id, body), 'scilease');
   route('put', '/lease/:itemid', 'write', (condo, { body, itemid }) => rentals.update(condo._id, itemid, body), 'scilease');
   route('delete', '/lease/:itemid', 'write', (condo, { itemid }) => rentals.remove(condo._id, itemid), 'scilease');
@@ -76,17 +81,44 @@ export default function (app, container) {
   route('put', '/lease/:itemid/revision', 'write', (condo, { body, itemid }) => rentals.revise(condo._id, itemid, body), 'scilease');
   route('get', '/lease/:itemid/charges/:year', 'read', (condo, { itemid, req }) => rentals.getChargeStatement(condo._id, itemid, req.params.year));
   route('post', '/lease/:itemid/charges', 'write', (condo, { body, itemid }) => rentals.settleCharges(condo._id, itemid, body), 'scilease');
-  route('post', '/lease/:itemid/reminder', 'write', (condo, { itemid }) => rentals.remind(condo, itemid), 'scilease');
-  route('get', '/call/:itemid', 'read', (condo, { itemid }) => rentals.getCall(condo._id, itemid));
-  route('post', '/call/:itemid/receipt', 'write', (condo, { itemid }) => rentals.generateReceipt(condo, itemid), 'scirentcall');
+  route('get', '/call/:itemid', 'read', async (condo, { req, itemid }) => {
+    const call = await rentals.getCall(condo._id, itemid);
+    return call && { ...call, lease: hideContacts(req, call.lease) };
+  });
+  route('post', '/call/:itemid/receipt', 'write', (condo, { itemid }) => rentals.generateReceipt(condo, itemid), 'scirentcall', true);
   route('delete', '/call/:itemid', 'write', (condo, { itemid }) => rentals.removeSettlement(condo._id, itemid), 'scirentcall');
+
+  const letters = container.get('leaseletter');
+  route('get', '/lease/:itemid/letters', 'write', (condo, { itemid }) => letters.getAll(condo._id, itemid));
+  route('post', '/lease/:itemid/letter', 'write', (condo, { itemid, body }) => letters.create(condo, itemid, body), 'scileaseletter', true);
+  route('get', '/letter/:itemid', 'write', (condo, { itemid }) => letters.getById(condo, itemid));
+  route('post', '/letter/:itemid/send', 'write', (condo, { itemid }) => letters.send(condo, itemid), 'scileaseletter', true);
+  route('delete', '/letter/:itemid', 'write', (condo, { itemid }) => letters.remove(condo._id, itemid), 'scileaseletter');
+  route('get', '/lease/:itemid/inspections', 'write', (condo, { itemid }) => letters.getInspections(condo._id, itemid));
+  route('post', '/inspection', 'write', (condo, { body }) => letters.saveInspection(condo._id, body), 'sciinspection');
+  route('put', '/inspection/:itemid', 'write', (condo, { itemid, body }) => letters.saveInspection(condo._id, body, itemid), 'sciinspection');
+  route('delete', '/inspection/:itemid', 'write', (condo, { itemid }) => letters.removeInspection(condo._id, itemid), 'sciinspection');
+
+  const reports = container.get('scireport');
+  route('get', '/statements/:itemid/forms', 'read', (condo, { itemid }) => reports.getForms(condo, itemid));
+  route('get', '/deadlines', 'read', (condo) => reports.getDeadlines(condo));
+  route('get', '/profitability/:year', 'read', (condo, { req }) => reports.getProfitability(condo, req.params.year));
+  route('get', '/vat', 'read', (condo) => reports.getVatReturns(condo));
+  route('get', '/vat/:period', 'read', (condo, { req }) => reports.getVatReturn(condo, req.params.period));
+  route('post', '/vat/:period', 'write', (condo, { req }) => reports.recordVatReturn(condo, req.params.period), 'scivatreturn');
+  route('delete', '/vat/:itemid', 'write', (condo, { itemid }) => reports.removeVatReturn(condo, itemid), 'scivatreturn');
+
+  const opening = container.get('sciopening');
+  route('get', '/opening', 'write', (condo) => opening.getProposal(condo));
+  route('post', '/opening', 'write', (condo, { body }) => opening.apply(condo, body), 'sci');
+  route('delete', '/opening', 'write', (condo) => opening.remove(condo), 'sci');
 
   route('get', '/income/:year', 'read', (condo, { req }) => results.getIncome(condo, req.params.year));
   route('put', '/income/:year', 'write', async (condo, { req, body }) => {
     await results.saveTaxYear(condo, req.params.year, body);
     return results.getIncome(condo, req.params.year);
   }, 'scitaxyear');
-  route('post', '/income/:year/document', 'write', (condo, { req }) => results.generateIncomeDocument(condo, req.params.year), 'scitaxyear');
+  route('post', '/income/:year/document', 'write', (condo, { req }) => results.generateIncomeDocument(condo, req.params.year), 'scitaxyear', true);
 
   route('get', '/assets', 'read', (condo) => results.getAssets(condo._id));
   route('post', '/asset', 'write', (condo, { body }) => results.saveAsset(condo, body), 'sciasset');

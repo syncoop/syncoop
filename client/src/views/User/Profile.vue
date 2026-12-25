@@ -5,6 +5,7 @@
         <v-card-title>{{ $t('user.profile.title') }}</v-card-title>
 
         <v-card-text>
+            <v-alert v-if="emailpending" type="info" variant="tonal" class="mb-4">{{ $t('user.newemail.pending', { email: emailpending }) }}</v-alert>
             <v-text-field v-model="form.username" :disabled="sending" :label="$t('user.username')" :readonly="!isAdminMode"></v-text-field>
             <v-select v-model="form.state" :items="userstates" item-title="label" item-value="value" v-if="isAdminMode" :label="$t('user.state')"></v-select>
             <v-select v-model="form.roles" :items="userroles" item-title="label" item-value="value" v-if="isAdminMode" :label="$t('user.roles')" multiple chips></v-select>
@@ -28,6 +29,7 @@
 
         <v-card-actions>
           <v-btn type="submit" :disabled="sending" color="primary" variant="text">{{ $t('form.update.button') }}</v-btn>
+          <v-btn v-if="isAdminMode && form.twofactor?.enabled" :disabled="sending" variant="text" @click="resetTwoFactor">{{ $t('twofactor.reset') }}</v-btn>
         </v-card-actions>
       </v-card>
 
@@ -61,6 +63,7 @@ export default {
     },
     notifs: ['document', 'message', 'other'],
     showSuccess: false,
+    emailpending: undefined,
     sending: false,
     userroles: [],
     userstates: []
@@ -84,13 +87,26 @@ export default {
     )
   },
   methods: {
+    /** The user lost their phone and their recovery codes. */
+    async resetTwoFactor () {
+      this.sending = true
+      try {
+        await UserService.resetTwoFactor(this.$route.params.userid)
+        this.form.twofactor = undefined
+        this.showSuccess = true
+      } catch (error) {
+        UIService.showRestError(error)
+      }
+      this.sending = false
+    },
     onSubmit () {
       this.showSuccess = false
       this.sending = true
 
       UserService.updateProfile(this.form, this.$route.params.userid).then(
-        () => {
+        ({ emailpending }) => {
           this.showSuccess = true
+          this.emailpending = emailpending
           this.sending = false
         },
         error => {

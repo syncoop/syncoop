@@ -5,6 +5,10 @@ import accountingRoutes from './accounting.js';
 import expensecategoryRoutes from './expensecategory.js';
 import hoaRoutes from './hoa.js';
 import condominiumRoutes from './condominium/index.js';
+import deliveryRoutes from './delivery.js';
+import oauthRoutes from './oauth.js';
+import payRoutes from './pay.js';
+import planRoutes from './plan.js';
 import notificationRoutes from './notification.js';
 
 export default function (app, logger) {
@@ -23,10 +27,30 @@ export default function (app, logger) {
     });
   });
 
+  /**
+   * @openapi
+   * /health:
+   *   get:
+   *     description: State of the server, for a monitoring.
+   *     responses:
+   *       200:
+   *         description: Everything works.
+   *       503:
+   *         description: Something needs attention, see the checks.
+   */
+  app.get('/health', async (req, res) => {
+    const state = await Container.get('health').getState();
+    res.set('Cache-Control', 'no-store').status(state.status === 'ok' ? 200 : 503).json(state);
+  });
+
   userRoutes(app, Container);
   accountingRoutes(app, Container);
   expensecategoryRoutes(app, Container);
   hoaRoutes(app, Container);
   condominiumRoutes(app, Container);
   notificationRoutes(app, Container);
+  deliveryRoutes(app, Container);
+  payRoutes(app, Container);
+  oauthRoutes(app, Container);
+  planRoutes(app, Container);
 }

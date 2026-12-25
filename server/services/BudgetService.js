@@ -1,6 +1,10 @@
 import { id } from '../db/connection.js';
 import * as budgets from '../db/budgets.js';
+import * as expenses from '../db/expenses.js';
+import { fundings } from '../db/fundings.js';
+import * as fundraisings from '../db/fundraisings.js';
 import { roundAmount } from './AccountingService.js';
+import { RuleError } from './errors.js';
 import { sanitizeDivision } from './ExpenseService.js';
 
 export const DEFAULT_REGION = 'en';
@@ -17,6 +21,7 @@ export default class BudgetService {
 
   createBudget(condoid, budget) {
     sanitizeDivision(budget.division);
+    delete budget.finished;
     budget.condo = id(condoid.toString());
     budget.lastupdate = new Date();
     budget.history = [];
@@ -30,7 +35,21 @@ export default class BudgetService {
     return budgets.getById(id(condoid.toString()), id(budgetid.toString()));
   }
 
-  updateBudget(condoid, budgetid, budget) {
+  /** Its calls and its expenses are in the books. */
+  async isUsed(condoid, budgetid) {
+    const [condo, budget] = [id(condoid.toString()), id(budgetid.toString())];
+    return (await fundraisings.getAll(condo, budget)).length > 0 || await fundings.count(condo, { budget }) > 0 || (await expenses.getAll(condo)).some((expense) => expense.budget && expense.budget.equals(budget));
+  }
+
+  async updateBudget(condoid, budgetid, budget) {
+    const previous = await this.getBudget(condoid, budgetid);
+    if (previous?.finished) {
+      throw new RuleError('works_finished', 'These works are finished.');
+    }
+    if (previous && previous.type !== budget.type && await this.isUsed(condoid, budgetid)) {
+      throw new RuleError('budget_used', 'The type of a budget with calls or expenses cannot change.');
+    }
+    delete budget.finished;
     delete budget._id;
     delete budget.history;
     delete budget.condo;
@@ -49,7 +68,10 @@ export default class BudgetService {
     }
   }
 
-  removeBudget(condoid, budgetid) {
+  async removeBudget(condoid, budgetid) {
+    if (await this.isUsed(condoid, budgetid)) {
+      throw new RuleError('budget_used', 'The budget has calls, expenses, loans or subsidies.');
+    }
     this.logger.info('Removing budget #' + budgetid);
     return budgets.removeById(id(condoid.toString()), id(budgetid.toString()));
   }
@@ -57,13 +79,11 @@ export default class BudgetService {
   getFundraisingAccountNumber(budget) {
     const condominium = this.container.get('condominium');
     const accounting = this.container.get('accounting');
-    let code = '701';
-    if (budget.type === 'exceptional') {
-      code = '702';
-    }
+    // The money of the works fund is never given back: it is not an income of the year
+    const [nclass, code] = { exceptional: ['income', '702'], worksfund: ['advance', '105'] }[budget.type] || ['income', '701'];
     return condominium.getById(budget.condo).then(async (condo) => {
       if (condo) {
-        return accounting.findAccountingNumber(condo.region, 'income', code);
+        return accounting.findAccountingNumber(condo.region, nclass, code);
       } else {
         this.logger.error('Cannot found condominium #' + budget.condo);
       }

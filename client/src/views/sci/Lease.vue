@@ -1,6 +1,6 @@
 <template>
   <div v-if="lease">
-    <h3 class="text-display-small mb-5">{{ getTenantName(lease.tenants) }}</h3>
+    <h3 class="text-display-small mb-5">{{ getTenantName(lease) }}</h3>
     <v-card class="mb-6">
       <v-card-title>{{ lease.refs.property?.label }}</v-card-title>
       <v-card-subtitle>{{ formatDay(lease.startdate) }}<template v-if="lease.enddate"> → {{ formatDay(lease.enddate) }}</template></v-card-subtitle>
@@ -8,6 +8,7 @@
         <tbody>
           <tr v-if="lease.current"><th>{{ $t('sci.rent') }}</th><td><MoneyValue :value="lease.current.rent" nomark /></td></tr>
           <tr v-if="lease.current"><th>{{ $t('sci.charges') }}</th><td><MoneyValue :value="lease.current.charges" nomark /></td></tr>
+          <tr v-if="lease.vat"><th>{{ $t('sci.vat.rate') }}</th><td>{{ lease.vat }} %</td></tr>
           <tr><th>{{ $t('sci.deposit') }}</th><td><MoneyValue :value="lease.deposit" nomark /> ({{ $t('sci.deposit_paid') }}: <MoneyValue :value="lease.depositpaid" nomark />)</td></tr>
           <tr><th>{{ $t('sci.late') }}</th><td><span :class="{ 'text-red': lease.late > 0 }"><MoneyValue :value="lease.late" nomark /></span></td></tr>
           <tr v-if="lease.advance > 0"><th>{{ $t('sci.advance') }}</th><td><MoneyValue :value="lease.advance" nomark /></td></tr>
@@ -18,7 +19,7 @@
       </v-table>
       <v-card-actions v-if="canWrite" class="flex-wrap">
         <v-btn color="primary" variant="text" @click="pay">{{ $t('sci.pay') }}</v-btn>
-        <v-btn variant="text" v-if="lease.late > 0" @click="remind">{{ $t('sci.remind') }}</v-btn>
+        <v-btn variant="text" v-if="lease.late > 0" @click="$router.push({ path: '/condominium/' + condoid + '/late', query: { target: leaseid } })">{{ $t('late.title') }}</v-btn>
         <v-btn variant="text" @click="settle">{{ $t('sci.settle') }}</v-btn>
         <v-btn variant="text" v-if="lease.index" @click="revise">{{ $t('sci.revise') }}</v-btn>
         <v-btn variant="text" @click="changeTerms">{{ $t('sci.terms') }}</v-btn>
@@ -28,23 +29,32 @@
       </v-card-actions>
     </v-card>
 
+    <LeaseDocuments v-if="canWrite" ref="documents" class="mb-6" :lease="lease" />
+
     <v-card>
       <v-card-title>{{ $t('sci.calls') }}</v-card-title>
       <v-table density="compact">
         <thead>
-          <tr><th>{{ $t('sci.period') }}</th><th>{{ $t('sci.duedate') }}</th><th class="text-right">{{ $t('sci.rent') }}</th><th class="text-right">{{ $t('sci.charges') }}</th><th class="text-right">{{ $t('sci.paid') }}</th><th class="text-right">{{ $t('sci.remaining') }}</th><th></th></tr>
+          <tr><th>{{ $t('sci.period') }}</th><th>{{ $t('sci.duedate') }}</th><th class="text-right">{{ $t('sci.rent') }}</th><th class="text-right">{{ $t('sci.charges') }}</th><th v-if="lease.vat" class="text-right">{{ $t('sci.vat.title') }}</th><th class="text-right">{{ $t('sci.paid') }}</th><th class="text-right">{{ $t('sci.remaining') }}</th><th></th></tr>
         </thead>
         <tbody>
           <tr v-for="call in calls" :key="call._id">
-            <td>{{ call.type === 'settlement' ? $t('sci.settlement', { year: call.period }) : call.period }}<div v-if="call.reminders?.length" class="text-medium-emphasis">{{ $t('sci.reminded', { date: formatDay(call.reminders.at(-1)) }) }}</div></td>
+            <td>{{ call.type === 'settlement' ? $t('sci.settlement', { year: call.period }) : call.period }}</td>
             <td :class="{ 'text-red': call.late }">{{ formatDay(call.duedate) }}</td>
             <td class="text-right"><MoneyValue :value="call.rent" nomark /></td>
             <td class="text-right"><MoneyValue :value="call.charges" nomark /></td>
+            <td v-if="lease.vat" class="text-right"><MoneyValue :value="call.vat" nomark /></td>
             <td class="text-right"><MoneyValue :value="call.paid" nomark /></td>
             <td class="text-right"><MoneyValue :value="call.remaining" nomark /></td>
             <td class="text-right">
               <v-btn v-if="call.receipt" size="small" variant="text" @click="$router.push('/condominium/' + condoid + '/document/' + call.receipt)">{{ $t('sci.receipt') }}</v-btn>
               <v-btn v-else-if="canWrite && call.type === 'rent' && call.remaining === 0 && call.total > 0" size="small" variant="text" :disabled="sending" @click="createReceipt(call)">{{ $t('sci.receipt_create') }}</v-btn>
+              <v-btn v-if="canWrite" size="small" variant="text" @click="$refs.documents.create(call.type === 'rent' ? 'notice' : 'settlement', call._id)">{{ $t(call.type === 'rent' ? (lease.vat ? 'sci.letters.invoice' : 'sci.letters.notice') : 'sci.letters.settlement') }}</v-btn>
+              <template v-if="canWrite && call.number">
+                <v-btn icon="mdi-file-code-outline" size="small" variant="text" :title="$t('einvoice.file')" :disabled="sending" @click="saveInvoice(call)"></v-btn>
+                <v-chip v-if="invoices[call._id]" size="small" :color="['failed', 'rejected', 'refused'].includes(invoices[call._id].state) ? 'error' : undefined" @click="$router.push('/condominium/' + condoid + '/einvoices?tab=out')">{{ $t('einvoice.states.' + invoices[call._id].state) }}</v-chip>
+                <v-btn v-if="platform && canSend(call)" icon="mdi-send" size="small" variant="text" :title="$t('einvoice.send')" :disabled="sending" @click="sendInvoice(call)"></v-btn>
+              </template>
               <v-btn v-if="canWrite && call.type === 'settlement'" icon="mdi-delete" size="small" variant="text" :title="$t('form.remove')" @click="askRemoval($t('sci.settlement', { year: call.period }), '/call/' + call._id)"></v-btn>
             </td>
           </tr>
@@ -57,7 +67,9 @@
 
 <script>
 import FormDialog from '@/components/FormDialog.vue'
+import LeaseDocuments from '@/components/sci/LeaseDocuments.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
+import ConnectorService from '@/services/ConnectorService'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
 import { getIndexValues, getLeaseFields } from '@/utils/lease'
@@ -68,10 +80,13 @@ export default {
   mixins: [sci],
   components: {
     FormDialog,
+    LeaseDocuments,
     MoneyValue
   },
   data: () => ({
-    lease: undefined
+    lease: undefined,
+    platform: undefined,
+    invoices: {} // By rent
   }),
   computed: {
     leaseid () {
@@ -88,6 +103,11 @@ export default {
     async refresh () {
       try {
         this.lease = await this.get('/lease/' + this.leaseid)
+        if (this.canWrite && this.lease.vat) {
+          const [accounts, invoices] = await Promise.all(['/einvoices/accounts', '/einvoices?direction=out'].map(path => ConnectorService.call(this.condoid, 'get', path)))
+          this.platform = accounts.find(({ connected, broken }) => connected && !broken)
+          this.invoices = Object.fromEntries(invoices.map(invoice => [invoice.call, invoice]))
+        }
       } catch (error) {
         this.showError(error)
       }
@@ -105,14 +125,27 @@ export default {
           { key: 'date', label: this.$t('sci.date'), type: 'date', required: true },
           { key: 'amount', label: this.$t('sci.amount'), type: 'money', required: true }
         ],
-        values: { category: 'rent', date: getToday(), amount: this.lease.late || Math.round((rent + charges) * 100) / 100 },
-        save: values => SCIService.post(this.condoid, '/operation', { ...values, lease: this.leaseid, label: this.$t('sci.category.' + values.category) + ' - ' + this.getTenantName(this.lease.tenants) })
+        values: { category: 'rent', date: getToday(), amount: this.lease.late || Math.round((rent + charges) * (100 + (this.lease.vat || 0))) / 100 },
+        save: values => SCIService.post(this.condoid, '/operation', { ...values, lease: this.leaseid, label: this.$t('sci.category.' + values.category) + ' - ' + this.getTenantName(this.lease) })
       })
     },
-    remind () {
+    canSend ({ _id }) {
+      const invoice = this.invoices[_id]
+      return !invoice || ['failed', 'rejected'].includes(invoice.state) || (invoice.test && !this.platform.test)
+    },
+    sendInvoice ({ _id, number }) {
+      const { error } = this.invoices[_id] || {}
       this.openForm({
-        title: this.$t('sci.remind'), text: this.$t('sci.remind_help'), confirm: true, save: () => SCIService.post(this.condoid, '/lease/' + this.leaseid + '/reminder')
+        title: this.$t('einvoice.send'), text: (error === 'mail_unreachable' ? this.$t('mail.retry_uncertain') + '\n\n' : '') + this.$t('einvoice.send_help', { number }), confirm: true,
+        save: () => ConnectorService.call(this.condoid, 'post', '/einvoices/call/' + _id)
       })
+    },
+    async saveInvoice ({ _id, number }) {
+      try {
+        await ConnectorService.save(this.condoid, '/einvoices/call/' + _id, number + '.xml', 'application/xml')
+      } catch (error) {
+        this.showError(error)
+      }
     },
     createReceipt ({ _id }) {
       return this.run(() => SCIService.post(this.condoid, '/call/' + _id + '/receipt'))
@@ -179,18 +212,18 @@ export default {
       })
     },
     edit () {
-      const { tenants, paymentday, deposit, renewaldate, index, note } = this.lease
+      const { tenants, business, paymentday, deposit, renewaldate, index, note, emails, einvoice } = this.lease
       this.openForm({
         title: this.$t('sci.lease'),
-        fields: values => getLeaseFields(this.$t, values),
-        values: { tenants, paymentday, deposit, renewaldate, note, indextype: index?.type, indexquarter: index?.quarter, indexvalue: index?.value },
+        fields: values => getLeaseFields(this.$t, values, this.lease.refs.property?.type !== 'dwelling', !!this.lease.vat),
+        values: { tenants, businessname: business?.name, businesssiren: business?.siren, paymentday, deposit, renewaldate, note, einvoice, ...emails, indextype: index?.type, indexquarter: index?.quarter, indexvalue: index?.value },
         save: values => this.put('', getIndexValues(values))
       })
     },
     remove () {
       this.$refs.dialog.open({
         title: this.$t('form.delete.title'),
-        text: this.$t('sci.removal', { name: this.getTenantName(this.lease.tenants) }),
+        text: this.$t('sci.removal', { name: this.getTenantName(this.lease) }),
         confirm: true,
         save: () => SCIService.remove(this.condoid, '/lease/' + this.leaseid),
         saved: () => this.$router.push('/condominium/' + this.condoid + '/rentals')

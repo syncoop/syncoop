@@ -5,11 +5,21 @@
         <v-card-title>{{ $t('hoa.title') }}</v-card-title>
 
         <v-card-text>
+          <v-alert v-if="form.owner && !isAccepted" type="warning" variant="tonal" class="mb-4">
+            {{ $t('legal.processing_missing') }}
+            <LegalAcceptance v-if="isOwner" v-model="processing" name="processing" :links="['processing']" optional />
+            <v-btn v-if="isOwner" color="primary" :disabled="!processing || sending" @click="accept">{{ $t('legal.accept') }}</v-btn>
+          </v-alert>
+          <p v-else-if="form.processing" class="mb-4">
+            {{ $t('legal.processing_accepted', { version: $date(form.processing.version), date: $date(form.processing.date) }) }}
+            <router-link to="/processing" target="_blank">{{ $t('legal.read') }}</router-link>
+          </p>
           <v-text-field v-model="form.name" :disabled="sending || !isOwner" :label="$t('hoa.name')"
             :rules="$rules('required', $t('hoa.name'))" required></v-text-field>
 
           <v-list-subheader>{{ $t("hoa.address") }}</v-list-subheader>
           <Address :address="form.address" :sending="sending || !isOwner" />
+          <v-switch v-if="isOwner" :model-value="!!form.twofactor" color="primary" :disabled="sending" :label="$t('twofactor.required')" :hint="$t('twofactor.required_help')" persistent-hint @update:model-value="requireTwoFactor"></v-switch>
         </v-card-text>
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -30,6 +40,8 @@ import { mapStores } from 'pinia'
 import config from '@/config'
 import { useAuthStore } from '@/store/auth'
 import Address from './Address.vue'
+import LegalAcceptance from '@/components/LegalAcceptance.vue'
+import { versions } from '@/plugins/legal'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import HOAService from '../../services/HOAService'
 import UIService from '@/services/UIService'
@@ -38,7 +50,8 @@ export default {
   name: 'HOAProperties',
   components: {
     Address,
-    GenericDeleteButton
+    GenericDeleteButton,
+    LegalAcceptance
   },
   props: ['hoaid'],
   data: () => ({
@@ -48,11 +61,15 @@ export default {
         country: config.VITE_DEFAULT_COUNTRY
       }
     },
+    processing: undefined,
     showSuccess: false,
     sending: false
   }),
   computed: {
     ...mapStores(useAuthStore),
+    isAccepted () {
+      return this.form.processing?.version === versions.processing
+    },
     // The other managers can only read the properties
     isOwner () {
       return !!this.form.owner && this.form.owner === this.authStore.user?._id
@@ -67,6 +84,29 @@ export default {
     )
   },
   methods: {
+    async accept () {
+      this.sending = true
+      try {
+        await HOAService.acceptProcessing(this.hoaid, this.processing)
+        this.form.processing = { version: this.processing, date: new Date().toISOString() }
+      } catch (error) {
+        UIService.showRestError(error)
+      }
+      this.sending = false
+    },
+    async requireTwoFactor (required) {
+      this.sending = true
+      const previous = this.form.twofactor
+      this.form.twofactor = required
+      try {
+        await HOAService.requireTwoFactor(this.hoaid, required)
+        this.showSuccess = true
+      } catch (error) {
+        this.form.twofactor = previous
+        UIService.showRestError(error)
+      }
+      this.sending = false
+    },
     onSubmit () {
       this.showSuccess = false
       this.sending = true

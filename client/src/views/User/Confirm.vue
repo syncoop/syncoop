@@ -1,16 +1,15 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mt-5 mb-5">{{ $t('user.confirm.title') }}</h3>
-    <div v-if="showError">{{ $t('user.confirm.error') }}</div>
+    <h3 class="text-display-small mt-5 mb-5">{{ $t($route.params.username ? 'user.confirm.title' : 'user.newemail.title') }}</h3>
+    <div v-if="showError">{{ $t($route.params.username ? 'user.confirm.error' : 'user.newemail.error') }}</div>
     <div v-if="confirmed">
-      <span>{{ $t('user.confirm.success') }}</span>
+      <span>{{ $t($route.params.username ? 'user.confirm.success' : 'user.newemail.success') }}</span>
       <v-btn color="primary" @click="$router.push('/login')" variant="text">{{ $t('user.login') }}</v-btn>
     </div>
   </div>
 </template>
 <script>
 import AuthService from '@/services/AuthService'
-import UIService from '@/services/UIService'
 
 export default {
   data: () => ({
@@ -18,7 +17,10 @@ export default {
     showError: false
   }),
   mounted: function () {
-    AuthService.confirm(this.$route.params.username, this.$route.params.code).then(
+    // Of an account, or of a new email address
+    const { username, code } = this.$route.params
+    const confirming = username ? AuthService.confirm(username, code) : AuthService.confirmEmail(code)
+    confirming.then(
       (updated) => {
         if (updated) {
           this.confirmed = true
@@ -26,7 +28,9 @@ export default {
           this.showError = true
         }
       },
-      UIService.showRestError
+      () => {
+        this.showError = true
+      }
     )
   }
 }

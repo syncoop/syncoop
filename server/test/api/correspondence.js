@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { api, createCondominium, createUser } from '../helpers.js';
+import { api, createCondominium, createUser, localDay } from '../helpers.js';
 
 describe('Votes by correspondence', () => {
   let c, token, users;
@@ -57,8 +57,8 @@ describe('Votes by correspondence', () => {
       expect((await a.send(0, '/attendance', { type: 'correspondence', date })).data.code).to.equal('correspondence_date');
     }
     const soon = await create({ date: day(2) });
-    expect((await soon.send(0, '/attendance', { type: 'correspondence', date: day(-1).slice(0, 10) })).data.code).to.equal('correspondence_late');
-    expect((await soon.send(0, '/attendance', { type: 'correspondence', date: day(-4).slice(0, 10) })).status).to.equal(200);
+    expect((await soon.send(0, '/attendance', { type: 'correspondence', date: localDay(-1) })).data.code).to.equal('correspondence_late');
+    expect((await soon.send(0, '/attendance', { type: 'correspondence', date: localDay(-4) })).status).to.equal(200);
   });
 
   it('Should only be managed by the managers', async () => {

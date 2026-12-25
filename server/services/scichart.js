@@ -14,6 +14,11 @@ export const SCI_NUMBERS = [
   ['401', 'Fournisseurs', 'thirdparty'],
   ['411', 'Locataires', 'thirdparty'],
   ['444', 'État - Impôts sur les bénéfices', 'thirdparty'],
+  ['44551', 'TVA à décaisser', 'thirdparty'],
+  ['44562', 'TVA déductible sur immobilisations', 'thirdparty'],
+  ['44566', 'TVA déductible sur autres biens et services', 'thirdparty'],
+  ['44567', 'Crédit de TVA à reporter', 'thirdparty'],
+  ['44571', 'TVA collectée', 'thirdparty'],
   ['455', 'Associés - Comptes courants', 'thirdparty'],
   ['457', 'Associés - Dividendes à payer', 'thirdparty'],
   ['467', 'Autres comptes débiteurs ou créditeurs', 'thirdparty'],
@@ -43,32 +48,38 @@ export const SCI_NUMBERS = [
  * - needs: what it is about, with its own account for the tenants and the associates
  * - line: line of the form 2072-S (annex 1), nothing when it does not count for the income tax
  * - recoverable: can be included, at least partly, in the charges of the tenants
+ * - vat: account of the VAT when the company has to declare it
  */
 export const CATEGORIES = {
   rent: { sign: 1, code: '411', needs: 'lease' },
   rent_refund: { sign: -1, code: '411', needs: 'lease' },
   deposit_in: { sign: 1, code: '165', needs: 'lease' },
   deposit_out: { sign: -1, code: '165', needs: 'lease' },
-  other_income: { sign: 1, code: '758', line: '3' },
+  other_income: { sign: 1, code: '758', line: '3', vat: '44571' },
   capital: { sign: 1, code: '101', needs: 'associate' },
   current_in: { sign: 1, code: '455', needs: 'associate' },
   current_out: { sign: -1, code: '455', needs: 'associate' },
   loan_in: { sign: 1, code: '164', needs: 'loan' },
   loan_payment: { sign: -1, code: '164', needs: 'loan' },
-  management: { sign: -1, code: '622', line: '6', recoverable: true },
+  management: { sign: -1, code: '622', line: '6', recoverable: true, vat: '44566' },
   insurance: { sign: -1, code: '616', line: '8' },
-  repairs: { sign: -1, code: '615', line: '9', recoverable: true },
-  utilities: { sign: -1, code: '606', line: '9', recoverable: true },
+  repairs: { sign: -1, code: '615', line: '9', recoverable: true, vat: '44566' },
+  utilities: { sign: -1, code: '606', line: '9', recoverable: true, vat: '44566' },
   property_tax: { sign: -1, code: '635', line: '12', recoverable: true },
   condo_provisions: { sign: -1, code: '614', line: '13', recoverable: true },
-  bank_fees: { sign: -1, code: '627' },
-  purchase: { sign: -1, code: '213', needs: 'property' },
-  acquisition_fees: { sign: -1, code: '622' },
-  works: { sign: -1, code: '213', needs: 'property' },
+  bank_fees: { sign: -1, code: '627', vat: '44566' },
+  purchase: { sign: -1, code: '213', needs: 'property', vat: '44562' },
+  acquisition_fees: { sign: -1, code: '622', vat: '44566' },
+  works: { sign: -1, code: '213', needs: 'property', vat: '44562' },
   sale: { sign: 1, code: '757', needs: 'property' },
+  // Money that a payment provider transfers to the bank account
+  online_payout: { sign: 1, code: '467', hidden: true },
+  online_debit: { sign: -1, code: '467', hidden: true },
+  vat_payment: { sign: -1, code: '44551' },
+  vat_refund: { sign: 1, code: '44567' },
   corporate_tax: { sign: -1, code: '444' },
   dividends: { sign: -1, code: '457', needs: 'associate' },
-  other_expense: { sign: -1, code: '658' }
+  other_expense: { sign: -1, code: '658', vat: '44566' }
 };
 
 /** Suggested components of a building: part of its value without the land, and years of depreciation. */

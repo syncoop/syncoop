@@ -116,7 +116,7 @@ describe('Results of an SCI', () => {
       expect(pick(data.assets, '2813')).to.equal(-3000);
       expect(pick(data.liabilities, '444')).to.equal(2550);
       expectCode(await c.f('PUT', '/statements/' + exercise._id + '/close', {}), 'close_early');
-      expectCode(await api('POST', c.base + '/accounting/exercise/' + exercise._id + '/entry', { token: c.admin.token, body: { label: 'Late', type: 'detail', splits: [] } }), 'sci_closed');
+      expectCode(await api('POST', c.base + '/accounting/exercise/' + exercise._id + '/entry', { token: c.admin.token, body: { label: 'Late', type: 'detail', splits: [] } }), 'exercise_closed');
 
       // The next year starts with the same balances
       const next = await getExercise(NEXT);
@@ -195,7 +195,7 @@ describe('Results of an SCI', () => {
       const lines = rows.slice(1);
       const numbers = [...new Set(lines.map((row) => Number(row[2])))];
       expect(numbers).to.deep.equal(numbers.map((_, index) => index + 1));
-      const dates = lines.map((row) => row[3]);
+      const dates = lines.map((row) => row[15]);
       expect(dates).to.deep.equal([...dates].sort());
       const cents = (index) => lines.reduce((sum, row) => sum + Number(row[index].replace(',', '')), 0);
       expect(cents(11)).to.equal(cents(12));

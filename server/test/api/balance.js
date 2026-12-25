@@ -56,12 +56,13 @@ describe('Accounting balances', () => {
     expect(await balance('601')).to.include({ current: -0.3, forecast: -100.3 });
     await api('PUT', url + '/state', { token, body: { state: 'confirmed' } });
     expect(await balance('601')).to.include({ current: -100.3, forecast: -100.3 });
-    await api('DELETE', url, { token });
+    const removal = await api('DELETE', url, { token });
+    expect(removal.data, JSON.stringify(removal.data)).to.include({ reversed: 1 });
     expect(await balance('601')).to.include({ current: -0.3, forecast: -0.3 });
 
     const canceled = await createEntry('draft', '601', '401', 50);
     await api('PUT', canceled + '/state', { token, body: { state: 'canceled' } });
-    expect((await account('601', {})).balance).to.include({ current: -0.3, forecast: -0.3, sumdebit: 0.3, sumcredit: 0 });
+    expect((await account('601', {})).balance).to.include({ current: -0.3, forecast: -0.3, sumdebit: 100.3, sumcredit: 100 });
   });
 
   it('Should keep the balance right when a draft is modified', async () => {
@@ -111,8 +112,8 @@ describe('Accounting balances', () => {
     const invoices = months('invoice');
     expect(new Set(invoices).size).to.equal(3);
     expect(months('detail')).to.deep.equal(invoices.flatMap((m) => [m, m]));
-    expect(await balance('450-1')).to.include({ current: -180 });
-    expect(await balance('450-2')).to.include({ current: -120 });
+    expect(await balance('450-1')).to.include({ current: 0, forecast: -180 });
+    expect(await balance('450-2')).to.include({ current: 0, forecast: -120 });
   });
 
   it('Should keep running when an expense is modified', async () => {

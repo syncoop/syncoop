@@ -3,8 +3,9 @@ import * as hoas from '../db/hoas.js';
 import * as condominiums from '../db/condominiums.js';
 import * as estates from '../db/estates.js';
 import * as estatesets from '../db/estatesets.js';
-import * as users from '../db/users.js';
+import { count as countEntries } from '../db/accountingentries.js';
 import { associates } from '../db/sci.js';
+import { RuleError } from './errors.js';
 
 export default class CondominiumService {
   constructor(container) {
@@ -17,8 +18,12 @@ export default class CondominiumService {
     return condominiums.getById(condoid).then((condo) => {
       if (condo != null) {
         return this.getCondoPermissionsForUser(condo, req.user._id).then(permissions => {
+          if (permissions.includes('twofactor') && !req.user.secured) {
+            throw new RuleError('twofactor_required', 'The two-step sign-in is required to manage this organisation.');
+          }
           if (permissions && permissions.includes(permission)) {
             req.condo = condo;
+            req.permissions = permissions;
             next();
           } else {
             this.logger.warn('User #' + req.user._id + ' do not have `' + permission + '` permission access on condominium #' + condoid);
@@ -60,6 +65,15 @@ export default class CondominiumService {
         authorized = true;
       }
 
+      if (authorized && hoa.twofactor) {
+        permissions.push('twofactor');
+      }
+
+      // An archive can only be read
+      if (condo.archived) {
+        permissions = permissions.filter((permission) => permission !== 'write');
+      }
+
       // Allow all co-owners in read-only
       if (!authorized) {
         const isMember = condo.type === 'sci'
@@ -84,7 +98,7 @@ export default class CondominiumService {
       for (let i = 0; i < ownedestates.length; ++i) {
         if (!condos.find(condo => condo._id === ownedestates[i].condo)) {
           const condo = await condominiums.getById(ownedestates[i].condo);
-          if (condo !== null) {
+          if (condo !== null && !condo.archived) {
             condos.push(condo);
           }
         }
@@ -141,7 +155,7 @@ export default class CondominiumService {
   async getMember(condo, userid) {
     const managers = await this.getManagers(condo);
     if (managers.includes(userid.toString()) || await this.isKnown(condo, 'user', userid)) {
-      return this.container.get('user').getById(userid);
+      return this.container.get('user').getPerson(userid);
     }
     return null;
   }
@@ -187,8 +201,20 @@ export default class CondominiumService {
     });
   }
 
-  remove(condoid) {
+  /** With confirmed entries it is only archived: its books have to be kept for ten years. */
+  async remove(condoid) {
+    const condo = id(condoid.toString());
+    if (await countEntries({ condo, state: 'confirmed' }) > 0) {
+      this.logger.info('Archiving condominium #' + condoid);
+      await condominiums.setArchived(condo, new Date());
+      return { archived: 1 };
+    }
     this.logger.info('Removing condominium #' + condoid);
-    return condominiums.removeById(id(condoid.toString()));
+    return condominiums.removeById(condo);
+  }
+
+  restore(condoid) {
+    this.logger.info('Restoring condominium #' + condoid);
+    return condominiums.setArchived(id(condoid.toString()));
   }
 }

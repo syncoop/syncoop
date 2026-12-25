@@ -18,11 +18,7 @@ export default function (app, container) {
   app.get('/condominium/:condoid/expenses', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     expenses.getAllExpenses(req.params.condoid, req.query.fromdate).then(async (expenses) => {
       res.json(expenses);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.post('/condominium/:condoid/expense', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
@@ -36,11 +32,7 @@ export default function (app, container) {
     expenses.getExpense(req.params.condoid, req.params.expenseid).then(async (expense) => {
       if (expense == null) return res.sendStatus(404);
       res.json(expense);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.put('/condominium/:condoid/expense/:expenseid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
@@ -54,10 +46,6 @@ export default function (app, container) {
     expenses.removeExpense(req.params.condoid, req.params.expenseid).then((removal) => {
       res.json(removal);
       track(req, req.params.expenseid, 'removed');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 }

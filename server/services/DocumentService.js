@@ -2,10 +2,11 @@ import { id } from '../db/connection.js';
 import config from '../config.js';
 import * as documents from '../db/documents.js';
 
-import multer from 'multer';
 import path from 'node:path';
 import fs from 'node:fs';
 import puppeteer from 'puppeteer';
+import { InvalidRequestError } from './errors.js';
+import { prepareFile } from './files.js';
 
 function getUploadDirectory(condoid) {
   const dir = path.join(config.upload.directory, condoid.toString());
@@ -13,38 +14,98 @@ function getUploadDirectory(condoid) {
   return dir;
 }
 
-function newDocument() {
-  return {
-    _id: id(),
-    filetype: 'pdf'
-  };
+function newDocument(filetype = 'pdf') {
+  return { _id: id(), filetype };
 }
 
-var docstorage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    const dir = getUploadDirectory(req.condo._id);
-    cb(null, dir);
-  },
-  filename: function (req, file, cb) {
-    const allowedTypes = ['application/pdf'];
-    if (!allowedTypes.includes(file.mimetype)) {
-      return cb(new Error("Incorrect file."), false);
+const BROWSER_IDLE = 30000;
+let browser;
+let opened = 0;
+let closing;
+
+/** The browser is slow to start: the documents created one after the other share it, each one with its own session. */
+async function openBrowser() {
+  clearTimeout(closing);
+  opened++;
+  try {
+    if (!browser) {
+      const starting = puppeteer.launch({ headless: true, args: config.browserArguments, handleSIGTERM: false, handleSIGHUP: false });
+      browser = starting;
+      const forget = () => {
+        if (browser === starting) {
+          browser = undefined;
+        }
+      };
+      starting.then((started) => started.on('disconnected', forget), forget);
     }
-    req.doc = newDocument();
-    cb(null, req.doc._id + '.' + req.doc.filetype);
+    return await (await browser).createBrowserContext();
+  } catch (error) {
+    opened--;
+    throw error;
   }
-});
+}
+
+/** Stop the shared browser. The jobs do it at their end, otherwise they would wait for it. */
+export async function stopBrowser() {
+  clearTimeout(closing);
+  const last = browser;
+  browser = undefined;
+  await (await last)?.close();
+}
+
+async function closeBrowser(context) {
+  await context.close().catch(() => {});
+  if (--opened === 0) {
+    closing = setTimeout(stopBrowser, BROWSER_IDLE);
+  }
+}
 
 export default class DocumentService {
   constructor(container) {
     this.container = container;
     this.logger = container.get('logger');
-    this.docupload = multer({
-      storage: docstorage,
-      limits: {
-        fieldSize: config.upload.maxbytes
-      }
-    });
+  }
+
+  /** `readers` are the identifiers of the users who can open it with the managers, or everybody without it. */
+  async getReaders(condo, readers) {
+    if (readers === undefined || readers === null || readers === '') {
+      return undefined;
+    }
+    const list = typeof readers === 'string' ? JSON.parse(readers) : readers;
+    const known = (await this.container.get('condominium').getCurrentOwners(condo._id, true, false)).map(({ owner }) => owner);
+    if (!Array.isArray(list) || list.some((user) => !known.includes(String(user)))) {
+      throw new InvalidRequestError('Unknown reader.');
+    }
+    return [...new Set(list.map(String))].map((user) => id(user));
+  }
+
+  /** The people who can be chosen as readers. */
+  async getMembers(condo) {
+    const owners = new Set((await this.container.get('condominium').getCurrentOwners(condo._id, true, false)).map(({ owner }) => owner));
+    const list = await Promise.all([...owners].map(async (user) => ({ _id: user, contact: (await this.container.get('user').getById(id(user)))?.contact })));
+    return list.filter(({ contact }) => contact).map(({ _id, contact }) => ({ _id, name: contact.firstname + ' ' + contact.lastname })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** A file chosen by a manager. */
+  async upload(condo, content, { name, category, readers }) {
+    if (!content) {
+      throw new InvalidRequestError('A file is required.');
+    }
+    const forusers = await this.getReaders(condo, readers);
+    const file = await prepareFile(content);
+    const _id = await this.writeFile(condo._id, file.content, file.filetype);
+    try {
+      return await this.create(condo._id, _id, { name, category, filetype: file.filetype, uploaded: true, ...(forusers && { forusers }) });
+    } catch (error) {
+      await this.removeFile(condo._id, _id, file.filetype);
+      throw error;
+    }
+  }
+
+  /** Only for the files that the managers added: the other ones can contain what is not for everybody. */
+  async update(condo, docid, { name, category, readers }) {
+    const forusers = await this.getReaders(condo, readers);
+    return documents.update(condo._id, id(docid.toString()), { name, category }, forusers);
   }
 
   getAll(condoid, reader) {
@@ -86,19 +147,24 @@ export default class DocumentService {
     return documents.getById(id(condoid.toString()), id(docid.toString()), reader);
   }
 
+  getPath({ condo, _id, filetype }) {
+    return path.join(config.upload.directory, condo.toString(), _id.toString() + '.' + filetype);
+  }
+
   downloadById(condoid, docid, reader) {
     return documents.getById(id(condoid.toString()), id(docid.toString()), reader).then(async (doc) => {
       if (doc == null) return null;
-      return fs.readFileSync(path.join(config.upload.directory, doc.condo.toString(), doc._id.toString() + '.' + doc.filetype), 'binary');
+      return { content: await fs.promises.readFile(this.getPath(doc)), filetype: doc.filetype };
     });
   }
 
   async remove(condoid, docid) {
+    await this.container.get('mail').checkDocument(condoid, docid);
     this.logger.info('Removing document #' + docid);
     const removal = await documents.removeById(id(condoid.toString()), id(docid.toString()));
-    await this.container.get('fundraising').forgetDocument(condoid, docid);
-    await this.container.get('assembly').forgetDocument(condoid, docid);
-    await this.container.get('rental').forgetDocument(condoid, docid);
+    for (const name of ['fundraising', 'assembly', 'rental', 'leaseletter', 'einvoice', 'invoice', 'late', 'letter', 'supplier', 'logbook']) {
+      await this.container.get(name).forgetDocument(condoid, docid);
+    }
     return removal;
   }
 
@@ -107,7 +173,7 @@ export default class DocumentService {
       throw new Error('Cannot found frendend url for PDF key `' + urlkey + '`.');
     }
 
-    let url = config.websiteRoot + config.frontend.pdf[urlkey];
+    let url = config.pdfRoot + config.frontend.pdf[urlkey];
     Object.keys(parameters).forEach(key => {
       url = url.replace(':' + key, encodeURIComponent(parameters[key].toString()));
     });
@@ -115,15 +181,44 @@ export default class DocumentService {
     return url;
   }
 
+  /** Create a PDF from a complete page, which neither runs nor loads anything. */
+  async renderPDF(html) {
+    const context = await openBrowser();
+    try {
+      const page = await context.newPage();
+      await page.setJavaScriptEnabled(false);
+      await page.setContent(html);
+      return Buffer.from(await page.pdf({ format: 'A4', margin: { top: '15mm', bottom: '15mm', left: '15mm', right: '15mm' } }));
+    } finally {
+      await closeBrowser(context);
+    }
+  }
+
+  /** Files of a condominium which are not in its documents. */
+  async writeFile(condoid, content, filetype = 'pdf') {
+    const file = newDocument(filetype);
+    getUploadDirectory(condoid);
+    await fs.promises.writeFile(this.getPath({ condo: condoid, ...file }), content);
+    return file._id;
+  }
+
+  readFile(condoid, fileid, filetype = 'pdf') {
+    return fs.promises.readFile(this.getPath({ condo: condoid, _id: fileid, filetype }));
+  }
+
+  removeFile(condoid, fileid, filetype = 'pdf') {
+    return fs.promises.rm(this.getPath({ condo: condoid, _id: fileid, filetype }), { force: true });
+  }
+
   /** The selector is the one of an element which only exists once the page is complete. */
   async generatePDF(condoid, urlkey, parameters, user, selector = undefined) {
     const url = this.getPDFUrl(urlkey, parameters);
     this.logger.info('Generating PDF from url `' + url + '`');
-    const browser = await puppeteer.launch({ headless: true });
+    const context = await openBrowser();
     try {
-      const page = await browser.newPage();
+      const page = await context.newPage();
       // The page loads its data from the API, on behalf of the given user
-      const session = this.container.get('authentication').createSession(user);
+      const session = this.container.get('authentication').createSession(user, true);
       await page.evaluateOnNewDocument((origin, value, language) => {
         if (window.location.origin === origin) {
           window.localStorage.setItem('user', value);
@@ -141,7 +236,7 @@ export default class DocumentService {
       await page.pdf({ path: pdfpath, format: 'A4', margin: { top: '10mm', bottom: '10mm' } });
       return doc;
     } finally {
-      await browser.close();
+      await closeBrowser(context);
     }
   }
 }

@@ -2,7 +2,7 @@
   <div>
     <h3 class="text-display-small mb-5" v-if="documents && documents.length > 0">{{ documents[0].name }}</h3>
     <br />
-    <Documents :documents="documents" />
+    <Documents :documents="documents" @changed="refresh" />
   </div>
 </template>
 
@@ -20,12 +20,17 @@ export default {
     Documents
   },
   mounted: function () {
-    CondominiumService.getDocument(this.$route.params.condoid, this.$route.params.docid).then(
-      (document) => {
-        this.documents = [document]
-      },
-      UIService.showRestError
-    )
+    this.refresh()
+  },
+  methods: {
+    refresh () {
+      CondominiumService.getDocument(this.$route.params.condoid, this.$route.params.docid).then(
+        (document) => {
+          this.documents = [document]
+        },
+        UIService.showRestError
+      )
+    }
   }
 }
 </script>

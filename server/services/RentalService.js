@@ -1,13 +1,14 @@
 import * as sci from '../db/sci.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { runAlone } from './lock.js';
-import { addDays, addMonths, allocatePayments, countDays, getLeaseTerms, getMonth, getMonthStart, getMonthlyCall, reviseRent, toDay } from './scirules.js';
+import { change, runAlone } from './lock.js';
+import { addDays, addMonths, allocatePayments, countDays, getLeaseTerms, getMonth, getMonthlyCall, getMonthStart, getToday, reviseRent, toDay } from './scirules.js';
 
 // The next rent is called some days before the month
 const CALL_DAYS = 10;
 const LATE_NOTICE_DAYS = 5;
 const SETTLEMENT_DAYS = 30;
+const RECEIPT_DAYS = 45; // An older receipt is not sent by itself
 // The rent of the dwellings with a low energy class cannot increase, for the leases signed or renewed since this day
 const ENERGY_DATE = new Date('2022-08-24T00:00:00.000Z');
 
@@ -22,8 +23,8 @@ export default class RentalService {
     this.logger = container.get('logger');
   }
 
-  getTenantName({ tenants }) {
-    return tenants.map(({ firstname, lastname }) => firstname + ' ' + lastname).join(', ');
+  getTenantName({ tenants, business }) {
+    return business?.name || tenants.map(({ firstname, lastname }) => firstname + ' ' + lastname).join(', ');
   }
 
   /* ---- Leases ---- */
@@ -35,11 +36,11 @@ export default class RentalService {
     const payments = operations.filter(({ category }) => ['rent', 'rent_refund'].includes(category))
       .map(({ _id, date, amount, category }) => ({ _id, date, amount: category === 'rent' ? amount : -amount }));
     const allocation = allocatePayments(calls, payments);
-    const today = toDay(new Date());
+    const today = getToday();
     const deposits = operations.reduce((sum, { category, amount }) => sum + (category === 'deposit_in' ? amount : (category === 'deposit_out' ? -amount : 0)), 0);
     const list = calls.map((call) => {
       const state = allocation.calls.get(call._id.toString()) || { remaining: 0, paid: 0 };
-      return { ...call, total: roundAmount(call.rent + call.charges), ...state, late: state.remaining > 0 && toDay(call.duedate) < today };
+      return { ...call, total: roundAmount(call.rent + call.charges + (call.vat || 0)), ...state, late: state.remaining > 0 && toDay(call.duedate) < today };
     });
     return {
       calls: list,
@@ -96,8 +97,19 @@ export default class RentalService {
     }
   }
 
+  /** The dwellings are exempted. The rents of the other properties can have the VAT when the company declares it. */
+  async checkVat(condoid, property, vat) {
+    if (vat && property.type === 'dwelling') {
+      throw new RuleError('vat_dwelling', 'The rent of a dwelling has no VAT.');
+    }
+    if (vat && !(await this.container.get('condominium').getById(condoid)).company.vat) {
+      throw new RuleError('vat_company', 'The company does not declare the VAT.');
+    }
+  }
+
   async create(condoid, { rent, charges, callsfrom, ...values }) {
     const property = await this.prepareProperty(condoid, values);
+    await this.checkVat(condoid, property, values.vat);
     this.checkDeposit(property, values.deposit || 0, rent);
     const first = await this.getFirstDay(condoid);
     const lease = await runAlone('lease' + condoid, async () => {
@@ -126,10 +138,10 @@ export default class RentalService {
     if (!lease) {
       return null;
     }
-    const { tenants, paymentday, deposit, renewaldate, index, note } = values;
+    const { tenants, business, paymentday, deposit, renewaldate, index, note, emails, einvoice } = values;
     this.checkDeposit(await this.prepareProperty(condoid, lease), deposit || 0, lease.terms[0].rent);
     this.logger.info('Updating lease #' + leaseid);
-    return sci.leases.update(condoid, leaseid, { ...lease, tenants, paymentday, deposit: deposit || 0, renewaldate, index, note });
+    return sci.leases.update(condoid, leaseid, { ...lease, tenants, business, paymentday, deposit: deposit || 0, renewaldate, index, note, emails, einvoice });
   }
 
   async remove(condoid, leaseid) {
@@ -148,14 +160,15 @@ export default class RentalService {
 
   /* ---- Calls ---- */
 
-  async writeCall(lease, { _id, fromdate, rent, charges, label }, date = undefined) {
+  async writeCall(lease, { _id, fromdate, rent, charges, vat = 0, label }, date = undefined) {
     const operations = this.container.get('scioperation');
     const day = date || fromdate;
     const exercise = await operations.getExercise(lease.condo, day);
     const entry = await operations.writeEntry(lease.condo, exercise, { label, date: day, type: 'invoice' }, [
-      { code: '411', owner: { num: lease.num, name: this.getTenantName(lease) }, debit: rent + charges },
+      { code: '411', owner: { num: lease.num, name: this.getTenantName(lease) }, debit: rent + charges + vat },
       { code: '706', credit: rent },
-      { code: '708', credit: charges }
+      { code: '708', credit: charges },
+      { code: '44571', credit: vat }
     ]);
     if (entry) {
       await sci.rentcalls.set(lease.condo, _id, { entry: entry._id });
@@ -170,7 +183,8 @@ export default class RentalService {
   async createCall(lease, call, label, date = undefined) {
     let created;
     try {
-      created = await sci.rentcalls.create({ condo: lease.condo, lease: lease._id, ...call });
+      const invoice = lease.vat ? { vat: roundAmount((call.rent + call.charges) * lease.vat / 100), number: await this.getInvoiceNumber(lease.condo, call.fromdate) } : {};
+      created = await sci.rentcalls.create({ condo: lease.condo, lease: lease._id, ...call, ...invoice });
     } catch (error) {
       if (error.code === 11000) {
         return undefined;
@@ -184,6 +198,13 @@ export default class RentalService {
       throw error;
     }
     return created;
+  }
+
+  /** The invoices have a continuous numbering for each year. */
+  async getInvoiceNumber(condoid, date) {
+    const prefix = toDay(date).getUTCFullYear() + '-';
+    const numbers = (await sci.rentcalls.getAll(condoid, { number: { $regex: '^' + prefix } })).map(({ number }) => Number(number.slice(prefix.length)));
+    return prefix + String(Math.max(0, ...numbers) + 1).padStart(4, '0');
   }
 
   getDueDate(lease, { period, fromdate }) {
@@ -205,6 +226,7 @@ export default class RentalService {
   }
 
   async removeCalls(calls) {
+    await this.container.get('einvoice').checkRemoval(calls);
     for (const { condo, _id, entry, fromdate } of calls) {
       if (entry) {
         const { exercise } = await this.container.get('accounting').getEntryById(condo, entry) || {};
@@ -296,7 +318,7 @@ export default class RentalService {
     }
     const day = toDay(date || new Date());
     const next = this.getNextRevision(lease, undefined);
-    if (!(day >= toDay(new Date())) || !next || day < next) {
+    if (!(day >= getToday()) || !next || day < next) {
       throw new RuleError('revision_early', 'The rent can be revised once a year, and not for the past.');
     }
     const index = Number(value);
@@ -368,7 +390,7 @@ export default class RentalService {
     this.logger.info('Settling the charges ' + year + ' of lease #' + leaseid);
     const created = await this.createCall(lease, {
       type: 'settlement', period: String(statement.year), fromdate: statement.fromdate, todate: statement.todate, duedate: addDays(new Date(), balance > 0 ? SETTLEMENT_DAYS : 0), rent: 0, charges: balance
-    }, 'Régularisation des charges ' + year + ' - ' + this.getTenantName(lease), toDay(new Date()));
+    }, 'Régularisation des charges ' + year + ' - ' + this.getTenantName(lease), getToday());
     if (!created) {
       throw new RuleError('settlement_refused', 'The charges of the year are already settled.');
     }
@@ -390,7 +412,7 @@ export default class RentalService {
   async getCall(condoid, callid) {
     const call = await sci.rentcalls.getById(condoid, callid);
     const lease = call && await this.getById(condoid, call.lease);
-    return lease && { ...lease.calls.find(({ _id }) => isSame(_id, callid)), lease: { _id: lease._id, tenants: lease.tenants }, property: lease.refs.property };
+    return lease && { ...lease.calls.find(({ _id }) => isSame(_id, callid)), lease: { _id: lease._id, tenants: lease.tenants, business: lease.business }, property: lease.refs.property };
   }
 
   /** Only for a rent entirely paid: the law forbids a receipt otherwise. Only the managers see the document. */
@@ -419,34 +441,29 @@ export default class RentalService {
     });
   }
 
-  forgetDocument(condoid, docid) {
-    return sci.rentcalls.collection.update({ condo: sci.toId(condoid), receipt: sci.toId(docid) }, { $unset: { receipt: '' } });
+  /** Every day: what the managers chose to send by itself, when the tenants have an address. */
+  async sendAutomatically(condo, lease) {
+    const wanted = lease.emails || {};
+    if (!(wanted.notices || wanted.receipts) || !lease.tenants.some(({ email }) => email) || !this.container.get('externalcontact').canSend()) {
+      return;
+    }
+    const letters = this.container.get('leaseletter');
+    const today = getToday();
+    const { calls } = await this.getAccount(lease);
+    for (const call of calls.filter(({ type, total }) => type === 'rent' && total > 0)) {
+      if (wanted.notices && !call.noticed && !call.receipt && call.remaining > 0 && toDay(call.duedate) >= today) {
+        const letter = await letters.create(condo, lease._id, { kind: 'notice', call: call._id });
+        await letters.send(condo, letter._id);
+        await sci.rentcalls.set(condo._id, call._id, { noticed: new Date() });
+      } else if (wanted.receipts && !call.receipt && call.remaining === 0 && call.lastpayment >= addDays(today, -RECEIPT_DAYS)) {
+        const { receipt } = await this.generateReceipt(condo, call._id);
+        await letters.sendDocument(condo, lease, receipt, 'receipt', call.period);
+      }
+    }
   }
 
-  async remind(condo, leaseid) {
-    const lease = await this.getById(condo._id, leaseid);
-    if (!lease) {
-      return null;
-    }
-    const contact = this.container.get('externalcontact');
-    const late = lease.calls.filter((call) => call.late);
-    const tenants = lease.tenants.filter(({ email }) => email);
-    if (late.length === 0) {
-      throw new RuleError('reminder_none', 'Nothing is late.');
-    }
-    if (tenants.length === 0 || !contact.canSend()) {
-      throw new RuleError('reminder_unsent', 'The tenant has no email address, or the emails are not configured.');
-    }
-    const sent = await Promise.all(tenants.map((tenant) => contact.sendRentReminder(tenant, {
-      condoname: condo.name, property: lease.refs.property?.label, total: lease.late, calls: late.map(({ type, period, duedate, remaining }) => ({ type, period, duedate, remaining }))
-    })));
-    if (!sent.some(Boolean)) {
-      throw new RuleError('reminder_unsent', 'The email cannot be sent.');
-    }
-    for (const { _id } of late) {
-      await sci.rentcalls.collection.update({ _id }, { $push: { reminders: new Date() } });
-    }
-    return { sent: tenants.length };
+  forgetDocument(condoid, docid) {
+    return sci.rentcalls.collection.update({ condo: sci.toId(condoid), receipt: sci.toId(docid) }, { $unset: { receipt: '' } });
   }
 
   /* ---- Overview ---- */
@@ -459,14 +476,11 @@ export default class RentalService {
 
   async getSuggestions(condoid) {
     const suggestions = [];
-    const today = toDay(new Date());
+    const today = getToday();
     const properties = await sci.properties.getAll(condoid);
     for (const lease of await this.getAll(condoid)) {
       const values = { label: this.getTenantName(lease), target: lease._id };
       const next = this.getNextRevision(lease, properties.find(({ _id }) => isSame(_id, lease.property)));
-      if (lease.late > 0) {
-        suggestions.push({ type: 'rent_late', ...values });
-      }
       if (lease.active && next && next <= addDays(today, 30)) {
         suggestions.push({ type: 'rent_revision', ...values, date: next });
       }
@@ -480,9 +494,10 @@ export default class RentalService {
 
   async runDaily(condo) {
     for (const lease of await sci.leases.getAll(condo._id)) {
-      await this.createCalls(lease).catch((error) => this.logger.error(error));
+      await change(condo._id, async () => this.createCalls(await sci.leases.getById(condo._id, lease._id))).catch((error) => this.logger.error(error));
+      await this.sendAutomatically(condo, lease).catch((error) => this.logger.error(error));
       const { calls } = await this.getAccount(lease);
-      const late = calls.filter((call) => call.late && !call.latenotified && addDays(call.duedate, LATE_NOTICE_DAYS) <= toDay(new Date()));
+      const late = calls.filter((call) => call.late && !call.latenotified && addDays(call.duedate, LATE_NOTICE_DAYS) <= getToday());
       if (late.length > 0) {
         await this.container.get('notification').pushNotificationToUsers(await this.container.get('condominium').getManagers(condo), {
           title: 'notif.laterent', description: 'notif.laterent_descr', condo: condo._id, icon: 'cash-clock', category: 'other', label: this.getTenantName(lease),

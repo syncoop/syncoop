@@ -8,7 +8,7 @@
           <div class="w-100">
             <v-text-field v-model="newpassword" autocomplete="password" :disabled="sending" :label="$t('user.security.newpassword')"
             :append-inner-icon="showNewPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append-inner="showNewPassword = !showNewPassword"
-            :type="showNewPassword ? 'text' : 'password'" :rules="$rules('required|min:4', $t('user.security.newpassword'))" required></v-text-field>
+            :type="showNewPassword ? 'text' : 'password'" :rules="$rules('required|min:12', $t('user.security.newpassword'))" required></v-text-field>
           </div>
         </v-card-text>
 

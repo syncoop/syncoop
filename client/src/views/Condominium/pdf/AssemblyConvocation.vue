@@ -39,6 +39,7 @@
           <h2 class="text-title-large mt-6 mb-2">{{ $t('meeting.assembly.consultation') }}</h2>
           <p class="text">{{ assembly.consultation || blank }}</p>
           <p class="mt-6">{{ $t(isFrench ? 'meeting.assembly.letter_absent_fr' : 'meeting.assembly.letter_absent') }}</p>
+          <p v-if="isFrench" class="mt-6"><small>{{ $t('notice.paper_fr') }}</small></p>
           <p class="mt-6 signature">{{ hoa.name }}<br />{{ $t('meeting.assembly.signature') }}</p>
         </div>
       </section>
@@ -89,7 +90,9 @@ export default {
       return this.estatesets.map(({ address }) => address).filter(Boolean).map(({ street, postalcode, city }) => street + ', ' + postalcode + ' ' + city).join(' ; ')
     },
     participants () {
-      return [...this.assembly.participants].sort((a, b) => getName(a.refs.owner).localeCompare(getName(b.refs.owner)))
+      // A letter sent apart only contains the one of its recipient
+      const { owner } = this.$route.query
+      return this.assembly.participants.filter(participant => !owner || participant.owner === owner).sort((a, b) => getName(a.refs.owner).localeCompare(getName(b.refs.owner)))
     },
     items () {
       const sections = getSections(this.assembly.agenda)

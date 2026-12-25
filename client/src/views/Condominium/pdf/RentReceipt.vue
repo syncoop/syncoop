@@ -17,6 +17,7 @@
       <tbody>
         <tr><td>{{ $t('sci.rent') }}</td><td class="text-right">{{ formatAmount(call.rent) }} €</td></tr>
         <tr><td>{{ $t('sci.charges') }}</td><td class="text-right">{{ formatAmount(call.charges) }} €</td></tr>
+        <tr v-if="call.vat"><td>{{ $t('sci.vat.title') }}</td><td class="text-right">{{ formatAmount(call.vat) }} €</td></tr>
         <tr><td><strong>{{ $t('sci.total') }}</strong></td><td class="text-right"><strong>{{ formatAmount(call.total) }} €</strong></td></tr>
         <tr v-if="call.lastpayment"><td>{{ $t('sci.receipt_date') }}</td><td class="text-right">{{ formatDay(call.lastpayment) }}</td></tr>
       </tbody>
@@ -47,7 +48,7 @@ export default {
       return this.condoStore.properties
     },
     tenant () {
-      return getTenantName(this.call.lease.tenants)
+      return getTenantName(this.call.lease)
     }
   },
   mounted: function () {

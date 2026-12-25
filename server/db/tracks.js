@@ -11,7 +11,8 @@ const schema = Joi.object().keys({
   created: Joi.date().required(),
   action: Joi.string().required(),
   objecttype: Joi.string().required(),
-  objectid: Joi.objectId().mongoid().required()
+  objectid: Joi.objectId().mongoid().required(),
+  previous: Joi.object().unknown() // What was replaced, for the drafts of the accounts
 });
 
 const tracks = db.get('tracks');

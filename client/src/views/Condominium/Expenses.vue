@@ -7,6 +7,9 @@
       <v-tab value="budgets">
         {{ $t('budget.title') }}
       </v-tab>
+      <v-tab value="fundings">
+        {{ $t('funding.title') }}
+      </v-tab>
     </v-tabs>
     <v-tabs-window v-model="tab">
       <v-tabs-window-item value="expenses">
@@ -14,6 +17,9 @@
       </v-tabs-window-item>
       <v-tabs-window-item value="budgets">
         <Budgets :condoid="$route.params.condoid" :readOnly="!condoStore.hasWritePermission" />
+      </v-tabs-window-item>
+      <v-tabs-window-item value="fundings">
+        <Fundings :condoid="$route.params.condoid" :readOnly="!condoStore.hasWritePermission" />
       </v-tabs-window-item>
     </v-tabs-window>
   </div>
@@ -23,6 +29,7 @@ import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import Expenses from '@/components/Expenses.vue'
 import Budgets from '@/components/Budgets.vue'
+import Fundings from '@/components/Fundings.vue'
 
 export default {
   data: () => ({
@@ -30,7 +37,8 @@ export default {
   }),
   components: {
     Expenses,
-    Budgets
+    Budgets,
+    Fundings
   },
   computed: {
     ...mapStores(useCondoStore)

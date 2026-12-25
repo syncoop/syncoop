@@ -564,6 +564,30 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  finishWorks (condoid, budgetid) {
+    return this.api
+      .put(API_URL + condoid + '/budget/' + budgetid + '/finish')
+      .then(this.returnResponse)
+  }
+
+  getStatements (condoid, exerciseid) {
+    return this.api
+      .get(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/statements')
+      .then(this.returnResponse)
+  }
+
+  generateStatements (condoid, exerciseid) {
+    return this.api
+      .post(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/statements')
+      .then(this.returnResponse)
+  }
+
+  saveVotedBudget (condoid, year, lines) {
+    return this.api
+      .put(API_URL + condoid + '/accounting/voted/' + year, { lines })
+      .then(this.returnResponse)
+  }
+
   createBudget (condoid, budget) {
     return this.api
       .post(API_URL + condoid + '/budget', budget)

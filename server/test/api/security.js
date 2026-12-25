@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { context } from '../setup.js';
-import { api, createCondominium, createUser } from '../helpers.js';
+import { api, config, createCondominium, createUser } from '../helpers.js';
 
 const address = { street: '1 rue du Test', city: 'Strasbourg', postalcode: '67000', country: 'FR' };
 const secrets = ['password', 'salt', 'confirmcode', 'confirmexpire'];
@@ -47,7 +47,7 @@ describe('Security', () => {
       const res = await api('POST', '/user/profile/' + user._id, { token: admin.token, body: { ...profile, state: 'blocked' } });
       expect(res.status, JSON.stringify(res.data)).to.equal(200);
       expect((await findUser(user.username)).state).to.equal('blocked');
-      expect((await login(user.username, 'secret')).status).to.equal(401);
+      expect((await login(user.username, 'long-secret-1')).status).to.equal(401);
     });
 
     it('Should never expose the secrets of a user', async () => {
@@ -96,12 +96,12 @@ describe('Security', () => {
 
   describe('Passwords', () => {
     it('Should refuse short passwords', async () => {
-      const body = { username: 'shortpwd', password: 'abc', contact: { firstname: 'John', lastname: 'Doe', email: 'shortpwd@test.com' }, language: 'en' };
-      expect((await api('POST', '/auth/register', { body })).status).to.equal(500);
+      const body = { username: 'shortpwd', password: 'abc', contact: { firstname: 'John', lastname: 'Doe', email: 'shortpwd@test.com' }, language: 'en', terms: config.legal.terms };
+      expect((await api('POST', '/auth/register', { body })).status).to.equal(400);
       expect(await findUser('shortpwd')).to.equal(null);
       const user = await createUser();
-      expect((await api('POST', '/user/password', { token: user.token, body: { password: 'secret', newpassword: 'abc' } })).status).to.equal(500);
-      expect((await login(user.username, 'secret')).status).to.equal(200);
+      expect((await api('POST', '/user/password', { token: user.token, body: { password: 'long-secret-1', newpassword: 'abc' } })).status).to.equal(400);
+      expect((await login(user.username, 'long-secret-1')).status).to.equal(200);
     });
   });
 
@@ -112,21 +112,21 @@ describe('Security', () => {
       expect((await api('PUT', '/auth/lostpassword/' + user.email)).status).to.equal(200);
       const { confirmcode } = await findUser(user.username);
       expect(confirmcode).to.not.equal(registercode);
-      expect((await reset(user, confirmcode, 'changed')).status).to.equal(200);
-      expect((await login(user.username, 'changed')).status).to.equal(200);
-      expect((await reset(user, confirmcode, 'again')).status).to.equal(401);
-      expect((await login(user.username, 'changed')).status).to.equal(200);
+      expect((await reset(user, confirmcode, 'changed-secret')).status).to.equal(200);
+      expect((await login(user.username, 'changed-secret')).status).to.equal(200);
+      expect((await reset(user, confirmcode, 'another-secret')).status).to.equal(401);
+      expect((await login(user.username, 'changed-secret')).status).to.equal(200);
     });
 
     it('Should refuse a wrong or expired code', async () => {
       const user = await createUser();
       await api('PUT', '/auth/lostpassword/' + user.email);
       const { confirmcode } = await findUser(user.username);
-      expect((await reset(user, 'wrong', 'hacked')).status).to.equal(401);
+      expect((await reset(user, 'wrong', 'hacked-secret')).status).to.equal(401);
       await context.db.collection('users').updateOne({ username: user.username }, { $set: { confirmexpire: new Date(Date.now() - 1000) } });
-      expect((await reset(user, 'wrong', 'hacked')).status).to.equal(401);
-      expect((await reset(user, confirmcode, 'hacked')).status).to.equal(401);
-      expect((await login(user.username, 'secret')).status).to.equal(200);
+      expect((await reset(user, 'wrong', 'hacked-secret')).status).to.equal(401);
+      expect((await reset(user, confirmcode, 'hacked-secret')).status).to.equal(401);
+      expect((await login(user.username, 'long-secret-1')).status).to.equal(200);
     });
   });
 
@@ -137,7 +137,7 @@ describe('Security', () => {
       const stranger = await createUser();
       const { data: hoa } = await api('POST', '/hoa', {
         token: owner.token,
-        body: { name: 'Private', address, users: [stranger._id] }
+        body: { name: 'Private', address, users: [stranger._id], processing: config.legal.processing }
       });
       await api('POST', '/hoa/' + hoa._id + '/manager', { token: owner.token, body: { email: member.email } });
       for (const path of ['/hoa/' + hoa._id, '/hoa/' + hoa._id + '/properties']) {

@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { ObjectId } from 'mongodb';
 import { context } from '../setup.js';
 import { api, createCondominium, waitFor } from '../helpers.js';
 
@@ -114,6 +115,6 @@ describe('Estate shares', () => {
       expect(await get(0)).to.include({ fraction: 700 });
     }
     expect((await api('PUT', other.base + '/estates/shares', { token, body: { estates: [] } })).status).to.equal(401);
-    expect((await context.db.collection('estates').countDocuments({ fraction: 1 }))).to.equal(0);
+    expect((await context.db.collection('estates').countDocuments({ fraction: 1, condo: { $in: [new ObjectId(c.condo._id), new ObjectId(other.condo._id)] } }))).to.equal(0);
   });
 });

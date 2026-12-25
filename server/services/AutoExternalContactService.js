@@ -25,6 +25,10 @@ export default class AutoExternalContactService {
     });
   }
 
+  async sendNewEmail(user, email, code) {
+    await this.userService.confirmNewEmail(code);
+  }
+
   sendPasswordChanged(user) {
     return new Promise((resolve, reject) => {
       resolve(false);

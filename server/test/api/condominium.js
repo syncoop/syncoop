@@ -40,13 +40,13 @@ describe('Condominium API', () => {
 
   it('Should reject an invalid estate', async () => {
     const res = await api('POST', c.base + '/estate', { token, body: { type: 'castle', num: 3 } });
-    expect(res.status).to.equal(500);
+    expect(res.status).to.equal(400);
   });
 
   it('Should refuse an incomplete owner without stopping the server', async () => {
     const url = c.base + '/estate/' + c.estates[0]._id + '/owner';
     for (const body of [{}, { type: 'user' }, { type: 'guest' }, { type: 'guest', guest: {} }]) {
-      expect((await api('POST', url, { token, body })).status).to.equal(500);
+      expect((await api('POST', url, { token, body })).status).to.be.oneOf([400, 422]);
     }
     expect((await api('GET', c.base + '/estate/' + c.estates[0]._id, { token })).data.owners).to.deep.equal([]);
   });

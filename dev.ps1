@@ -12,7 +12,7 @@ param(
   [int]$ApiPort = 4000,
   [int]$ClientPort = 8080,
   [int]$DbPort = 27117,
-  # Use this database, left as it is, instead of the one started by the script
+  # Use this database, left as it is, instead of the one started by the script. It must be a replica set, see README.md
   [string]$MongoUri
 )
 

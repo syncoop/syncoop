@@ -1,10 +1,10 @@
 import { expect } from 'chai';
 import { ObjectId } from 'mongodb';
-import { createCondominium } from '../helpers.js';
+import { api, createCondominium, localDay } from '../helpers.js';
 import { NEXT, YEAR, createSCI } from '../sci.js';
 
 const iso = (date) => new Date(date).toISOString().slice(0, 10);
-const plus = (days) => iso(Date.now() + days * 86400000);
+const plus = (days) => iso(localDay(days));
 
 describe('Rentals of an SCI', () => {
   let c, container;
@@ -132,22 +132,25 @@ describe('Rentals of an SCI', () => {
 
   it('Should remind the tenants by email', async () => {
     const { data: unknown } = await rent({ tenants: [{ firstname: 'No', lastname: 'Address' }] });
-    expectCode(await c.f('POST', '/lease/' + unknown._id + '/reminder'), 'reminder_unsent');
+    const remind = (target, kind = 'friendly') => api('POST', c.base + '/late', { token: c.admin.token, body: { targets: [target], kind } });
+    expectCode(await remind(unknown._id), 'reminder_unsent');
     const { data: lease } = await rent();
     const contact = container.get('externalcontact');
-    const { canSend, sendRentReminder } = contact;
+    const { canSend, sendPaymentReminder } = contact;
     const sent = [];
     contact.canSend = () => true;
-    contact.sendRentReminder = async (tenant, values) => sent.push([tenant.email, values.total]);
+    contact.sendPaymentReminder = async (tenant, values) => sent.push([tenant.email, values.total]);
     try {
-      expect((await c.f('POST', '/lease/' + lease._id + '/reminder')).data).to.deep.equal({ sent: 1 });
+      expect((await remind(lease._id)).data.done).to.have.length(1);
+      expectCode(await remind(lease._id), 'reminder_recent');
     } finally {
       contact.canSend = canSend;
-      contact.sendRentReminder = sendRentReminder;
+      contact.sendPaymentReminder = sendPaymentReminder;
     }
-    const { calls, late } = await get(lease);
+    const { late } = await get(lease);
     expect(sent).to.deep.equal([['tina@example.com', late]]);
-    expect(calls[0].reminders).to.have.length(1);
+    const { data: account } = await api('GET', c.base + '/late/' + lease._id, { token: c.admin.token });
+    expect(account.history.map(({ kind, amount }) => [kind, amount])).to.eql([['friendly', late]]);
   });
 
   it('Should not use the property of a condominium or of another SCI', async () => {

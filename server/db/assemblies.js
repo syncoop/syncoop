@@ -39,6 +39,7 @@ const participantsschema = Joi.array().items(Joi.object().keys({
   code: Joi.string().required(),
   procuration: Joi.objectId().mongoid(),
   attend: Joi.boolean(),
+  left: Joi.boolean(), // During the assembly
   correspondence: Joi.string().isoDate(), // Day the form to vote by correspondence was received
   confirmed: Joi.array().items(Joi.objectId().mongoid()), // Agenda items whose vote cannot change anymore
   votes: Joi.object().pattern(Joi.string().hex().length(24), voteschema).required() // By agenda item
@@ -49,6 +50,8 @@ const schema = pubschema.keys({
   exercice: Joi.number().required(),
   state: stateschema,
   region: Joi.string().required(), // Its law gives the voting rules
+  checklist: Joi.array().items(Joi.string()), // What the manager checked while preparing it
+  movements: Joi.array().items(Joi.object().keys({ owner: Joi.objectId().mongoid().required(), type: Joi.string().valid('arrival', 'departure').required(), date: Joi.date().required(), agendaitem: Joi.objectId().mongoid() })),
   totalweight: Joi.number().min(0).required(), // Of all the estates, with the ones without owner
   participants: participantsschema.required(),
   // An item ended by a second vote keeps its votes, and is followed by the item of the second vote
@@ -206,6 +209,19 @@ async function updateAgendaItem(condoid, assid, agendaitemid, agendaitem, isDraf
   );
 }
 
+function setCheck(condoid, assid, key, done) {
+  return assemblies.update({ condo: condoid, _id: assid }, done ? { $addToSet: { checklist: key } } : { $pull: { checklist: key } });
+}
+
+/** Somebody comes or leaves during the assembly, before the vote of the given item. Only when it changes something. */
+function addMovement(condoid, assid, code, { owner, type, agendaitem }) {
+  const isArrival = type === 'arrival';
+  return assemblies.update(
+    { condo: condoid, _id: assid, state: 'opened', participants: { $elemMatch: { code, ...(isArrival ? { $or: [{ left: true }, { attend: { $ne: true }, procuration: null }] } : { left: { $ne: true }, $or: [{ attend: true }, { procuration: { $ne: null } }] }) } } },
+    { $push: { movements: { owner, type, date: new Date(), ...(agendaitem && { agendaitem }) } }, ...(isArrival ? { $unset: { 'participants.$.left': '' } } : { $set: { 'participants.$.left': true } }) }
+  );
+}
+
 function removeById(condoid, assid, states) {
   return assemblies.remove({ condo: condoid, _id: assid, state: { $in: states } });
 }
@@ -223,6 +239,8 @@ export {
   getByParticipant,
   getByLink,
   updateState,
+  setCheck,
+  addMovement,
   startSecondVote,
   startDocument,
   endDocument,

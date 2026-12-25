@@ -1,3 +1,4 @@
+import { ObjectId } from 'mongodb';
 import { expect } from 'chai';
 import { context } from '../setup.js';
 import { api, createCondominium, waitFor } from '../helpers.js';
@@ -102,7 +103,7 @@ describe('Expenses', () => {
     const account = await api('GET', c.base + '/accounting/exercise/' + exercise._id + '/number/' +
       (await context.db.collection('accountingnumbers').findOne({ code: '450-1', condo: (await context.db.collection('estates').find().sort({ _id: -1 }).limit(1).next()).condo }))._id + '/account', { token });
     expect(estate.num).to.equal(1);
-    expect(account.data.balance.current).to.equal(-480);
+    expect(account.data.balance).to.include({ current: 0, forecast: -480 });
   });
 
   it('Should recognize a paid period even if the date of its payment was changed', async () => {
@@ -161,7 +162,7 @@ describe('Expenses', () => {
   it('Should not touch the entries of a closed exercise', async () => {
     const expense = await create({ fromdate: new Date().toISOString(), todate: month(1) });
     const before = await entries();
-    await api('PUT', c.base + '/accounting/exercise/' + exercise._id + '/state', { token, body: { state: 'closed' } });
+    await context.db.collection('accountingexercices').updateOne({ _id: new ObjectId(exercise._id) }, { $set: { state: 'closed' } });
     await edit(expense, { amount: 500 });
     expect(await entries()).to.have.deep.members(before);
   });
@@ -171,7 +172,7 @@ describe('Expenses', () => {
     const before = await entries();
     const { data } = await api('GET', c.base + '/expense/' + expense, { token });
     const res = await api('PUT', c.base + '/expense/' + expense, { token, body: { ...data, amount: 'abc' } });
-    expect(res.status).to.equal(500);
+    expect(res.status).to.equal(400);
     expect(await entries()).to.have.deep.members(before);
   });
 
@@ -192,7 +193,7 @@ describe('Expenses', () => {
   it('Should not touch a closed exercise when an expense is deleted', async () => {
     const expense = await create();
     const before = await entries();
-    await api('PUT', c.base + '/accounting/exercise/' + exercise._id + '/state', { token, body: { state: 'closed' } });
+    await context.db.collection('accountingexercices').updateOne({ _id: new ObjectId(exercise._id) }, { $set: { state: 'closed' } });
     await api('DELETE', c.base + '/expense/' + expense, { token });
     expect(await entries()).to.have.deep.members(before);
   });

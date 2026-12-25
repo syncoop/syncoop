@@ -1,0 +1,71 @@
+doctype html
+html(lang=language)
+  head
+    meta(charset='utf-8')
+    title= number
+    style.
+      body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 11pt; line-height: 1.45; color: #212121; }
+      h1 { font-size: 20pt; margin: 0 0 2mm; }
+      .parties { display: flex; justify-content: space-between; gap: 15mm; margin: 0 0 12mm; }
+      .parties > div { width: 48%; white-space: pre-line; }
+      table { width: 100%; border-collapse: collapse; margin: 8mm 0; }
+      th, td { text-align: left; vertical-align: top; padding: 2mm; border-bottom: 0.2mm solid #ddd; }
+      .amount { text-align: right; white-space: nowrap; }
+      .total { font-weight: bold; }
+      .small { font-size: 9.5pt; color: #555; white-space: pre-line; }
+  body
+    .parties
+      div
+        strong= order.seller.name
+        = '\n' + order.seller.address
+        = '\nSIREN : ' + order.seller.siren
+        if order.seller.vat
+          = '\n' + t('planinvoice_vatnumber') + ' ' + order.seller.vat
+      div
+        = t('planinvoice_customer') + '\n'
+        strong= order.buyer.name
+        if order.buyer.address
+          = '\n' + order.buyer.address
+        if order.buyer.siren
+          = '\nSIREN : ' + order.buyer.siren
+    h1= t(type === 'credit' ? 'planinvoice_credit' : 'planinvoice_title') + ' ' + number
+    p= date
+    if type === 'credit'
+      p= t('planinvoice_corrects') + ' ' + order.invoice.number
+    table
+      thead
+        tr
+          th= t('planinvoice_service')
+          th.amount= t('planinvoice_quantity')
+          th.amount= t('planinvoice_net')
+      tbody
+        tr
+          td
+            = order.kind === 'letters' ? order.name + ' - ' + t('planinvoice_letters') : order.name
+            br
+            if order.entities
+              span.small= t('planinvoice_entities') + ' ' + order.entities
+              br
+            if order.people && order.kind === 'plan'
+              span.small= t('planinvoice_people') + ' ' + order.people
+              br
+            if order.letters
+              span.small= t('planinvoice_included') + ' ' + order.letters
+              br
+            span.small= t('planinvoice_from') + ' ' + from + ' ' + t('planinvoice_to') + ' ' + to
+          td.amount 1
+          td.amount= money(order.price)
+        tr
+          td(colspan=2)= t('planinvoice_vat') + ' ' + order.rate + ' %'
+          td.amount= money(order.vat)
+        tr.total
+          td(colspan=2)= t('planinvoice_total')
+          td.amount= money(order.total)
+    if type === 'credit'
+      p= t('planinvoice_refunded')
+    else
+      p= t('planinvoice_paid') + ' ' + paid + '. ' + t('planinvoice_reference') + ' ' + order.reference
+    if order.rate === 0
+      p.small= t('planinvoice_novat')
+    if order.seller.note
+      p.small= order.seller.note.replaceAll('\\n', '\n')

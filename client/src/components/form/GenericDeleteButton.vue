@@ -1,15 +1,16 @@
 <template>
   <div>
     <div class="d-flex justify-end ma-5">
-      <v-btn color="error" @click="deldiag = true" :disabled="disabled">{{ $t('form.delete.button') }}</v-btn>
+      <v-btn color="error" @click="deldiag = true" :disabled="disabled">{{ label || $t('form.delete.button') }}</v-btn>
     </div>
     <v-dialog v-model="deldiag" width="80vh">
       <v-card>
         <v-card-title>
-          <span class="text-headline-small">{{ $t('form.delete.title') }}</span>
+          <span class="text-headline-small">{{ label || $t('form.delete.title') }}</span>
         </v-card-title>
         <v-card-text>
-          <p v-html="$t('form.delete.description')"></p>
+          <p v-if="text">{{ text }}</p>
+          <p v-else v-html="$t('form.delete.description')"></p>
         </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
@@ -26,7 +27,8 @@
 </template>
 <script>
 export default {
-  props: ['disabled'],
+  // With another label and text, for what is not really a removal
+  props: ['disabled', 'label', 'text'],
   emits: ['delete'],
   data: () => ({
     deldiag: false

@@ -1,5 +1,6 @@
 import { id } from '../db/connection.js';
 import * as estates from '../db/estates.js';
+import { InvalidRequestError, RuleError } from './errors.js';
 
 export default class EstateService {
   constructor(container) {
@@ -36,7 +37,7 @@ export default class EstateService {
         let owner = estate.owners[i];
         owner.refs = {};
         if (owner.user) {
-          owner.refs.user = await this.container.get('user').getById(owner.user);
+          owner.refs.user = await this.container.get('user').getPerson(owner.user);
           if (i === (estate.owners.length - 1)) {
             estate.refs.owner = owner.refs.user;
           }
@@ -78,13 +79,22 @@ export default class EstateService {
     return { updated: updates.length };
   }
 
-  create(condoid, estate, region = undefined) {
-    this.sanitizeInput(estate);
-    estate.condo = id(condoid.toString());
+  async checkEstateset(estate) {
     if (estate.estateset) {
       estate.estateset = id(estate.estateset.toString());
+      if (!await this.container.get('estateset').getById(estate.condo, estate.estateset)) {
+        throw new InvalidRequestError('Unknown estate set.');
+      }
     }
-    this.logger.info('Creating new estate for condominium #' + condoid, estate);
+  }
+
+  async create(condoid, estate, region = undefined) {
+    this.sanitizeInput(estate);
+    estate.condo = id(condoid.toString());
+    // They are only added with `changeOwner`, from their email address
+    estate.owners = [];
+    await this.checkEstateset(estate);
+    this.logger.info('Creating new estate for condominium #' + condoid);
     return estates.create(estate).then((res) => {
       const accounting = this.container.get('accounting');
       this.logger.info('Creating default accounting for newly created estate #' + res._id);
@@ -104,34 +114,34 @@ export default class EstateService {
     });
   }
 
-  update(condoid, estateid, estate) {
+  async update(condoid, estateid, estate) {
     this.sanitizeInput(estate);
     condoid = id(condoid.toString());
     delete estate._id;
     delete estate.owners;
     delete estate.refs;
     estate.condo = condoid;
-    if (estate.estateset) {
-      estate.estateset = id(estate.estateset.toString());
-    }
+    await this.checkEstateset(estate);
 
-    this.logger.info('Updating estate #' + estateid, estate);
+    this.logger.info('Updating estate #' + estateid);
     return estates.update(condoid, id(estateid), estate);
   }
 
-  async changeOwner(condoid, estateid, owner) {
+  async changeOwner(condoid, estateid, owner, date = new Date()) {
     const userService = this.container.get('user');
     const guestService = this.container.get('guest');
     const newowner = {
-      fromDate: new Date()
+      fromDate: date
     };
     condoid = id(condoid.toString());
     estateid = id(estateid.toString());
 
     this.logger.info('Changing owner for estate #' + estateid, owner);
+    // The next owner did not agree to anything
+    await this.container.get('sepa').revokeAll(condoid, estateid);
     if (owner.type === 'user') {
-      return userService.getByUsernameOrEmail(owner.user.email).then((user) => {
-        if (!user) throw new Error("Unknown user/email address.");
+      return userService.getByUsernameOrEmail(owner.user?.email).then((user) => {
+        if (!user) throw new RuleError('user_unknown', 'No user has this email address.');
         newowner.user = user._id;
         return estates.changeOwner(condoid, estateid, newowner);
       });

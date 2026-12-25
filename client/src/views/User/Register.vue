@@ -13,7 +13,7 @@
             <div class="w-100">
               <v-text-field v-model="form.password" autocomplete="password" :disabled="sending" :label="$t('user.password')"
               :append-inner-icon="showPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append-inner="showPassword = !showPassword"
-              :type="showPassword ? 'text' : 'password'" :rules="$rules('required|min:4', $t('user.password'))" required></v-text-field>
+              :type="showPassword ? 'text' : 'password'" :rules="$rules('required|min:12', $t('user.password'))" required></v-text-field>
             </div>
             <div class="w-50">
               <v-text-field v-model="form.contact.firstname" autocomplete="given-name" :disabled="sending" :label="$t('user.firstname')"
@@ -28,6 +28,7 @@
               :rules="$rules('required|email', $t('user.email'))" required></v-text-field>
             </div>
           </div>
+          <LegalAcceptance v-model="form.terms" name="terms" :links="['terms', 'privacy']" :disabled="sending" />
         </v-card-text>
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -43,10 +44,14 @@
 <script>
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
+import LegalAcceptance from '@/components/LegalAcceptance.vue'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'Register',
+  components: {
+    LegalAcceptance
+  },
   data: () => ({
     form: {
       username: null,
@@ -55,7 +60,8 @@ export default {
         firstname: null,
         lastname: null,
         email: null
-      }
+      },
+      terms: undefined
     },
     showPassword: false,
     sending: false
@@ -73,7 +79,7 @@ export default {
           this.$router.push('/login')
         },
         error => {
-          UIService.showRestError(error, this.$t('error.user.registration'))
+          UIService.showRestError(error.response?.data?.code ? error.response : error, this.$t('error.user.registration'))
           this.sending = false
         }
       )

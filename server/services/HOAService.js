@@ -1,6 +1,8 @@
-import { id } from '../db/connection.js';
+import db, { id } from '../db/connection.js';
 import * as hoas from '../db/hoas.js';
 import * as condominiums from '../db/condominiums.js';
+import { connectors } from '../db/connectors.js';
+import config from '../config.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 
 export default class HOAService {
@@ -25,6 +27,9 @@ export default class HOAService {
         });
       }
 
+      if (authorized && hoa.twofactor && !req.user.secured) {
+        throw new RuleError('twofactor_required', 'The two-step sign-in is required to manage this organisation.');
+      }
       if (authorized) {
         req.hoa = hoa;
         next();
@@ -47,10 +52,32 @@ export default class HOAService {
     return hoas.getAllByUser(id(userid.toString()));
   }
 
-  create(userid, hoa) {
+  /** Agreement required by the article 28 of the GDPR: the association decides, and the operator of this server only processes the data for it. */
+  getProcessing(userid, version) {
+    if (version !== config.legal.processing) {
+      throw new RuleError('processing_required', 'The current data processing agreement must be accepted.');
+    }
+    return { version, date: new Date(), user: id(userid.toString()) };
+  }
+
+  /** Ask all the managers and the accountants for the two-step sign-in. The one who asks for it needs it first. */
+  async setTwoFactor(hoa, user, required) {
+    if (required && !user.secured) {
+      throw new RuleError('twofactor_first', 'Enable the two-step sign-in of your own account first.');
+    }
+    return hoas.setTwoFactor(hoa._id, required === true);
+  }
+
+  async acceptProcessing(hoa, userid, version) {
+    return hoas.setProcessing(hoa._id, this.getProcessing(userid, version));
+  }
+
+  async create(userid, hoa) {
+    hoa.processing = this.getProcessing(userid, hoa.processing);
     // The managers are added afterwards, from their email address
     delete hoa.users;
     delete hoa.accountants;
+    delete hoa.twofactor;
 
     this.logger.info('Creating new HOA for user #' + userid, hoa);
     return hoas.create(id(userid.toString()), hoa);
@@ -62,6 +89,8 @@ export default class HOAService {
     delete hoa.owner;
     delete hoa.users;
     delete hoa.accountants;
+    delete hoa.processing;
+    delete hoa.twofactor;
 
     this.logger.info('Updating HOA #' + hoaid, hoa);
     return hoas.update(id(hoaid.toString()), hoa);
@@ -118,25 +147,32 @@ export default class HOAService {
       delete hoa.owner;
       delete hoa.users;
       delete hoa.accountants;
+      delete hoa.processing;
       return hoa;
     })
   }
 
   /** The accounting and the documents of its condominiums depend on the association. */
   async remove(hoaid) {
-    if ((await this.getAllCondominiums(hoaid)).length > 0) {
+    if ((await condominiums.getAllByHOA(id(hoaid.toString()))).length > 0) {
       throw new RuleError('hoa_not_empty', 'The association still has condominiums.');
     }
     this.logger.info('Removing HOA #' + hoaid);
+    // Its account of the register
+    await connectors.remove(id(hoaid.toString()), {});
     return hoas.removeById(id(hoaid.toString()));
   }
 
-  createCondominium(hoaid, create) {
-    this.logger.info('Creating new Condominium for HOA #' + hoaid, create);
+  createCondominium(hoaid, values) {
+    this.logger.info('Creating new Condominium for HOA #' + hoaid, values);
+    return db.transaction(() => this.writeCondominium(hoaid, structuredClone(values)));
+  }
+
+  writeCondominium(hoaid, create) {
     return condominiums.create(id(hoaid), create.condo).then(async (condo) => {
       this.logger.info('Condominium #' + condo._id + ' created, initializing default accounting...')
       const accounting = this.container.get('accounting');
-      accounting.findAccountingNumber(condo.region, 'financial', '512').then((number) => {
+      await accounting.findAccountingNumber(condo.region, 'financial', '512').then((number) => {
         if (number !== undefined && number !== null) {
           return accounting.createAccountingNumber({
             label: number.label + ' ' + condo.name,
@@ -150,7 +186,6 @@ export default class HOAService {
         }
       });
 
-      // Following data creation shouldn't fail but could be silently ignored in case of failure
       if (create.estatesets && create.estatesets.length > 0) {
         if (create.nbestates === undefined) {
           create.nbestates = 0;
@@ -185,10 +220,9 @@ export default class HOAService {
       create.exercise.todate.setFullYear(create.exercise.todate.getFullYear() + 1);
       create.exercise.todate.setDate(create.exercise.todate.getDate() - 1);
       create.exercise.label = create.exercise.fromdate.getFullYear().toString();
-      accounting.createExercise(condo._id, create.exercise, condo.region).then((exercise) => {
-        this.logger.info('Setting new accounting exercise #' + exercise._id + ' as opened.');
-        accounting.updateExerciseState(condo._id, exercise._id, 'opened');
-      });
+      const exercise = await accounting.createExercise(condo._id, create.exercise, condo.region);
+      this.logger.info('Setting new accounting exercise #' + exercise._id + ' as opened.');
+      await accounting.updateExerciseState(condo._id, exercise._id, 'opened');
 
       return condo;
     });
@@ -213,7 +247,7 @@ export default class HOAService {
     return result;
   }
 
-  getAllCondominiums(hoaid) {
-    return condominiums.getAllByHOA(id(hoaid.toString()));
+  async getAllCondominiums(hoaid, archived = false) {
+    return (await condominiums.getAllByHOA(id(hoaid.toString()))).filter((condo) => !!condo.archived === archived);
   }
 }

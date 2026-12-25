@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { context } from '../setup.js';
-import { api, createCondominium, createUser } from '../helpers.js';
+import { api, config, createCondominium, createUser } from '../helpers.js';
 
 describe('Association', () => {
   let c, base, manager;
@@ -82,7 +82,7 @@ describe('Association', () => {
     const res = await api('DELETE', base, { token: c.admin.token });
     expect(res.status).to.equal(422);
     expect(res.data.code).to.equal('hoa_not_empty');
-    const { data: hoa } = await api('POST', '/hoa', { token: c.admin.token, body: { name: 'Empty', address: c.hoa.address } });
+    const { data: hoa } = await api('POST', '/hoa', { token: c.admin.token, body: { name: 'Empty', address: c.hoa.address, processing: config.legal.processing } });
     expect((await api('DELETE', '/hoa/' + hoa._id, { token: c.admin.token })).status).to.equal(200);
     expect((await api('GET', '/hoa/' + hoa._id, { token: c.admin.token })).status).to.equal(404);
     expect((await api('GET', base, { token: c.admin.token })).status).to.equal(200);

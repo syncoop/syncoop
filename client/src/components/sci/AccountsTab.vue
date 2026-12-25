@@ -6,6 +6,7 @@
       <v-spacer></v-spacer>
       <v-btn variant="text" :disabled="!statements" @click="download">{{ $t('sci.accounts.fec') }}</v-btn>
       <template v-if="canWrite && statements">
+        <v-btn v-if="exerciseid === exercises.at(-1)?._id && !statements.closed" variant="text" @click="openBalances">{{ $t('sci.opening.title') }}</v-btn>
         <v-btn v-if="canClose" color="primary" @click="close">{{ $t('sci.accounts.close') }}</v-btn>
         <v-btn v-if="statements.closed && statements.result !== 0 && !statements.closing.allocation" color="primary" @click="allocate">{{ $t('sci.accounts.allocate') }}</v-btn>
       </template>
@@ -47,7 +48,7 @@ import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '@/services/CondominiumService'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
-import sci, { getToday } from '@/utils/sci'
+import sci, { formatDay, getToday } from '@/utils/sci'
 
 export default {
   name: 'AccountsTab',
@@ -115,6 +116,48 @@ export default {
         ],
         values: { date: getToday() },
         save: values => SCIService.put(this.condoid, '/statements/' + this.exerciseid + '/allocation', values)
+      })
+    },
+    /** Situation of a company which existed before: only for its first year here. */
+    async openBalances () {
+      let proposal
+      try {
+        proposal = await this.get('/opening')
+      } catch (error) {
+        this.showError(error)
+        return
+      }
+      if (proposal.done) {
+        this.openForm({ title: this.$t('sci.opening.title'), text: this.$t('sci.opening.remove'), confirm: true, save: () => SCIService.remove(this.condoid, '/opening') })
+        return
+      }
+      const lists = ['properties', 'loans', 'deposits', 'capital', 'currents']
+      const getKey = (list, target, part = 'amount') => [list, target, part].join(':')
+      this.openForm({
+        title: this.$t('sci.opening.title'),
+        text: this.$t('sci.opening.help', { date: formatDay(proposal.date) }),
+        fields: [
+          { key: 'bank', label: this.$t('sci.opening.bank'), type: 'money', min: null },
+          { key: 'reserves', label: this.$t('sci.accounts.reserves'), type: 'money' },
+          ...(proposal.regime === 'is' ? [{ key: 'depreciation', label: this.$t('sci.assets.depreciation'), type: 'money' }] : []),
+          ...lists.flatMap(list => [
+            ...(proposal[list].length > 0 ? [{ key: list, type: 'title', label: this.$t('sci.opening.' + list) }] : []),
+            ...proposal[list].flatMap(({ target, label }) => [
+              { key: getKey(list, target), label, type: 'money', min: list === 'currents' ? null : 0 },
+              ...(list === 'properties' ? [{ key: getKey(list, target, 'land'), label: label + ' - ' + this.$t('sci.land'), type: 'money' }] : [])
+            ])
+          ])
+        ],
+        values: {
+          bank: proposal.bank, reserves: proposal.reserves, depreciation: proposal.depreciation,
+          ...Object.fromEntries(lists.flatMap(list => proposal[list].flatMap(({ target, amount, land }) => [[getKey(list, target), amount], ...(list === 'properties' ? [[getKey(list, target, 'land'), land]] : [])])))
+        },
+        save: values => SCIService.post(this.condoid, '/opening', {
+          bank: Number(values.bank) || 0, reserves: Number(values.reserves) || 0, depreciation: Number(values.depreciation) || 0,
+          ...Object.fromEntries(lists.map(list => [list, proposal[list].map(({ target, label }) => ({
+            target, label, amount: Number(values[getKey(list, target)]) || 0, ...(list === 'properties' && { land: Number(values[getKey(list, target, 'land')]) || 0 })
+          }))]))
+        })
       })
     },
     async download () {

@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <v-form ref="obs_first" @submit.prevent="onSubmit">
+    <v-form @submit.prevent="$validated($event, onSubmit)">
       <v-card>
         <v-card-title>{{ $t('hoa.new.title') }}</v-card-title>
 
@@ -20,6 +20,7 @@
               <Address :address="form.address" />
             </div>
           </div>
+          <LegalAcceptance v-model="form.processing" name="processing" :links="['processing']" :disabled="sending" />
         </v-card-text>
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -34,6 +35,7 @@
 
 <script>
 import Address from '../../components/form/Address.vue'
+import LegalAcceptance from '@/components/LegalAcceptance.vue'
 import HOAService from '../../services/HOAService'
 import UserService from '../../services/UserService'
 import UIService from '@/services/UIService'
@@ -41,12 +43,14 @@ import UIService from '@/services/UIService'
 export default {
   name: 'HOACreate',
   components: {
-    Address
+    Address,
+    LegalAcceptance
   },
   data: () => ({
     form: {
       name: null,
-      address: {}
+      address: {},
+      processing: undefined
     },
     sending: false
   }),

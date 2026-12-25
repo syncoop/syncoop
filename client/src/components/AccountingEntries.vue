@@ -9,6 +9,12 @@
       <template v-slot:item.date="{ item }">
         <label>{{ $date(item.date) }}</label>
       </template>
+      <template v-slot:item.label="{ item }">
+        {{ item.label }}
+        <v-chip size="x-small" class="ml-1" v-if="item.state !== 'confirmed'">{{ $t('accounting.entry.state.' + item.state) }}</v-chip>
+        <v-chip size="x-small" class="ml-1" color="error" v-if="item.reversedby">{{ $t('books.reversed') }}</v-chip>
+        <v-chip size="x-small" class="ml-1" v-if="item.reversal">{{ $t('books.reversal') }}</v-chip>
+      </template>
       <template v-slot:item.value="{ item }">
         <label><MoneyValue :value="getEntrySum(item)" nomark /></label>
       </template>
@@ -70,6 +76,10 @@ export default {
     this.headers = [{
       title: '',
       key: 'data-table-expand'
+    }, {
+      title: this.$t('books.num'),
+      key: 'num',
+      sortable: true
     }, {
       title: this.$t('accounting.date'),
       key: 'date',

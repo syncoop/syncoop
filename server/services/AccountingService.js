@@ -4,6 +4,8 @@ import * as accountingnumbers from '../db/accountingnumbers.js';
 import * as accountingaccounts from '../db/accountingaccounts.js';
 import * as accountingentries from '../db/accountingentries.js';
 import { EstateSharesError, InvalidRequestError, RuleError } from './errors.js';
+import { change } from './lock.js';
+import { getToday, toDay } from './scirules.js';
 
 export const DEFAULT_REGION = 'en';
 
@@ -65,8 +67,9 @@ export default class AccountingService {
     }
   }
 
-  createExercise(condoid, exercise, region = undefined) {
+  async createExercise(condoid, exercise, region = undefined) {
     this.sanitizeInput(exercise);
+    await this.checkExerciseDates(condoid, exercise);
     if (region === undefined) {
       region = DEFAULT_REGION;
     }
@@ -96,30 +99,64 @@ export default class AccountingService {
     return accountingexercises.getById(id(condoid.toString()), id(exerciseid.toString()));
   }
 
-  updateExercise(condoid, exerciseid, exercise) {
+  /** Two years never share a day: the year of an entry is found with its date. */
+  async checkExerciseDates(condoid, exercise, exerciseid = undefined) {
+    if (!(exercise.fromdate < exercise.todate)) {
+      throw new RuleError('exercise_dates', 'The dates of the accounting year are not valid.');
+    }
+    const others = (await this.getAllExercises(condoid)).filter(({ _id, state }) => state !== 'canceled' && String(_id) !== String(exerciseid));
+    if (others.some(({ fromdate, todate }) => toDay(fromdate) <= toDay(exercise.todate) && toDay(todate) >= toDay(exercise.fromdate))) {
+      throw new RuleError('exercise_overlap', 'Another accounting year has the same days.');
+    }
+  }
+
+  async updateExercise(condoid, exerciseid, exercise) {
     this.sanitizeInput(exercise);
+    await this.getOpenExercise(condoid, exerciseid);
+    await this.checkExerciseDates(condoid, exercise, exerciseid);
+    const entries = await this.getAllEntriesOnExercise(condoid, exerciseid);
+    if (entries.some(({ date, state }) => state !== 'canceled' && !this.isInExercise(date, exercise))) {
+      throw new RuleError('exercise_dates', 'Some entries would be outside the accounting year.');
+    }
     this.logger.info('Updating exercise #' + exerciseid, exercise);
     return accountingexercises.update(id(condoid.toString()), id(exerciseid.toString()), exercise);
   }
 
   /**
-   * The user changes the accounts of an SCI without its operations: what they wrote cannot change, nor a closed year. The dates of its years
-   * follow each other. Used by the routes, as the services of the SCI write their own entries.
+   * What is specific to the changes made by the user: the operations of an SCI write their own entries, and its years follow each other.
    */
-  async checkManualChange(condo, { exerciseid, entryid, isExercise }) {
-    if (condo.type !== 'sci') {
-      return;
-    }
-    if (isExercise) {
+  async checkManualChange(condo, { entryid, isExercise }) {
+    if (condo.type === 'sci' && isExercise) {
       throw new RuleError('sci_closing', 'The years of an SCI are managed from its results.');
     }
-    const entry = entryid && await this.getEntryById(condo._id, entryid);
-    if (entry?.linked) {
+    if (entryid && (await this.getEntryById(condo._id, entryid))?.linked) {
       throw new RuleError('entry_linked', 'The entry changes with its operation.');
     }
-    const target = exerciseid || entry?.exercise;
-    if (target && (await this.getExercise(condo._id, target))?.state === 'closed') {
-      throw new RuleError('sci_closed', 'The accounting year is closed.');
+  }
+
+  isInExercise(date, { fromdate, todate }) {
+    return toDay(date) >= toDay(fromdate) && toDay(date) <= toDay(todate);
+  }
+
+  /** The books of a closed year never change. */
+  async getOpenExercise(condoid, exerciseid) {
+    const exercise = await this.getExercise(condoid, exerciseid);
+    if (!exercise) {
+      throw new InvalidRequestError('Unknown accounting year.');
+    }
+    if (exercise.state === 'closed') {
+      throw new RuleError('exercise_closed', 'The accounting year is closed.');
+    }
+    return exercise;
+  }
+
+  checkBalance({ splits = [] }) {
+    const total = (side) => roundAmount(splits.reduce((sum, split) => sum + (split[side] || 0), 0));
+    if (total('debit') !== total('credit')) {
+      throw new RuleError('entry_unbalanced', 'The debits and the credits of an entry must be equal.');
+    }
+    if (splits.some(({ debit = 0, credit = 0 }) => debit < 0 || credit < 0 || !Number.isFinite(debit + credit))) {
+      throw new RuleError('entry_amounts', 'The amounts of an entry must be positive.');
     }
   }
 
@@ -128,18 +165,27 @@ export default class AccountingService {
     if (condo.type === 'sci' && newstate !== 'opened') {
       throw new RuleError('sci_closing', 'The year is closed from the results of the SCI.');
     }
+    if (newstate === 'closed') {
+      return this.container.get('closing').close(condo, exerciseid);
+    }
     return this.updateExerciseState(condo._id, exerciseid, newstate);
   }
 
   async updateExerciseState(condoid, exerciseid, newstate) {
     this.logger.info('Updating exercise #' + exerciseid + ' with state `' + newstate + '`');
+    const previous = await this.getExercise(condoid, exerciseid);
+    if (previous?.state === 'closed') {
+      throw new RuleError('exercise_closed', 'The accounting year is closed.');
+    }
     if (newstate === 'opened') {
       const currentExercise = await this.getCurrentExercise(condoid);
       if (currentExercise) {
         throw new Error('Cannot open two exercises at the same time. Please close the current one first.');
       }
     }
-    const previous = await this.getExercise(condoid, exerciseid);
+    if (newstate === 'canceled' && await accountingentries.count({ exercise: id(exerciseid.toString()), state: { $ne: 'canceled' } }) > 0) {
+      throw new RuleError('exercise_used', 'The accounting year has entries.');
+    }
     return accountingexercises.updateState(id(condoid.toString()), id(exerciseid.toString()), newstate).then(async (res) => {
       if (newstate === 'closed' && previous && previous.state !== 'closed') {
         await this.container.get('budget').recordHistory(condoid, exerciseid);
@@ -148,9 +194,12 @@ export default class AccountingService {
     });
   }
 
-  removeExercise(condoid, exerciseid) {
+  async removeExercise(condoid, exerciseid) {
     condoid = id(condoid.toString());
     exerciseid = id(exerciseid.toString());
+    if (await accountingentries.count({ condo: condoid, exercise: exerciseid }) > 0) {
+      throw new RuleError('exercise_used', 'The accounting year has entries.');
+    }
     this.logger.info('Removing exercise #' + exerciseid);
     return accountingexercises.removeById(condoid, exerciseid);
   }
@@ -425,7 +474,8 @@ export default class AccountingService {
       if (numbers.length === 0) {
         throw new Error("No child account number found for this condominium.");
       }
-      return numbers[0];
+      // The first one is the current account of the condominium, even if others were added
+      return numbers.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))[0];
     });
   }
 
@@ -463,7 +513,10 @@ export default class AccountingService {
     return accountingnumbers.update(id(numberid), number, condoid ? id(condoid) : undefined);
   }
 
-  removeAccountingNumber(numberid, condoid = undefined) {
+  async removeAccountingNumber(numberid, condoid = undefined) {
+    if (await accountingentries.count({ 'splits.accountnumber': id(numberid) }) > 0) {
+      throw new RuleError('number_used', 'The account has entries.');
+    }
     this.logger.info('Removing accounting number #' + numberid);
     return accountingnumbers.removeById(id(numberid), condoid ? id(condoid) : undefined);
   }
@@ -521,7 +574,8 @@ export default class AccountingService {
     }
   }
 
-  prepareEntry(condoid, exerciseid, entry) {
+  prepareEntry(condoid, exerciseid, { num, validated, reversedby, ...values }) {
+    const entry = { ...values, splits: (values.splits || []).map((split) => ({ ...split })) };
     entry.lastupdate = new Date();
     entry.condo = id(condoid.toString());
     entry.exercise = id(exerciseid.toString());
@@ -529,24 +583,67 @@ export default class AccountingService {
       entry.state = 'confirmed';
     }
     this.sanitizeEntry(entry);
+    this.checkBalance(entry);
+    return entry;
   }
 
-  createEntry(condoid, exerciseid, entry) {
-    this.prepareEntry(condoid, exerciseid, entry);
+  createEntry(condoid, exerciseid, values) {
+    return change(condoid, async () => {
+      await this.getOpenExercise(condoid, exerciseid);
+      const entry = this.prepareEntry(condoid, exerciseid, values);
+      await this.validateEntries([entry]);
 
-    this.logger.info('Creating new accounting entry for exercise #' + exerciseid, entry);
-    return accountingentries.create(entry).then(async (res) => {
-      await this.createEntryAccounts(res);
-      return res;
+      this.logger.info('Creating new accounting entry for exercise #' + exerciseid, entry);
+      const created = await accountingentries.create(entry);
+      await this.createEntryAccounts(created);
+      return created;
     });
+  }
+
+  /** From the user, who can choose the wrong year. */
+  /** The accounts chosen by a user must be the ones of the condominium. */
+  async checkNumbers(condoid, splits) {
+    for (const { accountnumber } of splits || []) {
+      if (!accountnumber || !await accountingnumbers.getById(id(accountnumber.toString()), id(condoid.toString()))) {
+        throw new InvalidRequestError('Unknown account.');
+      }
+    }
+  }
+
+  async createManualEntry(condo, exerciseid, { label, date, splits, type, state, note }) {
+    const exercise = await this.getOpenExercise(condo._id, exerciseid);
+    if (!date || !this.isInExercise(date, exercise)) {
+      throw new RuleError('entry_date', 'The date is outside the accounting year.');
+    }
+    if (!(splits || []).some(({ debit }) => Number(debit) > 0)) {
+      throw new RuleError('entry_amounts', 'The entry has no amount.');
+    }
+    await this.checkNumbers(condo._id, splits);
+    return this.createEntry(condo._id, exerciseid, {
+      label, date, splits, state: state === 'draft' ? 'draft' : 'confirmed', ...(type && { type }), ...(note && { note })
+    });
+  }
+
+  /** The confirmed entries are numbered without any gap, in the order of their confirmation. */
+  async validateEntries(entries) {
+    const confirmed = entries.filter(({ state }) => state === 'confirmed');
+    for (const exerciseid of new Set(confirmed.map(({ exercise }) => exercise.toString()))) {
+      const list = confirmed.filter(({ exercise }) => exercise.toString() === exerciseid);
+      const last = await accountingexercises.reserveNumbers(list[0].condo, list[0].exercise, list.length);
+      list.forEach((entry, index) => {
+        entry.num = last - list.length + 1 + index;
+        entry.validated = new Date();
+      });
+    }
   }
 
   /** Create all the entries of an expense, each one having its own exercise. */
-  async createExpenseEntries(condoid, expenseid, entries) {
-    entries.forEach((entry) => {
-      entry.expense = expenseid;
-      this.prepareEntry(condoid, entry.exercise, entry);
-    });
+  async createExpenseEntries(condoid, expenseid, list) {
+    const entries = list.map((entry) => this.prepareEntry(condoid, entry.exercise, { ...entry, expense: expenseid }));
+    for (const exerciseid of new Set(entries.map(({ exercise }) => exercise.toString()))) {
+      await this.getOpenExercise(condoid, exerciseid);
+    }
+    await this.validateEntries(entries);
     this.logger.info('Creating ' + entries.length + ' accounting entries for expense #' + expenseid);
     await accountingentries.createList(entries);
 
@@ -568,38 +665,79 @@ export default class AccountingService {
     });
   }
 
-  updateEntry(condoid, entryid, entry) {
-    delete entry._id;
-    delete entry.lastupdate;
-    delete entry.exercise;
-    delete entry.period;
-    delete entry.refs;
-    delete entry.state;
-    delete entry.condo;
-
-    this.sanitizeEntry(entry);
-
-    this.logger.info('Updating accounting entry #' + entryid, entry);
-    return accountingentries.update(id(condoid.toString()), id(entryid.toString()), entry).then(async (res) => {
-      const updated = await this.getEntryById(condoid, entryid);
-      if (updated) {
-        await this.createEntryAccounts(updated);
+  /** Only a draft can change. It moves to the year of its new date. */
+  updateEntry(condoid, entryid, { label, date, splits, type, note }) {
+    return change(condoid, async () => {
+      const previous = await this.getEntryById(condoid, entryid);
+      if (!previous) {
+        return { matched: 0, modified: 0 };
       }
-      return res;
+      if (previous.state !== 'draft') {
+        throw new RuleError('entry_final', 'A confirmed entry never changes.');
+      }
+      await this.checkNumbers(condoid, splits);
+      const entry = { label, date, splits: (splits || previous.splits).map((split) => ({ ...split })), ...((type || previous.type) && { type: type || previous.type }), ...(note !== undefined && note !== null && { note }) };
+      this.sanitizeEntry(entry);
+      this.checkBalance(entry);
+      let exercise = await this.getOpenExercise(condoid, previous.exercise);
+      if (!this.isInExercise(entry.date, exercise)) {
+        exercise = (await this.getAllExercises(condoid, ['draft', 'opened'])).find((other) => this.isInExercise(entry.date, other));
+        if (!exercise) {
+          throw new RuleError('entry_date', 'There is no open accounting year for this date.');
+        }
+      }
+      this.logger.info('Updating accounting entry #' + entryid, entry);
+      const result = await accountingentries.update(previous.condo, previous._id, entry, exercise._id);
+      await this.createEntryAccounts({ ...previous, ...entry, exercise: exercise._id });
+      return result;
     });
   }
 
   updateEntryState(condoid, entryid, newstate) {
-    this.logger.info('Updating accounting entry #' + entryid + ' with state `' + newstate + '`');
-    return accountingentries.updateState(id(condoid.toString()), id(entryid.toString()), newstate);
+    return change(condoid, async () => {
+      const entry = await this.getEntryById(condoid, entryid);
+      if (entry?.state !== 'draft') {
+        return { matched: 0, modified: 0 };
+      }
+      await this.getOpenExercise(condoid, entry.exercise);
+      this.checkBalance(entry);
+      this.logger.info('Updating accounting entry #' + entryid + ' with state `' + newstate + '`');
+      const confirmed = { condo: entry.condo, exercise: entry.exercise, state: newstate };
+      await this.validateEntries([confirmed]);
+      return accountingentries.updateState(entry.condo, entry._id, newstate, confirmed.num && { num: confirmed.num, validated: confirmed.validated });
+    });
   }
 
-  async removeEntry(condoid, entryid) {
-    if ((await this.getEntryById(condoid, entryid))?.linked) {
-      throw new RuleError('entry_linked', 'The entry changes with its operation.');
+  removeEntry(condoid, entryid) {
+    return change(condoid, async () => {
+      const entry = await this.getEntryById(condoid, entryid);
+      if (entry?.linked) {
+        throw new RuleError('entry_linked', 'The entry changes with its operation.');
+      }
+      if (entry?.reversal || entry?.reversedby || entry?.state === 'canceled') {
+        throw new RuleError('entry_reversed', 'The entry is already canceled.');
+      }
+      if (entry) {
+        await this.getOpenExercise(condoid, entry.exercise);
+      }
+      if (['opening', 'closing'].includes(entry?.type) && entry.state === 'confirmed') {
+        throw new RuleError('entry_closing', 'The entries of the closing cannot be canceled.');
+      }
+      return this.removeEntries(condoid, entry ? [entry._id] : []);
+    });
+  }
+
+  /** Every day: what was only expected becomes final on its date. */
+  async confirmDueEntries() {
+    for (const { condo, _id } of (await this.getAllEntries(undefined, new Date(), 'draft')).filter(({ auto }) => auto)) {
+      try {
+        if (!(await this.container.get('condominium').getById(condo))?.archived) {
+          await this.updateEntryState(condo, _id, 'confirmed');
+        }
+      } catch (error) {
+        this.logger.error(error);
+      }
     }
-    this.logger.info('Removing accounting entry #' + entryid);
-    return accountingentries.removeById(id(condoid.toString()), id(entryid.toString()));
   }
 
   getEntriesByIds(condoid, entryids) {
@@ -611,9 +749,33 @@ export default class AccountingService {
     return accountingentries.removeDraftsByIds(id(condoid.toString()), entryids);
   }
 
+  /** The drafts disappear. A confirmed entry stays with its number, and another one cancels it. */
   removeEntries(condoid, entryids) {
-    this.logger.info('Removing accounting entries', entryids);
-    return accountingentries.removeByIds(id(condoid.toString()), entryids);
+    return change(condoid, async () => {
+      this.logger.info('Removing accounting entries', entryids);
+      const entries = await this.getEntriesByIds(condoid, entryids);
+      const confirmed = entries.filter(({ state, reversedby }) => state === 'confirmed' && !reversedby);
+      const today = getToday();
+      const reversals = [];
+      for (const { _id, condo, exercise: exerciseid, label, type, expense, period, linked, funding, splits } of confirmed) {
+        const exercise = await this.getOpenExercise(condoid, exerciseid);
+        const date = this.isInExercise(today, exercise) ? today : (today > toDay(exercise.todate) ? toDay(exercise.todate) : toDay(exercise.fromdate));
+        reversals.push(this.prepareEntry(condo, exerciseid, {
+          label: 'Annulation - ' + label, date, type, state: 'confirmed', reversal: _id,
+          ...(expense && { expense }), ...(period && { period }), ...(linked && { linked }), ...(funding && { funding }),
+          splits: splits.map(({ accountnumber, debit, credit }) => ({ accountnumber, ...(debit !== undefined && { credit: debit }), ...(credit !== undefined && { debit: credit }) }))
+        }));
+      }
+      if (reversals.length > 0) {
+        await this.validateEntries(reversals);
+        await accountingentries.createList(reversals);
+        for (const { _id, reversal } of reversals) {
+          await accountingentries.setReversed(id(condoid.toString()), reversal, _id);
+        }
+      }
+      const { deleted } = await this.removeDraftEntries(condoid, entryids);
+      return { deleted, reversed: reversals.length };
+    });
   }
 
   getExpenseEntries(condoid, expenseid) {

@@ -16,8 +16,13 @@ export default {
       return LangService.getLanguages()
     }
   },
-  mounted: function () {
-    this.newregion = this.region
+  watch: {
+    region: {
+      immediate: true,
+      handler (region) {
+        this.newregion = region
+      }
+    }
   },
   methods: {
     regionChanged () {

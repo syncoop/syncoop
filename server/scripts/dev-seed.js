@@ -3,6 +3,7 @@
 import { MongoClient } from 'mongodb';
 
 process.env.NODE_ENV = 'test'; // No log nor email preview
+process.env.PASSWORD_MIN = '4'; // Only for this administrator
 delete process.env.SMTP_HOST; // No confirmation email to the administrator
 
 // Check first with a separate connection: the application creates its indexes as soon as it is loaded
@@ -15,6 +16,7 @@ if (!createAdmin && !createDefaults) process.exit();
 
 const { default: container } = await import('../container.js');
 const { default: db } = await import('../db/connection.js');
+const { default: config } = await import('../config.js');
 
 async function waitForCount(collection, query, expected) {
   for (let i = 0; i < 100; ++i) {
@@ -31,7 +33,7 @@ if (createAdmin) {
     contact: { firstname: 'Dev', lastname: 'Admin', email: 'admin@example.com' },
     language: 'en'
   });
-  await db.get('users').update({ username: 'admin' }, { $set: { state: 'active', roles: ['ROLE_USER', 'ROLE_ADMIN'] } });
+  await db.get('users').update({ username: 'admin' }, { $set: { state: 'active', roles: ['ROLE_USER', 'ROLE_ADMIN'], terms: { version: config.legal.terms, date: new Date() } } });
   console.log('Administrator created: admin / admin');
 }
 

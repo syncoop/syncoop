@@ -64,25 +64,27 @@ describe('Tasks', () => {
     expect(await types()).to.include('assembly_minutes').and.not.include('assembly_close');
   });
 
-  it('Should suggest to close the accounting year, then to open another one', async () => {
+  it('Should suggest to close the accounting year, which opens the next one', async () => {
     const { data: exercise } = await api('GET', c.base + '/accounting/exercise/current', { token });
     const exercises = context.db.collection('accountingexercices');
-    await exercises.updateOne({ _id: new ObjectId(exercise._id) }, { $set: { todate: new Date(Date.now() - 3 * 86400000) } });
+    const shift = (days) => new Date(Date.now() - days * 86400000);
+    await exercises.updateOne({ _id: new ObjectId(exercise._id) }, { $set: { fromdate: shift(367), todate: shift(3) } });
     const { data: budget } = await api('POST', c.base + '/budget', { token, body: { label: 'Regular', type: 'regular', amount: 1000, division: { type: 'fraction' } } });
     const updated = (await types()).includes('exercise_close');
     const setState = (state) => api('PUT', c.base + '/accounting/exercise/' + exercise._id + '/state', { token, body: { state } });
-    expect((await setState('closed')).status).to.equal(200);
+    const closed = await setState('closed');
+    expect(closed.status, JSON.stringify(closed.data)).to.equal(200);
     expect(updated).to.equal(true);
-    expect(await types()).to.include('exercise_open');
+    expect(await types()).to.not.include('exercise_open').and.not.include('exercise_close');
+    const { data: next } = await api('GET', c.base + '/accounting/exercise/current', { token });
+    expect(next.previousexercise).to.equal(exercise._id);
 
-    // The amounts of the closed year stay in the history of the budgets
+    // The amounts of the closed year stay in the history of the budgets, and it is closed for good
     const history = async () => (await api('GET', c.base + '/budget/' + budget._id, { token })).data.history;
-    await api('PUT', c.base + '/budget/' + budget._id, { token, body: { ...budget, amount: 1500 } });
+    await api('PUT', c.base + '/budget/' + budget._id, { token, body: { label: 'Regular', type: 'regular', amount: 1500, division: { type: 'fraction' } } });
+    for (const state of ['closed', 'opened', 'canceled']) {
+      expect((await setState(state)).data.code, state).to.equal('exercise_closed');
+    }
     expect(await history()).to.deep.equal([{ exercise: exercise._id, amount: 1000 }]);
-    await setState('closed');
-    expect(await history()).to.deep.equal([{ exercise: exercise._id, amount: 1000 }]);
-    await setState('opened');
-    await setState('closed');
-    expect(await history()).to.deep.equal([{ exercise: exercise._id, amount: 1500 }]);
   });
 });

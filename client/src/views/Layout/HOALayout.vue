@@ -1,13 +1,14 @@
 <template>
   <v-app id="syncoop">
     <v-app-bar color="primary" flat>
+      <v-app-bar-nav-icon class="hidden-lg-and-up" :title="$t('menu.open')" @click="drawer = !drawer"></v-app-bar-nav-icon>
       <v-container class="py-0 fill-height">
         <top-logo></top-logo>
         <v-spacer></v-spacer>
         <top-navbar v-if="authStore.status.loggedIn"></top-navbar>
       </v-container>
     </v-app-bar>
-    <sidebar></sidebar>
+    <sidebar v-model="drawer"></sidebar>
     <v-main class="bg-grey-lighten-3">
       <v-container class="logged-container">
         <dashboard-content> </dashboard-content>
@@ -37,6 +38,9 @@ export default {
     ContentFooter,
     ErrorDisplay
   },
+  data: () => ({
+    drawer: null // Opened on a large screen only
+  }),
   computed: {
     ...mapStores(useAuthStore)
   }

@@ -44,6 +44,20 @@
           </v-card-actions>
         </v-card>
       </v-col>
+      <v-col cols="12" sm="5">
+        <v-card height="100%">
+          <div class="d-flex flex-nowrap justify-space-between">
+            <div>
+              <v-card-title>{{ $t('plan.title') }}</v-card-title>
+              <v-card-subtitle>{{ $t('plan.operator') }}</v-card-subtitle>
+            </div>
+            <v-icon color="primary" size="15vh">mdi-star-circle</v-icon>
+          </div>
+          <v-card-actions>
+            <v-btn @click="$router.push('/admin/plan')" variant="text">{{ $t('form.manage') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-col>
     </v-row>
   </div>
 </template>

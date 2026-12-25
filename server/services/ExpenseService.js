@@ -1,6 +1,9 @@
 import { id } from '../db/connection.js';
 import * as expenses from '../db/expenses.js';
 import * as categories from '../db/expensecategories.js';
+import { InvalidRequestError, RuleError } from './errors.js';
+import { change } from './lock.js';
+import { getToday } from './scirules.js';
 
 export const DEFAULT_REGION = 'en';
 
@@ -71,12 +74,12 @@ export default class ExpenseService {
     delete expense._id;
     expense.condo = id(condoid.toString());
     // A cleared field is sent as an empty value
-    ['todate', 'budget', 'note'].forEach((field) => {
-      if (expense[field] === null || expense[field] === '') {
+    ['todate', 'budget', 'note', 'document', 'invoice'].forEach((field) => {
+      if (expense[field] === null || expense[field] === undefined || expense[field] === '') {
         delete expense[field];
       }
     });
-    ['category', 'budget'].forEach((field) => {
+    ['category', 'budget', 'document'].forEach((field) => {
       if (expense[field]) {
         expense[field] = id(expense[field].toString());
       }
@@ -86,6 +89,10 @@ export default class ExpenseService {
         expense[field] = new Date(expense[field]);
       }
     });
+    if (expense.invoice) {
+      const invoice = Object.fromEntries(Object.entries(expense.invoice).filter(([, value]) => value !== null && value !== ''));
+      expense.invoice = { ...invoice, ...(invoice.date && { date: new Date(invoice.date) }) };
+    }
     if (expense.amount !== undefined) {
       expense.amount = Math.round(parseFloat(expense.amount) * 100) / 100;
     }
@@ -95,15 +102,19 @@ export default class ExpenseService {
     sanitizeDivision(expense.division);
   }
 
-  async createExpense(condoid, expense) {
-    this.sanitizeExpense(condoid, expense);
-    expenses.validate(expense);
-    const entries = await this.buildExpenseEntries(expense);
+  createExpense(condoid, values) {
+    return change(condoid, async () => {
+      const expense = structuredClone(values);
+      this.sanitizeExpense(condoid, expense);
+      expenses.validate(expense);
+      await this.container.get('invoice').checkDocument(expense.condo, expense.document);
+      const entries = await this.buildExpenseEntries(expense);
 
-    this.logger.info('Creating new expense for condominium #' + condoid, expense);
-    const created = await expenses.create(expense);
-    await this.container.get('accounting').createExpenseEntries(condoid, created._id, entries);
-    return created;
+      this.logger.info('Creating new expense for condominium #' + condoid, expense);
+      const created = await expenses.create(expense);
+      await this.container.get('accounting').createExpenseEntries(condoid, created._id, entries);
+      return created;
+    });
   }
 
   getExpense(condoid, expenseid) {
@@ -113,10 +124,15 @@ export default class ExpenseService {
   /**
    * The entries are kept until the last paid period, and created again after it.
    */
-  async updateExpense(condoid, expenseid, expense) {
+  updateExpense(condoid, expenseid, values) {
+    return change(condoid, () => this.replaceExpense(condoid, expenseid, structuredClone(values)));
+  }
+
+  async replaceExpense(condoid, expenseid, expense) {
     const accounting = this.container.get('accounting');
     this.sanitizeExpense(condoid, expense);
     expenses.validate(expense);
+    await this.container.get('invoice').checkDocument(expense.condo, expense.document);
     // Prepare everything first, so nothing is changed in case of failure
     const existing = await accounting.getExpenseEntries(condoid, expenseid);
     const lastpaidday = [...this.getPaidDays(existing)].sort().at(-1);
@@ -144,7 +160,7 @@ export default class ExpenseService {
   getPaidDays(entries) {
     const getPeriodDay = (entry) => getDay(getPeriod(entry));
     const invoiced = new Set(entries.filter(entry => entry.type === 'invoice').map(getPeriodDay));
-    const today = getDay(new Date());
+    const today = getDay(getToday());
     return new Set(entries
       .filter(entry => entry.type === 'payment' && entry.state === 'confirmed')
       .map(getPeriodDay)
@@ -157,6 +173,13 @@ export default class ExpenseService {
    * when the expense is directly paid), then the part of each estate.
    */
   async buildExpenseEntries(expense, filter = () => true) {
+    const budget = expense.budget && await this.container.get('budget').getBudget(expense.condo, expense.budget);
+    if (expense.budget && !budget) {
+      throw new InvalidRequestError('Unknown budget.');
+    }
+    if (budget?.finished) {
+      throw new RuleError('works_finished', 'These works are finished.');
+    }
     const accounting = this.container.get('accounting');
     const condominium = this.container.get('condominium');
     const condoid = expense.condo;
@@ -217,13 +240,15 @@ export default class ExpenseService {
       });
     }
 
+    // What is not due yet is only expected: it is confirmed on its day
+    const today = getDay(getToday());
     return dues.flatMap(({ date, exercise }) => models.map(({ type, state, debit, credit, amount }) => ({
       exercise: exercise._id,
       label: expense.label,
       date,
       period: date,
       type,
-      state,
+      ...(state === 'confirmed' && getDay(date) > today ? { state: 'draft', auto: true } : { state }),
       splits: [
         { accountnumber: debit._id, debit: amount },
         { accountnumber: credit._id, credit: amount }
@@ -234,7 +259,11 @@ export default class ExpenseService {
   /**
    * The periods already paid stay in the accounts, the other ones are removed with the expense.
    */
-  async removeExpense(condoid, expenseid) {
+  removeExpense(condoid, expenseid) {
+    return change(condoid, () => this.removeUnpaid(condoid, expenseid));
+  }
+
+  async removeUnpaid(condoid, expenseid) {
     const accounting = this.container.get('accounting');
     const existing = await accounting.getExpenseEntries(condoid, expenseid);
     const paiddays = this.getPaidDays(existing);
@@ -291,6 +320,16 @@ export default class ExpenseService {
         recommended: false,
         accountnumber: {
           debit: (await accounting.findAccountingNumber('fr', 'expense', '603'))._id,
+          credit: (await accounting.findAccountingNumber('fr', 'thirdparty', '401'))._id
+        }
+      }),
+      this.createCategory({
+        label: 'Services et logiciels de gestion',
+        code: 'services',
+        region: 'fr',
+        recommended: false,
+        accountnumber: {
+          debit: (await accounting.findAccountingNumber('fr', 'expense', '623'))._id,
           credit: (await accounting.findAccountingNumber('fr', 'thirdparty', '401'))._id
         }
       }),

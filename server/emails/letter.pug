@@ -1,0 +1,51 @@
+doctype html
+html(lang=language)
+  head
+    meta(charset='utf-8')
+    title= subject
+    style.
+      body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 11pt; line-height: 1.45; color: #212121; }
+      h1 { font-size: 13pt; margin: 10mm 0 6mm; }
+      .sender, .text { white-space: pre-line; }
+      .recipient { margin: 8mm 0 8mm 95mm; white-space: pre-line; min-height: 25mm; }
+      table { width: 100%; border-collapse: collapse; margin: 6mm 0; }
+      th, td { text-align: left; vertical-align: top; padding: 1.5mm 2mm; border-bottom: 0.2mm solid #ddd; }
+      .amount { text-align: right; white-space: nowrap; }
+      .total { font-weight: bold; }
+      .signature { margin-top: 12mm; page-break-inside: avoid; }
+  body
+    .sender
+      strong= entity
+      if sender.name !== entity
+        = '\n' + sender.name
+      if sender.address
+        = '\n' + sender.address.street + '\n' + sender.address.postalcode + ' ' + sender.address.city
+    .recipient
+      strong= person.name
+      if person.address
+        = '\n' + person.address.street + '\n' + person.address.postalcode + ' ' + person.address.city
+      = '\n\n' + date
+    if mention
+      p= mention
+    h1= t('letter_subject') + ' ' + subject
+    each paragraph in paragraphs
+      p.text= paragraph
+    if lines
+      table
+        thead
+          tr
+            th= t('letter_what')
+            th= t('letter_due')
+            th.amount= t('letter_amount')
+        tbody
+          each line in lines
+            tr
+              td= line.label
+              td= day(line.duedate)
+              td.amount= money(line.remaining)
+          tr.total
+            td(colspan=2)= t('letter_total')
+            td.amount= money(total)
+    each paragraph in ending || []
+      p.text= paragraph
+    .signature= sender.name

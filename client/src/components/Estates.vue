@@ -25,6 +25,8 @@
     <div v-if="!readOnly">
       <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/estate/create')">{{ $t("form.add") }}</v-btn>
       <v-btn class="ml-2" v-if="estates.length > 0" @click="$refs.shares.open()">{{ $t('estate.shares.title') }}</v-btn>
+      <v-btn class="ml-2" v-if="estates.length === 0" @click="$refs.import.open()">{{ $t('import.title') }}</v-btn>
+      <ImportDialog ref="import" :condoid="condoid" @saved="getEstates" />
       <EstateSharesDialog ref="shares" :condoid="condoid" @saved="getEstates" />
     </div>
   </div>
@@ -32,6 +34,7 @@
 
 <script>
 import EstateSharesDialog from '@/components/form/EstateSharesDialog.vue'
+import ImportDialog from '@/components/form/ImportDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '../services/CondominiumService'
 import UIService from '../services/UIService'
@@ -40,6 +43,7 @@ export default {
   name: 'Estates',
   components: {
     EstateSharesDialog,
+    ImportDialog,
     MoneyValue
   },
   props: ['condoid', 'estatesetid', 'readOnly'],

@@ -3,9 +3,9 @@ import * as accountingexercises from '../db/accountingexercises.js';
 import * as accountingentries from '../db/accountingentries.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { runAlone } from './lock.js';
+import { change, runAlone } from './lock.js';
 import { CATEGORIES, COMPONENTS } from './scichart.js';
-import { SCI_REGION, addDays, getCorporateTax, getDepreciation, getHoldings, getShareDays, shareIncome, toDay } from './scirules.js';
+import { addDays, getCorporateTax, getDepreciation, getHoldings, getShareDays, getToday, SCI_REGION, shareIncome, toDay } from './scirules.js';
 import { getTexts } from './texts.js';
 
 const isSame = (a, b) => String(a) === String(b);
@@ -68,18 +68,20 @@ export default class SCIResultService {
         rented.add(lease.property.toString());
       }
       const { payments } = await this.container.get('rental').getAccount(lease);
+      const rate = 1 + (lease.vat || 0) / 100; // The VAT is not an income
       for (const { rent, charges, advance, amount, credit } of payments.filter(({ date }) => isInYear(date))) {
         // A credit of charges is not money received: it only replaces it, for a part of the next rents
-        add(lease.property, '1', rent + (credit ? 0 : advance));
+        add(lease.property, '1', rent + (credit ? 0 : roundAmount(advance / rate)));
         const bucket = buckets.get(lease.property.toString());
-        bucket.charges = roundAmount(bucket.charges + charges - (credit ? amount - advance : 0));
+        bucket.charges = roundAmount(bucket.charges + charges - (credit ? (amount - advance) / rate : 0));
       }
     }
     rented.forEach((property) => add(property, '7', FLAT_EXPENSE));
 
     const keys = await this.container.get('sharekey').getAll(condo._id);
     for (const operation of await sci.operations.getAll(condo._id, { state: 'confirmed', date: { $gte: from, $lte: to } })) {
-      const { category, amount, recoverable = 0, interest = 0, insurance = 0, property, key } = operation;
+      const { category, recoverable = 0, interest = 0, insurance = 0, property, key } = operation;
+      const amount = roundAmount(operation.amount - (operation.vat || 0));
       const { line } = CATEGORIES[category];
       if (category === 'loan_payment') {
         add(property, '17', interest + insurance);
@@ -235,7 +237,7 @@ export default class SCIResultService {
     for (const { _id, label } of await sci.properties.getAll(condo._id, { saledate: { $gte: toDay(fromdate), $lte: toDay(todate) } })) {
       const costs = await sci.operations.getAll(condo._id, { state: 'confirmed', property: _id, category: { $in: ['purchase', 'works'] } });
       const land = sum(costs.map((operation) => operation.land || 0));
-      const total = sum(costs.map(({ amount }) => amount));
+      const total = sum(costs.map(({ amount, vat = 0 }) => amount - vat));
       lines.push({ label: 'Sortie - ' + label, charge: total, splits: [{ code: '657', debit: total }, { code: '211', credit: land }, { code: '213', credit: total - land }] });
     }
     return lines;
@@ -285,14 +287,14 @@ export default class SCIResultService {
 
   /** Write the entries of the end of the year, close it, and open the next one with the balances. */
   closeExercise(condo, exerciseid, { adjustments } = {}) {
-    return runAlone('close' + condo._id, async () => {
+    return change(condo._id, async () => {
       const accounting = this.container.get('accounting');
       const operations = this.container.get('scioperation');
       const exercise = await accounting.getExercise(condo._id, exerciseid);
       if (!exercise) {
         return null;
       }
-      if (exercise.state !== 'opened' || toDay(new Date()) <= toDay(exercise.todate)) {
+      if (exercise.state !== 'opened' || getToday() <= toDay(exercise.todate)) {
         throw new RuleError('close_early', 'The year is not over, or not opened.');
       }
       const period = { date: { $gte: toDay(exercise.fromdate), $lte: toDay(exercise.todate) }, state: 'draft' };
@@ -307,32 +309,21 @@ export default class SCIResultService {
       }
       const prepared = await this.prepareClosing(condo, exercise, correction);
       this.logger.info('Closing exercise #' + exercise._id + ' of SCI #' + condo._id);
-      const written = [];
-      let next;
-      try {
-        for (const { label, splits } of prepared.lines) {
-          written.push((await operations.writeEntry(condo._id, exercise, { label, date: exercise.todate, type: 'closing' }, splits))._id);
-        }
-        const balances = await this.getBalances(condo, exercise);
-        const kept = balances.filter(({ code }) => !RESULT_CODES.includes(code[0]));
-        const result = sum(balances.filter(({ code }) => RESULT_CODES.includes(code[0])).map(({ amount }) => amount));
-        next = await operations.getExercise(condo._id, addDays(exercise.todate, 1));
-        const opening = await operations.writeEntry(condo._id, next, { label: 'À-nouveaux ' + exercise.label, date: next.fromdate, type: 'opening' }, [
-          ...kept.map(({ number, amount }) => ({ number, credit: amount })),
-          { code: result < 0 ? '129' : '120', credit: result }
-        ]);
-        if (opening) {
-          written.push(opening._id);
-        }
-        await sci.closings.create({
-          condo: condo._id, exercise: exercise._id, result, tax: prepared.tax.tax, taxable: prepared.taxable, losses: prepared.tax.losses, adjustments: correction
-        });
-        await accountingexercises.updateState(condo._id, exercise._id, 'closed');
-      } catch (error) {
-        await accounting.removeEntries(condo._id, written);
-        await sci.closings.remove(condo._id, { exercise: exercise._id });
-        throw error;
+      for (const { label, splits } of prepared.lines) {
+        await operations.writeEntry(condo._id, exercise, { label, date: exercise.todate, type: 'closing' }, splits);
       }
+      const balances = await this.getBalances(condo, exercise);
+      const kept = balances.filter(({ code }) => !RESULT_CODES.includes(code[0]));
+      const result = sum(balances.filter(({ code }) => RESULT_CODES.includes(code[0])).map(({ amount }) => amount));
+      const next = await operations.getExercise(condo._id, addDays(exercise.todate, 1));
+      await operations.writeEntry(condo._id, next, { label: 'À-nouveaux ' + exercise.label, date: next.fromdate, type: 'opening' }, [
+        ...kept.map(({ number, amount }) => ({ number, credit: amount })),
+        { code: result < 0 ? '129' : '120', credit: result }
+      ]);
+      await sci.closings.create({
+        condo: condo._id, exercise: exercise._id, result, tax: prepared.tax.tax, taxable: prepared.taxable, losses: prepared.tax.losses, adjustments: correction
+      });
+      await accountingexercises.updateState(condo._id, exercise._id, 'closed');
       if (next.state === 'draft') {
         await accounting.updateExerciseState(condo._id, next._id, 'opened');
       }
@@ -342,7 +333,7 @@ export default class SCIResultService {
 
   /** What the associates decided about the result: dividends according to the usufruct, reserves, and the rest for later. */
   allocateResult(condo, exerciseid, { date, dividends = 0, reserves = 0 }) {
-    return runAlone('close' + condo._id, async () => {
+    return change(condo._id, async () => {
       const closing = await sci.closings.collection.findOne({ condo: condo._id, exercise: exerciseid });
       if (!closing) {
         return null;
@@ -403,7 +394,7 @@ export default class SCIResultService {
 
   /* ---- Export ---- */
 
-  /** The standard file asked by the tax administration: 18 fields separated by tabs, the entries in the order of their dates. */
+  /** The standard file asked by the tax administration: 18 fields separated by tabs, the entries in the order of their confirmation. */
   async getEntriesFile(condo, exerciseid) {
     const accounting = this.container.get('accounting');
     const exercise = await accounting.getExercise(condo._id, exerciseid);
@@ -414,22 +405,22 @@ export default class SCIResultService {
       ...await accounting.getAllAccountingNumbers(SCI_REGION, undefined, undefined, null), ...await accounting.getAllAccountingNumbers(SCI_REGION, undefined, undefined, condo._id)
     ].map((number) => [number._id.toString(), number]));
     const entries = (await accounting.getAllEntriesOnExercise(condo._id, exercise._id, undefined, undefined, undefined, 'confirmed'))
-      .sort((a, b) => (a.type === 'opening' ? 0 : 1) - (b.type === 'opening' ? 0 : 1) || a.date - b.date || a._id.toString().localeCompare(b._id.toString()));
+      .sort((a, b) => a.num - b.num);
     const journals = { payment: ['BQ', 'Banque'], invoice: ['VE', 'Loyers'], opening: ['AN', 'À-nouveaux'] };
     const day = (date) => new Date(date).toISOString().slice(0, 10).replaceAll('-', '');
     const text = (value) => String(value ?? '').replace(/[\t\r\n|]+/g, ' ').trim();
     const amount = (value) => (value || 0).toFixed(2).replace('.', ',');
     const rows = [['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'CompAuxNum', 'CompAuxLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'EcritureLet', 'DateLet', 'ValidDate', 'Montantdevise', 'Idevise']];
-    entries.forEach((entry, index) => {
+    entries.forEach((entry) => {
       const [journal, name] = journals[entry.type] || ['OD', 'Opérations diverses'];
       entry.splits.forEach(({ accountnumber, debit, credit }) => {
         const { code = '', label, parent } = numbers.get(accountnumber.toString()) || {};
         const main = numbers.get(String(parent));
         const isAuxiliary = main && ['411', '455', '457'].includes(main.code);
         rows.push([
-          journal, name, index + 1, day(entry.date),
+          journal, name, entry.num, day(entry.date),
           (isAuxiliary ? main.code : code.replace('-', '')).padEnd(6, '0'), isAuxiliary ? main.label : label, isAuxiliary ? code : '', isAuxiliary ? label : '',
-          entry._id.toString().slice(-8), day(entry.date), entry.label, amount(debit), amount(credit), '', '', day(entry.lastupdate), '', ''
+          entry._id.toString().slice(-8), day(entry.date), entry.label, amount(debit), amount(credit), '', '', day(entry.validated), '', ''
         ].map(text));
       });
     });

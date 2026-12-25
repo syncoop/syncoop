@@ -5,7 +5,7 @@ import * as models from './models.js';
 
 const Joi = BaseJoi.extend(joiObjectId);
 
-const budgettype = Joi.string().required().valid('regular', 'exceptional');
+const budgettype = Joi.string().required().valid('regular', 'exceptional', 'worksfund');
 const pubschema = Joi.object().keys({
   label: Joi.string().required(),
   type: budgettype,
@@ -15,6 +15,7 @@ const pubschema = Joi.object().keys({
 const schema = pubschema.keys({
   condo: Joi.objectId().mongoid().required(),
   lastupdate: Joi.date().required(),
+  finished: Joi.date(), // Of the works, once their cost is divided between the owners
   history: Joi.array().items(Joi.object().keys({
     exercise: Joi.objectId().mongoid().required(),
     amount: Joi.number().required()
@@ -60,6 +61,10 @@ async function setHistory(condoid, budgetid, exerciseid, amount) {
   return budgets.update({ condo: condoid, _id: budgetid }, { $push: { history: { exercise: exerciseid, amount } } });
 }
 
+function setFinished(condoid, budgetid, finished) {
+  return budgets.update({ condo: condoid, _id: budgetid }, { $set: { finished } });
+}
+
 function removeById(condoid, budgetid) {
   return budgets.remove({ condo: condoid, _id: budgetid });
 }
@@ -71,5 +76,6 @@ export {
   getById,
   update,
   setHistory,
+  setFinished,
   removeById
 };

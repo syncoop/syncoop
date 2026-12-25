@@ -247,7 +247,7 @@ describe('Fundraisings', () => {
       const body = new FormData();
       body.append('name', 'Rules');
       body.append('category', 'condominium_rules');
-      body.append('file', new Blob(['%PDF'], { type: 'application/pdf' }), 'rules.pdf');
+      body.append('file', new Blob(['%PDF-1.4'], { type: 'application/pdf' }), 'rules.pdf');
       const shared = (await api('POST', c.base + '/document/upload', { token, body })).data._id;
       expect(await getAccess(owner, shared)).to.deep.equal([true, 200, 200, 1]);
     } finally {

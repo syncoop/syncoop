@@ -8,6 +8,9 @@
       <v-tab value="properties">
         {{ $t('form.properties') }}
       </v-tab>
+      <v-tab value="providers">
+        {{ $t('hoa.providers') }}
+      </v-tab>
     </v-tabs>
     <v-tabs-window v-model="tab">
       <v-tabs-window-item value="managers">
@@ -16,11 +19,15 @@
       <v-tabs-window-item value="properties">
         <HOAForm :hoaid="$route.params.hoaid" />
       </v-tabs-window-item>
+      <v-tabs-window-item value="providers">
+        <MailProviders :hoaid="$route.params.hoaid" />
+      </v-tabs-window-item>
     </v-tabs-window>
   </div>
 </template>
 <script>
 import HOAManagers from '../../components/HOAManagers.vue'
+import MailProviders from '../../components/MailProviders.vue'
 import HOAForm from '../../components/form/HOAForm.vue'
 
 export default {
@@ -29,7 +36,8 @@ export default {
   }),
   components: {
     HOAForm,
-    HOAManagers
+    HOAManagers,
+    MailProviders
   }
 }
 </script>

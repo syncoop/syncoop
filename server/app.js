@@ -1,17 +1,27 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import morgan from 'morgan';
 import swaggerJsdoc from 'swagger-jsdoc';
 import swaggerUi from 'swagger-ui-express';
+import config from './config.js';
 import logger from './logger.js';
+import { sendError } from './routes/errors.js';
 import routes from './routes/index.js';
 
 const app = express();
+app.set('trust proxy', config.trustProxy);
 
-app.use(morgan('tiny', { skip: () => process.env.NODE_ENV === 'test' }));
-app.use(cors({ origin: true }));
+// Some addresses contain a code which gives an access, or an email address: they must not be in the logs
+const SECRET_PATHS = /^(\/(?:auth\/(?:confirm|confirmemail|lostpassword|resetpassword)|vote|delivery|pay|bank\/callback))\/.*/;
+export const getLoggedUrl = (url) => url.split('?')[0].replace(SECRET_PATHS, '$1/***');
+morgan.token('path', (req) => getLoggedUrl(req.originalUrl));
+
+app.use(morgan(':method :path :status :res[content-length] - :response-time ms', { skip: () => process.env.NODE_ENV === 'test' }));
+app.use(helmet());
+// Only the website can use the API from a browser
+app.use(cors({ origin: [...new Set([config.websiteRoot, config.pdfRoot].map((url) => new URL(url).origin))] }));
 app.use(express.json());
-app.use(logger.middleware);
 
 const swaggerOptions = {
   definition: {
@@ -46,12 +56,23 @@ const swaggerOptions = {
 };
 
 const specs = swaggerJsdoc(swaggerOptions);
-app.use(
-  "/api-docs",
-  swaggerUi.serve,
-  swaggerUi.setup(specs, { explorer: true })
-);
+// The description of the API is only for the developers
+if (process.env.NODE_ENV !== 'production') {
+  app.use(
+    "/api-docs",
+    swaggerUi.serve,
+    swaggerUi.setup(specs, { explorer: true })
+  );
+}
 
 routes(app, logger);
+
+// What the routes did not handle, without any detail for the client
+app.use((error, req, res, next) => {
+  if (res.headersSent) {
+    return next(error);
+  }
+  sendError(res, error);
+});
 
 export default app;

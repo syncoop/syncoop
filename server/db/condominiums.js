@@ -9,6 +9,9 @@ const schema = Joi.object().keys({
   type: Joi.string().valid('condominium', 'sci'), // Without type, it is a condominium
   hoa: Joi.objectId().mongoid(),
   region: Joi.string(),
+  simplified: Joi.boolean(), // Accounts of a small condominium
+  registration: Joi.string(), // Number in the national register
+  siren: Joi.string(), // Of the condominium itself
   company: Joi.object(), // Of an SCI, checked with its own model
   unit_surface: Joi.string().valid('meter', 'feet'),
   unit_money: Joi.string().valid('euro', 'dollar')
@@ -35,6 +38,11 @@ function update(condoid, condo) {
   delete condo._id;
   delete condo.created;
   delete condo.refs;
+  delete condo.archived;
+  delete condo.simplified; // Only when it is allowed
+  // Checked by their own action
+  delete condo.registration;
+  delete condo.siren;
   // Its accounts and data depend on it
   delete condo.type;
   delete condo.company;
@@ -56,6 +64,23 @@ function getAllByType(type) {
   return condominiums.find({ type });
 }
 
+/** The books and the documents have to stay available for years. */
+function setArchived(condoid, archived) {
+  return condominiums.update({ _id: condoid }, archived ? { $set: { archived } } : { $unset: { archived: '' } });
+}
+
+function setSimplified(condoid, simplified) {
+  return condominiums.update({ _id: condoid }, { $set: { simplified } });
+}
+
+function setRegistration(condoid, values) {
+  const known = Object.entries(values).filter(([, value]) => value);
+  const missing = Object.keys(values).filter((key) => !values[key]);
+  return condominiums.update({ _id: condoid }, {
+    ...(known.length > 0 && { $set: Object.fromEntries(known) }), ...(missing.length > 0 && { $unset: Object.fromEntries(missing.map((key) => [key, ''])) })
+  });
+}
+
 function removeById(condoid) {
   return condominiums.remove({ _id: condoid });
 }
@@ -71,6 +96,9 @@ export {
   getAllByHOA,
   getAllByType,
   setCompany,
+  setArchived,
+  setSimplified,
+  setRegistration,
   update,
   removeById
 };

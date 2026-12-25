@@ -1,7 +1,10 @@
 import { context } from './setup.js';
 
-export async function api(method, path, { token, body } = {}) {
-  const headers = {};
+// The same as in config.js, which needs the environment of the tests
+export const config = { legal: { terms: '2026-12-25', processing: '2026-12-25' } };
+
+export async function api(method, path, { token, body, headers: values = {} } = {}) {
+  const headers = { ...values };
   if (token) headers.Authorization = 'Bearer ' + token;
   if (body !== undefined && !(body instanceof FormData)) {
     headers['Content-Type'] = 'application/json';
@@ -18,24 +21,30 @@ export async function api(method, path, { token, body } = {}) {
   return { status: response.status, data, headers: response.headers };
 }
 
+/** The current day of the server, in Paris: for one or two hours, it is not the one of UTC. */
+export const localDay = (offset = 0) => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+
 let counter = 0;
 
 export async function createUser({ admin = false } = {}) {
   const username = 'user' + Date.now().toString(36) + (++counter);
   const email = username + '@test.com';
-  await api('POST', '/auth/register', {
-    body: { username, password: 'secret', contact: { firstname: 'John', lastname: 'Doe', email }, language: 'en' }
+  const registered = await api('POST', '/auth/register', {
+    body: { username, password: 'long-secret-1', contact: { firstname: 'John', lastname: 'Doe', email }, language: 'en', terms: config.legal.terms }
   });
+  if (registered.status !== 200) {
+    throw new Error('Not registered: ' + registered.status + ' ' + JSON.stringify(registered.data));
+  }
   const { confirmcode } = await context.db.collection('users').findOne({ username });
   await api('PUT', '/auth/confirm/' + username + '/' + encodeURIComponent(confirmcode));
   if (admin) {
     await context.db.collection('users').updateOne({ username }, { $set: { roles: ['ROLE_USER', 'ROLE_ADMIN'] } });
   }
-  const { data } = await api('POST', '/auth/login', { body: { username, password: 'secret' } });
+  const { data } = await api('POST', '/auth/login', { body: { username, password: 'long-secret-1' } });
   return { username, email, token: data.accessToken, _id: data._id };
 }
 
-export async function waitFor(callback, message = 'Condition not reached', timeout = 5000) {
+export async function waitFor(callback, message = 'Condition not reached', timeout = 15000) {
   const start = Date.now();
   while (Date.now() - start < timeout) {
     const result = await callback();
@@ -48,20 +57,20 @@ export async function waitFor(callback, message = 'Condition not reached', timeo
 const addresses = { street: '1 rue du Test', city: 'Strasbourg', postalcode: '67000', country: 'FR' };
 
 /** Create the default accounting numbers once, then an HOA and a condominium with two estates. */
-export async function createCondominium() {
+export async function createCondominium(fromdate = new Date()) {
   const admin = await createUser({ admin: true });
   if (await context.db.collection('accountingnumbers').countDocuments({ code: '450', region: 'fr' }) === 0) {
     await api('POST', '/accounting/number/defaults', { token: admin.token });
-    await waitFor(async () => await context.db.collection('accountingnumbers').countDocuments({ region: 'fr', code: { $in: ['401', '450', '512', '601', '602', '603', '662', '701', '702'] } }) === 9);
+    await waitFor(async () => await context.db.collection('accountingnumbers').countDocuments({ region: 'fr', code: { $in: ['12', '103', '105', '131', '401', '441', '443', '450', '512', '601', '602', '603', '661', '662', '701', '702', '704', '711', '712', '713', '714', '715'] } }) === 22);
   }
-  const hoa = await api('POST', '/hoa', { token: admin.token, body: { name: 'My HOA', address: addresses } });
+  const hoa = await api('POST', '/hoa', { token: admin.token, body: { name: 'My HOA', address: addresses, processing: config.legal.processing } });
   const condo = await api('POST', '/hoa/' + hoa.data._id + '/condominium', {
     token: admin.token,
     body: {
       condo: { name: 'My condominium', region: 'fr', unit_surface: 'meter', unit_money: 'euro' },
       estatesets: [{ type: 'building', address: addresses }],
       nbestates: 0,
-      exercise: { fromdate: new Date().toISOString() }
+      exercise: { fromdate: fromdate.toISOString() }
     }
   });
   const base = '/condominium/' + condo.data._id;

@@ -1,0 +1,85 @@
+import { createHash } from 'node:crypto';
+import { cp, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { BSON, MongoClient } from 'mongodb';
+
+const NAME = /^syncoop-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/;
+
+/** Save the database and the uploaded files in a new folder, while the server is running. Returns its path. */
+export async function createBackup(folder, { uri = process.env.MONGODB_URI || 'mongodb://localhost/syncoop', uploads = process.env.UPLOAD_DIRECTORY || 'uploads/' } = {}) {
+  const files = path.resolve(uploads);
+  const name = 'syncoop-' + new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+  const target = path.resolve(folder, name);
+  const partial = target + '.partial';
+  await mkdir(path.join(partial, 'data'), { recursive: true });
+
+  const client = new MongoClient(uri);
+  try {
+    const db = client.db();
+    // All the collections as they are at the same moment, even if somebody changes them now
+    const session = client.startSession({ snapshot: true });
+    const collections = [];
+    for (const collection of (await db.listCollections({ type: 'collection' }, { nameOnly: true }).toArray()).map((item) => item.name).sort()) {
+      if (collection === 'locks' || collection.startsWith('system.')) {
+        continue;
+      }
+      const lines = [];
+      for await (const doc of db.collection(collection).find({}, { session })) {
+        lines.push(BSON.EJSON.stringify(doc, { relaxed: false }));
+      }
+      const content = gzipSync(lines.join('\n'));
+      await writeFile(path.join(partial, 'data', collection + '.jsonl.gz'), content);
+      collections.push({ name: collection, count: lines.length, sha256: createHash('sha256').update(content).digest('hex') });
+    }
+    await session.endSession();
+    // After the database: each document it knows is then in the files
+    const hasUploads = await stat(files).then((info) => info.isDirectory(), () => false);
+    if (hasUploads) {
+      await cp(files, path.join(partial, 'uploads'), { recursive: true });
+    }
+    await writeFile(path.join(partial, 'manifest.json'), JSON.stringify({ version: 1, created: new Date(), uploads: hasUploads, collections }, null, 2));
+    await rename(partial, target);
+    return target;
+  } finally {
+    await client.close();
+  }
+}
+
+/** Finished backups of a folder, the latest first: [{ name, date }] */
+export async function getBackups(folder) {
+  const names = await readdir(folder).catch(() => []);
+  return names.map((name) => [name, NAME.exec(name)]).filter(([, match]) => match)
+    .map(([name, [, year, month, day, ...time]]) => ({ name, date: new Date(year + '-' + month + '-' + day + 'T' + time.join(':') + 'Z') }))
+    .sort((a, b) => b.date - a.date);
+}
+
+/** The latest backup of each of the last days, weeks and months which have one. */
+export function getKept(backups, { days, weeks, months }) {
+  const day = 24 * 3600 * 1000;
+  const periods = [
+    [days, ({ date }) => Math.floor(date / day)],
+    [weeks, ({ date }) => Math.floor((date / day + 3) / 7)], // From Monday
+    [months, ({ date }) => date.toISOString().slice(0, 7)]
+  ];
+  return new Set(periods.flatMap(([count, getPeriod]) => {
+    const latest = new Map();
+    backups.forEach((backup) => {
+      if (!latest.has(getPeriod(backup))) {
+        latest.set(getPeriod(backup), backup.name);
+      }
+    });
+    return [...latest.values()].slice(0, count);
+  }));
+}
+
+/** Only touches what `createBackup` wrote in this folder. The latest backup is always kept. */
+export async function removeOldBackups(folder, rules) {
+  const backups = await getBackups(folder);
+  const kept = getKept(backups, rules);
+  const removed = backups.slice(1).filter(({ name }) => !kept.has(name)).map(({ name }) => name);
+  for (const name of removed) {
+    await rm(path.join(folder, name), { recursive: true });
+  }
+  return removed;
+}

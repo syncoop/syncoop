@@ -8,7 +8,7 @@
         </thead>
         <tbody>
           <tr v-for="lease in leases" :key="lease._id">
-            <td><router-link :to="'/condominium/' + condoid + '/lease/' + lease._id">{{ getTenantName(lease.tenants) }}</router-link></td>
+            <td><router-link :to="'/condominium/' + condoid + '/lease/' + lease._id">{{ getTenantName(lease) }}</router-link></td>
             <td>{{ getProperty(lease)?.label }}</td>
             <td class="text-right"><MoneyValue :value="lease.current?.rent" nomark /></td>
             <td class="text-right"><MoneyValue :value="lease.current?.charges" nomark /></td>
@@ -32,7 +32,7 @@ import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import SCIService from '@/services/SCIService'
 import sci, { getToday } from '@/utils/sci'
-import { getLeaseFields, getIndexValues } from '@/utils/lease'
+import { getLeaseFields, getIndexValues, getVatField } from '@/utils/lease'
 
 export default {
   name: 'SCIRentals',
@@ -74,10 +74,14 @@ export default {
           { key: 'callsfrom', label: this.$t('sci.callsfrom'), type: 'date' },
           { key: 'rent', label: this.$t('sci.rent'), type: 'money', required: true },
           { key: 'charges', label: this.$t('sci.charges'), type: 'money' },
-          ...getLeaseFields(this.$t, values)
+          ...(this.condoStore.properties.company?.vat && this.properties.some(({ _id, type }) => _id === values.property && type !== 'dwelling') ? [getVatField(this.$t)] : []),
+          ...getLeaseFields(this.$t, values, this.properties.some(({ _id, type }) => _id === values.property && type !== 'dwelling'))
         ],
         values: { tenants: [{}], paymentday: 1, startdate: getToday(), property: this.properties.length === 1 ? this.properties[0]._id : undefined },
-        save: values => SCIService.post(this.condoid, '/lease', getIndexValues(values))
+        save: ({ vat, ...values }) => {
+          const taxed = vat && this.properties.some(({ _id, type }) => _id === values.property && type !== 'dwelling')
+          return SCIService.post(this.condoid, '/lease', { ...getIndexValues(values), ...(taxed && { vat }) })
+        }
       })
     }
   }

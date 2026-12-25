@@ -4,21 +4,25 @@
       <v-card-title class="text-wrap">{{ options.title }}</v-card-title>
       <v-form @submit.prevent="$validated($event, save)">
         <v-card-text>
-          <p v-if="options.text" class="mb-4 text-pre-line">{{ options.text }}</p>
+          <p v-if="text" class="mb-4 text-pre-line">{{ text }}</p>
           <div v-for="field in fields" :key="field.key" class="mb-2">
             <DateField v-if="field.type === 'date'" v-model="values[field.key]" :label="field.label" :disabled="sending" :rules="getRules(field)" :clearable="!field.required"></DateField>
             <v-select v-else-if="field.type === 'select'" v-model="values[field.key]" :label="field.label" :items="field.items" item-title="label" item-value="value"
-              :disabled="sending" :rules="getRules(field)" :clearable="!field.required" :hint="field.hint" :persistent-hint="!!field.hint"></v-select>
+              :multiple="field.multiple" :chips="field.multiple" :disabled="sending" :rules="getRules(field)" :clearable="!field.required" :hint="field.hint" :persistent-hint="!!field.hint"></v-select>
             <v-checkbox v-else-if="field.type === 'checkbox'" v-model="values[field.key]" :label="field.label" :disabled="sending" :hint="field.hint" :persistent-hint="!!field.hint" density="compact"></v-checkbox>
-            <v-textarea v-else-if="field.type === 'textarea'" v-model="values[field.key]" :label="field.label" :disabled="sending" rows="2" auto-grow></v-textarea>
+            <v-textarea v-else-if="field.type === 'textarea'" v-model="values[field.key]" :label="field.label" :disabled="sending" :rules="getRules(field)" :hint="field.hint" :persistent-hint="!!field.hint" :rows="field.rows || 2" auto-grow></v-textarea>
             <template v-else-if="field.type === 'address'">
               <v-list-subheader>{{ field.label }}</v-list-subheader>
               <Address :address="values[field.key]" :sending="sending" :optional="!field.required" />
             </template>
-            <PeopleFields v-else-if="field.type === 'people'" v-model="values[field.key]" :label="field.label" :columns="field.columns" :disabled="sending" />
-            <v-text-field v-else v-model="values[field.key]" :label="field.label" :type="isNumber(field) ? 'number' : 'text'" :step="field.step || 0.01" :min="field.min === undefined ? 0 : field.min" :max="field.max"
+            <Division v-else-if="field.type === 'division'" :condoid="field.condoid" :division="values[field.key]" />
+            <PeopleFields v-else-if="field.type === 'people'" v-model="values[field.key]" :label="field.label" :columns="field.columns" :empty="field.empty" :disabled="sending" />
+            <v-file-input v-else-if="field.type === 'file'" v-model="files[field.key]" :label="field.label" :accept="field.accept" :multiple="field.multiple" :disabled="sending" :rules="getRules(field)" :hint="field.hint" :persistent-hint="!!field.hint"></v-file-input>
+            <v-list-subheader v-else-if="field.type === 'title'">{{ field.label }}</v-list-subheader>
+            <v-text-field v-else v-model="values[field.key]" :label="field.label" :type="isNumber(field) ? 'number' : (['password', 'time'].includes(field.type) ? field.type : 'text')" :step="field.step || 0.01" :min="field.min === undefined ? 0 : field.min" :max="field.max"
               :disabled="sending" :rules="getRules(field)" :hint="field.hint" :persistent-hint="!!field.hint" :suffix="field.type === 'money' ? '€' : field.suffix"></v-text-field>
           </div>
+          <DuplicateWarning v-if="shown && options.invoice" :condoid="options.invoice.condoid" :values="options.invoice.get(values)" />
         </v-card-text>
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
         <v-card-actions>
@@ -32,27 +36,36 @@
 </template>
 
 <script>
+import DuplicateWarning from '@/components/DuplicateWarning.vue'
 import Address from '@/components/form/Address.vue'
+import Division from '@/components/form/Division.vue'
 import PeopleFields from '@/components/form/PeopleFields.vue'
 import UIService from '@/services/UIService'
 
 /**
- * Form described by its fields, opened with `open({ title, text, fields, values, save, saved, confirm })`. The fields can be a function of the
- * values, when some of them depend on the other ones. It only closes once `save` succeeded.
+ * Form described by its fields, opened with `open({ title, text, fields, values, save, saved, confirm })`. The fields and the text can
+ * be a function of the values, when they depend on them. It only closes once `save` succeeded.
  */
 export default {
   name: 'FormDialog',
   components: {
     Address,
+    DuplicateWarning,
+    Division,
     PeopleFields
   },
   data: () => ({
     shown: false,
     sending: false,
     options: {},
-    values: {}
+    values: {},
+    files: {} // Not in the values, which are copied
   }),
   computed: {
+    text () {
+      const { text } = this.options
+      return typeof text === 'function' ? text(this.values) : text
+    },
     fields () {
       const { fields = [] } = this.options
       return typeof fields === 'function' ? fields(this.values) : fields
@@ -68,6 +81,7 @@ export default {
     open (options) {
       this.options = options
       this.values = JSON.parse(JSON.stringify(options.values || {}))
+      this.files = {}
       this.shown = true
     },
     async save () {
@@ -75,7 +89,7 @@ export default {
       try {
         // An empty address has only its country
         const values = Object.fromEntries(Object.entries(this.values).map(([key, value]) => [key, this.fields.some(field => field.key === key && field.type === 'address') && !value?.street ? undefined : value]))
-        const result = await this.options.save(values)
+        const result = await this.options.save({ ...values, ...this.files })
         this.shown = false
         await this.options.saved?.(result)
       } catch (error) {

@@ -88,7 +88,9 @@ describe('SCI', () => {
     expect(entries[0].splits.map(({ debit, credit }) => [debit, credit])).to.deep.equal([[120.5, undefined], [undefined, 120.5]]);
     expect((await c.f('GET', '/overview')).data.balance).to.equal(120.5); // A credit of the bank account
     expect((await c.f('PUT', '/operation/' + created._id, { amount: 100 })).status).to.equal(200);
-    entries = await getEntries();
+    // The first entry is canceled by another one: nothing disappears
+    expect((await getEntries()).map(({ num }) => num).sort()).to.deep.equal([1, 2, 3]);
+    entries = (await getEntries()).filter(({ reversal, reversedby }) => !reversal && !reversedby);
     expect(entries.map(({ splits }) => splits[0].debit)).to.deep.equal([100]);
     // The entry only changes with its operation
     const removal = await api('DELETE', c.base + '/accounting/entry/' + entries[0]._id, { token: c.admin.token });
@@ -97,9 +99,10 @@ describe('SCI', () => {
     expectCode(await api('PUT', url + '/state', { token: c.admin.token, body: { state: 'canceled' } }), 'entry_linked');
     expectCode(await api('PUT', url, { token: c.admin.token, body: entries[0] }), 'entry_linked');
     expectCode(await api('POST', c.base + '/accounting/exercise', { token: c.admin.token, body: { label: 'X', fromdate: YEAR + '-01-01', todate: YEAR + '-12-31' } }), 'sci_closing');
-    expect(await getEntries()).to.have.length(1);
+    expect(await getEntries()).to.have.length(3);
     expect((await c.f('DELETE', '/operation/' + created._id)).status).to.equal(200);
-    expect(await getEntries()).to.have.length(0);
+    expect((await getEntries()).filter(({ reversal, reversedby }) => !reversal && !reversedby)).to.have.length(0);
+    expect((await c.f('GET', '/overview')).data.balance).to.equal(0);
   });
 
   it('Should put a property back when its sale is removed', async () => {

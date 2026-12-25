@@ -11,7 +11,7 @@ describe('Users', function () {
   it ('Should register a new user', function(done) {
     Container.get('user').create({
       username: 'test1',
-      password: 'test',
+      password: 'long-test-1234',
       contact: {
         firstname: 'Test',
         lastname: 'Test',
@@ -28,7 +28,7 @@ describe('Users', function () {
   it ('Shouldn\'t register twice the same username', function(done) {
     Container.get('user').create({
       username: 'test1',
-      password: 'test',
+      password: 'long-test-1234',
       contact: {
         firstname: 'test2',
         lastname: 'Test2',
@@ -49,7 +49,7 @@ describe('Users', function () {
   it ('Shouldn\'t register twice the same user email', function(done) {
     Container.get('user').create({
       username: 'test3',
-      password: 'test',
+      password: 'long-test-1234',
       contact: {
         firstname: 'test3',
         lastname: 'Test3',

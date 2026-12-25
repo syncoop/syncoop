@@ -6,7 +6,11 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env index.js",
     "dev": "node --watch --env-file-if-exists=.env index.js",
-    "test": "mocha"
+    "backup": "node --env-file-if-exists=.env scripts/backup.js",
+    "restore": "node --env-file-if-exists=.env scripts/restore.js",
+    "admin": "node --env-file-if-exists=.env scripts/admin.js",
+    "test": "node scripts/test.js",
+    "test:browser": "node scripts/test-browser.js"
   },
   "repository": {
     "type": "git",
@@ -23,6 +27,15 @@
   "author": "Syncoop",
   "license": "AGPL-3.0",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@modelcontextprotocol/express": "^2.0.3",
+    "@modelcontextprotocol/node": "^2.1.3",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "@signpdf/placeholder-plain": "^4.1.0",
+    "@signpdf/signpdf": "^4.1.0",
+    "@tesseract.js-data/fra": "^1.0.0",
+    "asn1js": "^4.1.0",
     "axe": "^14.0.0",
     "bcrypt": "^6.0.0",
     "bree": "^9.2.9",
@@ -30,6 +43,9 @@
     "cors": "^2.8.6",
     "email-templates": "^13.0.1",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "fast-xml-parser": "^5.12.2",
+    "helmet": "^9.0.0",
     "joi": "^18.3.2",
     "joi-phone-number": "^5.1.1",
     "jsonwebtoken": "^9.0.3",
@@ -37,17 +53,23 @@
     "morgan": "^1.12.1",
     "multer": "^2.5.0",
     "nodemailer": "^10.6.11",
+    "pkijs": "^4.0.1",
     "pug": "^3.0.4",
     "puppeteer": "^26.3.0",
+    "read-excel-file": "^9.3.32",
     "swagger-jsdoc": "^6.3.0",
     "swagger-ui-express": "^5.0.1",
-    "typedi": "^0.10.0"
+    "tesseract.js": "^7.0.0",
+    "typedi": "^0.10.0",
+    "unpdf": "^3.1.0",
+    "zod": "^4.6.7"
   },
   "type": "module",
   "engines": {
     "node": ">=22.24.0"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
     "chai": "^6.3.0",
     "mocha": "^12.0.3",
     "mongodb-memory-server": "^12.1.0"

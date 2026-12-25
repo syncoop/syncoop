@@ -1,4 +1,4 @@
-import { api, createUser } from './helpers.js';
+import { api, config, createUser } from './helpers.js';
 
 // Always complete, whatever the day the tests run
 export const YEAR = new Date().getUTCFullYear() - 1;
@@ -7,7 +7,7 @@ export const NEXT = YEAR + 1;
 /** An SCI since the first day of the previous year, owned at 60% and 40%. */
 export async function createSCI({ regime = 'ir', company = {}, admin, hoa } = {}) {
   admin = admin || await createUser({ admin: true });
-  hoa = hoa || (await api('POST', '/hoa', { token: admin.token, body: { name: 'My company', address: { street: '1 rue du Test', city: 'Strasbourg', postalcode: '67000', country: 'FR' } } })).data;
+  hoa = hoa || (await api('POST', '/hoa', { token: admin.token, body: { name: 'My company', address: { street: '1 rue du Test', city: 'Strasbourg', postalcode: '67000', country: 'FR' }, processing: config.legal.processing } })).data;
   const associate = await createUser();
   const created = await api('POST', '/hoa/' + hoa._id + '/sci', {
     token: admin.token,

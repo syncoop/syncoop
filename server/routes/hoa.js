@@ -1,3 +1,4 @@
+import { getOrganisation } from '../services/PlanService.js';
 import { sendError } from './errors.js';
 
 export default function (app, container) {
@@ -26,22 +27,28 @@ export default function (app, container) {
   app.get('/hoa/list', authService.authenticateAccessToken, (req, res) => {
     hoas.getAllByUser(req.user._id).then((hoas) => {
       res.json(hoas);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.post('/hoa', authService.authenticateAccessToken, (req, res) => {
     hoas.create(req.user._id, req.body).then(async (hoa) => {
       res.json(hoa);
       trackHOA(req, hoa._id, 'created');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.put('/hoa/:hoaid/processing', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
+    hoas.acceptProcessing(req.hoa, req.user._id, req.body?.version).then((updated) => {
+      res.json(updated);
+      trackHOA(req, req.params.hoaid, 'processing');
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.put('/hoa/:hoaid/twofactor', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
+    hoas.setTwoFactor(req.hoa, req.user, req.body?.required).then((updated) => {
+      res.json(updated);
+      trackHOA(req, req.params.hoaid, 'twofactor');
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/hoa/:hoaid', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {
@@ -56,11 +63,7 @@ export default function (app, container) {
     hoas.update(req.params.hoaid, req.body).then((hoa) => {
       res.json(hoa);
       trackHOA(req, req.params.hoaid, 'updated');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.delete('/hoa/:hoaid', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
@@ -95,11 +98,7 @@ export default function (app, container) {
     hoas.createCondominium(req.params.hoaid, req.body).then(async (condo) => {
       res.json(condo);
       trackCondo(req, condo._id, 'created');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.post('/hoa/:hoaid/sci', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
@@ -109,17 +108,73 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
+  app.put('/hoa/:hoaid/condominium/:condoid/restore', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), async (req, res) => {
+    try {
+      const condo = (await hoas.getAllCondominiums(req.params.hoaid, true)).find(({ _id }) => _id.toString() === req.params.condoid);
+      if (!condo) {
+        return res.sendStatus(404);
+      }
+      res.json(await container.get('condominium').restore(condo._id));
+      trackCondo(req, condo._id, 'restored');
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  // The accounts of the letter providers are paid by the organisation: only its owner changes them
+  app.get('/hoa/:hoaid/mail', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
+    container.get('mail').getConnections(req.hoa._id).then((list) => res.json(list)).catch((error) => sendError(res, error));
+  });
+
+  app.put('/hoa/:hoaid/mail/:provider', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
+    container.get('mail').saveConnection(req.hoa._id, req.params.provider, req.body ?? {}).then((saved) => {
+      if (saved == null) return res.sendStatus(404);
+      res.json(saved);
+      trackHOA(req, req.params.hoaid, 'mailconnected');
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.delete('/hoa/:hoaid/mail/:provider', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
+    container.get('mail').removeConnection(req.hoa._id, req.params.provider).then((removal) => {
+      if (removal.deleted === 0) return res.sendStatus(404);
+      res.json(removal);
+      trackHOA(req, req.params.hoaid, 'maildisconnected');
+    }).catch((error) => sendError(res, error));
+  });
+
+  // The plan is paid by the organisation: only its owner orders it
+  const planRoute = (method, path, task, action = undefined) => app[method]('/hoa/:hoaid/plan' + path, authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), async (req, res) => {
+    try {
+      const result = await task(getOrganisation(req.hoa), { ...req.params, body: req.body ?? {}, user: req.user });
+      if (!result) {
+        return res.sendStatus(404);
+      }
+      if (Buffer.isBuffer(result)) {
+        return res.contentType('application/pdf').send(result);
+      }
+      res.json(result);
+      if (action) {
+        trackHOA(req, req.params.hoaid, action);
+      }
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+  const plan = container.get('plan');
+  planRoute('get', '', (hoa) => plan.getState(hoa));
+  planRoute('post', '/order', (hoa, { body, user }) => plan.order(hoa, body, user), 'planordered');
+  planRoute('post', '/order/:orderid/pay', (hoa, { orderid, body }) => plan.pay(hoa, orderid, body));
+  planRoute('put', '/order/:orderid/cancel', (hoa, { orderid }) => plan.cancel(hoa, orderid), 'plancanceled');
+  planRoute('get', '/order/:orderid/:type', (hoa, { orderid, type }) => plan.getFile(orderid, type, hoa));
+  planRoute('post', '/check', (hoa, { body }) => plan.checkPayment(hoa, body.payment));
+
   app.get('/hoa/:hoaid/overview', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {
     hoas.getOverview(req.params.hoaid).then((entities) => res.json(entities)).catch((error) => sendError(res, error));
   });
 
   app.get('/hoa/:hoaid/condominiums', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {
-    hoas.getAllCondominiums(req.params.hoaid).then((condominiums) => {
+    hoas.getAllCondominiums(req.params.hoaid, req.query.archived === 'true').then((condominiums) => {
       res.json(condominiums);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 }

@@ -18,8 +18,105 @@ export function getSmtpSettings(env) {
   return settings;
 }
 
+const isOn = (value) => value === 'true';
+const getNumber = (value, missing = 0) => (value ? Number(value) : missing);
+
+const PLAN_MAIL = {
+  mysendingbox: ({ PLAN_MAIL_KEY: key }) => ({ key, test: String(key).startsWith('test_') }),
+  maileva: (env) => ({ username: env.PLAN_MAIL_USERNAME, password: env.PLAN_MAIL_PASSWORD, client: env.PLAN_MAIL_CLIENT, secret: env.PLAN_MAIL_SECRET, test: isOn(env.PLAN_MAIL_TEST) })
+};
+
+/** Registered letters sent with the account of the operator: some for each person in the price, and other ones sold apart. */
+function getPlanLetters(env) {
+  const provider = env.PLAN_MAIL_PROVIDER;
+  if (!provider) {
+    return undefined;
+  }
+  const credentials = Object.hasOwn(PLAN_MAIL, provider) && PLAN_MAIL[provider](env);
+  if (!credentials || Object.values(credentials).some((value) => value === undefined || value === '')) {
+    throw new Error('PLAN_MAIL_PROVIDER is `mysendingbox` or `maileva`, with all the details of the account, see .env.example.');
+  }
+  const letters = { provider, credentials, person: getNumber(env.PLAN_LETTERS_PERSON, 1.5), price: getNumber(env.PLAN_LETTER_PRICE), pages: getNumber(env.PLAN_LETTER_PAGES, 10) };
+  if (!(letters.person >= 0) || !(letters.price >= 0) || !(Number.isInteger(letters.pages) && letters.pages > 0)) {
+    throw new Error('PLAN_LETTERS_PERSON, PLAN_LETTER_PRICE and PLAN_LETTER_PAGES must be numbers, see .env.example.');
+  }
+  return letters;
+}
+
+/** Paid plans of the service, optional: nothing exists without a price, neither the one of the organisations without its own price. The operator is the seller, so all its details are required. */
+export function getPlan(env) {
+  const price = Number(env.PLAN_PRICE);
+  if (!env.PLAN_PRICE) {
+    return undefined;
+  }
+  const providers = {
+    ...(env.PLAN_STRIPE_KEY && { stripe: { key: env.PLAN_STRIPE_KEY } }),
+    ...(env.PLAN_MOLLIE_KEY && { mollie: { key: env.PLAN_MOLLIE_KEY } }),
+    ...(env.PLAN_PAYPAL_CLIENT && env.PLAN_PAYPAL_SECRET && { paypal: { client: env.PLAN_PAYPAL_CLIENT, secret: env.PLAN_PAYPAL_SECRET, test: isOn(env.PLAN_PAYPAL_TEST) } })
+  };
+  const seller = { name: env.PLAN_SELLER_NAME, address: env.PLAN_SELLER_ADDRESS, siren: env.PLAN_SELLER_SIREN, vat: env.PLAN_SELLER_VAT, note: env.PLAN_SELLER_NOTE };
+  const plan = { name: env.PLAN_NAME || 'Premium', description: env.PLAN_DESCRIPTION, terms: env.PLAN_TERMS_URL, price, vat: Number(env.PLAN_VAT || 20), months: Number(env.PLAN_MONTHS || 12), iban: env.PLAN_IBAN?.replace(/\s/g, ''), seller, providers };
+  plan.person = getNumber(env.PLAN_PRICE_PERSON);
+  plan.letters = getPlanLetters(env);
+  plan.pro = env.PLAN_PRO_PRICE ? { name: env.PLAN_PRO_NAME || 'Pro', price: Number(env.PLAN_PRO_PRICE), entity: getNumber(env.PLAN_PRO_PRICE_ENTITY), person: getNumber(env.PLAN_PRO_PRICE_PERSON, plan.person) } : undefined;
+  if (!(plan.person >= 0) || (plan.pro && !(plan.pro.price > 0 && plan.pro.entity >= 0 && plan.pro.person >= 0))) {
+    throw new Error('PLAN_PRICE_PERSON, PLAN_PRO_PRICE, PLAN_PRO_PRICE_ENTITY and PLAN_PRO_PRICE_PERSON must be numbers, see .env.example.');
+  }
+  // The letters cost money for each person: with a fixed price, the operator would lose some with the large condominiums
+  if (plan.letters?.person > 0 && !(plan.person > 0 && (!plan.pro || plan.pro.person > 0))) {
+    throw new Error('The included letters need a price for each person: set PLAN_PRICE_PERSON, or PLAN_LETTERS_PERSON=0, see .env.example.');
+  }
+  if (!(price > 0) || !(plan.vat >= 0) || !(Number.isInteger(plan.months) && plan.months > 0)) {
+    throw new Error('PLAN_PRICE, PLAN_VAT and PLAN_MONTHS must be numbers, see .env.example.');
+  }
+  if (!seller.name || !seller.address || !seller.siren || (plan.vat > 0 && !seller.vat)) {
+    throw new Error('PLAN_SELLER_NAME, PLAN_SELLER_ADDRESS, PLAN_SELLER_SIREN and PLAN_SELLER_VAT are required for the invoices of the plan, see .env.example.');
+  }
+  if (!plan.iban && Object.keys(providers).length === 0) {
+    throw new Error('The plan cannot be paid: PLAN_IBAN or the key of a provider is required, see .env.example.');
+  }
+  return plan;
+}
+
+/** Server for the AI assistants, optional. They reach it at the address of the website, which gives access to the data: it has to be encrypted. */
+export function getMcp(env, root) {
+  if (!isOn(env.MCP)) {
+    return undefined;
+  }
+  const { protocol, hostname, origin, pathname } = new URL(root);
+  if (protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(hostname)) {
+    throw new Error('MCP needs HTTPS: WEBSITE_ROOT must start with https://, see .env.example.');
+  }
+  if (pathname !== '/') {
+    throw new Error('MCP needs a website at the root of its address, see WEBSITE_ROOT.');
+  }
+  return { resource: root + '/mcp', origins: [origin, ...(env.MCP_ORIGINS || '').split(/[\s,]+/).filter(Boolean)] };
+}
+
+/** How the invoices of the suppliers are read. The local reader is free and sends nothing; another one has a cost for the operator, hence its limits. */
+export function getInvoiceReader(env) {
+  const reader = {
+    name: env.INVOICE_READER || 'local', key: env.INVOICE_READER_KEY, model: env.INVOICE_READER_MODEL || undefined, plan: isOn(env.INVOICE_READER_PLAN),
+    limit: getNumber(env.INVOICE_READER_LIMIT, 50), total: getNumber(env.INVOICE_READER_TOTAL, 1000)
+  };
+  if (![reader.limit, reader.total].every((value) => Number.isInteger(value) && value >= 0)) {
+    throw new Error('INVOICE_READER_LIMIT and INVOICE_READER_TOTAL must be numbers, see .env.example.');
+  }
+  return reader;
+}
+
+const websiteRoot = (process.env.WEBSITE_ROOT || 'http://localhost:8080').replace(/\/+$/, '');
+
 export default {
-  websiteRoot: process.env.WEBSITE_ROOT || 'http://localhost:8080',
+  websiteRoot,
+  // Address of the website from this server, only used to generate the documents
+  pdfRoot: (process.env.PDF_ROOT || websiteRoot).replace(/\/+$/, ''),
+  // Options of the browser which generates the documents, such as --no-sandbox in a container
+  browserArguments: (process.env.BROWSER_ARGUMENTS || '').split(' ').filter(Boolean),
+  // Number of reverse proxies in front of this server, to know the address of the visitors
+  trustProxy: Number(process.env.TRUST_PROXY) || 0,
+  limitAttempts: process.env.LIMIT_ATTEMPTS !== 'false',
+  passwordMin: Number(process.env.PASSWORD_MIN) || 12,
   tokenSecret: tokenSecret,
   timeZone: process.env.TIME_ZONE || 'Europe/Paris', // Of the dates written in the emails
   email: {
@@ -30,17 +127,79 @@ export default {
   upload: {
     directory: process.env.UPLOAD_DIRECTORY || 'uploads/',
     maxbytes: 10485760, // 10MB
-    categories: ['contracts','condominium_rules','sketches','immatriculation','diagnostics', 'general_assemblies', 'fundraisings', 'rentals', 'taxes']
+    categories: ['contracts','condominium_rules','sketches','immatriculation','diagnostics', 'general_assemblies', 'fundraisings', 'rentals', 'taxes', 'invoices', 'letters', 'maintenance']
+  },
+  // Optional: the transactions of the banks are read by a licensed provider (https://enablebanking.com), otherwise only from files
+  bankSync: {
+    application: process.env.BANK_SYNC_APPLICATION,
+    // Private key of the application. On one line, its line breaks are written \\n
+    key: process.env.BANK_SYNC_KEY?.replaceAll('\\n', '\n'),
+    country: process.env.BANK_SYNC_COUNTRY || 'FR'
+  },
+  // Card payment of the calls for funds and of the rents, with the providers that each condominium or SCI connects. The bank transfer always works
+  chargePayments: isOn(process.env.CHARGE_PAYMENTS),
+  // Undefined when the service is free
+  plan: getPlan(process.env),
+  // Undefined when the assistants cannot connect
+  mcp: getMcp(process.env, websiteRoot),
+  invoiceReader: getInvoiceReader(process.env),
+  // Search in the open data of the register of the condominiums, only when a manager asks for it
+  registerSearch: process.env.REGISTER_SEARCH !== 'false',
+  // Web services of the same register, only used by the organisations which connect their own account
+  registerServices: {
+    production: 'https://www.registre-coproprietes-secure.gouv.fr/api/v3/ws',
+    test: 'https://for-rnc.anah.fr/api/v3/ws'
+  },
+  // Of the credentials kept in the database, such as the ones of the letter providers
+  secretsKey: process.env.SECRETS_KEY || tokenSecret,
+  // Seal of the delivery proofs. Without certificate, the server makes its own one. The time is the one of this server without authority (RFC 3161)
+  seal: {
+    name: process.env.SEAL_NAME || 'Syncoop',
+    key: process.env.SEAL_KEY?.replaceAll('\\n', '\n'),
+    certificate: process.env.SEAL_CERTIFICATE?.replaceAll('\\n', '\n'),
+    timestampUrl: process.env.SEAL_TIMESTAMP_URL
+  },
+  // Digital delivery with proof, made by this server
+  delivery: {
+    enabled: process.env.DELIVERY !== 'false',
+    days: 15, // To accept or refuse, from the day after the notice
+    access: 365 // Days during which the recipient can read it again
+  },
+  // Without directory, no backup is made by the server. The latest one of each period is kept
+  backup: {
+    directory: process.env.BACKUP_DIRECTORY,
+    keep: {
+      days: Number(process.env.BACKUP_DAYS) || 7,
+      weeks: Number(process.env.BACKUP_WEEKS) || 5,
+      months: Number(process.env.BACKUP_MONTHS) || 12
+    }
+  },
+  // In days. The CNIL recommends three years at most after the end of a lease for the owner who manages it directly, five for a professional
+  retention: {
+    tenantContact: Number(process.env.RETENTION_TENANT_CONTACT) || 3 * 365,
+    notifications: Number(process.env.RETENTION_NOTIFICATIONS) || 365,
+    mail: Math.max(Number(process.env.RETENTION_MAIL) || 5 * 365, 365), // Letters and their proofs
+    unconfirmed: 30 // Accounts never confirmed
+  },
+  // Version of the texts which are accepted, the same as in client/src/plugins/legal.js: everybody is asked again when it changes
+  legal: {
+    terms: '2026-12-25',
+    processing: '2026-12-25'
   },
   frontend: {
     pdf: {
       fundraising: '/pdf/condominium/:condoid/fundraising/:fundraisingid/:estateid?split=:splitindex',
+      letter: '/pdf/condominium/:condoid/letter/:letterid',
       receipt: '/pdf/condominium/:condoid/receipt/:callid',
       taxsummary: '/pdf/condominium/:condoid/income/:year',
+      statements: '/pdf/condominium/:condoid/accounting/exercise/:exerciseid/statements',
+      cashbook: '/pdf/condominium/:condoid/accounting/exercise/:exerciseid/cashbook',
+      estatesale: '/pdf/condominium/:condoid/sale/:saleid',
       ledger: '/pdf/condominium/:condoid/accounting/exercise/:exerciseid/ledger',
       balance: '/pdf/condominium/:condoid/accounting/exercise/:exerciseid/balance',
       minutes: '/pdf/condominium/:condoid/meeting/:assemblyid/minutes',
       convocation: '/pdf/condominium/:condoid/meeting/:assemblyid/convocation',
+      convocationletter: '/pdf/condominium/:condoid/meeting/:assemblyid/convocation?owner=:owner',
       attendancesheet: '/pdf/condominium/:condoid/meeting/:assemblyid/attendance'
     }
   }

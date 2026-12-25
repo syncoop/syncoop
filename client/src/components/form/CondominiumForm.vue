@@ -19,15 +19,19 @@
 
       <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
     </v-form>
-    <GenericDeleteButton @delete="onDelete" />
+    <CondoRegister v-if="!condoStore.isSCI && form.region === 'fr'" :condoid="condoid" />
+    <SimplifiedAccounts v-if="!condoStore.isSCI" :condoid="condoid" />
+    <GenericDeleteButton :text="$t('books.archive_text')" @delete="onDelete" />
   </div>
 </template>
 
 <script>
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
+import CondoRegister from '../CondoRegister.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import RegionSelection from './RegionSelection.vue'
+import SimplifiedAccounts from './SimplifiedAccounts.vue'
 import CondominiumService from '../../services/CondominiumService'
 import UIService from '@/services/UIService'
 
@@ -35,8 +39,10 @@ export default {
   name: 'CondoProperties',
   props: ['condoid'],
   components: {
+    CondoRegister,
     GenericDeleteButton,
-    RegionSelection
+    RegionSelection,
+    SimplifiedAccounts
   },
   data: () => ({
     form: {

@@ -10,10 +10,10 @@
     </v-tabs>
     <v-tabs-window v-model="tab">
       <v-tabs-window-item value="summary">
-        <Documents :documents="documents" />
+        <Documents :documents="documents" @changed="refresh" />
       </v-tabs-window-item>
       <v-tabs-window-item value="upload" v-if="condoStore.hasWritePermission">
-        <UploadDocumentForm :condoid="$route.params.condoid" />
+        <UploadDocumentForm :condoid="$route.params.condoid" @uploaded="tab = 'summary'; refresh()" />
       </v-tabs-window-item>
     </v-tabs-window>
   </div>
@@ -42,12 +42,17 @@ export default {
     ...mapStores(useCondoStore)
   },
   mounted: function () {
-    CondominiumService.getDocuments(this.$route.params.condoid).then(
-      (documents) => {
-        this.documents = documents
-      },
-      UIService.showRestError
-    )
+    this.refresh()
+  },
+  methods: {
+    refresh () {
+      CondominiumService.getDocuments(this.$route.params.condoid).then(
+        (documents) => {
+          this.documents = documents
+        },
+        UIService.showRestError
+      )
+    }
   }
 }
 </script>

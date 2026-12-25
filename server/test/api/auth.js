@@ -17,7 +17,7 @@ describe('Authentication API', () => {
 
   it('Should login with the email address', async () => {
     const user = await createUser();
-    const res = await api('POST', '/auth/login', { body: { username: user.email, password: 'secret' } });
+    const res = await api('POST', '/auth/login', { body: { username: user.email, password: 'long-secret-1' } });
     expect(res.data.accessToken).to.be.a('string');
   });
 
@@ -29,9 +29,9 @@ describe('Authentication API', () => {
 
   it('Should change the password', async () => {
     const user = await createUser();
-    const change = await api('POST', '/user/password', { token: user.token, body: { password: 'secret', newpassword: 'changed' } });
+    const change = await api('POST', '/user/password', { token: user.token, body: { password: 'long-secret-1', newpassword: 'changed-secret' } });
     expect(change.status).to.equal(200);
-    const res = await api('POST', '/auth/login', { body: { username: user.username, password: 'changed' } });
+    const res = await api('POST', '/auth/login', { body: { username: user.username, password: 'changed-secret' } });
     expect(res.status).to.equal(200);
   });
 

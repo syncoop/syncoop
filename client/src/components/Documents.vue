@@ -6,26 +6,44 @@
       </template>
       <template v-slot:item.fullcategory="{ item }">
         <label>{{ $t('docs.categories.' + item.category) }}</label>
+        <v-icon v-if="item.uploaded && item.forusers && condoStore.canAudit" size="small" class="ml-1" :title="$t('docs.readers_some')">mdi-lock</v-icon>
       </template>
       <template v-slot:item.actions="{ item }">
         <v-btn color="primary" @click="downloadDocument(item._id, item.name + '.' + item.filetype)" icon variant="text">
-          <v-icon class="mr-2">mdi-eye</v-icon>
+          <v-icon class="mr-2">{{ item.filetype === 'pdf' ? 'mdi-eye' : 'mdi-download' }}</v-icon>
         </v-btn>
+        <v-btn v-if="condoStore.hasWritePermission && item.uploaded" icon="mdi-pencil" color="primary" variant="text" :title="$t('form.edit')" @click="edit(item)"></v-btn>
+        <v-btn v-if="condoStore.hasWritePermission && item.filetype === 'pdf'" icon="mdi-email-fast" color="primary" variant="text" :title="$t('mail.send')" @click="$refs.mail.open($route.params.condoid, item._id)"></v-btn>
       </template>
       <template v-slot:no-data>
         <label>{{ $t('form.nodata') }}</label>
       </template>
     </v-data-table>
+    <MailDialog ref="mail" />
+    <FormDialog ref="dialog" />
   </div>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
+import FormDialog from './FormDialog.vue'
+import MailDialog from './MailDialog.vue'
+import BankService from '../services/BankService'
 import CondominiumService from '../services/CondominiumService'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'Documents',
+  components: {
+    FormDialog,
+    MailDialog
+  },
   props: ['documents'],
+  emits: ['changed'],
+  computed: {
+    ...mapStores(useCondoStore)
+  },
   data: () => ({
     sending: false,
     headers: []
@@ -50,6 +68,25 @@ export default {
     }]
   },
   methods: {
+    async edit (item) {
+      const condoid = this.$route.params.condoid
+      try {
+        const [members, categories] = await Promise.all([BankService.call(condoid, 'get', '/document/readers'), CondominiumService.getDocumentsCategories(condoid)])
+        this.$refs.dialog.open({
+          title: this.$t('form.edit'),
+          fields: ({ limited }) => [
+            { key: 'name', label: this.$t('docs.name'), required: true },
+            { key: 'category', label: this.$t('docs.category'), type: 'select', required: true, items: [...new Set([...categories, 'misc', item.category])].map(value => ({ value, label: this.$t('docs.categories.' + value) })) },
+            { key: 'limited', label: this.$t('docs.readers_limited'), type: 'checkbox' },
+            ...(limited ? [{ key: 'readers', label: this.$t('docs.readers'), type: 'select', multiple: true, hint: this.$t('docs.readers_help'), items: members.map(({ _id, name }) => ({ value: _id, label: name })) }] : [])
+          ],
+          values: { name: item.name, category: item.category, limited: !!item.forusers, readers: item.forusers || [] },
+          save: ({ limited, readers, ...values }) => BankService.call(condoid, 'put', '/document/' + item._id, { ...values, readers: limited ? readers || [] : null }), saved: () => this.$emit('changed')
+        })
+      } catch (error) {
+        UIService.showRestError(error)
+      }
+    },
     downloadDocument (docid, filename) {
       CondominiumService.downloadDocument(this.$route.params.condoid, docid).then(
         (data) => {

@@ -1,3 +1,6 @@
+import { sendError } from '../../errors.js';
+import { parseHistory } from './history.js';
+
 export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
@@ -16,24 +19,16 @@ export default function (app, container) {
   app.get('/condominium/:condoid/accounting/exercise/:exerciseid/accounts', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     accounting.getAllAccounts(req.params.condoid, req.params.exerciseid, req.query.withRefs).then(async (accounts) => {
       res.json(accounts);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.get('/condominium/:condoid/accounting/account/:accountid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     let withEntries;
     if (req.query.withEntries) {
-      withEntries = JSON.parse(req.query.withEntries);
+      withEntries = parseHistory(req.query.withEntries);
     }
     accounting.getAccount(req.params.condoid, req.params.accountid, req.query.withRefs, withEntries).then(async (account) => {
       res.json(account);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 }

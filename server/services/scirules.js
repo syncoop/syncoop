@@ -1,3 +1,4 @@
+import config from '../config.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 
 /** The rules and accounts of the SCI, instead of the ones of the condominiums of the country. */
@@ -11,6 +12,9 @@ export const toDay = (date) => {
   day.setUTCHours(0, 0, 0, 0);
   return day;
 };
+/** The current day where the users are: between midnight and two o'clock in France, it is not the one of UTC. */
+export const getToday = (now = new Date()) => new Date(new Date(now).toLocaleDateString('en-CA', { timeZone: config.timeZone }) + 'T00:00:00.000Z');
+export const formatDay = (day, language) => new Date(day).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 export const addDays = (date, count) => new Date(toDay(date).getTime() + count * DAY);
 export const countDays = (from, to) => Math.max(0, Math.round((toDay(to) - toDay(from)) / DAY) + 1);
 export const getMonth = (date) => new Date(date).toISOString().slice(0, 7);
@@ -83,8 +87,9 @@ export function getShareDays(moves, fromdate, todate) {
 /* ---- Loans ---- */
 
 /** Constant payments: the last one takes the difference due to the rounding. */
-export function getLoanSchedule({ amount, rate, months, firstdate, insurance = 0 }) {
-  const monthly = Number(rate) / 100 / 12;
+export function getLoanSchedule({ amount, rate, months, firstdate, insurance = 0, every = 1 }) {
+  // `months` is the number of payments, one each `every` months
+  const monthly = Number(rate) / 100 / 12 * every;
   const payment = monthly > 0 ? roundAmount(amount * monthly / (1 - Math.pow(1 + monthly, -months))) : roundAmount(amount / months);
   const schedule = [];
   let remaining = Number(amount);
@@ -92,7 +97,7 @@ export function getLoanSchedule({ amount, rate, months, firstdate, insurance = 0
     const interest = roundAmount(remaining * monthly);
     const capital = (n === Number(months)) ? remaining : Math.min(remaining, roundAmount(payment - interest));
     remaining = roundAmount(remaining - capital);
-    schedule.push({ n, date: addMonths(firstdate, n - 1), interest, capital, insurance: roundAmount(insurance), total: roundAmount(interest + capital + insurance), remaining });
+    schedule.push({ n, date: addMonths(firstdate, (n - 1) * every), interest, capital, insurance: roundAmount(insurance), total: roundAmount(interest + capital + insurance), remaining });
   }
   return schedule;
 }
@@ -125,20 +130,24 @@ export function getMonthlyCall(lease, month) {
  */
 export function allocatePayments(calls, payments) {
   const byDate = (a, b) => new Date(a.date) - new Date(b.date) || a._id.toString().localeCompare(b._id.toString());
-  const dues = calls.filter(({ rent, charges }) => rent + charges > 0)
-    .map((call) => ({ ...call, date: call.duedate, left: { rent: roundAmount(call.rent), charges: roundAmount(call.charges) } }))
+  const getTotal = ({ rent, charges, vat = 0 }) => roundAmount(rent + charges + vat);
+  const dues = calls.filter((call) => getTotal(call) > 0)
+    .map((call) => ({ ...call, date: call.duedate, left: { rent: roundAmount(call.rent), charges: roundAmount(call.charges), vat: roundAmount(call.vat || 0) } }))
     .sort(byDate);
-  const credits = calls.filter(({ rent, charges }) => rent + charges < 0)
-    .map((call) => ({ _id: call._id, date: call.duedate, amount: -roundAmount(call.rent + call.charges), credit: true }));
+  const credits = calls.filter((call) => getTotal(call) < 0)
+    .map((call) => ({ _id: call._id, date: call.duedate, amount: -getTotal(call), credit: true }));
   const sources = [...payments.filter(({ amount }) => amount > 0), ...credits].sort(byDate);
   // Money given back to the tenant: taken from the advances
   let refunds = roundAmount(payments.filter(({ amount }) => amount < 0).reduce((sum, { amount }) => sum - amount, 0));
   const allocations = sources.map((source) => {
-    const used = { rent: 0, charges: 0 };
+    const used = { rent: 0, charges: 0, vat: 0 };
     let left = source.amount;
     for (const due of dues) {
-      for (const part of ['rent', 'charges']) {
-        const amount = Math.max(0, Math.min(left, due.left[part]));
+      // Each payment has its part of the VAT
+      const rest = getTotal(due.left);
+      const share = left >= rest ? due.left.vat : Math.max(roundAmount(Math.min(due.left.vat, left * (due.vat || 0) / getTotal(due))), roundAmount(left - due.left.rent - due.left.charges));
+      for (const part of ['vat', 'rent', 'charges']) {
+        const amount = Math.max(0, Math.min(left, due.left[part], part === 'vat' ? share : Infinity));
         due.left[part] = roundAmount(due.left[part] - amount);
         used[part] = roundAmount(used[part] + amount);
         left = roundAmount(left - amount);
@@ -156,9 +165,9 @@ export function allocatePayments(calls, payments) {
     refunds = roundAmount(refunds - refunded);
   }
   return {
-    calls: new Map(dues.map(({ _id, left, rent, charges, lastpayment }) => {
-      const remaining = roundAmount(left.rent + left.charges);
-      return [_id.toString(), { remaining, paid: roundAmount(rent + charges - remaining), lastpayment }];
+    calls: new Map(dues.map(({ _id, left, lastpayment, ...due }) => {
+      const remaining = getTotal(left);
+      return [_id.toString(), { remaining, paid: roundAmount(getTotal(due) - remaining), lastpayment }];
     })),
     payments: allocations,
     advance: roundAmount(allocations.reduce((sum, { advance }) => sum + advance, 0) - refunds)

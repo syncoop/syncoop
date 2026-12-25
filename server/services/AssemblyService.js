@@ -30,7 +30,7 @@ const isActive = (item) => isVotable(item) && !item.ended;
 const isConfirmed = (participant, item) => (participant.confirmed || []).some((itemid) => isSame(itemid, item._id));
 
 /** Nothing is waited from this participant anymore. */
-export const hasVoted = (assembly, participant) => assembly.agenda.filter(isActive).every((item) => isConfirmed(participant, item));
+export const hasVoted = (assembly, participant) => !!participant.left || assembly.agenda.filter(isActive).every((item) => isConfirmed(participant, item));
 
 /** The votes for the allocation of the result of an SCI are the ones of the usufruct. */
 const getWeight = (participant, item) => item?.profits ? participant.profitweight ?? participant.weight : participant.weight;
@@ -605,12 +605,34 @@ export default class AssemblyService {
     if (vote !== undefined && !Object.hasOwn(CHOICES, vote)) {
       throw new InvalidRequestError('Unknown vote.');
     }
+    if (vote !== undefined && participant.left) {
+      throw new RuleError('participant_left', 'This person left the assembly.');
+    }
     if (vote !== undefined && getAttendance(participant) === 'absent') {
       await this.updateParticipantAttendance(assembly, participant, { type: 'self' });
     }
     const res = await assemblies.updateParticipantAgendaItemVote(assembly.condo, assembly._id, participant.code, id(agendaitemid.toString()), vote);
     if (!res.matched) {
       throw new RuleError('vote_closed', 'This vote is closed or already confirmed.');
+    }
+    return res;
+  }
+
+  /**
+   * Somebody arrives late, or leaves: the minutes have to say it (article 17 of the decree of March 17th, 1967). The votes already given stay,
+   * and nothing more can be recorded for who left.
+   */
+  async addMovement(assembly, participant, { type, agendaitem }) {
+    if (!['arrival', 'departure'].includes(type) || (agendaitem && !assembly.agenda.some(({ _id }) => isSame(_id, agendaitem)))) {
+      throw new InvalidRequestError('Unknown movement.');
+    }
+    const absent = getAttendance(participant) === 'absent';
+    const res = await assemblies.addMovement(assembly.condo, assembly._id, participant.code, { owner: participant.owner, type, agendaitem: agendaitem && id(agendaitem.toString()) });
+    if (!res.matched) {
+      throw new RuleError('movement', 'This movement is not possible.');
+    }
+    if (type === 'arrival' && absent) {
+      await this.updateParticipantAttendance(assembly, participant, { type: 'self' }, true);
     }
     return res;
   }

@@ -7,6 +7,9 @@
       <v-tab value="history">
         {{ $t('estate.history') }}
       </v-tab>
+      <v-tab value="sale" v-if="condoStore.hasWritePermission && !condoStore.isSCI">
+        {{ $t('sale.title') }}
+      </v-tab>
       <v-tab value="properties" v-if="condoStore.hasWritePermission">
         {{ $t('form.properties') }}
       </v-tab>
@@ -17,6 +20,9 @@
       </v-tabs-window-item>
       <v-tabs-window-item value="history">
         <EstateHistory :estate="estate" />
+      </v-tabs-window-item>
+      <v-tabs-window-item value="sale" v-if="condoStore.hasWritePermission && !condoStore.isSCI">
+        <EstateSales :condoid="$route.params.condoid" :estateid="$route.params.estateid" />
       </v-tabs-window-item>
       <v-tabs-window-item value="properties" v-if="condoStore.hasWritePermission">
         <EstateForm :condoid="$route.params.condoid" :estate="estate" />
@@ -30,6 +36,7 @@ import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import EstateSummary from '../../components/EstateSummary.vue'
 import EstateHistory from '../../components/EstateHistory.vue'
+import EstateSales from '../../components/EstateSales.vue'
 import EstateForm from '../../components/form/EstateForm.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -39,6 +46,7 @@ export default {
   components: {
     EstateSummary,
     EstateHistory,
+    EstateSales,
     EstateForm
   },
   data: () => ({

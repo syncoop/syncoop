@@ -14,10 +14,10 @@ export default class MessageService {
         for (let i = 0; i < msgs.length; ++i) {
           msgs[i].refs = {};
           if (msgs[i].fromuser) {
-            msgs[i].refs.fromuser = await userService.getById(msgs[i].fromuser)
+            msgs[i].refs.fromuser = await userService.getPerson(msgs[i].fromuser)
           }
           if (msgs[i].foruser) {
-            msgs[i].refs.foruser = await userService.getById(msgs[i].foruser)
+            msgs[i].refs.foruser = await userService.getPerson(msgs[i].foruser)
           }
         }
       }

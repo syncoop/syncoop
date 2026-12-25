@@ -2,6 +2,8 @@
   <div class="d-flex flex-column">
     <h3 class="text-display-small mb-5">{{ $t('condo.title') }} {{ $t('menu.dashboard') }}</h3>
 
+    <GuideCard :condoid="$route.params.condoid" />
+    <PayNow :condoid="$route.params.condoid" />
     <h4 class="text-headline-large mt-5 mb-5">{{ $t('condo.overview') }}</h4>
     <v-row justify="space-around">
       <v-col cols="9" sm="4">
@@ -53,13 +55,17 @@ import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import { useCondoStore } from '@/store/condo'
 import MoneyValue from '@/components/MoneyValue.vue'
+import GuideCard from '@/components/GuideCard.vue'
+import PayNow from '@/components/PayNow.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'CondoDashboard',
   components: {
-    MoneyValue
+    GuideCard,
+    MoneyValue,
+    PayNow
   },
   data: () => ({
     condo: {},

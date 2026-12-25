@@ -18,6 +18,7 @@
           </div>
           <v-alert v-if="hint && form.type === 'guest'" type="info" variant="tonal" density="compact" class="mb-4">{{ hint }}</v-alert>
           <Contact v-if="form.type === 'guest'" :contact="form.guest.contact" />
+          <slot></slot>
         </v-card-text>
 
         <v-card-actions>

@@ -38,3 +38,8 @@ app.use(format)
 app.use(router)
 app.component('DateField', DateField)
 app.mount('#app')
+
+// Installed on a phone, the application opens a page which explains that the network is missing
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+}

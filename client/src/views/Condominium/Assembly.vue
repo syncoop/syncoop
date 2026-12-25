@@ -31,6 +31,9 @@
         <v-tab value="results" v-if="assembly.results">
           {{ $t('meeting.assembly.stats') }}
         </v-tab>
+        <v-tab value="guide" v-if="condoStore.canAudit">
+          {{ $t('guide.steps_title') }}
+        </v-tab>
         <v-tab value="properties" v-if="canEdit">
           {{ $t('form.properties') }}
         </v-tab>
@@ -44,6 +47,9 @@
         </v-tabs-window-item>
         <v-tabs-window-item value="results" v-if="assembly.results">
           <AssemblyResults :assembly="assembly" />
+        </v-tabs-window-item>
+        <v-tabs-window-item value="guide" v-if="condoStore.canAudit">
+          <AssemblyGuide :assembly="assembly" />
         </v-tabs-window-item>
         <v-tabs-window-item value="properties" v-if="canEdit">
           <AssemblyForm :condoid="$route.params.condoid" :assembly="assembly" />
@@ -124,6 +130,7 @@ import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import { useCondoStore } from '@/store/condo'
 import AssemblyAgenda from '../../components/AssemblyAgenda.vue'
+import AssemblyGuide from '@/components/AssemblyGuide.vue'
 import AssemblyParticipants from '../../components/AssemblyParticipants.vue'
 import AssemblyResults from '../../components/AssemblyResults.vue'
 import AssemblyForm from '../../components/form/AssemblyForm.vue'
@@ -151,6 +158,7 @@ export default {
   name: 'Assembly',
   components: {
     AssemblyAgenda,
+    AssemblyGuide,
     AssemblyParticipants,
     AssemblyResults,
     AssemblyForm,

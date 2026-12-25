@@ -18,9 +18,14 @@ export const useAuthStore = defineStore('auth', {
       this.user = user
       this.status = getStatus(user)
     },
-    async login ({ username, password }) {
+    /** The result has a challenge when a code is needed as well. */
+    async login ({ username, password, challenge, code }) {
       try {
-        this.setUser(await AuthService.login(username, password))
+        const result = challenge ? await AuthService.loginTwoFactor(challenge, code) : await AuthService.login(username, password)
+        if (result.twofactor) {
+          return result
+        }
+        this.setUser(result)
       } catch (error) {
         this.setUser(null)
         throw error

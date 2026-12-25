@@ -5,7 +5,7 @@ import * as models from './models.js';
 import { InvalidRequestError } from '../services/errors.js';
 
 /** The identifiers are sent as texts, and stored as identifiers. */
-const oid = () => Joi.any().custom((value, helpers) => {
+export const oid = () => Joi.any().custom((value, helpers) => {
   if (value instanceof ObjectId) {
     return value;
   }
@@ -33,10 +33,10 @@ export const check = (doc, schema) => {
   return value;
 };
 const text = (max = 200) => Joi.string().trim().allow('').max(max);
-const amount = () => Joi.number().min(0).max(1e10);
+export const amount = () => Joi.number().min(0).max(1e10);
 
-/** Documents of an SCI: each one belongs to it, and is only found with it. */
-class Store {
+/** Documents of an SCI or a condominium: each one belongs to it, and is only found with it. */
+export class Store {
   constructor(name, keys) {
     this.fields = Object.keys(keys);
     this.schema = Joi.object().keys({ condo: oid().required(), created: Joi.date(), ...keys });
@@ -95,6 +95,7 @@ export const company = Joi.object().keys({
   capital: amount(),
   regime: Joi.string().valid('ir', 'is').required(),
   manager: text(),
+  vat: Joi.string().valid('month', 'quarter'), // It has to declare the VAT, on what it receives
   reducedrate: Joi.boolean(), // The conditions of the reduced rate of the corporate tax are met
   majorities: Joi.object().keys({
     ordinary: Joi.string().valid(...majorities).required(),
@@ -147,11 +148,16 @@ export const leases = new Store('scileases', {
   tenants: Joi.array().items(Joi.object().keys({
     firstname: text().required(), lastname: text().required(), email: Joi.string().trim().email().allow(''), phone: text(40)
   })).min(1).required(),
+  // Professional tenant, represented by these people
+  business: Joi.object().keys({ name: text().required(), siren: Joi.string().trim().pattern(/^\d{9}$/).allow('') }),
   startdate: Joi.date().required(),
   enddate: Joi.date().min(Joi.ref('startdate')),
   callsfrom: Joi.date().required(), // The rents before it are not managed here
   paymentday: Joi.number().integer().min(1).max(28).required(),
   deposit: amount().required(),
+  vat: Joi.number().valid(5.5, 10, 20), // In addition to the rent and the charges
+  emails: Joi.object().keys({ notices: Joi.boolean(), receipts: Joi.boolean() }), // Sent by themselves. A receipt needs the agreement of the tenant
+  einvoice: Joi.boolean(), // The invoices are sent by themselves to the platform
   renewaldate: Joi.date(), // Last renewal, even tacit
   index: Joi.object().keys({
     type: Joi.string().valid('IRL', 'ILC', 'ILAT').required(), quarter: Joi.string().pattern(/^\d{4}-T[1-4]$/).required(), value: Joi.number().greater(0).required()
@@ -171,10 +177,12 @@ export const rentcalls = new Store('scirentcalls', {
   todate: Joi.date().required(),
   duedate: Joi.date().required(),
   rent: Joi.number().required(),
+  vat: Joi.number(),
+  number: Joi.string(), // Of the invoice, with the VAT
+  noticed: Joi.date(),
   charges: Joi.number().required(), // Negative when the tenant paid too much
   entry: oid(),
   receipt: oid(),
-  reminders: Joi.array().items(Joi.date()),
   latenotified: Joi.date()
 });
 rentcalls.collection.createIndex({ lease: 1, type: 1, period: 1 }, { unique: true });
@@ -194,8 +202,13 @@ export const operations = new Store('scioperations', {
   interest: amount(), // Parts of a loan payment
   insurance: amount(),
   land: amount(), // Part of a purchase
+  vat: amount(), // Part which is declared
+  document: oid(), // The invoice
+  invoice: models.invoice,
   entry: oid(),
   note: text(2000),
+  online: Joi.boolean(), // On the account of a payment provider, not on the bank account
+  opening: Joi.boolean(), // Before the first year managed here: no money moves
   source: Joi.string() // What created it, to never do it twice
 });
 operations.collection.createIndex({ source: 1 }, { unique: true, partialFilterExpression: { source: { $exists: true } } });
@@ -210,6 +223,42 @@ export const assets = new Store('sciassets', {
   startdate: Joi.date().required(),
   disposaldate: Joi.date().min(Joi.ref('startdate'))
 });
+
+/** Documents written for the tenants, with what they said on that day. */
+export const letters = new Store('scileaseletters', {
+  lease: oid().required(),
+  kind: Joi.string().valid('lease', 'notice', 'revision', 'settlement', 'formalnotice', 'insurance', 'guarantee', 'inspection').required(),
+  date: Joi.date().required(),
+  call: oid(),
+  inspection: oid(),
+  values: Joi.object().max(60).required(),
+  document: oid(),
+  sent: Joi.array().items(Joi.date())
+});
+
+const STATES = ['new', 'good', 'used', 'bad', 'missing'];
+/** State of the property when a tenant comes or leaves (decree of March 30th, 2016). */
+export const inspections = new Store('sciinspections', {
+  lease: oid().required(),
+  type: Joi.string().valid('in', 'out').required(),
+  date: Joi.date().required(),
+  address: text(300), // Of the tenant, when they leave
+  meters: Joi.array().items(Joi.object().keys({ label: text(100).required(), value: text(100) })).max(20).required(),
+  keys: Joi.array().items(Joi.object().keys({ label: text(100).required(), count: Joi.number().integer().min(0).max(100).required() })).max(20).required(),
+  rooms: Joi.array().items(Joi.object().keys({
+    name: text(100).required(), items: Joi.array().items(Joi.object().keys({ label: text(100).required(), state: Joi.string().valid(...STATES).required(), comment: text(1000) })).max(60).required()
+  })).max(40).required(),
+  note: text(5000)
+});
+
+export const vatreturns = new Store('scivatreturns', {
+  period: Joi.string().required(),
+  fromdate: Joi.date().required(),
+  todate: Joi.date().required(),
+  lines: Joi.object().required(),
+  entry: oid()
+});
+vatreturns.collection.createIndex({ condo: 1, period: 1 }, { unique: true });
 
 /** What cannot be calculated for the income of a year. */
 export const taxyears = new Store('scitaxyears', {

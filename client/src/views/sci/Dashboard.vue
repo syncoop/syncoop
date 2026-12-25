@@ -1,6 +1,7 @@
 <template>
   <div>
     <h3 class="text-display-small mb-5">{{ condoStore.properties.name }}</h3>
+    <GuideCard :condoid="condoid" />
     <v-row>
       <v-col cols="12" sm="6" md="3" v-for="tile in tiles" :key="tile.key">
         <v-card height="100%" :to="'/condominium/' + condoid + '/' + tile.link">
@@ -25,6 +26,7 @@
 
 <script>
 import AssociatesTable from '@/components/sci/AssociatesTable.vue'
+import GuideCard from '@/components/GuideCard.vue'
 import Suggestions from '@/components/Suggestions.vue'
 import CondominiumService from '@/services/CondominiumService'
 import { formatAmount } from '@/plugins/format'
@@ -35,6 +37,7 @@ export default {
   mixins: [sci],
   components: {
     AssociatesTable,
+    GuideCard,
     Suggestions
   },
   data: () => ({

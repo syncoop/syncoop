@@ -1,0 +1,98 @@
+# Automatic checks, off by default. Read by GitHub Actions, and by Gitea or Forgejo Actions.
+# To run them on every push, create the variable RUN_CHECKS with the value true in the settings of the repository (Actions > Variables).
+# They can always be started by hand.
+name: Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    if: vars.RUN_CHECKS == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm test
+      # Only told: some advisories of email-templates and axe have no fixed version. They are about hostile HTML, and only our own templates are read
+      - name: Known vulnerabilities
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
+  client:
+    if: vars.RUN_CHECKS == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run texts
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  browser:
+    if: vars.RUN_CHECKS == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BROWSER_ARGUMENTS: --no-sandbox
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+      - run: npm ci
+        working-directory: client
+      - run: npm ci
+        working-directory: server
+      - run: npx puppeteer browsers install chrome
+        working-directory: server
+      - run: npm run test:browser -- ../screenshots
+        working-directory: server
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: screenshots
+          path: screenshots
+
+  hosting:
+    if: vars.RUN_CHECKS == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install with Docker, use it, save it and restore it
+        run: bash scripts/check-hosting.sh

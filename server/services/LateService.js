@@ -1,0 +1,219 @@
+import { reminders } from '../db/management.js';
+import * as fundraisings from '../db/fundraisings.js';
+import * as sci from '../db/sci.js';
+import { roundAmount } from './AccountingService.js';
+import { InvalidRequestError, RuleError } from './errors.js';
+import { runAlone } from './lock.js';
+import { addDays, getToday, toDay } from './scirules.js';
+
+const isSame = (a, b) => String(a) === String(b);
+const sum = (values) => roundAmount(values.reduce((total, value) => total + value, 0));
+const isCurrent = ({ toDate }) => !toDate || new Date(toDate) > new Date();
+
+/** Days before each step. The law only gives the last one: the other calls for funds of the year can be claimed 30 days after the formal notice. */
+const DELAYS = { before: 10, friendly: 7, formal: 15, legal: 30 };
+const EVERY = 5; // The same person is not reminded twice in these days
+
+/** What stays unpaid of each amount: the payments are used for the oldest ones first. */
+export function settle(lines, paid) {
+  let left = roundAmount(paid);
+  return [...lines].sort((a, b) => a.duedate - b.duedate || a.date - b.date).map((line) => {
+    const used = Math.min(line.amount, Math.max(0, left));
+    left = roundAmount(left - used);
+    return { ...line, remaining: roundAmount(line.amount - used) };
+  });
+}
+
+/**
+ * What the co-owners or the tenants have to pay, and the reminders. Nothing is sent by itself: the next step is only proposed to the managers.
+ */
+export default class LateService {
+  constructor(container) {
+    this.container = container;
+    this.logger = container.get('logger');
+  }
+
+  /* ---- What is due ---- */
+
+  /** One account for each estate or lease: { target, num, label, payer, lines, credit }. The lines are not all due yet. */
+  async getAccounts(condo, only = undefined) {
+    const isWanted = ({ _id }) => !only || isSame(_id, only);
+    return condo.type === 'sci' ? this.getLeaseAccounts(condo, isWanted) : this.getEstateAccounts(condo, isWanted);
+  }
+
+  async getLeaseAccounts(condo, isWanted) {
+    const rentals = this.container.get('rental');
+    const list = [];
+    for (const lease of (await sci.leases.getAll(condo._id, {}, { num: 1 })).filter(isWanted)) {
+      const { calls, advance } = await rentals.getAccount(lease);
+      list.push({
+        target: lease._id, label: rentals.getTenantName(lease), payer: 'lease', credit: advance || 0,
+        lines: calls.filter(({ remaining }) => remaining > 0).map(({ type, period, date, duedate, total, remaining }) => ({ type, label: period, date: date || duedate, duedate: toDay(duedate), amount: total, remaining }))
+      });
+    }
+    return list;
+  }
+
+  async getEstateAccounts(condo, isWanted) {
+    const accounting = this.container.get('accounting');
+    const exercise = await this.container.get('closing').getWorkingExercise(condo._id);
+    const duedates = new Map((await fundraisings.getAll(condo._id)).flatMap(({ splits }) => splits.flatMap(({ duedate, entries }) => entries.flatMap(({ accountingentries }) => accountingentries.map((entry) => [String(entry), duedate])))));
+    const list = [];
+    for (const estate of (await this.container.get('condominium').getAllEstates(condo._id)).filter(isWanted).sort((a, b) => a.num - b.num)) {
+      const owner = (estate.owners || []).findLast(isCurrent);
+      const { contact } = (owner && (owner.user ? await this.container.get('user').getPerson(owner.user) : await this.container.get('guest').getById(owner.guest))) || {};
+      const number = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
+      const all = exercise ? (await accounting.getAllEntriesOnExercise(condo._id, exercise._id, number._id)).filter(({ state }) => state !== 'canceled') : [];
+      // With calls for funds, the expenses are only charged once the accounts of the year are closed, against the calls which are given back
+      const called = all.some(({ type }) => type === 'fundraising');
+      const today = getToday();
+      const items = all.filter(({ type }) => !called || !['detail', 'closing'].includes(type)).flatMap(({ _id, label, date, type, state, splits }) => splits.filter(({ accountnumber }) => isSame(accountnumber, number._id)).map(({ debit = 0, credit = 0 }) => ({
+        type, label, state, date, duedate: toDay(duedates.get(String(_id)) || date), amount: roundAmount(debit - credit)
+      })));
+      const confirmed = items.filter(({ state }) => state === 'confirmed');
+      const known = confirmed.filter(({ amount }) => amount > 0);
+      const lines = settle(known, -sum(confirmed.filter(({ amount }) => amount < 0).map(({ amount }) => amount))).filter(({ remaining }) => remaining > 0);
+      // The next calls are not in the balance yet
+      const next = items.filter(({ state, type, amount, date }) => state === 'draft' && type === 'fundraising' && amount > 0 && toDay(date) > today).map((line) => ({ ...line, remaining: line.amount, next: true }));
+      list.push({
+        target: estate._id, num: estate.num, payer: owner && (owner.user ? 'user:' + owner.user : 'guest:' + owner.guest), label: [estate.num, contact && contact.firstname + ' ' + contact.lastname].filter(Boolean).join(' - '),
+        credit: Math.max(0, -sum(confirmed.map(({ amount }) => amount))), lines: [...lines, ...next].map(({ state, ...line }) => line)
+      });
+    }
+    return list;
+  }
+
+  /** What each owner or tenant has to pay on the given day, by identifier of the estate or the lease. */
+  async getDues(condo, date = new Date(), only = undefined) {
+    const result = new Map();
+    for (const { target, num, label, payer, lines, credit } of await this.getAccounts(condo, only)) {
+      const isDue = ({ duedate, next }) => !next && (condo.type !== 'sci' || duedate <= toDay(date));
+      const due = Math.max(0, roundAmount(sum(lines.filter(isDue).map(({ remaining }) => remaining)) - (condo.type === 'sci' ? credit : 0)));
+      result.set(target.toString(), { ...(num !== undefined && { num }), ...(condo.type !== 'sci' && { owner: payer }), label, due });
+    }
+    return result;
+  }
+
+  /* ---- Follow-up ---- */
+
+  /** What to do next: `before` the due date, then `friendly`, `formal`, and `legal` when only a court is left. */
+  getStep({ late, since, upcoming, history }, today = getToday()) {
+    const last = (kind, from) => history.find((reminder) => reminder.kind === kind && (!from || reminder.date >= from));
+    if (late > 0) {
+      const formal = last('formal', since);
+      if (formal) {
+        return toDay(addDays(formal.date, DELAYS.legal)) <= today ? 'legal' : undefined;
+      }
+      const friendly = last('friendly', since);
+      if (friendly) {
+        return toDay(addDays(friendly.date, DELAYS.formal)) <= today ? 'formal' : undefined;
+      }
+      return addDays(since, DELAYS.friendly) <= today ? 'friendly' : undefined;
+    }
+    return upcoming.length > 0 && upcoming[0].duedate <= addDays(today, DELAYS.before) && !last('before', addDays(upcoming[0].duedate, -DELAYS.before)) ? 'before' : undefined;
+  }
+
+  async getAll(condo, only = undefined) {
+    const today = getToday();
+    const history = await reminders.getAll(condo._id, only ? { target: sci.toId(only) } : {}, { date: -1, _id: -1 });
+    return (await this.getAccounts(condo, only)).map(({ target, num, label, payer, lines, credit }) => {
+      const open = lines.filter(({ remaining }) => remaining > 0);
+      const late = open.filter(({ duedate }) => duedate < today);
+      const item = {
+        target, num, label, payer, credit, lines: open, late: sum(late.map(({ remaining }) => remaining)), since: late[0]?.duedate, upcoming: open.filter(({ duedate }) => duedate >= today),
+        history: history.filter((reminder) => isSame(reminder.target, target) && reminder.payer === payer)
+      };
+      return { ...item, step: payer ? this.getStep(item, today) : undefined };
+    });
+  }
+
+  /** The people who receive the emails and the letter. */
+  async getPeople(condo, { target, payer }) {
+    const people = await this.container.get('mail').getPeople(condo);
+    return people.filter(({ key, lease }) => (payer === 'lease' ? isSame(lease, target) : key === payer));
+  }
+
+  /** Only the managers start it, for one person or for several ones. A failure does not stop the other ones. */
+  async remind(condo, { targets, kind }, user) {
+    if (!['before', 'friendly', 'formal'].includes(kind) || !Array.isArray(targets) || targets.length === 0 || targets.length > 500) {
+      throw new InvalidRequestError('Choose a reminder and its recipients.');
+    }
+    return runAlone('late' + condo._id, async () => {
+      const known = new Map((await this.getAll(condo)).map((item) => [String(item.target), item]));
+      const done = [];
+      const failed = [];
+      for (const target of new Set(targets.map(String))) {
+        const item = known.get(target);
+        try {
+          if (!item?.payer) {
+            throw new InvalidRequestError('Unknown estate or lease.');
+          }
+          done.push(await this.remindOne(condo, item, kind, user));
+        } catch (error) {
+          if (!error.status) {
+            this.logger.error(error);
+          }
+          failed.push({ target, label: item?.label, code: error.code, message: error.status ? error.message : 'Unexpected error.' });
+        }
+      }
+      if (done.length === 0 && failed.length === 1) {
+        const [{ code, message }] = failed;
+        throw code ? new RuleError(code, message) : new InvalidRequestError(message);
+      }
+      return { done, failed };
+    });
+  }
+
+  async remindOne(condo, item, kind, user) {
+    const lines = kind === 'before' ? item.upcoming : item.lines.filter(({ duedate }) => duedate < getToday());
+    if (lines.length === 0) {
+      throw new RuleError('reminder_none', 'Nothing is late.');
+    }
+    if (item.history.some((reminder) => reminder.kind === kind && reminder.date > addDays(new Date(), -EVERY))) {
+      throw new RuleError('reminder_recent', 'The same reminder was already made in the last days.');
+    }
+    const amount = sum(lines.map(({ remaining }) => remaining));
+    const document = kind === 'formal' ? await this.createNotice(condo, item, lines, amount) : undefined;
+    if (!document) {
+      await this.sendEmail(condo, item, { kind, lines, total: amount });
+    }
+    const reminder = await reminders.create({ condo: condo._id, target: item.target, payer: item.payer, kind, date: new Date(), amount, since: lines[0].duedate, ...(document && { document }), user: user?._id });
+    return { _id: reminder._id, target: item.target, kind, amount, document };
+  }
+
+  async sendEmail(condo, item, values) {
+    const contact = this.container.get('externalcontact');
+    const people = (await this.getPeople(condo, item)).filter(({ email }) => email);
+    if (people.length === 0 || !contact.canSend()) {
+      throw new RuleError('reminder_unsent', 'This person has no email address, or the emails are not configured.');
+    }
+    const isLease = item.payer === 'lease';
+    const link = isLease ? await this.container.get('payment').getLeaseLink(condo, item.target) : undefined;
+    const language = isLease || condo.region === 'fr' ? 'fr' : 'en';
+    const sent = await Promise.all(people.map((person) => contact.sendPaymentReminder(person, { ...values, isLease, condoname: condo.name, num: item.num, link }, language)));
+    if (!sent.some(Boolean)) {
+      throw new RuleError('reminder_unsent', 'The email cannot be sent.');
+    }
+  }
+
+  /** The formal notice is only prepared: the manager sends it as a registered letter from the page of the document. */
+  async createNotice(condo, item, lines, total) {
+    if (item.payer === 'lease') {
+      return (await this.container.get('leaseletter').create(condo, item.target, { kind: 'formalnotice', values: { days: 8 } })).document;
+    }
+    const [person] = await this.getPeople(condo, item);
+    if (!person) {
+      throw new InvalidRequestError('Unknown owner.');
+    }
+    return (await this.container.get('letter').createNotice(condo, person, { num: item.num, lines, total })).document;
+  }
+
+  async getSuggestions(condo) {
+    const list = await this.getAll(condo);
+    return ['friendly', 'formal', 'legal', 'before'].map((step) => ({ type: 'late_' + step, count: list.filter((item) => item.step === step).length })).filter(({ count }) => count > 0);
+  }
+
+  forgetDocument(condoid, docid) {
+    return reminders.collection.updateAll({ condo: sci.toId(condoid), document: sci.toId(docid) }, { $unset: { document: '' } });
+  }
+}

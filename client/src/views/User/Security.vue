@@ -7,10 +7,10 @@
         <v-card-text>
           <v-text-field v-model="form.password" autocomplete="password" :disabled="sending" :label="$t('user.security.currentpassword')"
           :append-inner-icon="showCurrentPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append-inner="showCurrentPassword = !showCurrentPassword"
-          :type="showCurrentPassword ? 'text' : 'password'" :rules="$rules('required|min:4', $t('user.security.currentpassword'))" required></v-text-field>
+          :type="showCurrentPassword ? 'text' : 'password'" :rules="$rules('required', $t('user.security.currentpassword'))" required></v-text-field>
           <v-text-field v-model="form.newpassword" autocomplete="password" :disabled="sending" :label="$t('user.security.newpassword')"
           :append-inner-icon="showNewPassword ? 'mdi-eye' : 'mdi-eye-off'" @click:append-inner="showNewPassword = !showNewPassword"
-          :type="showNewPassword ? 'text' : 'password'" :rules="$rules('required|min:4', $t('user.security.newpassword'))" required></v-text-field>
+          :type="showNewPassword ? 'text' : 'password'" :rules="$rules('required|min:12', $t('user.security.newpassword'))" required></v-text-field>
         </v-card-text>
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -22,15 +22,23 @@
 
       <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
     </v-form>
+    <TwoFactor class="mt-6" />
+    <Applications class="mt-6" />
   </div>
 </template>
 
 <script>
+import Applications from '@/components/Applications.vue'
+import TwoFactor from '@/components/TwoFactor.vue'
 import UserService from '../../services/UserService'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'Security',
+  components: {
+    Applications,
+    TwoFactor
+  },
   data: () => ({
     form: {
       password: null,

@@ -57,7 +57,7 @@ describe('Assemblies', () => {
     const res = await api('POST', url(assembly) + '/agenda/create', {
       token, body: { level: 0, label: 'Item', description: 'Description', majority: 'simple', state: 'unknown' }
     });
-    expect(res.status).to.equal(500);
+    expect(res.status).to.equal(400);
   });
 
   const setState = (assembly, state) => api('PUT', url(assembly) + '/state', { token, body: { state } });

@@ -10,6 +10,11 @@ describe('SCI rules', () => {
   let count = 0;
   const move = (date, from, to, shares, right = 'full') => ({ _id: String(++count).padStart(6, '0'), date: day(date), from, to, count: shares, right });
 
+  it('Should take the current day of the users, not the one of UTC', () => {
+    expect(rules.getToday('2026-12-24T23:30:00Z').toISOString()).to.equal('2026-12-25T00:00:00.000Z');
+    expect(rules.getToday('2026-07-01T21:59:00Z').toISOString()).to.equal('2026-07-01T00:00:00.000Z');
+  });
+
   it('Should follow the shares, with a split ownership', () => {
     const moves = [move('2024-01-01', undefined, 'A', 100), move('2024-03-01', 'A', 'B', 40), move('2024-06-01', 'A', 'C', 60, 'bare')];
     expect(Object.fromEntries(rules.getHoldings(moves, day('2024-05-31')))).to.deep.equal({ A: { usufruct: 60, bare: 60 }, B: { usufruct: 40, bare: 40 } });

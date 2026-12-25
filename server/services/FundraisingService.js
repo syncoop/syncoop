@@ -1,7 +1,8 @@
 import { id } from '../db/connection.js';
 import * as fundraisings from '../db/fundraisings.js';
 import { divideAmount } from './AccountingService.js';
-import { InvalidRequestError } from './errors.js';
+import { InvalidRequestError, RuleError } from './errors.js';
+import { change } from './lock.js';
 import { getOccurrence } from './ExpenseService.js';
 import { getTexts } from './texts.js';
 
@@ -38,7 +39,7 @@ export default class FundraisingService {
 
   async createFundraising(condoid, create) {
     this.logger.info('Creating new fundraising for condominium #' + condoid, create);
-    const exercise = await this.container.get('accounting').getCurrentExercise(condoid);
+    const exercise = await this.container.get('closing').getWorkingExercise(condoid);
     if (!exercise) {
       throw new InvalidRequestError('There is no opened accounting year.');
     }
@@ -51,6 +52,12 @@ export default class FundraisingService {
 
     const budgetids = (create.budgets || []).map((budgetid) => id(budgetid.toString()));
     const budgets = await Promise.all(budgetids.map((budgetid) => this.container.get('budget').getBudget(condoid, budgetid)));
+    if (budgets.some((budget) => !budget)) {
+      throw new InvalidRequestError('Unknown budget.');
+    }
+    if (budgets.some((budget) => budget.finished)) {
+      throw new RuleError('works_finished', 'These works are finished.');
+    }
     // Amount of each call, by budget
     const amounts = budgets.map((budget) => divideAmount(budget.amount, dates.map(() => 1)));
 
@@ -97,9 +104,11 @@ export default class FundraisingService {
         const condo = await condominium.getById(fundraising.condo);
         const texts = getTexts(await this.getManagerUser(condo));
         let fundraisingAccountNumbers = [];
+        const refundable = [];
         for (let bindex = 0; bindex < fundraising.budgets.length; ++bindex) {
           const budget = await budgets.getBudget(fundraising.condo, fundraising.budgets[bindex]);
           fundraisingAccountNumbers.push(await budgets.getFundraisingAccountNumber(budget));
+          refundable.push(budget.type !== 'worksfund');
         }
         const estates = await condominium.getAllEstates(fundraising.condo, true);
         estates.sort((a, b) => a.num - b.num);
@@ -127,26 +136,29 @@ export default class FundraisingService {
               splits: []
             };
             let totalestateamount = 0;
+            let totalrefund = 0;
             for (let aindex = 0; aindex < fundraisingAccountNumbers.length; ++aindex) {
               const estateamount = parts[aindex].get(estates[eindex]._id.toString()) ?? 0;
               pentry.splits.push({
                 accountnumber: fundraisingAccountNumbers[aindex]._id, credit: estateamount
               });
-              rentry.splits.push({
-                accountnumber: fundraisingAccountNumbers[aindex]._id, debit: estateamount
-              });
+              if (refundable[aindex]) {
+                rentry.splits.push({
+                  accountnumber: fundraisingAccountNumbers[aindex]._id, debit: estateamount
+                });
+                totalrefund += estateamount;
+              }
               totalestateamount += estateamount;
             }
             totalestateamount = Math.round(totalestateamount * 100) / 100;
             pentry.splits.splice(0, 0, { accountnumber: estatenumber._id, debit: totalestateamount });
-            rentry.splits.splice(0, 0, { accountnumber: estatenumber._id, credit: totalestateamount });
+            rentry.splits.splice(0, 0, { accountnumber: estatenumber._id, credit: Math.round(totalrefund * 100) / 100 });
             const raisingentry = await accounting.createEntry(fundraising.condo, fundraising.exercise, pentry);
             this.logger.info('Entry ' + raisingentry._id + ' created for fundraising ' + fundraising._id + '[' + sindex + ']');
-            const refundentry = await accounting.createEntry(fundraising.condo, fundraising.exercise, rentry);
-            this.logger.info('Entry ' + refundentry._id + ' created for fundraising ' + fundraising._id + '[' + sindex + ']');
+            const refundentry = refundable.includes(true) ? await accounting.createEntry(fundraising.condo, fundraising.exercise, rentry) : undefined;
             fundraising.splits[sindex].entries.push({
               estate: estates[eindex]._id,
-              accountingentries: [ raisingentry._id, refundentry._id ]
+              accountingentries: [ raisingentry._id, ...(refundentry ? [ refundentry._id ] : []) ]
             });
           }
         }
@@ -191,6 +203,9 @@ export default class FundraisingService {
     if (fundraising.budgets) {
       for (let i = 0; i < fundraising.budgets.length; ++i) {
         fundraising.budgets[i] = id(fundraising.budgets[i].toString());
+        if (!await this.container.get('budget').getBudget(condoid, fundraising.budgets[i])) {
+          throw new InvalidRequestError('Unknown budget.');
+        }
       }
     }
     if (fundraising.splits) {
@@ -217,7 +232,7 @@ export default class FundraisingService {
 
   updateFundraisingState(condoid, fundraisingid, newstate) {
     this.logger.info('Updating fundraising state #' + fundraisingid + ' with state `' + newstate + '`');
-    return this.getFundraising(condoid, fundraisingid).then(async (fundraising) => {
+    return change(condoid, () => this.getFundraising(condoid, fundraisingid).then(async (fundraising) => {
       if (fundraising) {
         let oldstate = fundraising.state;
         if (newstate === 'published' && oldstate === 'draft') {
@@ -239,13 +254,17 @@ export default class FundraisingService {
       } else {
         this.logger.error('Cannot found fundraising #' + fundraisingid);
       }
-    });
+    }));
   }
 
   /**
    * Remove the fundraising and its calls. The confirmed calls never change: with any of them, the fundraising stays with only these ones.
    */
-  async removeFundraising(condoid, fundraisingid) {
+  removeFundraising(condoid, fundraisingid) {
+    return change(condoid, () => this.removeUnconfirmed(condoid, fundraisingid));
+  }
+
+  async removeUnconfirmed(condoid, fundraisingid) {
     const fundraising = await this.getFundraising(condoid, fundraisingid);
     if (!fundraising) {
       return { deleted: 0, kept: 0 };
@@ -302,7 +321,10 @@ export default class FundraisingService {
     const calls = new Map();
     for (const entry of await accounting.getAllEntries(undefined, new Date(), 'draft', 'fundraising')) {
       try {
-        await accounting.updateEntryState(entry.condo, entry._id, 'confirmed');
+        // Archived since, or already done by another process
+        if ((await this.container.get('condominium').getById(entry.condo))?.archived || !(await accounting.updateEntryState(entry.condo, entry._id, 'confirmed')).matched) {
+          continue;
+        }
         const call = await this.getByAccountingEntry(entry.condo, entry._id);
         if (call && call.entry) {
           await this.recordForOwner(call, entry).catch((error) => this.logger.error(error));

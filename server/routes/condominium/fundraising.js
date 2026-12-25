@@ -18,11 +18,7 @@ export default function (app, container) {
   app.get('/condominium/:condoid/fundraisings', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     fundraisings.getAll(req.params.condoid, req.query.type).then(async (fundraisings) => {
       res.json(fundraisings);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.post('/condominium/:condoid/fundraising', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
@@ -36,11 +32,7 @@ export default function (app, container) {
     fundraisings.getFundraising(req.params.condoid, req.params.fundraisingid).then(async (fundraising) => {
       if (fundraising == null) return res.sendStatus(404);
       res.json(fundraising);
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 
   app.put('/condominium/:condoid/fundraising/:fundraisingid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
@@ -61,10 +53,6 @@ export default function (app, container) {
     fundraisings.removeFundraising(req.params.condoid, req.params.fundraisingid).then((removal) => {
       res.json(removal);
       track(req, req.params.fundraisingid, 'removed');
-    }).catch((error) => {
-      console.log(error);
-      res.status(500);
-      res.json(error);
-    });
+    }).catch((error) => sendError(res, error));
   });
 }

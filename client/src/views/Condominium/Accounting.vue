@@ -26,6 +26,7 @@
         <div class="w-100">
           <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/ledger')" variant="text">{{ $t('accounting.ledger') }}</v-btn>
           <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/balance')" variant="text">{{ $t('accounting.trialbalance') }}</v-btn>
+          <v-btn v-if="!condoStore.isSCI" @click="$router.push('/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/statements')" variant="text">{{ $t('books.statements') }}</v-btn>
         </div>
       </v-tabs-window-item>
       <v-tabs-window-item value="exercise">
