@@ -1,4 +1,5 @@
 import { id } from '../db/connection.js';
+import * as accountingentries from '../db/accountingentries.js';
 import * as estates from '../db/estates.js';
 import { sales } from '../db/fundings.js';
 import { roundAmount } from './AccountingService.js';
@@ -37,10 +38,31 @@ export default class EstateSaleService {
     return estate;
   }
 
-  /** What was charged to the estate and paid until a day: [{ date, kind, amount }], positive when it is due. */
-  getMovements(data, estate, day) {
+  /** The expenses which are directly due, as in LateService: until the first year with calls for funds, or already settled with a sale. */
+  getDirectDetails(data, estate, day, drafts) {
+    const account = data.owner(estate._id)._id;
+    const isConcerned = ({ splits }) => splits.some(({ accountnumber }) => isSame(accountnumber, account));
+    const years = data.exercises.filter(({ state, fromdate }) => state !== 'closed' && toDay(fromdate) <= day);
+    const calls = [...data.entries, ...drafts].filter((entry) => entry.type === 'fundraising' && isConcerned(entry));
+    const first = years.findIndex(({ _id }) => calls.some(({ exercise }) => isSame(exercise, _id)));
+    const direct = new Set((first === -1 ? years : years.slice(0, first)).map(({ _id }) => _id.toString()));
+    return data.entries.filter((entry) => entry.type === 'detail' && toDay(entry.date) <= day && isConcerned(entry) &&
+      (direct.has(entry.exercise.toString()) || (entry.settled || []).some((item) => isSame(item, account))));
+  }
+
+  /** The calls which are planned, by entry. */
+  async getDrafts(condo) {
+    const drafts = await this.container.get('accounting').getAllEntries(undefined, undefined, 'draft', 'fundraising');
+    return new Map(drafts.filter((entry) => isSame(entry.condo, condo._id)).map((entry) => [entry._id.toString(), entry]));
+  }
+
+  /**
+   * What was charged to the estate and paid until a day: [{ date, kind, amount }], positive when it is due. `drafts` are its next calls.
+   */
+  getMovements(data, estate, day, drafts = []) {
     const account = data.owner(estate._id)._id;
     const open = data.exercises.filter(({ state, fromdate }) => state !== 'closed' && toDay(fromdate) <= day).map(({ _id }) => _id.toString());
+    const direct = new Set(this.getDirectDetails(data, estate, day, drafts));
     const calls = new Map(data.fundraisings.flatMap((fundraising) => fundraising.splits.flatMap(({ entries }) => entries.map(({ accountingentries: [call] }) => [String(call), fundraising]))));
     const isFinished = (budgetid) => {
       const { finished } = data.budgets.find(({ _id }) => isSame(_id, budgetid)) || {};
@@ -50,7 +72,7 @@ export default class EstateSaleService {
       const amount = sum(entry.splits.filter(({ accountnumber }) => isSame(accountnumber, account)).map(({ debit = 0, credit = 0 }) => debit - credit));
       const budget = data.expenses.get(String(entry.expense))?.budget;
       // The actual expenses replace the calls with the approval of the accounts, or once the works are finished
-      if (amount === 0 || (entry.type === 'detail' && !(budget && isFinished(budget)))) {
+      if (amount === 0 || (entry.type === 'detail' && !direct.has(entry) && !(budget && isFinished(budget)))) {
         return [];
       }
       const fundraising = calls.get(entry._id.toString());
@@ -61,7 +83,8 @@ export default class EstateSaleService {
       }
       const isAdvance = entry.splits.some(({ accountnumber }) => data.number(accountnumber).code.startsWith('103'));
       const isAnnuity = entry.splits.some(({ accountnumber }) => data.number(accountnumber).code === '704');
-      const kind = { opening: 'previous', detail: 'works', closing: 'works' }[entry.type] || (isAdvance && 'advance') || (isAnnuity && 'loan') || 'other';
+      const isWorks = data.budgets.some(({ _id, type }) => type === 'exceptional' && isSame(_id, budget));
+      const kind = { opening: 'previous', detail: isWorks ? 'works' : 'regular', closing: 'works' }[entry.type] || (isAdvance && 'advance') || (isAnnuity && 'loan') || 'other';
       return [{ date: entry.date, kind, amount }];
     });
   }
@@ -96,10 +119,8 @@ export default class EstateSaleService {
     if (!data.exercises.some(({ state, fromdate, todate }) => state !== 'closed' && toDay(fromdate) <= day && toDay(todate) >= day)) {
       throw new RuleError('entry_date', 'There is no open accounting year for this date.');
     }
-    const { due, overpaid } = this.getDues(this.getMovements(data, estate, day));
-
-    // The calls which are planned
-    const drafts = new Map((await this.container.get('accounting').getAllEntries(undefined, undefined, 'draft', 'fundraising')).filter((entry) => isSame(entry.condo, condo._id)).map((entry) => [entry._id.toString(), entry]));
+    const drafts = await this.getDrafts(condo);
+    const { due, overpaid } = this.getDues(this.getMovements(data, estate, day, [...drafts.values()]));
     const known = new Map([...data.entries.map((entry) => [entry._id.toString(), entry]), ...drafts]);
     const future = { regular: 0, works: 0, worksfund: 0 };
     const fund = [];
@@ -186,6 +207,10 @@ export default class EstateSaleService {
       return undefined;
     }
     const { due, overpaid, advances } = await this.getFigures(condo, estate, date);
+    // Later calls for funds must not hide them from the buyer's account, where they are balanced with this sale
+    const data = await this.container.get('closing').load(condo);
+    const details = this.getDirectDetails(data, estate, toDay(date), [...(await this.getDrafts(condo)).values()]);
+    await accountingentries.addSettled(condo._id, details.map(({ _id }) => _id), data.owner(estate._id)._id);
     const amount = roundAmount(sum(Object.values(due)) - overpaid - advances);
     if (amount === 0) {
       return undefined;

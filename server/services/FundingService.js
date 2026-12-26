@@ -152,8 +152,11 @@ export default class FundingService {
     return total;
   }
 
-  /** Money of a loan or of a subsidy, which can come in several times. */
-  receive(condo, fundingid, { date, amount }) {
+  /**
+   * Money of a loan or of a subsidy, which can come in several times. The bank is only repaid after the first one: when it is late,
+   * the first payment has a new date.
+   */
+  receive(condo, fundingid, { date, amount, firstdate }) {
     return change(condo._id, async () => {
       const funding = await this.getById(condo._id, fundingid);
       const value = roundAmount(Number(amount));
@@ -163,6 +166,14 @@ export default class FundingService {
       }
       if (funding.type === 'loan' && (await this.container.get('budget').getBudget(condo._id, funding.budget))?.finished) {
         throw new RuleError('works_finished', 'These works are finished.');
+      }
+      if (funding.type === 'loan' && funding.done === 0 && getReceived(funding) === 0) {
+        const first = toDay(firstdate || funding.firstdate);
+        if (!(first >= day)) {
+          throw new RuleError('loan_firstdate', 'The first payment is before the money of the loan.');
+        }
+        funding.firstdate = first;
+        await fundings.set(condo._id, funding._id, { firstdate: first });
       }
       const numbers = await this.getNumbers(condo);
       await this.write(condo, funding, day, funding.type === 'loan' ? 'Emprunt travaux' : 'Subvention reçue', [[numbers.bank, -value], [funding.type === 'loan' ? numbers.loan : numbers[funding.source], value]]);

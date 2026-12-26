@@ -8,6 +8,7 @@ const isSame = (a, b) => String(a) === String(b);
 const sum = (values) => roundAmount(values.reduce((total, value) => total + value, 0));
 const EXPENSES = ['management', 'insurance', 'repairs', 'utilities', 'property_tax', 'condo_provisions', 'other_expense', 'bank_fees'];
 const NOTICE_DAYS = 30;
+const VAT_LINES = { 20: '08', 5.5: '09', 10: '9B' }; // Base of each rate in the form 3310-CA3, its tax has a "t" more
 const INSTALMENT_FLOOR = 3000; // Under this corporate tax, there are no instalments
 
 /**
@@ -36,6 +37,17 @@ export function getTaxForms({ expenses, income, assets, liabilities, result }) {
   b[270] = b[232] - b[264];
   b[310] = b[270] - b[294] - b[306];
   return { a, b };
+}
+
+/** Exact amounts between two days: base and tax of each rate, and deductible VAT. */
+function getVatTotals(movements, from, to) {
+  const totals = { goods: 0, assets: 0, ...Object.fromEntries(Object.values(VAT_LINES).flatMap((code) => [[code, 0], [code + 't', 0]])) };
+  for (const { date, key, amount } of movements) {
+    if (toDay(date) >= from && toDay(date) <= to) {
+      totals[key] = roundAmount(totals[key] + amount);
+    }
+  }
+  return totals;
 }
 
 /** VAT, deadlines and profitability of an SCI. */
@@ -68,13 +80,17 @@ export default class SCIReportService {
     }
   }
 
+  async getFirstPeriod(condo) {
+    const exercises = (await this.container.get('accounting').getAllExercises(condo._id)).filter(({ state }) => state !== 'canceled');
+    return this.getPeriod(condo, Math.min(...exercises.map(({ fromdate }) => fromdate)));
+  }
+
   /** The periods since the first year, the last ones first. */
   async getVatReturns(condo) {
     this.checkVat(condo);
     const known = await sci.vatreturns.getAll(condo._id);
-    const exercises = (await this.container.get('accounting').getAllExercises(condo._id)).filter(({ state }) => state !== 'canceled');
     const result = [];
-    let current = this.getPeriod(condo, Math.min(...exercises.map(({ fromdate }) => fromdate)));
+    let current = await this.getFirstPeriod(condo);
     while (current.fromdate <= getToday()) {
       const { period, fromdate, todate } = current;
       const saved = known.find((item) => item.period === period);
@@ -84,7 +100,38 @@ export default class SCIReportService {
     return result;
   }
 
-  /** Lines of the form 3310-CA3. The rents are declared when they are paid. */
+  /** Everything with VAT, at any date. The rents are declared when they are paid. */
+  async getVatMovements(condo) {
+    const result = [];
+    const add = (date, rate, base, vat) => result.push({ date, key: VAT_LINES[rate], amount: base }, { date, key: VAT_LINES[rate] + 't', amount: vat });
+    for (const lease of (await sci.leases.getAll(condo._id)).filter(({ vat }) => vat)) {
+      const { payments } = await this.container.get('rental').getAccount(lease);
+      const addFree = (date, amount) => {
+        const free = roundAmount(amount / (1 + lease.vat / 100));
+        add(date, lease.vat, free, roundAmount(amount - free));
+      };
+      for (const { date, rent, charges, vat, advance, credit, refunds, returned } of payments) {
+        // A credit only moves what was already declared, until the money is given back
+        if (!credit) {
+          add(date, lease.vat, rent + charges, vat);
+          addFree(date, sum([advance, ...refunds.map(({ amount }) => amount)]));
+        }
+        refunds.forEach((refund) => addFree(refund.date, -refund.amount));
+        returned.forEach((refund) => add(refund.date, lease.vat, -roundAmount(refund.rent + refund.charges), -refund.vat));
+      }
+    }
+    for (const { date, category, amount, vat } of await sci.operations.getAll(condo._id, { state: 'confirmed', vat: { $gt: 0 }, opening: { $exists: false } })) {
+      if (category === 'other_income') {
+        const rate = [5.5, 10, 20].reduce((best, item) => (Math.abs((amount - vat) * item / 100 - vat) < Math.abs((amount - vat) * best / 100 - vat) ? item : best), 20);
+        add(date, rate, amount - vat, vat);
+      } else {
+        result.push({ date, key: ['purchase', 'works'].includes(category) ? 'assets' : 'goods', amount: vat });
+      }
+    }
+    return result;
+  }
+
+  /** Lines of the form 3310-CA3. */
   async getVatReturn(condo, value) {
     this.checkVat(condo);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
@@ -95,78 +142,80 @@ export default class SCIReportService {
     if (saved) {
       return { period, fromdate, todate, done: true, _id: saved._id, lines: saved.lines };
     }
-    const isIn = (date) => toDay(date) >= fromdate && toDay(date) <= todate;
-    const bases = {};
-    const exact = { base: 0, vat: 0, goods: 0, assets: 0 };
-    const add = (rate, base, vat) => {
-      bases[rate] ??= { base: 0, vat: 0 };
-      bases[rate].base = roundAmount(bases[rate].base + base);
-      bases[rate].vat = roundAmount(bases[rate].vat + vat);
-      exact.vat = roundAmount(exact.vat + vat);
-    };
-    for (const lease of (await sci.leases.getAll(condo._id)).filter(({ vat }) => vat)) {
-      const { payments } = await this.container.get('rental').getAccount(lease);
-      const addFree = (amount) => {
-        const free = roundAmount(amount / (1 + lease.vat / 100));
-        add(lease.vat, free, roundAmount(amount - free));
-      };
-      for (const { date, rent, charges, vat, advance, credit, refunds, returned } of payments) {
-        // A credit only moves what was already declared, until the money is given back
-        if (!credit && isIn(date)) {
-          add(lease.vat, rent + charges, vat);
-          addFree(sum([advance, ...refunds.map(({ amount }) => amount)]));
-        }
-        refunds.filter((refund) => isIn(refund.date)).forEach(({ amount }) => addFree(-amount));
-        returned.filter((refund) => isIn(refund.date)).forEach((refund) => add(lease.vat, -roundAmount(refund.rent + refund.charges), -refund.vat));
+    const movements = await this.getVatMovements(condo);
+    const known = await sci.vatreturns.getAll(condo._id, { period: { $lt: period } }, { period: -1 });
+    const own = getVatTotals(movements, fromdate, todate);
+    // What was added to the declared periods, or removed from them, since their returns
+    const late = getVatTotals([]);
+    if (known.length > 0) {
+      const now = getVatTotals(movements, (await this.getFirstPeriod(condo)).fromdate, known[0].todate);
+      for (const key of Object.keys(late)) {
+        late[key] = roundAmount(now[key] - sum(known.map(({ declared }) => declared[key])));
       }
     }
-    for (const { category, amount, vat } of await sci.operations.getAll(condo._id, { state: 'confirmed', vat: { $gt: 0 }, date: { $gte: fromdate, $lte: todate }, opening: { $exists: false } })) {
-      if (category === 'other_income') {
-        const rate = [5.5, 10, 20].reduce((best, item) => (Math.abs((amount - vat) * item / 100 - vat) < Math.abs((amount - vat) * best / 100 - vat) ? item : best), 20);
-        add(rate, amount - vat, vat);
-      } else {
-        const key = ['purchase', 'works'].includes(category) ? 'assets' : 'goods';
-        exact[key] = roundAmount(exact[key] + vat);
-      }
-    }
-    const previous = (await sci.vatreturns.getAll(condo._id, { period: { $lt: period } }, { period: -1 }))[0];
+    const declared = Object.fromEntries(Object.keys(own).map((key) => [key, roundAmount(own[key] + late[key])]));
     // The credit which was paid back since is not carried forward again
-    const refunded = previous ? sum((await sci.operations.getAll(condo._id, { category: 'vat_refund', state: 'confirmed', date: { $gt: previous.todate, $lte: todate } })).map(({ amount }) => amount)) : 0;
-    const get = (rate, key) => Math.round(bases[rate]?.[key] || 0);
+    const refunds = await sci.operations.getAll(condo._id, { category: 'vat_refund', state: 'confirmed', date: { $lte: todate } });
+    const refunded = roundAmount(sum(refunds.map(({ amount }) => amount)) - sum(known.map((item) => item.declared.refunded)));
+    // What is given back has its own lines: the late amounts never make a box negative
+    const codes = Object.values(VAT_LINES);
+    const isLess = (code) => late[code + 't'] < 0;
+    const getLine = (code, key) => (isLess(code) ? own : declared)[key];
+    const getTax = (totals) => sum(codes.map((code) => totals[code + 't']));
+    const deductible = roundAmount(late.goods + late.assets);
+    const less = -sum(codes.filter(isLess).map((code) => late[code + 't']));
     const lines = {
-      A1: Math.round(sum(Object.values(bases).map(({ base }) => base))), '08': get(20, 'base'), '08t': get(20, 'vat'), '09': get(5.5, 'base'), '09t': get(5.5, 'vat'), '9B': get(10, 'base'), '9Bt': get(10, 'vat'),
-      19: Math.round(exact.assets), 20: Math.round(exact.goods), 22: Math.max(0, Math.round((previous?.lines[27] || 0) - refunded))
+      A1: Math.round(sum(codes.map((code) => getLine(code, code)))),
+      ...Object.fromEntries(codes.flatMap((code) => [code, code + 't'].map((key) => [key, Math.round(getLine(code, key))]))),
+      15: Math.round(Math.max(0, -deductible)), 19: Math.round(own.assets), 20: Math.round(own.goods), 21: Math.round(Math.max(0, deductible) + less), 22: Math.max(0, Math.round((known[0]?.lines[27] || 0) - refunded))
     };
-    lines[16] = lines['08t'] + lines['09t'] + lines['9Bt'];
-    lines[23] = lines[19] + lines[20] + lines[22];
+    lines[16] = lines['08t'] + lines['09t'] + lines['9Bt'] + lines[15];
+    lines[23] = lines[19] + lines[20] + lines[21] + lines[22];
     lines[27] = Math.max(0, lines[23] - lines[16]);
     lines[28] = Math.max(0, lines[16] - lines[23]);
-    return { period, fromdate, todate, done: false, over: todate < getToday(), lines, exact };
+    return {
+      period, fromdate, todate, done: false, over: todate < getToday(), lines, declared: { ...declared, refunded }, late: { collected: getTax(late), deductible },
+      exact: { vat: getTax(declared), goods: declared.goods, assets: declared.assets },
+      // Some cents, from a rounding, do not require a return
+      empty: Object.values(own).every((amount) => amount === 0) && Object.values(late).every((amount) => Math.abs(amount) < 0.5)
+    };
   }
 
-  /** The returns of a year are in its books, so before its closing. The ones without any amount are not required. */
+  /** The periods without a return since the last one, in their order. The ones without any amount are not required. */
+  async getMissingPeriods(condo, isWanted) {
+    const returns = await this.getVatReturns(condo);
+    const last = returns.find(({ done }) => done);
+    const missing = [];
+    for (const item of returns.filter((other) => !other.done && !(last && other.period < last.period) && isWanted(other)).reverse()) {
+      if (!(await this.getVatReturn(condo, item.period)).empty) {
+        missing.push(item.period);
+      }
+    }
+    return missing;
+  }
+
+  /** The returns of a year are in its books, so before its closing. */
   async checkYear(condo, { fromdate, todate }) {
     if (!condo.company.vat) {
       return;
     }
-    const isIn = (item) => toDay(item.todate) >= toDay(fromdate) && toDay(item.todate) <= toDay(todate);
-    const returns = await this.getVatReturns(condo);
-    const last = returns.find(({ done }) => done);
-    for (const { period } of returns.filter((item) => isIn(item) && !item.done && !(last && item.period < last.period))) {
-      const { exact } = await this.getVatReturn(condo, period);
-      if (exact.vat !== 0 || exact.goods !== 0 || exact.assets !== 0) {
-        throw new RuleError('close_vat', 'The VAT of the year is not entirely declared.');
-      }
+    if ((await this.getMissingPeriods(condo, (item) => toDay(item.todate) >= toDay(fromdate) && toDay(item.todate) <= toDay(todate))).length > 0) {
+      throw new RuleError('close_vat', 'The VAT of the year is not entirely declared.');
     }
   }
 
   /** In the books once it is sent: the VAT to pay, or the credit for the next periods. */
   recordVatReturn(condo, value) {
     return change(condo._id, async () => {
-      const { period, fromdate, todate, done, over, lines, exact } = await this.getVatReturn(condo, value);
+      const { period, fromdate, todate, done, over, lines, exact, declared } = await this.getVatReturn(condo, value);
       const later = await sci.vatreturns.count(condo._id, { period: { $gt: period } }) > 0;
       if (done || !over || later) {
         throw new RuleError('vat_period', 'The period is not over, or was already declared.');
+      }
+      // It could not be declared anymore after this one
+      const [missing] = await this.getMissingPeriods(condo, (item) => item.period < period);
+      if (missing) {
+        throw new RuleError('vat_order', 'The VAT of ' + missing + ' must be declared before.');
       }
       const operations = this.container.get('scioperation');
       const exercise = await operations.getExercise(condo._id, todate);
@@ -176,7 +225,7 @@ export default class SCIReportService {
         { code: '44571', debit: exact.vat }, { code: '44566', credit: exact.goods }, { code: '44562', credit: exact.assets }, { code: '44567', credit: lines[22], debit: lines[27] }, { code: '44551', credit: lines[28] },
         { code: rest > 0 ? '758' : '658', credit: rest }
       ]);
-      const saved = await sci.vatreturns.create({ condo: condo._id, period, fromdate, todate, lines, ...(entry && { entry: entry._id }) });
+      const saved = await sci.vatreturns.create({ condo: condo._id, period, fromdate, todate, lines, declared, ...(entry && { entry: entry._id }) });
       if (lines[28] > 0) {
         await operations.createDraft({ condo: condo._id, date: new Date(), category: 'vat_payment', label: 'TVA ' + period, amount: lines[28], source: 'vat:' + saved._id });
       }

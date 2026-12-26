@@ -469,6 +469,10 @@ export default class RentalService {
     if (statement.days === 0 || !(Number(costs ?? statement.costs) >= 0)) {
       throw new InvalidRequestError('The year or the costs are not valid.');
     }
+    // Only once by year: what comes next would never be settled. After the departure of the tenant, nothing else is expected
+    if (statement.todate >= getToday()) {
+      throw new RuleError('settlement_early', 'The year is not over, and the tenant is still there.');
+    }
     const balance = roundAmount(Number(costs ?? statement.costs) - statement.provisions);
     if (statement.done || balance === 0) {
       throw new RuleError('settlement_refused', 'The charges of the year are already settled, or there is no difference.');

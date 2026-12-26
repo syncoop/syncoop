@@ -131,15 +131,17 @@ export default {
         saved: () => this.refresh()
       })
     },
-    receive ({ _id, label, expected }) {
+    receive ({ _id, type, label, expected, received, done, firstdate }) {
+      const isFirst = type === 'loan' && received === 0 && !done
       this.$refs.dialog.open({
         title: this.$t('funding.receive') + ' - ' + label,
         fields: [
           { key: 'date', label: this.$t('funding.receive_date'), type: 'date', required: true },
-          { key: 'amount', label: this.$t('funding.amount'), type: 'money', required: true, min: 0.01, max: expected }
+          { key: 'amount', label: this.$t('funding.amount'), type: 'money', required: true, min: 0.01, max: expected },
+          ...(isFirst ? [{ key: 'firstdate', label: this.$t('funding.firstdate'), type: 'date', required: true, hint: this.$t('funding.receive_firstdate') }] : [])
         ],
-        values: { date: new Date().toISOString(), amount: expected },
-        save: ({ date, amount }) => FundingService.receive(this.condoid, _id, { date, amount: Number(amount) }),
+        values: { date: new Date().toISOString(), amount: expected, ...(isFirst && { firstdate }) },
+        save: ({ date, amount, firstdate }) => FundingService.receive(this.condoid, _id, { date, amount: Number(amount), firstdate }),
         saved: () => this.refresh()
       })
     },

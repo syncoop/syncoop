@@ -261,6 +261,7 @@ export const vatreturns = new Store('scivatreturns', {
   fromdate: Joi.date().required(),
   todate: Joi.date().required(),
   lines: Joi.object().required(),
+  declared: Joi.object().required(), // Exact amounts, to find what is added to the period afterwards
   entry: oid()
 });
 vatreturns.collection.createIndex({ condo: 1, period: 1 }, { unique: true });

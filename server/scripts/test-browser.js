@@ -755,6 +755,12 @@ async function useCompany(user, call, hoa) {
     await user.press('La déclaration est envoyée');
     await user.press('Oui');
     await user.expect('Déclarée');
+    // An invoice of the declared period: its VAT is in the next return
+    await call('POST', sci + '/sci/operation', { category: 'repairs', label: 'Facture oubliée', date: (YEAR - 1) + '-01-20', amount: 240, vat: 40, property: shop._id });
+    await user.go(sci + '/dashboard');
+    await user.go(sci + '/result?tab=vat');
+    await user.expect('oubliée dans les déclarations précédentes');
+    await user.shot('vat-late');
     await user.press('Liasse fiscale');
     await user.expect('2033-B');
     await user.shot('forms');

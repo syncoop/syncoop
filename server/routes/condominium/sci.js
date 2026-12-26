@@ -124,7 +124,7 @@ export default function (app, container) {
   route('post', '/asset', 'write', (condo, { body }) => results.saveAsset(condo, body), 'sciasset');
   route('post', '/components', 'write', (condo, { body }) => results.createComponents(condo, body), 'sciasset');
   route('put', '/asset/:itemid', 'write', (condo, { body, itemid }) => results.saveAsset(condo, body, itemid), 'sciasset');
-  route('delete', '/asset/:itemid', 'write', (condo, { itemid }) => sci.assets.remove(condo._id, { _id: itemid }), 'sciasset');
+  route('delete', '/asset/:itemid', 'write', (condo, { itemid }) => results.removeAsset(condo, itemid), 'sciasset');
 
   route('get', '/statements/:itemid', 'read', (condo, { itemid, query }) => results.getStatements(condo, itemid, query.adjustments));
   route('put', '/statements/:itemid/close', 'write', (condo, { itemid, body }) => results.closeExercise(condo, itemid, body), 'accountingexercise');

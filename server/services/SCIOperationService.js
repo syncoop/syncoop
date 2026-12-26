@@ -197,10 +197,11 @@ export default class SCIOperationService {
     return sci.operations.create(operation);
   }
 
-  checkSource({ source }) {
+  async checkSource({ _id, condo, source }) {
     if (source?.startsWith('online:')) {
       throw new RuleError('operation_online', 'This payment is refunded with its provider.');
     }
+    await this.container.get('sepa').checkOperation(condo, _id);
   }
 
   /** The property and its fixed assets leave the company with the sale. */
@@ -246,7 +247,7 @@ export default class SCIOperationService {
       if (!previous || previous.state === 'dismissed') {
         return null;
       }
-      this.checkSource(previous);
+      await this.checkSource(previous);
       await this.checkOpened(condoid, previous);
       const operation = await this.prepare(condoid, { ...previous, ...values }, previous);
       operation.entry = await this.write(operation);
@@ -270,7 +271,7 @@ export default class SCIOperationService {
       if (!previous) {
         return { deleted: 0 };
       }
-      this.checkSource(previous);
+      await this.checkSource(previous);
       await this.checkOpened(condoid, previous);
       this.logger.info('Removing operation #' + operationid);
       await this.recordSale({ condo: condoid }, previous);

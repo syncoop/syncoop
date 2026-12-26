@@ -31,6 +31,7 @@ const en = {
       undo: 'Undo the return',
       undo_help: 'The entry is canceled. It is only possible for the last one, before its payment.',
       notice: 'Amounts for the form 3310-CA3, from what was received and paid. Check the numbers of the lines on the form of the year.',
+      late: 'Operations of periods already declared were added, changed or removed. This return includes the difference: {collected} of VAT collected and {deductible} of deductible VAT. If more than €4,000 of VAT collected was left out, ask your accountant whether a corrected return of the period is needed.',
       line_A1: 'Sales, services',
       line_08: 'Rate of 20%, base',
       line_08t: 'Rate of 20%, tax',
@@ -38,9 +39,11 @@ const en = {
       line_09t: 'Rate of 5.5%, tax',
       line_9B: 'Rate of 10%, base',
       line_9Bt: 'Rate of 10%, tax',
+      line_15: 'VAT deducted before, to give back',
       line_16: 'Total of the VAT collected',
       line_19: 'Deductible VAT on fixed assets',
       line_20: 'Deductible VAT on other goods and services',
+      line_21: 'Other VAT to deduct, left out of the previous returns',
       line_22: 'Credit of the previous return',
       line_23: 'Total of the deductible VAT',
       line_27: 'Credit to carry forward',
@@ -117,7 +120,7 @@ const en = {
   },
   error: {
     codes: {
-      vat_dwelling: 'The rent of a dwelling has no VAT.', vat_company: 'The company does not declare the VAT, or this category has none.', vat_period: 'The period is not over, or it is already declared.', vat_used: 'The VAT is already paid, or the next period is already declared.',
+      vat_dwelling: 'The rent of a dwelling has no VAT.', vat_company: 'The company does not declare the VAT, or this category has none.', vat_period: 'The period is not over, or it is already declared.', vat_order: 'Declare the VAT of the previous periods first: it could not be declared afterwards.', vat_used: 'The VAT is already paid, or the next period is already declared.',
       letter_call: 'There is no call for this document.', letter_revision: 'The rent was not revised yet.', inspection_used: 'The document of this inspection already exists: remove it first.'
     }
   }
@@ -155,6 +158,7 @@ const fr = {
       undo: 'Annuler la déclaration',
       undo_help: 'L\'écriture est annulée. C\'est possible seulement pour la dernière, avant son paiement.',
       notice: 'Montants pour le formulaire 3310-CA3, d\'après ce qui a été encaissé et payé. Vérifiez les numéros des lignes sur le formulaire de l\'année.',
+      late: 'Des opérations de périodes déjà déclarées ont été ajoutées, modifiées ou supprimées. Cette déclaration comprend la différence : {collected} de TVA collectée et {deductible} de TVA déductible. Si plus de 4 000 € de TVA collectée ont été oubliés, demandez à votre comptable si une déclaration rectificative de la période est nécessaire.',
       line_A1: 'Ventes, prestations de services',
       line_08: 'Taux de 20 %, base',
       line_08t: 'Taux de 20 %, taxe',
@@ -162,9 +166,11 @@ const fr = {
       line_09t: 'Taux de 5,5 %, taxe',
       line_9B: 'Taux de 10 %, base',
       line_9Bt: 'Taux de 10 %, taxe',
+      line_15: 'TVA antérieurement déduite à reverser',
       line_16: 'Total de la TVA brute',
       line_19: 'TVA déductible sur immobilisations',
       line_20: 'TVA déductible sur autres biens et services',
+      line_21: 'Autre TVA à déduire, oubliée dans les déclarations précédentes',
       line_22: 'Report du crédit de la déclaration précédente',
       line_23: 'Total de la TVA déductible',
       line_27: 'Crédit à reporter',
@@ -241,7 +247,7 @@ const fr = {
   },
   error: {
     codes: {
-      vat_dwelling: 'Le loyer d\'un logement n\'a pas de TVA.', vat_company: 'La société ne déclare pas la TVA, ou cette catégorie n\'en a pas.', vat_period: 'La période n\'est pas terminée, ou est déjà déclarée.', vat_used: 'La TVA est déjà payée, ou la période suivante est déjà déclarée.',
+      vat_dwelling: 'Le loyer d\'un logement n\'a pas de TVA.', vat_company: 'La société ne déclare pas la TVA, ou cette catégorie n\'en a pas.', vat_period: 'La période n\'est pas terminée, ou est déjà déclarée.', vat_order: 'Déclarez d\'abord la TVA des périodes précédentes : elle ne pourrait plus l\'être ensuite.', vat_used: 'La TVA est déjà payée, ou la période suivante est déjà déclarée.',
       letter_call: 'Il n\'y a pas d\'appel pour ce document.', letter_revision: 'Le loyer n\'a pas encore été révisé.', inspection_used: 'Le document de cet état des lieux existe déjà : supprimez-le d\'abord.'
     }
   }

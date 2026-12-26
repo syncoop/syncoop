@@ -730,6 +730,9 @@ export default class AccountingService {
       if (['opening', 'closing'].includes(entry?.type) && entry.state === 'confirmed') {
         throw new RuleError('entry_closing', 'The entries of the closing cannot be canceled.');
       }
+      if (entry?.type === 'fundraising' && entry.state === 'draft') {
+        return this.container.get('fundraising').removeCall(condoid, entry._id);
+      }
       return this.removeEntries(condoid, entry ? [entry._id] : []);
     });
   }
@@ -764,12 +767,12 @@ export default class AccountingService {
       const confirmed = entries.filter(({ state, reversedby }) => state === 'confirmed' && !reversedby);
       const today = getToday();
       const reversals = [];
-      for (const { _id, condo, exercise: exerciseid, label, type, expense, period, linked, funding, splits } of confirmed) {
+      for (const { _id, condo, exercise: exerciseid, label, type, expense, period, linked, funding, settled, splits } of confirmed) {
         const exercise = await this.getOpenExercise(condoid, exerciseid);
         const date = this.isInExercise(today, exercise) ? today : (today > toDay(exercise.todate) ? toDay(exercise.todate) : toDay(exercise.fromdate));
         reversals.push(this.prepareEntry(condo, exerciseid, {
           label: 'Annulation - ' + label, date, type, state: 'confirmed', reversal: _id,
-          ...(expense && { expense }), ...(period && { period }), ...(linked && { linked }), ...(funding && { funding }),
+          ...(expense && { expense }), ...(period && { period }), ...(linked && { linked }), ...(funding && { funding }), ...(settled && { settled }),
           splits: splits.map(({ accountnumber, debit, credit }) => ({ accountnumber, ...(debit !== undefined && { credit: debit }), ...(credit !== undefined && { debit: credit }) }))
         }));
       }

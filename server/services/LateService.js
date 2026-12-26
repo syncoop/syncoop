@@ -75,7 +75,7 @@ export default class LateService {
         const entries = (await accounting.getAllEntriesOnExercise(condo._id, year._id, number._id)).filter(({ state }) => state !== 'canceled');
         // With calls for funds, the expenses are only charged once the accounts of the year are closed or the works finished, against the calls which are given back
         called ||= entries.some(({ type }) => type === 'fundraising');
-        const isWaiting = ({ _id, type, expense }) => (type === 'detail' && !works.has(String(expense))) || (type === 'closing' && refunds.has(_id.toString()));
+        const isWaiting = ({ _id, type, expense, settled = [] }) => (type === 'detail' && !works.has(String(expense)) && !settled.some((item) => isSame(item, number._id))) || (type === 'closing' && refunds.has(_id.toString()));
         all.push(...entries.filter((entry) => !called || !isWaiting(entry)));
       }
       const today = getToday();

@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { ObjectId } from 'mongodb';
 import { expectCode, getBooks } from '../books.js';
 import { api, createCondominium, localDay } from '../helpers.js';
-import { YEAR, createSCI } from '../sci.js';
+import { NEXT, YEAR, createSCI } from '../sci.js';
 import { context } from '../setup.js';
 
 const DAY = 86400000;
@@ -288,5 +288,202 @@ describe('Money, second review', function () {
     expect((await s.f('POST', '/vat/' + YEAR + '-10')).status).to.equal(200);
     const { status, data } = await close();
     expect(status, JSON.stringify(data)).to.equal(200);
+  });
+
+  it('Should charge the seller for the expenses when there are no calls for funds', async () => {
+    const t = await prepare(new Date(Date.now() - 30 * DAY));
+    const estate = t.c.estates[0]._id;
+    const setOwner = (lastname, values) => t.ok('POST', '/estate/' + estate + '/owner', { type: 'guest', guest: { contact: { firstname: 'Lea', lastname } }, ...values });
+    await setOwner('Seller');
+    await t.spend(700);
+    await t.spend(300);
+    await t.ok('POST', '/accounting/receipt', { from: 'owner', estate, amount: 200, date: iso(), label: 'Payment' });
+    const [{ due }] = await t.getDues();
+    expect(due).to.equal(400);
+    const { figures } = await t.ok('POST', '/estate/' + estate + '/sale', { date: iso() });
+    expect(figures.due.regular).to.equal(400);
+    expect(figures.overpaid).to.equal(0);
+    expect((await setOwner('Buyer', { settle: true, date: iso() })).settled).to.deep.equal({ account: '450-1-A1', amount: 400 });
+    expect(await t.books.getBalances()).to.include({ '450-1-A1': -400 }).and.not.have.property('450-1');
+    expect((await t.getDues())[0].due).to.equal(0);
+    // The next calls are entirely for the buyer
+    const regular = await t.budget('Regular', 'regular', 2000);
+    await t.publish(regular);
+    await t.confirm('fundraising');
+    expect((await t.getDues()).map((item) => item.due)).to.deep.equal([1200, 800]);
+    expect((await setOwner('Next', { settle: true, date: iso() })).settled).to.deep.equal({ account: '450-1-A2', amount: 1200 });
+    expect((await t.getDues())[0].due).to.equal(0);
+  });
+
+  it('Should not change the fixed assets of a closed year', async () => {
+    const s = await createSCI({ regime: 'is' });
+    for (const { _id } of (await s.f('GET', '/operations?state=draft')).data) {
+      await s.f('PUT', '/operation/' + _id + '/confirm');
+    }
+    await s.operate('purchase', 10000, { property: s.property._id, date: YEAR + '-01-01' });
+    const values = { label: 'Flat', component: 'structure', value: 10000, years: 10, startdate: YEAR + '-01-01', property: s.property._id };
+    const asset = (await s.f('POST', '/asset', values)).data;
+    expect((await s.f('PUT', '/asset/' + asset._id, { ...values, years: 20 })).status).to.equal(200);
+    const year = (await api('GET', s.base + '/accounting/exercises', { token: s.admin.token })).data.find(({ label }) => label === String(YEAR));
+    const { status, data } = await s.f('PUT', '/statements/' + year._id + '/close', {});
+    expect(status, JSON.stringify(data)).to.equal(200);
+    const change = (body) => s.f('PUT', '/asset/' + asset._id, { ...values, years: 20, ...body });
+    for (const body of [{ value: 9000 }, { years: 10 }, { startdate: NEXT + '-01-01' }, { component: 'land', years: 0 }, { disposaldate: YEAR + '-05-01' }]) {
+      expectCode(await change(body), 'asset_closed');
+    }
+    expectCode(await s.f('DELETE', '/asset/' + asset._id), 'asset_closed');
+    expectCode(await s.f('POST', '/asset', values), 'asset_closed');
+    expectCode(await s.f('POST', '/components', { property: s.property._id, building: 1000, startdate: YEAR + '-02-01' }), 'asset_closed');
+    // What does not change the accounts, and the assets of this year
+    expect((await change({ label: 'Walls', component: 'facade', disposaldate: NEXT + '-01-01' })).status).to.equal(200);
+    const recent = (await s.f('POST', '/asset', { ...values, startdate: NEXT + '-01-01' })).data;
+    expect((await s.f('PUT', '/asset/' + recent._id, { ...values, startdate: NEXT + '-01-01', value: 5 })).status).to.equal(200);
+    expect((await s.f('DELETE', '/asset/' + recent._id)).status).to.equal(200);
+  });
+
+  it('Should declare the VAT in the order of the periods', async () => {
+    const s = await createSCI({ regime: 'is', company: { vat: 'quarter' } });
+    await s.operate('other_income', 1200, { vat: 200, date: YEAR + '-02-10' });
+    expectCode(await s.f('POST', '/vat/' + YEAR + '-04'), 'vat_order');
+    expect((await s.f('POST', '/vat/' + YEAR + '-01')).status).to.equal(200);
+    // The ones without any amount can be missing
+    expect((await s.f('POST', '/vat/' + YEAR + '-07')).status).to.equal(200);
+  });
+
+  it('Should declare the VAT added to a period already declared, or removed from it', async () => {
+    const s = await createSCI({ regime: 'is', company: { vat: 'quarter' } });
+    const get = async (month) => (await s.f('GET', '/vat/' + YEAR + '-' + month)).data;
+    const declare = async (month) => expect((await s.f('POST', '/vat/' + YEAR + '-' + month)).status).to.equal(200);
+    const income = (await s.operate('other_income', 1200, { vat: 200, date: YEAR + '-02-10' })).data;
+    const repairs = (await s.operate('repairs', 360, { property: s.property._id, vat: 60, date: YEAR + '-02-11' })).data;
+    await declare('01');
+    expect((await get('04')).empty).to.equal(true);
+    const forgotten = (await s.operate('repairs', 240, { property: s.property._id, vat: 40, date: YEAR + '-03-10' })).data;
+    await s.operate('other_income', 600, { vat: 100, date: YEAR + '-03-11' });
+    const second = await get('04');
+    expect(second.late).to.deep.equal({ collected: 100, deductible: 40 });
+    expect(second.lines).to.include({ A1: 500, '08': 500, '08t': 100, 15: 0, 16: 100, 20: 0, 21: 40, 23: 40, 28: 60 });
+    // Not in a later return while this one is missing
+    expectCode(await s.f('POST', '/vat/' + YEAR + '-07'), 'vat_order');
+    await declare('04');
+    expect((await get('07')).lines).to.include({ 16: 0, 21: 0, 22: 0, 28: 0 });
+    // Deducted once, then removed
+    const remove = async ({ _id }) => expect((await s.f('DELETE', '/operation/' + _id)).status).to.equal(200);
+    await remove(repairs);
+    await remove(forgotten);
+    expect((await get('07')).lines).to.include({ 15: 100, 16: 100, 21: 0, 28: 100 });
+    await declare('07');
+    expect((await get('10')).empty).to.equal(true);
+    // The return can be undone: its amounts are missing again
+    const list = (await s.f('GET', '/vat')).data;
+    await s.f('DELETE', '/vat/' + list.find(({ period }) => period === YEAR + '-07')._id);
+    expect((await get('10')).lines).to.include({ 15: 100, 28: 100 });
+    // An income which is canceled is given back
+    await remove(income);
+    expect((await get('07')).lines).to.include({ A1: 0, '08t': 0, 15: 100, 21: 200, 27: 100, 28: 0 });
+    await declare('07');
+    // Nothing is left on the accounts of the VAT, except the credit
+    const balances = await getBooks(s).getBalances();
+    expect(balances).to.include({ 44567: -100 }).and.not.have.any.keys('44571', '44566', '44562');
+  });
+
+  it('Should not carry forward a VAT credit whose refund is recorded late', async () => {
+    const s = await createSCI({ regime: 'is', company: { vat: 'quarter' } });
+    await s.operate('works', 2400, { property: s.property._id, vat: 400, date: YEAR + '-02-10' });
+    expect((await s.f('POST', '/vat/' + YEAR + '-01')).status).to.equal(200);
+    await s.operate('other_income', 120, { vat: 20, date: YEAR + '-05-10' });
+    expect((await s.f('POST', '/vat/' + YEAR + '-04')).status).to.equal(200);
+    const getLines = async () => (await s.f('GET', '/vat/' + YEAR + '-07')).data.lines;
+    expect(await getLines()).to.include({ 22: 380 });
+    expect((await s.operate('vat_refund', 380, { date: YEAR + '-06-20' })).status).to.equal(200);
+    expect(await getLines()).to.include({ 22: 0, 27: 0 });
+  });
+
+  it('Should not settle the charges of a year which is not over', async () => {
+    const s = await createSCI();
+    const rent = async (values) => (await s.f('POST', '/lease', { property: s.property._id, type: 'empty', tenants: [{ firstname: 'Tom', lastname: 'Tenant' }], startdate: YEAR + '-01-01', rent: 500, charges: 50, deposit: 0, day: 1, ...values })).data;
+    const lease = await rent();
+    const settle = ({ _id }, year) => s.f('POST', '/lease/' + _id + '/charges', { year, costs: 5000 });
+    expectCode(await settle(lease, NEXT), 'settlement_early');
+    expect((await settle(lease, YEAR)).status).to.equal(200);
+    // The tenant left: nothing more is expected
+    if (localDay() > NEXT + '-01-01') {
+      const left = await rent({ enddate: NEXT + '-01-01' });
+      const { status, data } = await settle(left, NEXT);
+      expect(status, JSON.stringify(data)).to.equal(200);
+    }
+  });
+
+  it('Should repay a loan of works from the date given with its money', async () => {
+    const t = await prepare();
+    const works = await t.budget('Roof', 'exceptional', 1000);
+    const loan = await t.ok('POST', '/funding', { type: 'loan', label: 'Bank', amount: 600, date: iso(), rate: 0, count: 3, every: 1, firstdate: iso(30), budget: works._id });
+    await t.books.age(370);
+    await t.close();
+    const receive = (values) => t.books.call('POST', '/funding/' + loan._id + '/receipt', { date: iso(), amount: 600, ...values });
+    expectCode(await receive(), 'loan_firstdate');
+    expectCode(await receive({ firstdate: iso(-5) }), 'loan_firstdate');
+    expect((await receive({ firstdate: iso(5) })).status).to.equal(200);
+    const get = async () => (await t.books.get('/fundings'))[0];
+    expect(await get()).to.include({ done: 0, received: 600, remaining: 600 });
+    await t.books.age(10);
+    await container.get('funding').recordAllPayments();
+    expect(await get()).to.include({ done: 1, remaining: 400 });
+    expect(await t.books.getBalances()).to.include({ '704': 200, '712': 600, '512-01': -400 });
+  });
+
+  it('Should finish the works after a call of one estate is removed', async () => {
+    const t = await prepare();
+    const works = await t.budget('Roof', 'exceptional', 1000);
+    const { _id } = await t.publish(works);
+    const drafts = (await t.books.getEntries()).filter(({ state }) => state === 'draft');
+    const removed = drafts.find(({ type, splits }) => type === 'fundraising' && splits.some(({ debit }) => debit === 400));
+    await t.ok('DELETE', '/accounting/entry/' + removed._id);
+    // With its own refund
+    expect((await t.books.getEntries()).filter(({ state }) => state === 'draft').length).to.equal(drafts.length - 2);
+    const get = () => t.books.call('GET', '/fundraising/' + _id);
+    expect((await get()).data.splits.map(({ entries }) => entries.length)).to.deep.equal([1]);
+    await t.confirm('fundraising');
+    await t.spend(1000, { budget: works._id });
+    await t.ok('PUT', '/budget/' + works._id + '/finish');
+    expect(await t.books.getBalances()).to.include({ '450-1': -600, '450-2': -400 });
+
+    // Nothing is left of a call without any estate
+    const other = await t.publish(await t.budget('Year', 'regular', 100));
+    for (const entry of (await t.books.getEntries()).filter(({ type, state }) => state === 'draft' && type === 'fundraising')) {
+      await t.ok('DELETE', '/accounting/entry/' + entry._id);
+    }
+    expect((await t.books.get('/fundraisings')).some((item) => item._id === other._id)).to.equal(false);
+  });
+
+  it('Should only cancel a direct debit with its file', async () => {
+    const person = { name: 'S', iban: IBAN, city: 'S', country: 'FR', signed: localDay(-1) };
+    const check = async (ok, target, remove, code) => {
+      await ok('PUT', '/debits/creditor', { ...person, ics: 'FR72ZZZ123456', signed: undefined });
+      const mandate = await ok('POST', '/debits/mandate', { ...person, target });
+      const batch = await ok('POST', '/debits', { date: localDay(2), label: 'Debits', lines: [{ mandate: mandate._id, amount: 50 }] });
+      const { links } = await ok('PUT', '/debits/' + batch._id + '/collect', { date: localDay() });
+      expectCode(await remove(links[0]), code);
+      expect((await ok('GET', '/debits'))[0].state).to.equal('collected');
+      await ok('PUT', '/debits/' + batch._id + '/cancel');
+      expect((await ok('GET', '/debits'))[0].state).to.equal('created');
+      return links[0];
+    };
+    const t = await prepare();
+    const entry = await check(t.ok, t.c.estates[0]._id, (link) => t.books.call('DELETE', '/accounting/entry/' + link), 'entry_linked');
+    expect((await t.books.getEntries()).find(({ _id }) => _id === entry)).to.have.property('reversedby');
+
+    const s = await createSCI();
+    const lease = (await s.f('POST', '/lease', { property: s.property._id, type: 'empty', tenants: [{ firstname: 'Tom', lastname: 'Tenant' }], startdate: YEAR + '-01-01', rent: 500, charges: 50, deposit: 0, day: 1 })).data;
+    const ok = async (method, path, body) => {
+      const { status, data } = await api(method, s.base + path, { token: s.admin.token, body });
+      expect(status, method + ' ' + path + ' ' + JSON.stringify(data)).to.equal(200);
+      return data;
+    };
+    const operation = await check(ok, lease._id, async (link) => {
+      expectCode(await s.f('PUT', '/operation/' + link, { amount: 10 }), 'operation_debit');
+      return s.f('DELETE', '/operation/' + link);
+    }, 'operation_debit');
+    expect((await s.f('GET', '/operations')).data.some(({ _id }) => _id === operation)).to.equal(false);
   });
 });

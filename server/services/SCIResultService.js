@@ -160,6 +160,42 @@ export default class SCIResultService {
     });
   }
 
+  /** Last day whose depreciation is in the books for good: of a closed year, or of the opening balances. */
+  async getLastDepreciation(condo) {
+    if (condo.company.regime !== 'is') {
+      return undefined;
+    }
+    const closed = (await this.container.get('accounting').getAllExercises(condo._id, ['closed'])).map(({ todate }) => toDay(todate).getTime());
+    if (closed.length > 0) {
+      return new Date(Math.max(...closed));
+    }
+    const { done, date } = await this.container.get('sciopening').getProposal(condo);
+    return done ? addDays(date, -1) : undefined;
+  }
+
+  /** What was already depreciated does not change: the next years, and the disposal, continue from it. */
+  async checkAsset(condo, previous, asset) {
+    const last = await this.getLastDepreciation(condo);
+    const isOld = (date) => !!date && !!last && toDay(date) <= last;
+    const getDay = (date) => (date ? toDay(date).getTime() : undefined);
+    const isLand = (item) => item?.component === 'land'; // It has its own account
+    const isChanged = ['value', 'years'].some((key) => previous?.[key] !== asset?.[key]) || isLand(previous) !== isLand(asset) || getDay(previous?.startdate) !== getDay(asset?.startdate);
+    if ((isChanged && (isOld(previous?.startdate) || isOld(asset?.startdate)))
+      || (getDay(previous?.disposaldate) !== getDay(asset?.disposaldate) && (isOld(previous?.disposaldate) || isOld(asset?.disposaldate)))) {
+      throw new RuleError('asset_closed', 'The asset is already in the accounts of a closed year, or in the opening balances.');
+    }
+  }
+
+  removeAsset(condo, assetid) {
+    return change(condo._id, async () => {
+      const previous = await sci.assets.getById(condo._id, assetid);
+      if (previous) {
+        await this.checkAsset(condo, previous);
+      }
+      return sci.assets.remove(condo._id, { _id: assetid });
+    });
+  }
+
   async saveAsset(condo, values, assetid = undefined) {
     const asset = sci.assets.validate({ ...values, condo: condo._id });
     if (asset.component === 'land' && asset.years > 0) {
@@ -168,7 +204,14 @@ export default class SCIResultService {
     if (asset.property && !await sci.properties.getById(condo._id, asset.property)) {
       throw new InvalidRequestError('Unknown property.');
     }
-    return assetid ? sci.assets.update(condo._id, assetid, asset) : sci.assets.create(asset);
+    return change(condo._id, async () => {
+      const previous = assetid && await sci.assets.getById(condo._id, assetid);
+      if (assetid && !previous) {
+        return null;
+      }
+      await this.checkAsset(condo, previous, asset);
+      return assetid ? sci.assets.update(condo._id, assetid, asset) : sci.assets.create(asset);
+    });
   }
 
   /** Suggested components of a property: the values have to be checked with the actual state of the building. */
@@ -186,7 +229,14 @@ export default class SCIResultService {
       throw new InvalidRequestError('Unknown property.');
     }
     const assets = values.map((asset) => sci.assets.validate({ ...asset, label: target.label, property, startdate, condo: condo._id }));
-    return Promise.all(assets.map((asset) => sci.assets.create(asset)));
+    return change(condo._id, async () => {
+      const created = [];
+      for (const asset of assets) {
+        await this.checkAsset(condo, undefined, asset);
+        created.push(await sci.assets.create(asset));
+      }
+      return created;
+    });
   }
 
   /* ---- Accounts ---- */

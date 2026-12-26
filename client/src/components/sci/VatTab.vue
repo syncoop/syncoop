@@ -11,6 +11,7 @@
     </div>
     <v-card-text v-if="current">
       <v-alert type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.vat.notice') }}</v-alert>
+      <v-alert v-if="late" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.vat.late', late) }}</v-alert>
       <v-table density="compact">
         <tbody>
           <tr v-for="line in lines" :key="line">
@@ -28,7 +29,7 @@ import FormDialog from '@/components/FormDialog.vue'
 import SCIService from '@/services/SCIService'
 import sci from '@/utils/sci'
 
-const LINES = ['A1', '08', '08t', '09', '09t', '9B', '9Bt', '16', '19', '20', '22', '23', '27', '28']
+const LINES = ['A1', '08', '08t', '09', '09t', '9B', '9Bt', '15', '16', '19', '20', '21', '22', '23', '27', '28']
 
 /** VAT return, with the lines of the form 3310-CA3. */
 export default {
@@ -46,9 +47,15 @@ export default {
     periods () {
       return this.returns.map(({ period, todate, done }) => ({ value: period, label: period + ' → ' + todate.slice(0, 7) + (done ? ' ✓' : '') }))
     },
-    /** The rates which are not used are hidden. */
+    /** What was added to the periods already declared, or removed from them. */
+    late () {
+      const { collected = 0, deductible = 0 } = this.current.late || {}
+      const format = amount => amount.toLocaleString(this.$i18n.locale, { style: 'currency', currency: 'EUR' })
+      return Math.abs(collected) >= 0.5 || Math.abs(deductible) >= 0.5 ? { collected: format(collected), deductible: format(deductible) } : undefined
+    },
+    /** The lines which are rarely used are hidden. */
     lines () {
-      return LINES.filter(line => !/^0?9/.test(line) || this.current.lines[line])
+      return LINES.filter(line => !/^(0?9|15|21)/.test(line) || this.current.lines[line])
     }
   },
   mounted: function () {

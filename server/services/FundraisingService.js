@@ -302,6 +302,20 @@ export default class FundraisingService {
     return { deleted, kept: 0 };
   }
 
+  /** Only the call of one estate, not confirmed yet, with its refund: nothing waits for it anymore. */
+  async removeCall(condoid, entryid) {
+    const fundraising = await fundraisings.getByAccountingEntry(id(condoid.toString()), entryid);
+    const isRemoved = ({ accountingentries: ids }) => ids.some((item) => String(item) === String(entryid));
+    const call = fundraising?.splits.flatMap(({ entries }) => entries).find(isRemoved);
+    const result = await this.container.get('accounting').removeDraftEntries(condoid, call?.accountingentries || [entryid]);
+    if (call) {
+      // An empty part stays: the documents of the other ones have its position
+      const splits = fundraising.splits.map((split) => ({ ...split, entries: split.entries.filter((item) => !isRemoved(item)) }));
+      await (splits.some(({ entries }) => entries.length > 0) ? fundraisings.updateSplits(fundraising.condo, fundraising._id, splits) : fundraisings.removeById(fundraising.condo, fundraising._id));
+    }
+    return result;
+  }
+
   /** The document of a call was removed. */
   forgetDocument(condoid, docid) {
     return fundraisings.unsetDocument(id(condoid.toString()), id(docid.toString()));

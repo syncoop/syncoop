@@ -229,7 +229,7 @@ export default class SepaService {
         for (const { target, amount, payer } of batch.lines) {
           splits.push({ accountnumber: await this.container.get('estatesale').getPayerNumber(condo, target, payer), credit: amount });
         }
-        links.push((await accounting.createEntry(condo._id, exercise._id, { label: batch.label, date: day, type: 'payment', splits }))._id);
+        links.push((await accounting.createEntry(condo._id, exercise._id, { label: batch.label, date: day, type: 'payment', linked: true, splits }))._id);
       }
       await batches.set(condo._id, batch._id, { state: 'collected', links });
       for (const { mandate } of batch.lines) {
@@ -239,9 +239,18 @@ export default class SepaService {
     });
   }
 
+  /** The operation of an SCI only changes with its direct debits, like the linked entries. */
+  async checkOperation(condoid, operationid) {
+    if ((await batches.getAll(condoid, { links: operationid })).length > 0) {
+      throw new RuleError('operation_debit', 'The operation changes with its direct debits.');
+    }
+  }
+
   cancel(condo, batchid) {
     return change(condo._id, async () => {
       const batch = await this.getBatch(condo, batchid);
+      await batches.set(condo._id, batch._id, { state: 'created' });
+      const result = await batches.unset(condo._id, batch._id, 'links');
       if (condo.type === 'sci') {
         for (const link of batch.links || []) {
           await this.container.get('scioperation').remove(condo._id, link);
@@ -249,8 +258,7 @@ export default class SepaService {
       } else {
         await this.container.get('accounting').removeEntries(condo._id, batch.links || []);
       }
-      await batches.set(condo._id, batch._id, { state: 'created' });
-      return batches.unset(condo._id, batch._id, 'links');
+      return result;
     });
   }
 
