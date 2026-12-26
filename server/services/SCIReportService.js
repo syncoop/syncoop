@@ -1,8 +1,8 @@
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { isFurnished } from './furnishedrules.js';
-import { getSeasonReceipts } from './SeasonalService.js';
+import { COMMISSION_VAT, STAY_VAT } from './ownerrules.js';
+import { getSeasonCommission, getSeasonReceipts } from './SeasonalService.js';
 import { change } from './lock.js';
 import { addDays, addMonths, countDays, getMonth, getMonthEnd, getMonthStart, getToday, toDay } from './scirules.js';
 
@@ -33,17 +33,31 @@ export function getTaxForms({ expenses, income, assets, liabilities, result }) {
   Object.assign(a, { 110: a['044'] + a['096'], 112: a['048'], 142: add(a, [120, 132, 134, 136]), 176: add(a, [156, 166, 172]) });
   a[180] = a[142] + a[176];
   const b = round({
-    218: find(income, ['70']), 230: find(income, ['75']), 242: find(expenses, ['60', '61', '62']), 244: find(expenses, ['63']), 254: find(expenses, ['68']), 262: find(expenses, ['65']), 294: find(expenses, ['66']), 306: find(expenses, ['69'])
+    218: find(income, ['70']), 230: find(income, ['75']), 242: find(expenses, ['60', '61', '62']), 244: find(expenses, ['63']), 252: find(expenses, ['64']), 254: find(expenses, ['68']), 262: find(expenses, ['65']), 294: find(expenses, ['66']), 306: find(expenses, ['69'])
   });
-  Object.assign(b, { 232: b[218] + b[230], 264: add(b, [242, 244, 254, 262]) });
+  Object.assign(b, { 232: b[218] + b[230], 264: add(b, [242, 244, 252, 254, 262]) });
   b[270] = b[232] - b[264];
   b[310] = b[270] - b[294] - b[306];
   return { a, b };
 }
 
+/** Income, expenses and both sides of the balance sheet, from the balance of each account: positive for a credit. */
+export function divideStatements(lines) {
+  const all = lines.filter(({ amount }) => amount !== 0).sort((a, b) => a.code.localeCompare(b.code));
+  const expenses = all.filter(({ code }) => code[0] === '6').map((line) => ({ ...line, amount: -line.amount }));
+  const income = all.filter(({ code }) => code[0] === '7');
+  const result = roundAmount(sum(income.map(({ amount }) => amount)) - sum(expenses.map(({ amount }) => amount)));
+  const sheet = all.filter(({ code }) => !['6', '7'].includes(code[0]));
+  // The fixed assets with their depreciation, then the other accounts on the side of their balance
+  const isAsset = ({ code, amount }) => code[0] === '2' || (amount < 0 && code[0] !== '1');
+  const assets = sheet.filter(isAsset).map((line) => ({ ...line, amount: -line.amount }));
+  const liabilities = [...sheet.filter((line) => !isAsset(line)), { code: '12', result: true, amount: result }];
+  return { all, expenses, income, result, assets, liabilities };
+}
+
 /** Exact amounts between two days: base and tax of each rate, and deductible VAT. */
 function getVatTotals(movements, from, to) {
-  const totals = { goods: 0, assets: 0, ...Object.fromEntries(Object.values(VAT_LINES).flatMap((code) => [[code, 0], [code + 't', 0]])) };
+  const totals = { goods: 0, assets: 0, A3: 0, ...Object.fromEntries(Object.values(VAT_LINES).flatMap((code) => [[code, 0], [code + 't', 0]])) };
   for (const { date, key, amount } of movements) {
     if (toDay(date) >= from && toDay(date) <= to) {
       totals[key] = roundAmount(totals[key] + amount);
@@ -64,7 +78,29 @@ export default class SCIReportService {
       throw new RuleError('sci_regime', 'The company does not have these forms.');
     }
     const statements = await this.container.get('sciresult').getStatements(condo, exerciseid);
-    return statements && { exercise: statements.exercise, closed: statements.closed, tax: statements.tax, fiscal: statements.fiscal, ...getTaxForms(statements) };
+    return statements && { exercise: statements.exercise, closed: statements.closed, tax: statements.tax, fiscal: statements.fiscal, ...getTaxForms(await this.getBusiness(condo, statements)) };
+  }
+
+  /** The forms of an owner are only about their furnished rentals: the rest of the accounts goes to the account of the owner. */
+  async getBusiness(condo, statements) {
+    if (condo.company.regime !== 'bic') {
+      return statements;
+    }
+    const kinds = this.container.get('rentalkind');
+    const { exercise, income, expenses, assets, liabilities } = statements;
+    const split = await kinds.getSplit(condo, toDay(exercise.todate).getUTCFullYear());
+    if (!split.unfurnished) {
+      return statements;
+    }
+    const { current, sheet } = await kinds.addAssets(condo, exercise, split, await kinds.getUnfurnished(condo, exercise, split));
+    const rest = new Map();
+    const add = (code, amount) => rest.set(code, roundAmount((rest.get(code) || 0) + amount));
+    [...income, ...liabilities.filter(({ result }) => !result)].forEach(({ code, amount }) => add(code, amount));
+    [...expenses, ...assets].forEach(({ code, amount }) => add(code, -amount));
+    const removed = Object.entries({ ...current, ...sheet });
+    removed.forEach(([code, amount]) => add(code, -amount));
+    add('108', sum(removed.map(([, amount]) => amount)));
+    return divideStatements([...rest].map(([code, amount]) => ({ code, amount })));
   }
 
   /* ---- VAT ---- */
@@ -133,6 +169,17 @@ export default class SCIReportService {
         result.push({ date, key: ['purchase', 'works', 'furniture'].includes(category) ? 'assets' : 'goods', amount: vat });
       }
     }
+    for (const season of await sci.seasons.getAll(condo._id)) {
+      const { vat, commission, commissionvat, commissiondeducted, paydate, todate } = season;
+      if (vat) {
+        add(paydate || todate, STAY_VAT, getSeasonReceipts(season), vat);
+      }
+      if (commissionvat) {
+        // The customer declares the services of a supplier established in another country (article 283-2 of the CGI)
+        add(todate, COMMISSION_VAT, commission, commissionvat);
+        result.push({ date: todate, key: 'A3', amount: commission }, ...(commissiondeducted ? [{ date: todate, key: 'goods', amount: commissionvat }] : []));
+      }
+    }
     return result;
   }
 
@@ -155,7 +202,7 @@ export default class SCIReportService {
     if (known.length > 0) {
       const now = getVatTotals(movements, (await this.getFirstPeriod(condo)).fromdate, known[0].todate);
       for (const key of Object.keys(late)) {
-        late[key] = roundAmount(now[key] - sum(known.map(({ declared }) => declared[key])));
+        late[key] = roundAmount(now[key] - sum(known.map(({ declared }) => declared[key] || 0)));
       }
     }
     const declared = Object.fromEntries(Object.keys(own).map((key) => [key, roundAmount(own[key] + late[key])]));
@@ -169,8 +216,9 @@ export default class SCIReportService {
     const getTax = (totals) => sum(codes.map((code) => totals[code + 't']));
     const deductible = roundAmount(late.goods + late.assets);
     const less = -sum(codes.filter(isLess).map((code) => late[code + 't']));
+    const abroad = getLine(VAT_LINES[COMMISSION_VAT], 'A3');
     const lines = {
-      A1: Math.round(sum(codes.map((code) => getLine(code, code)))),
+      A1: Math.round(roundAmount(sum(codes.map((code) => getLine(code, code))) - abroad)), A3: Math.round(abroad),
       ...Object.fromEntries(codes.flatMap((code) => [code, code + 't'].map((key) => [key, Math.round(getLine(code, key))]))),
       15: Math.round(Math.max(0, -deductible)), 19: Math.round(own.assets), 20: Math.round(own.goods), 21: Math.round(Math.max(0, deductible) + less), 22: Math.max(0, Math.round((known[0]?.lines[27] || 0) - refunded))
     };
@@ -273,7 +321,8 @@ export default class SCIReportService {
     const add = (type, date, values = {}) => toDay(date) >= today && toDay(date) <= end && result.push({ type, date: toDay(date), ...values });
     const exercises = (await this.container.get('accounting').getAllExercises(condo._id)).filter(({ state }) => state !== 'canceled').sort((a, b) => a.fromdate - b.fromdate);
     const { regime, vat, micro } = condo.company;
-    const isFurnishing = regime === 'bic' || (await sci.leases.getAll(condo._id)).some(isFurnished) || await sci.seasons.count(condo._id) > 0;
+    const kinds = await this.container.get('rentalkind').getKinds(condo);
+    const isFurnishing = kinds.furnished;
     /** Second working day after May 1st. */
     const getMayDay = (year) => {
       const day = new Date(Date.UTC(year, 4, 1));
@@ -290,10 +339,15 @@ export default class SCIReportService {
         add('cfe', new Date(Date.UTC(year, 11, 15)));
       }
       if (regime === 'bic' && exercises.some(({ fromdate }) => fromdate.getUTCFullYear() < year)) {
-        if (!micro) {
+        if (!micro && isFurnishing) {
           add('return_2031', getMayDay(year), { label: String(year - 1) });
         }
-        add('return_2042', new Date(Date.UTC(year, 4, 20)), { label: String(year - 1) });
+        if (isFurnishing) {
+          add('return_2042', new Date(Date.UTC(year, 4, 20)), { label: String(year - 1) });
+        }
+        if (kinds.bare) {
+          add('return_2044', new Date(Date.UTC(year, 4, 20)), { label: String(year - 1) });
+        }
       }
       if (regime === 'ir' && exercises.some(({ fromdate }) => fromdate.getUTCFullYear() < year)) {
         add('return_2072', getMayDay(year), { label: String(year - 1) });
@@ -327,7 +381,8 @@ export default class SCIReportService {
     }
     if (vat) {
       for (const { period, todate, done } of await this.getVatReturns(condo)) {
-        if (!done) {
+        // An exempted activity only has something to declare with a commission
+        if (!done && (condo.company.vatscope !== 'commissions' || !(await this.getVatReturn(condo, period)).empty)) {
           result.push({ type: 'vat_return', date: addDays(todate, 19), label: period });
         }
       }
@@ -385,7 +440,7 @@ export default class SCIReportService {
       const stays = seasons.filter(({ property }) => isSame(property, _id));
       rents += sum(stays.map(getSeasonReceipts));
       stays.forEach(({ fromdate, nights }) => Array.from({ length: nights }, (_, index) => occupied.add(addDays(fromdate, index).getTime())));
-      let expenses = sum(stays.map(({ commission }) => commission));
+      let expenses = sum(stays.map(getSeasonCommission));
       let invested = 0;
       for (const operation of operations) {
         const part = await this.container.get('rental').getPropertyPart(operation, _id);

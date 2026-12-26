@@ -94,13 +94,15 @@ export const company = Joi.object().keys({
   siren: Joi.string().trim().pattern(/^\d{9}$/).allow(''),
   address: models.address,
   capital: amount(),
-  regime: Joi.string().valid('ir', 'is', 'bic').required(), // `bic` is an owner in their own name, with furnished rentals
+  regime: Joi.string().valid('ir', 'is', 'bic').required(), // `bic` is an owner in their own name, with furnished or unfurnished rentals
   micro: Joi.boolean(), // Flat rate instead of the real expenses
   professional: Joi.boolean(), // Professional owner of furnished rentals
   previouslosses: amount(), // Before the first year managed here
   previousdeferred: amount(), // The same for the depreciation which was not deducted
+  previousproperty: amount(), // The same for the deficits of the unfurnished rentals
   manager: text(),
   vat: Joi.string().valid('month', 'quarter'), // It has to declare the VAT, on what it receives
+  vatscope: Joi.string().valid('all', 'commissions'), // Only the commissions of the foreign platforms, for an exempted activity
   reducedrate: Joi.boolean(), // The conditions of the reduced rate of the corporate tax are met
   majorities: Joi.object().keys({
     ordinary: Joi.string().valid(...majorities).required(),
@@ -136,7 +138,8 @@ export const properties = new Store('sciproperties', {
   link: Joi.object().keys({ condo: oid().required(), estate: oid().required() }), // Estate of a condominium managed here
   // Rented to tourists: registration number, end of the classification, and nights allowed by year for a main home
   tourism: Joi.object().keys({
-    number: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]{13}$/), classifieduntil: Joi.date(), mainhome: Joi.boolean(), limit: Joi.number().integer().min(1).max(366)
+    number: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]{13}$/), classifieduntil: Joi.date(), mainhome: Joi.boolean(), limit: Joi.number().integer().min(1).max(366),
+    services: Joi.boolean() // Like a hotel, with VAT: three services at least among the breakfast, the cleaning, the linen and the reception
   }),
   note: text(2000)
 });
@@ -287,6 +290,10 @@ export const seasons = new Store('sciseasons', {
   touristtax: amount().required(), // Received by the owner, who pays it to the city
   paydate: Joi.date(), // Of the money expected from the platform
   classified: Joi.boolean(), // At that time
+  foreign: Joi.boolean(), // Platform established in another country: the owner has to pay the VAT of its commission
+  commissionvat: amount(),
+  commissiondeducted: Joi.boolean(), // This VAT is also deducted
+  vat: amount(), // Included in the price
   note: text(2000),
   entry: oid()
 });
@@ -308,9 +315,25 @@ export const taxyears = new Store('scitaxyears', {
   prorata: Joi.boolean().required(),
   adjustments: Joi.array().items(Joi.object().keys({
     line: Joi.string().valid('3', '10', '11', '14').required(), property: oid(), amount: Joi.number().required(), label: text()
-  })).required()
+  })).required(),
+  flatrate: Joi.boolean(), // Choice of an owner between the flat rate and the real expenses
+  energyworks: amount() // Works for the energy, which increase the limit of a deficit
 });
 taxyears.collection.createIndex({ condo: 1, year: 1 }, { unique: true });
+
+/** Sale of a property, planned or done: only what is not the same as in the accounts. */
+export const gains = new Store('scigains', {
+  property: oid().required(),
+  price: amount(),
+  saledate: Joi.date(),
+  salecosts: amount(),
+  purchase: amount(),
+  purchasecosts: amount(),
+  works: amount(),
+  depreciation: amount(), // Deducted before
+  residence: Joi.boolean() // For students, older people or care: the depreciation is not added back
+});
+gains.collection.createIndex({ condo: 1, property: 1 }, { unique: true });
 
 /** Result of an accounting year, once closed. */
 export const closings = new Store('sciclosings', {

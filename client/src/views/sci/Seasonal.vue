@@ -12,6 +12,8 @@
         <v-alert v-if="loaded && dwellings.length === 0" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.seasonal.noproperty') }}</v-alert>
         <v-alert v-for="property in data.properties.filter(({ over }) => over)" :key="property.property" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.seasonal.over', { label: property.label, limit: property.limit }) }}</v-alert>
         <v-alert v-for="property in missing" :key="'number' + property.property" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.seasonal.missing', { label: property.label }) }}</v-alert>
+        <v-alert v-if="['over', 'exceeded'].includes(data.vat.state)" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.seasonal.vat_' + data.vat.state, { receipts: money(data.vat.receipts), limit: money(data.vat.limit), higher: money(data.vat.higher) }) }}</v-alert>
+        <v-alert v-if="data.vat.commissions > 0 && !data.vat.declared" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.seasonal.vat_commissions', { amount: money(data.vat.commissions) }) }}</v-alert>
         <div class="figures">
           <div v-for="{ key, value } in figures" :key="key"><div class="text-medium-emphasis">{{ $t('sci.seasonal.' + key) }}</div><div class="text-title-large"><MoneyValue :value="value" nomark /></div></div>
         </div>
@@ -68,6 +70,7 @@
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import SCIService from '@/services/SCIService'
+import { formatAmount } from '@/plugins/format'
 import sci, { getToday } from '@/utils/sci'
 
 /** Income of the tourist rentals, for the accounts. The bookings and the guests stay on the platforms. */
@@ -101,13 +104,17 @@ export default {
     },
     figures () {
       const { total, expected, taxdue } = this.data
-      return [{ key: 'net', value: total.net }, { key: 'commission', value: total.commission }, { key: 'expected', value: expected }, { key: 'taxdue', value: taxdue }]
+      const list = [{ key: 'net', value: total.net }, { key: 'commission', value: total.commission }, { key: 'expected', value: expected }, { key: 'taxdue', value: taxdue }]
+      return [...list, ...['vat', 'commissionvat'].filter(key => total[key] > 0).map(key => ({ key, value: total[key] }))]
     }
   },
   mounted: function () {
     this.refresh()
   },
   methods: {
+    money (value) {
+      return formatAmount(value) + ' €'
+    },
     async refresh () {
       try {
         const [data, properties] = await Promise.all([this.get('/seasons/' + this.year), this.get('/properties')])
@@ -128,15 +135,17 @@ export default {
           { key: 'fromdate', label: this.$t('sci.startdate'), type: 'date', required: true },
           { key: 'todate', label: this.$t('sci.enddate'), type: 'date', required: true },
           { key: 'nights', label: this.$t('sci.seasonal.nights'), type: 'number', step: 1, required: true },
-          money('gross', true), money('cleaning'), money('commission'), money('touristtax'),
+          money('gross', true), money('cleaning'), money('commission'),
+          { key: 'foreign', label: this.$t('sci.seasonal.foreign'), hint: this.$t('sci.seasonal.foreign_help'), type: 'checkbox' },
+          money('touristtax'),
           { key: 'paydate', label: this.$t('sci.seasonal.paydate'), type: 'date' },
           { key: 'note', label: this.$t('sci.note'), type: 'textarea' }
         ],
         values: season
           ? { ...season, fromdate: day(season.fromdate), todate: day(season.todate), paydate: day(season.paydate) }
-          : { property: this.dwellings.length === 1 ? this.dwellings[0]._id : undefined, source: this.data.seasons[0]?.source, fromdate: getToday().slice(0, 8) + '01', todate: getToday() },
-        save: ({ property, source, fromdate, todate, nights, gross, cleaning, commission, touristtax, paydate, note }) => {
-          const body = { property, source, fromdate, todate, nights: Number(nights), gross: Number(gross), cleaning: Number(cleaning) || 0, commission: Number(commission) || 0, touristtax: Number(touristtax) || 0, paydate: paydate || undefined, note }
+          : { property: this.dwellings.length === 1 ? this.dwellings[0]._id : undefined, source: this.data.seasons[0]?.source, foreign: !!this.data.seasons[0]?.foreign, fromdate: getToday().slice(0, 8) + '01', todate: getToday() },
+        save: ({ property, source, fromdate, todate, nights, gross, cleaning, commission, foreign, touristtax, paydate, note }) => {
+          const body = { property, source, fromdate, todate, nights: Number(nights), gross: Number(gross), cleaning: Number(cleaning) || 0, commission: Number(commission) || 0, foreign: !!foreign, touristtax: Number(touristtax) || 0, paydate: paydate || undefined, note }
           return season ? SCIService.put(this.condoid, '/season/' + season._id, body) : SCIService.post(this.condoid, '/season', body)
         }
       })

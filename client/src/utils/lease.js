@@ -1,12 +1,12 @@
 const FURNISHED = ['furnished', 'student', 'mobility']
 const DURATIONS = { student: 9, mobility: 10 }
 
-/** What the law allows for a property. An owner in their own name only has furnished rentals here. */
+/** What the law allows for a property, with the most usual kind first. */
 export function getLeaseKinds (type, regime) {
   if (type !== 'dwelling') {
-    return regime === 'bic' ? ['other'] : ['commercial', 'other']
+    return type === 'commercial' ? ['commercial', 'other'] : ['other', 'commercial']
   }
-  return [...(regime === 'bic' ? [] : ['empty']), ...FURNISHED, 'other']
+  return regime === 'bic' ? ['furnished', 'empty', 'student', 'mobility', 'other'] : ['empty', ...FURNISHED, 'other']
 }
 export const isFurnished = ({ kind, furnished }) => FURNISHED.includes(kind) || (kind === 'other' && !!furnished)
 /** These leases end by themselves. */
@@ -19,7 +19,7 @@ export function getLeaseFields (t, { indextype, businessname, kind, tenants = []
   const isMobility = kind === 'mobility'
   return [
     { key: 'kind', label: t('sci.kind.title'), type: 'select', required: true, items: getLeaseKinds(type, regime).map(value => ({ value, label: t('sci.kind.' + value) })), hint: kind && t('sci.kind.' + kind + '_help') },
-    ...(isDwelling && kind === 'other' ? [{ key: 'furnished', label: t('sci.kind.is_furnished'), type: 'checkbox' }] : []),
+    ...(kind === 'other' && (isDwelling || regime === 'bic') ? [{ key: 'furnished', label: t('sci.kind.is_furnished'), hint: isDwelling ? undefined : t('sci.kind.is_furnished_help'), type: 'checkbox' }] : []),
     {
       key: 'tenants',
       label: t('sci.tenants'),

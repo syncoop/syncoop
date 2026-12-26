@@ -29,7 +29,7 @@ import FormDialog from '@/components/FormDialog.vue'
 import SCIService from '@/services/SCIService'
 import sci from '@/utils/sci'
 
-const LINES = ['A1', '08', '08t', '09', '09t', '9B', '9Bt', '15', '16', '19', '20', '21', '22', '23', '27', '28']
+const LINES = ['A1', 'A3', '08', '08t', '09', '09t', '9B', '9Bt', '15', '16', '19', '20', '21', '22', '23', '27', '28']
 
 /** VAT return, with the lines of the form 3310-CA3. */
 export default {
@@ -55,7 +55,7 @@ export default {
     },
     /** The lines which are rarely used are hidden. */
     lines () {
-      return LINES.filter(line => !/^(0?9|15|21)/.test(line) || this.current.lines[line])
+      return LINES.filter(line => !/^(A3|0?9|15|21)/.test(line) || this.current.lines[line])
     }
   },
   mounted: function () {

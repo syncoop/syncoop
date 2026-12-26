@@ -31,7 +31,7 @@
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import SCIService from '@/services/SCIService'
-import sci, { getToday } from '@/utils/sci'
+import sci, { getToday, isVatLiable } from '@/utils/sci'
 import { getLeaseFields, getLeaseKinds, getLeaseValues, getVatField, isLimited } from '@/utils/lease'
 
 export default {
@@ -77,7 +77,7 @@ export default {
           { key: 'callsfrom', label: this.$t('sci.callsfrom'), type: 'date' },
           { key: 'rent', label: this.$t('sci.rent'), type: 'money', required: true },
           { key: 'charges', label: this.$t('sci.charges'), type: 'money' },
-          ...(this.condoStore.properties.company?.vat && getType(values) !== 'dwelling' ? [getVatField(this.$t)] : []),
+          ...(isVatLiable(this.condoStore.properties.company) && getType(values) !== 'dwelling' ? [getVatField(this.$t)] : []),
           ...getLeaseFields(this.$t, values, { type: getType(values), regime: this.regime })
         ],
         values: { tenants: [{}], paymentday: 1, startdate: getToday(), property: only?._id, kind: only && getLeaseKinds(only.type, this.regime)[0] },

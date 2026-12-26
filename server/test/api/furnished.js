@@ -112,8 +112,7 @@ describe('Owner of furnished rentals in their own name', () => {
     const keys = (await s.f('GET', '/categories')).data.map(({ key }) => key);
     expect(keys).to.include.members(['owner_in', 'owner_out', 'furniture']).and.not.include.members(['capital', 'dividends', 'corporate_tax']);
     expectCode(await s.operate('dividends', 1, { associate: s.associates[0]._id }), 'sci_regime');
-    expectCode(await s.f('POST', '/lease', { property: s.property._id, kind: 'empty', tenants, startdate: NEXT + '-01-01', rent: 1, charges: 0 }), 'lease_bic');
-    expectCode(await s.f('GET', '/income/' + YEAR), 'sci_regime');
+    expect((await s.f('GET', '/income/' + YEAR)).data).to.include({ furnished: true, unfurnished: false });
     const types = (await s.f('GET', '/deadlines')).data.map(({ type }) => type);
     expect(types).to.include.members(['return_2031', 'return_2042', 'cfe']).and.not.include.members(['assembly', 'return_2072', 'return_2065']);
     const other = await createSCI();

@@ -144,12 +144,12 @@ async function createCompany({ call, invoice, people, hoa }) {
   await operate('insurance', 'Assurance', 300, (year - 1) + '-03-02', { property: flat._id });
 }
 
-/** Two owners of furnished rentals in their own name: a flat with a yearly lease, and a studio rented to tourists. */
+/** Rentals of an owner in their own name: a furnished flat, a studio rented to tourists, and an unfurnished house. */
 async function createOwner({ call, people, hoa }) {
   const year = new Date().getUTCFullYear();
   const last = year - 1;
   const { _id } = await call('POST', '/hoa/' + hoa._id + '/sci', {
-    name: 'Meublés de Chloé', company: { regime: 'bic', micro: false, manager: 'Chloé Bernard', address }, exercise: { fromdate: last + '-01-01' }, associates: [{ email: people[2].email, shares: 100 }]
+    name: 'Locations de Chloé', company: { regime: 'bic', micro: false, vat: 'quarter', vatscope: 'commissions', manager: 'Chloé Bernard', address }, exercise: { fromdate: last + '-01-01' }, associates: [{ email: people[2].email, shares: 100 }]
   });
   const base = '/condominium/' + _id + '/sci';
   const flat = await call('POST', base + '/property', { label: 'Deux-pièces meublé', type: 'dwelling', address, purchasedate: last + '-01-01' });
@@ -157,26 +157,36 @@ async function createOwner({ call, people, hoa }) {
   const lease = await call('POST', base + '/lease', {
     property: flat._id, kind: 'furnished', tenants: [{ firstname: 'Farid', lastname: 'Locataire', email: 'farid.locataire@example.com' }], startdate: last + '-01-01', rent: 750, charges: 50, flatcharges: true, deposit: 1500
   });
+  const house = await call('POST', base + '/property', { label: 'Maison de ville', type: 'dwelling', address, purchasedate: (last - 11) + '-05-01' });
+  const empty = await call('POST', base + '/lease', { property: house._id, kind: 'empty', tenants: [{ firstname: 'Gina', lastname: 'Locataire', email: 'gina.locataire@example.com' }], startdate: last + '-01-01', rent: 900, charges: 60, deposit: 900 });
   const operate = (category, label, amount, date, values = {}) => call('POST', base + '/operation', { category, label, amount, date, ...values });
-  // The deposit was paid
+  // The deposits were paid
   for (const { _id: operation } of await call('GET', base + '/operations?state=draft')) {
     await call('PUT', base + '/operation/' + operation + '/confirm', {});
   }
-  await operate('owner_in', 'Apport', 250000, last + '-01-01');
+  await operate('owner_in', 'Apport', 430000, last + '-01-01');
   await operate('purchase', 'Achat du deux-pièces', 140000, last + '-01-02', { property: flat._id, land: 20000 });
   await operate('purchase', 'Achat du studio', 90000, last + '-01-02', { property: studio._id, land: 15000 });
+  await operate('purchase', 'Achat de la maison', 160000, last + '-01-02', { property: house._id, land: 40000 });
   await operate('furniture', 'Mobilier', 7000, last + '-01-05', { property: flat._id });
   for (const [property, component, value, years] of [[flat, 'land', 20000, 0], [flat, 'structure', 120000, 40], [flat, 'furniture', 7000, 7], [studio, 'land', 15000, 0], [studio, 'structure', 75000, 40]]) {
     await call('POST', base + '/asset', { label: component === 'furniture' ? 'Mobilier' : (component === 'land' ? 'Terrain' : 'Construction'), component, property: property._id, value, years, startdate: last + '-01-02' });
   }
-  for (const month of Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'))) {
-    await operate('rent', 'Loyer', 800, last + '-' + month + '-05', { lease: lease._id });
+  // The rents are paid until the previous month
+  for (let index = 0; index < 12 + new Date().getUTCMonth(); index++) {
+    const date = new Date(Date.UTC(last, index, 5)).toISOString().slice(0, 10);
+    await operate('rent', 'Loyer', 800, date, { lease: lease._id });
+    await operate('rent', 'Loyer', 960, date, { lease: empty._id });
   }
   await operate('property_tax', 'Taxe foncière', 1100, last + '-10-12', { property: flat._id });
+  await operate('property_tax', 'Taxe foncière', 1300, last + '-10-12', { property: house._id });
+  await operate('repairs', 'Réfection de la salle de bains', 6200, last + '-05-18', { property: house._id });
+  await call('PUT', base + '/gain/' + house._id, { price: 240000, saledate: year + '-12-31', salecosts: 1200 });
   await operate('fees', 'Expert-comptable', 420, last + '-04-20');
-  for (const [month, nights, gross, source] of [['06', 14, 980, 'Airbnb'], ['07', 25, 2125, 'Airbnb'], ['08', 27, 2430, 'Booking']]) {
+  const stays = [last, year].flatMap((current) => [['06', 14, 980, 'Airbnb'], ['07', 25, 2125, 'Airbnb'], ['08', 27, 2430, 'Booking']].map(([month, ...values]) => [current + '-' + month, ...values]));
+  for (const [month, nights, gross, source] of stays.filter(([month]) => month < new Date().toISOString().slice(0, 7))) {
     const season = await call('POST', base + '/season', {
-      property: studio._id, source, fromdate: last + '-' + month + '-01', todate: last + '-' + month + '-28', nights, gross, cleaning: 120, commission: Math.round(gross * 0.15), touristtax: 0, paydate: last + '-' + month + '-28'
+      property: studio._id, source, fromdate: month + '-01', todate: month + '-28', nights, gross, cleaning: 120, commission: Math.round(gross * 0.15), foreign: true, touristtax: 0, paydate: month + '-28'
     });
     const [payout] = (await call('GET', base + '/operations?state=draft')).filter((operation) => operation.source === 'season:' + season._id);
     await call('PUT', base + '/operation/' + payout._id + '/confirm', {});

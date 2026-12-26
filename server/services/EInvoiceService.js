@@ -8,6 +8,7 @@ import { InvalidRequestError, RuleError } from './errors.js';
 import { buildInvoice } from './einvoice/cii.js';
 import { providers } from './einvoice/providers.js';
 import { change, runAlone } from './lock.js';
+import { isVatLiable } from './ownerrules.js';
 import { addDays, getToday, isSettlement, toDay } from './scirules.js';
 
 const HOUR = 3600000;
@@ -270,7 +271,7 @@ export default class EInvoiceService {
   /** Expected on the bank account, on its due date. */
   createOperation(condo, { total, date, duedate, vat, ...invoice }, { category, label, property, key, recoverable, document }) {
     return this.container.get('scioperation').create(condo._id, {
-      date: duedate || date, category, label: label.slice(0, 200), amount: total, state: 'draft', property, key, recoverable, document, ...(vat > 0 && condo.company.vat && { vat }), invoice: getSource({ ...invoice, date })
+      date: duedate || date, category, label: label.slice(0, 200), amount: total, state: 'draft', property, key, recoverable, document, ...(vat > 0 && isVatLiable(condo.company) && { vat }), invoice: getSource({ ...invoice, date })
     });
   }
 

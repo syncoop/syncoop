@@ -32,7 +32,7 @@
                     <Estateset :estateset="item" />
                     <div>
                       <v-btn color="error" @click="removeEstateset(index)">{{ $t("form.remove") }}</v-btn>
-                      <v-btn @click="loadAddressFromProfile(index)">{{ $t("hoa.address_useprofile") }}</v-btn>
+                      <ProfileAddress :disabled="sending" @load="item.address = $event" />
                     </div>
                   </div>
                   <div>
@@ -60,16 +60,17 @@
 </template>
 
 <script>
+import ProfileAddress from '@/components/form/ProfileAddress.vue'
 import Estateset from '../../components/form/Estateset.vue'
 import RegionSelection from '../../components/form/RegionSelection.vue'
 import HOAService from '../../services/HOAService'
-import UserService from '../../services/UserService'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'CondoCreate',
   components: {
     Estateset,
+    ProfileAddress,
     RegionSelection
   },
   data: () => ({
@@ -122,14 +123,6 @@ export default {
     },
     removeEstateset (index) {
       this.form.estatesets.splice(index, 1)
-    },
-    loadAddressFromProfile (index) {
-      UserService.getProfile().then(
-        (user) => {
-          this.form.estatesets[index].address = user.contact.address
-        },
-        UIService.showRestError
-      )
     },
     regionChanged (region) {
       this.form.condo.region = region

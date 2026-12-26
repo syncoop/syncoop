@@ -38,6 +38,19 @@ export function getEntityLabel (t, { type, regime, company }) {
   return tax === 'bic' ? t('sci.owner.short') : t('sci.short') + (regime ? ' ' + regime.toUpperCase() : '')
 }
 
+// Lines of the form 2044, for the ones of the form 2072
+const OWNER_LINES = { 1: 211, 3: 213, 5: 215, 6: 221, 7: 222, 8: 223, 9: 224, 10: 225, 11: 226, 12: 227, 13: 229, 14: 230, 16: 240, 17: 250, 18: 261 }
+
+/** Number of a line of the property income, on the form of an SCI (2072) or of an owner (2044). */
+export function getFormLine (line, isOwner) {
+  return isOwner ? OWNER_LINES[line] : line
+}
+
+/** The whole activity declares the VAT, and not only the commissions of the foreign platforms. */
+export function isVatLiable ({ vat, vatscope } = {}) {
+  return !!vat && vatscope !== 'commissions'
+}
+
 /** The VAT number of a French company comes from its SIREN number. */
 export function getVatNumber (siren) {
   return 'FR' + String((12 + 3 * (Number(siren) % 97)) % 97).padStart(2, '0') + siren

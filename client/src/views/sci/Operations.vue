@@ -45,7 +45,7 @@ import InvoiceService from '@/services/InvoiceService'
 import CondominiumService from '@/services/CondominiumService'
 import { INVOICE_FILES, describeReading, getInvoiceLabel, getInvoiceSource, getReaderHelp } from '@/utils/invoice'
 import { getOperationFields, getOperationValues } from '@/utils/operation'
-import sci, { getToday } from '@/utils/sci'
+import sci, { getToday, isVatLiable } from '@/utils/sci'
 
 export default {
   name: 'SCIOperations',
@@ -71,7 +71,7 @@ export default {
   computed: {
     lists () {
       const { categories, properties, associates, leases, loans, keys, documents } = this
-      return { categories, properties, associates, leases, loans, keys, documents, vat: this.condoStore.properties.company?.vat }
+      return { categories, properties, associates, leases, loans, keys, documents, vat: isVatLiable(this.condoStore.properties.company) }
     },
     years () {
       const year = new Date().getFullYear()

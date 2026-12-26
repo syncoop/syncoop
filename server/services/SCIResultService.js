@@ -5,6 +5,8 @@ import { divideAmount, roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { change, runAlone } from './lock.js';
 import { isFurnished } from './furnishedrules.js';
+import { getPropertyResult, getSocialLevies, PROPERTY_MICRO } from './ownerrules.js';
+import { divideStatements } from './SCIReportService.js';
 import { ASSET_CODES, CATEGORIES, COMPONENTS, getAssetCodes } from './scichart.js';
 import { addDays, getCorporateTax, getDepreciation, getHoldings, getShareDays, getToday, SCI_REGION, shareIncome, toDay } from './scirules.js';
 import { getTexts } from './texts.js';
@@ -37,10 +39,11 @@ export default class SCIResultService {
     return year;
   }
 
-  async saveTaxYear(condo, value, { prorata, adjustments }) {
+  async saveTaxYear(condo, value, { prorata, adjustments, flatrate, energyworks }) {
     const year = this.getYear(value);
-    const values = sci.taxyears.validate({ condo: condo._id, year, prorata: !!prorata, adjustments: adjustments || [] });
-    return sci.taxyears.collection.update({ condo: condo._id, year }, { $set: values }, { upsert: true });
+    const values = sci.taxyears.validate({ condo: condo._id, year, prorata: !!prorata, adjustments: adjustments || [], flatrate, energyworks });
+    const missing = ['flatrate', 'energyworks'].filter((key) => values[key] === undefined);
+    return sci.taxyears.collection.update({ condo: condo._id, year }, { $set: values, ...(missing.length > 0 && { $unset: Object.fromEntries(missing.map((key) => [key, ''])) }) }, { upsert: true });
   }
 
   /**
@@ -50,9 +53,44 @@ export default class SCIResultService {
    */
   async getIncome(condo, value) {
     const year = this.getYear(value);
-    if (condo.company.regime !== 'ir') {
+    if (condo.company.regime === 'is') {
       throw new RuleError('sci_regime', 'The company has no property income.');
     }
+    const income = await this.calculateIncome(condo, year);
+    return condo.company.regime === 'bic' ? { ...income, ...await this.getOwnerIncome(condo, year, income) } : income;
+  }
+
+  /**
+   * The same for each owner of unfurnished rentals: flat rate and real expenses, with the deficits of the previous years. The flat rate
+   * applies by itself under its limit, unless they chose the real expenses.
+   */
+  async getOwnerIncome(condo, year, current) {
+    const exercises = (await this.container.get('accounting').getAllExercises(condo._id)).filter(({ state }) => state !== 'canceled');
+    const first = Math.min(year, ...exercises.map(({ todate }) => todate.getUTCFullYear()));
+    const known = new Map();
+    let owners = [];
+    for (let value = first; value <= year; ++value) {
+      const income = value === year ? current : await this.calculateIncome(condo, value);
+      const { flatrate, energyworks = 0 } = await this.getTaxYear(condo._id, value) || {};
+      const people = income.associates.filter(({ quota }) => quota > 0);
+      const [works, before] = [energyworks, value === first ? condo.company.previousproperty || 0 : 0].map((amount) => (people.length > 0 ? divideAmount(amount, people.map(({ quota }) => quota)) : []));
+      owners = people.map(({ associate, name, quota, gross, expenses, interests }, index) => {
+        const deficits = [...(before[index] > 0 ? [{ year: value - 1, amount: before[index] }] : []), ...(known.get(String(associate)) || [])];
+        const [micro, real] = [true, false].map((flat) => {
+          const result = getPropertyResult({ gross, expenses, interests, deficits, year: value, energyworks: works[index], micro: flat });
+          return { ...result, social: getSocialLevies('property', result.taxable, value) };
+        });
+        const allowed = gross <= PROPERTY_MICRO.limit;
+        return { associate, name, quota, allowed, used: allowed && flatrate !== false ? 'micro' : 'real', micro, real };
+      });
+      owners.forEach((owner) => known.set(String(owner.associate), owner[owner.used].deficits));
+    }
+    const { flatrate, energyworks } = await this.getTaxYear(condo._id, year) || {};
+    return { owners, flatrate, energyworks, limit: PROPERTY_MICRO.limit };
+  }
+
+  async calculateIncome(condo, year) {
+    const isCompany = condo.company.regime === 'ir';
     const from = new Date(Date.UTC(year, 0, 1));
     const to = new Date(Date.UTC(year, 11, 31));
     const isInYear = (date) => toDay(date) >= from && toDay(date) <= to;
@@ -67,20 +105,10 @@ export default class SCIResultService {
     const furnished = this.container.get('furnished');
     const receipts = await furnished.getReceipts(condo);
     const received = receipts.filter((item) => item.year === year && item.furnished);
-    const others = new Set(received.map(({ property }) => String(property)));
+    const split = await this.container.get('rentalkind').getSplit(condo, year, receipts);
     const commercial = { receipts: sum(received.map(({ amount }) => amount)), expenses: sum(received.map(({ commission = 0 }) => commission)) };
 
-    const rented = new Set();
-    for (const lease of await sci.leases.getAll(condo._id)) {
-      if (isFurnished(lease)) {
-        if (toDay(lease.startdate) <= to && (!lease.enddate || toDay(lease.enddate) >= from)) {
-          others.add(String(lease.property));
-        }
-        continue;
-      }
-      if (toDay(lease.startdate) <= to && (!lease.enddate || toDay(lease.enddate) >= from)) {
-        rented.add(lease.property.toString());
-      }
+    for (const lease of (await sci.leases.getAll(condo._id)).filter((item) => !isFurnished(item))) {
       const { payments } = await this.container.get('rental').getAccount(lease);
       const rate = 1 + (lease.vat || 0) / 100; // The VAT is not an income
       const bucket = buckets.get(lease.property.toString());
@@ -109,35 +137,32 @@ export default class SCIResultService {
         });
       }
     }
-    rented.forEach((property) => add(property, '7', FLAT_EXPENSE));
-    const isCommercial = (property) => others.has(String(property)) && !rented.has(String(property));
+    split.bare.forEach((property) => add(property, '7', FLAT_EXPENSE));
+    const addCommercial = (code, amount) => {
+      commercial.expenses = roundAmount(commercial.expenses + (code[0] === '6' ? amount : 0));
+    };
 
-    const keys = await this.container.get('sharekey').getAll(condo._id);
     for (const operation of await sci.operations.getAll(condo._id, { state: 'confirmed', date: { $gte: from, $lte: to } })) {
       const { category, recoverable = 0, interest = 0, insurance = 0, property, key } = operation;
       const amount = roundAmount(operation.amount - (operation.vat || 0));
       const { line, code } = CATEGORIES[category];
       if (category === 'loan_payment') {
-        if (isCommercial(property)) {
-          commercial.expenses = roundAmount(commercial.expenses + interest + insurance);
-        } else {
-          add(property, '17', interest + insurance);
-        }
-      } else if (!key && isCommercial(property)) {
-        commercial.expenses = roundAmount(commercial.expenses + (code[0] === '6' ? amount : 0));
-      } else if (line) {
-        const shares = key ? keys.find(({ _id }) => isSame(_id, key))?.shares || [] : [{ item: property ?? UNASSIGNED, value: 1 }];
+        const part = split.get(property);
+        addCommercial('6', (interest + insurance) * part);
+        add(property ?? UNASSIGNED, '17', (interest + insurance) * (1 - part));
+      } else {
+        const shares = key ? split.keys.get(String(key)) || [] : [{ item: property ?? UNASSIGNED, value: 1 }];
         const weights = shares.map(({ value }) => value);
         const amounts = divideAmount(amount, weights);
         const recoverables = divideAmount(recoverable, weights);
         shares.forEach(({ item }, index) => {
-          if (isCommercial(item)) {
-            commercial.expenses = roundAmount(commercial.expenses + amounts[index]);
-            return;
+          const part = split.getOperation({ category, property: item });
+          addCommercial(code, amounts[index] * part);
+          if (line && part < 1) {
+            add(item, line, (line === '13' ? amounts[index] : amounts[index] - recoverables[index]) * (1 - part));
+            const bucket = buckets.get(String(item)) || buckets.get(UNASSIGNED);
+            bucket.recoverable = roundAmount(bucket.recoverable + recoverables[index] * (1 - part));
           }
-          add(item, line, line === '13' ? amounts[index] : amounts[index] - recoverables[index]);
-          const bucket = buckets.get(String(item)) || buckets.get(UNASSIGNED);
-          bucket.recoverable = roundAmount(bucket.recoverable + recoverables[index]);
         });
       }
     }
@@ -151,7 +176,7 @@ export default class SCIResultService {
       return { lines: { ...amounts, 5: gross, 16: expenses, 17: get('17'), 18: roundAmount(gross - expenses - get('17')) }, charges, recoverable };
     };
     const list = [...properties.map(({ _id, label }) => ({ property: _id, label, ...complete(buckets.get(_id.toString())) })), { property: null, ...complete(buckets.get(UNASSIGNED)) }]
-      .filter(({ property, lines }) => property || Object.values(lines).some((amount) => amount !== 0));
+      .filter(({ property, lines }) => (property && split.get(property) < 1) || Object.values(lines).some((amount) => amount !== 0));
     const total = {};
     list.forEach(({ lines }) => Object.entries(lines).forEach(([line, amount]) => {
       total[line] = roundAmount((total[line] || 0) + amount);
@@ -164,8 +189,8 @@ export default class SCIResultService {
     const shared = starts.size > 0 ? shareIncome({ gross: total[5] || 0, expenses: total[16] || 0, interests: total[17] || 0 }, moves, from, to, prorata) : [];
     return {
       year, prorata, adjustments, properties: list, total,
-      unassigned: list.some(({ property }) => !property),
-      ...(others.size > 0 && { commercial: { ...commercial, result: roundAmount(commercial.receipts - commercial.expenses), ...await furnished.getShare(condo, year, receipts) } }),
+      ...(!isCompany && { furnished: split.furnished, unfurnished: split.unfurnished }), unassigned: list.some(({ property }) => !property),
+      ...(isCompany && (received.length > 0 || split.hasFurnished) && { commercial: { ...commercial, result: roundAmount(commercial.receipts - commercial.expenses), ...await furnished.getShare(condo, year, receipts) } }),
       drafts: await sci.operations.count(condo._id, { state: 'draft', date: { $gte: from, $lte: to } }),
       associates: shared.map((share) => ({
         ...share, name: associates.find(({ _id }) => isSame(_id, share.associate))?.name, ...(holdings.get(share.associate) || { usufruct: 0, bare: 0 })
@@ -302,7 +327,7 @@ export default class SCIResultService {
     const balances = await this.getBalances(condo, exercise);
     const lines = [];
     const depreciated = new Set();
-    let depreciation = 0;
+    const depreciations = [];
     if (regime !== 'ir') {
       const before = addDays(exercise.fromdate, -1);
       const last = isOwner ? await this.getLastDepreciation(condo) : before;
@@ -322,7 +347,7 @@ export default class SCIResultService {
         const passed = isFlat ? total : getDepreciation(asset, before);
         const missing = isOwner ? roundAmount(passed - (last ? getDepreciation(asset, last) : 0)) : 0;
         const year = roundAmount(total - passed);
-        depreciation = roundAmount(depreciation + year);
+        depreciations.push({ property: asset.property, component, amount: year });
         lines.push(
           { label: 'Amortissements antérieurs - ' + label + ' (' + component + ')', splits: [{ code: '108', debit: missing }, { code: codes.depreciation, credit: missing }], charge: 0 },
           { label: 'Amortissement - ' + label + ' (' + component + ')', splits: [{ code: '681', debit: year }, { code: codes.depreciation, credit: year }], charge: year }
@@ -336,7 +361,7 @@ export default class SCIResultService {
         }
       }
     }
-    if (regime === 'ir' || isFlat) {
+    if (regime !== 'is') {
       lines.push(...await this.getSoldProperties(condo, exercise, depreciated));
     }
     const current = sum(balances.filter(({ code }) => RESULT_CODES.includes(code[0])).map(({ amount }) => amount));
@@ -347,7 +372,7 @@ export default class SCIResultService {
       tax = getCorporateTax({ profit: roundAmount(beforetax + adjustments), previouslosses: await this.getPreviousLosses(condo, exercise), months, reduced: !!condo.company.reducedrate });
       lines.push({ label: 'Impôt sur les sociétés ' + exercise.label, splits: [{ code: '695', debit: tax.tax }, { code: '444', credit: tax.tax }], charge: tax.tax });
     }
-    const fiscal = isOwner ? await this.container.get('furnished').getResult(condo, exercise, { balances, depreciation, adjustments, micro }) : undefined;
+    const fiscal = isOwner ? await this.container.get('furnished').getResult(condo, exercise, { balances, depreciations, adjustments, micro }) : undefined;
     if (fiscal) {
       tax.losses = fiscal.losses;
     }
@@ -364,12 +389,26 @@ export default class SCIResultService {
       if (depreciated.has(String(_id))) {
         continue;
       }
-      const costs = await sci.operations.getAll(condo._id, { state: 'confirmed', property: _id, category: { $in: ['purchase', 'works'] } });
-      const land = sum(costs.map((operation) => operation.land || 0));
-      const total = sum(costs.map(({ amount, vat = 0 }) => amount - vat));
+      const { land, total } = await this.container.get('rentalkind').getCosts(condo._id, _id);
       lines.push({ label: 'Sortie - ' + label, charge: total, splits: [{ code: '657', debit: total }, { code: '211', credit: land }, { code: '213', credit: total - land }] });
     }
     return lines;
+  }
+
+  /** The unfurnished properties of an owner can stay without fixed assets, as they are not depreciated. */
+  async getPlainCosts(condo, { todate }) {
+    if (condo.company.regime !== 'bic') {
+      return 0;
+    }
+    const kinds = this.container.get('rentalkind');
+    const split = await kinds.getSplit(condo, toDay(todate).getUTCFullYear());
+    let total = 0;
+    for (const { _id, saledate } of await sci.properties.getAll(condo._id)) {
+      if (split.get(_id) === 0 && !(saledate && toDay(saledate) <= toDay(todate)) && await sci.assets.count(condo._id, { property: _id }) === 0) {
+        total += (await kinds.getCosts(condo._id, _id, todate)).total;
+      }
+    }
+    return roundAmount(total);
   }
 
   async getPreviousLosses(condo, exercise) {
@@ -393,19 +432,11 @@ export default class SCIResultService {
       const line = amounts.get(code) || { code, label: chart.find((number) => number.code === code)?.label, amount: 0 };
       amounts.set(code, { ...line, amount: roundAmount(line.amount + credit - debit) });
     });
-    const all = [...amounts.values()].filter(({ amount }) => amount !== 0).sort((a, b) => a.code.localeCompare(b.code));
-    const expenses = all.filter(({ code }) => code[0] === '6').map((line) => ({ ...line, amount: -line.amount }));
-    const income = all.filter(({ code }) => code[0] === '7');
-    const result = roundAmount(sum(income.map(({ amount }) => amount)) - sum(expenses.map(({ amount }) => amount)));
-    const sheet = all.filter(({ code }) => !RESULT_CODES.includes(code[0]));
-    // The fixed assets with their depreciation, then the other accounts on the side of their balance
-    const isAsset = ({ code, amount }) => code[0] === '2' || (amount < 0 && code[0] !== '1');
-    const assets = sheet.filter(isAsset).map((line) => ({ ...line, amount: -line.amount }));
-    const liabilities = [...sheet.filter((line) => !isAsset(line)), { code: '12', result: true, amount: result }];
+    const { all, expenses, income, result, assets, liabilities } = divideStatements([...amounts.values()]);
     const booked = -sum(all.filter(({ code }) => ASSET_CODES.includes(code)).map(({ amount }) => amount));
     const micro = closed ? !!closing.micro : !!condo.company.micro;
     const known = condo.company.regime !== 'ir' && !micro
-      ? sum((await sci.assets.getAll(condo._id)).filter(({ startdate, disposaldate }) => toDay(startdate) <= toDay(exercise.todate) && (!disposaldate || toDay(disposaldate) > toDay(exercise.todate))).map(({ value }) => value))
+      ? await this.getPlainCosts(condo, exercise) + sum((await sci.assets.getAll(condo._id)).filter(({ startdate, disposaldate }) => toDay(startdate) <= toDay(exercise.todate) && (!disposaldate || toDay(disposaldate) > toDay(exercise.todate))).map(({ value }) => value))
       : booked;
     return {
       exercise, closed, closing, expenses, income, result, assets, liabilities,

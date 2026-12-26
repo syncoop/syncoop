@@ -4,7 +4,7 @@ export const en = {
   home: {
     entities: 'Condominiums, SCI and rentals',
     no_notification: 'No notification.',
-    title: 'Manage your condominium, your SCI or your furnished rentals yourselves',
+    title: 'Manage your condominium, your SCI or your rentals yourselves',
     catchMsg: 'Accounts, assemblies, rents, letters and taxes in one place, with the French rules built in. For volunteers, families and professionals who like transparency.',
     action_button: 'Create an account',
     login_button: 'Sign in',
@@ -35,14 +35,15 @@ export const en = {
       ]
     },
     owner: {
-      title: 'For furnished rentals in your own name',
-      text: 'LMNP or LMP, alone or in joint ownership: the leases, the accounts and the taxes, without creating a company.',
+      title: 'For rentals in your own name',
+      text: 'Furnished (LMNP or LMP) or not, alone or in joint ownership: the leases, the accounts and the taxes, without creating a company.',
       features: [
-        'Flat rate (micro-BIC) and real expenses compared every year',
+        'Flat rate and real expenses compared every year, for the furnished and the unfurnished rentals',
         'Depreciation of the property and the furniture, limited as the law asks, with the rest kept for later',
-        'Figures of the 2031 and 2033, losses of the previous years, thresholds to watch',
-        'Furnished, student and mobility leases, with the inventory of the furniture',
-        'Tourist rentals: income by platform, commissions, nights, tourist tax and registration number',
+        'Figures of the 2031, 2033 and 2044, losses of the previous years, thresholds to watch',
+        'Estimate of the taxes before the sale of a property, and of the social levies',
+        'Unfurnished, furnished, student and mobility leases, with the inventory of the furniture',
+        'Tourist rentals: income by platform, commissions, nights, tourist tax, registration number and VAT',
         'No bookings and no messages to the guests: they stay on your platforms'
       ]
     },
@@ -67,26 +68,26 @@ export const en = {
       pro: { title: 'For professionals as well', text: 'An organisation can manage several condominiums, SCI and rentals, with several managers.' }
     },
     start_title: 'Ready to start?',
-    start_text: 'Create your account, then your first condominium, SCI or furnished rental. The help shows the steps.'
+    start_text: 'Create your account, then your first condominium, SCI or rental. The help shows the steps.'
   },
   about: {
-    text: 'Syncoop is a free software to manage French condominiums and property companies (SCI), with income tax or corporate tax, and furnished rentals in one\'s own name. It covers the accounts, the assemblies, the rentals, the letters and the daily life.',
+    text: 'Syncoop is a free software to manage French condominiums and property companies (SCI), with income tax or corporate tax, and rentals in one\'s own name, furnished or not. It covers the accounts, the assemblies, the rentals, the letters and the daily life.',
     license: 'Its source code is open, with the AGPL license: anybody can read it, improve it and host it.',
     limits: 'It prepares the accounts, the documents and the figures of the declarations, but does not replace the advice of an accountant or a lawyer.'
   },
   help: {
-    intro: 'The main steps, for a condominium, an SCI or furnished rentals.',
+    intro: 'The main steps, for a condominium, an SCI or rentals in your own name.',
     condo: 'Condominium',
     sci: 'SCI',
-    owner: 'Furnished rentals',
+    owner: 'Rentals in your own name',
     owner_title: 'Create the activity',
     owner_text: 'From your dashboard, create it with the names of the owners, their parts and the tax regime: flat rate or real expenses. It can change from one year to the next.',
     furnished_title: 'Add the properties, the furniture and the leases',
-    furnished_text: 'Add the properties, then their lease: furnished, student or mobility. The entry inspection has the inventory of the furniture.',
+    furnished_text: 'Add the properties, then their lease: unfurnished, furnished, student or mobility. The entry inspection has the inventory of the furniture.',
     seasonal_title: 'Record the tourist rentals',
     seasonal_text: 'Add the income by stay or by monthly statement, with the commission and the tourist tax. The nights of a main home are counted, and the payment is prepared in the operations.',
     taxes_title: 'Prepare the taxes',
-    taxes_text: 'Add the fixed assets (land, building, furniture). The page of the result compares both regimes, and gives the figures of the 2031 and 2033. Then close the year.',
+    taxes_text: 'Add the fixed assets of the furnished rentals (land, building, furniture). The page of the result compares both regimes, and gives the figures of the 2031 and 2033, or of the 2044 for the unfurnished rentals. It also estimates the taxes on a sale. Then close the year.',
     company_title: 'Create the SCI',
     company_text: 'From your dashboard, create the SCI with its tax system (IR or IS), then add its associates, their shares and the managers.',
     properties_title: 'Add the properties and the leases',
@@ -107,7 +108,7 @@ export const fr = {
   home: {
     entities: 'Copropriétés, SCI et locations',
     no_notification: 'Aucune notification.',
-    title: 'Gérez vous-mêmes votre copropriété, votre SCI ou vos locations meublées',
+    title: 'Gérez vous-mêmes votre copropriété, votre SCI ou vos locations',
     catchMsg: 'Comptes, assemblées, loyers, courriers et fiscalité au même endroit, avec les règles françaises intégrées. Pour les bénévoles, les familles et les professionnels qui aiment la transparence.',
     action_button: 'Créer un compte',
     login_button: 'Se connecter',
@@ -138,14 +139,15 @@ export const fr = {
       ]
     },
     owner: {
-      title: 'Pour les meublés en nom propre',
-      text: 'LMNP ou LMP, seul ou en indivision : les baux, les comptes et la fiscalité, sans créer de société.',
+      title: 'Pour les locations en nom propre',
+      text: 'Meublées (LMNP ou LMP) ou vides, seul ou en indivision : les baux, les comptes et la fiscalité, sans créer de société.',
       features: [
-        'Forfait (micro-BIC) et régime réel comparés chaque année',
+        'Forfait et régime réel comparés chaque année, pour les locations meublées et vides',
         'Amortissement du bien et du mobilier, limité comme le veut la loi, avec le report du reste',
-        'Montants des 2031 et 2033, déficits antérieurs, seuils à surveiller',
-        'Baux meublés, étudiants et mobilité, avec l\'inventaire du mobilier',
-        'Locations saisonnières : revenus par plateforme, commissions, nuits, taxe de séjour et numéro d\'enregistrement',
+        'Montants des 2031, 2033 et 2044, déficits antérieurs, seuils à surveiller',
+        'Estimation de l\'impôt avant la vente d\'un bien, et des prélèvements sociaux',
+        'Baux vides, meublés, étudiants et mobilité, avec l\'inventaire du mobilier',
+        'Locations saisonnières : revenus par plateforme, commissions, nuits, taxe de séjour, numéro d\'enregistrement et TVA',
         'Ni réservations, ni messages aux voyageurs : ils restent sur vos plateformes'
       ]
     },
@@ -170,26 +172,26 @@ export const fr = {
       pro: { title: 'Aussi pour les professionnels', text: 'Une organisation peut gérer plusieurs copropriétés, SCI et locations, avec plusieurs gestionnaires.' }
     },
     start_title: 'Prêt à commencer ?',
-    start_text: 'Créez votre compte, puis votre première copropriété, SCI ou location meublée. L\'aide montre les étapes.'
+    start_text: 'Créez votre compte, puis votre première copropriété, SCI ou location. L\'aide montre les étapes.'
   },
   about: {
-    text: 'Syncoop est un logiciel libre pour gérer les copropriétés et les sociétés civiles immobilières (SCI), à l\'impôt sur le revenu ou sur les sociétés, et les locations meublées en nom propre. Il couvre les comptes, les assemblées, les locations, les courriers et la vie courante.',
+    text: 'Syncoop est un logiciel libre pour gérer les copropriétés et les sociétés civiles immobilières (SCI), à l\'impôt sur le revenu ou sur les sociétés, et les locations en nom propre, meublées ou vides. Il couvre les comptes, les assemblées, les locations, les courriers et la vie courante.',
     license: 'Son code source est ouvert, sous licence AGPL : chacun peut le lire, l\'améliorer et l\'héberger.',
     limits: 'Il prépare les comptes, les documents et les montants des déclarations, mais ne remplace pas les conseils d\'un comptable ou d\'un avocat.'
   },
   help: {
-    intro: 'Les principales étapes, pour une copropriété, une SCI ou des locations meublées.',
+    intro: 'Les principales étapes, pour une copropriété, une SCI ou des locations en nom propre.',
     condo: 'Copropriété',
     sci: 'SCI',
-    owner: 'Locations meublées',
+    owner: 'Locations en nom propre',
     owner_title: 'Créer l\'activité',
     owner_text: 'Depuis votre tableau de bord, créez-la avec le nom des propriétaires, leurs parts et le régime fiscal : forfait ou réel. Il peut changer d\'une année à l\'autre.',
     furnished_title: 'Ajouter les biens, le mobilier et les baux',
-    furnished_text: 'Ajoutez les biens, puis leur bail : meublé, étudiant ou mobilité. L\'état des lieux d\'entrée contient l\'inventaire du mobilier.',
+    furnished_text: 'Ajoutez les biens, puis leur bail : vide, meublé, étudiant ou mobilité. L\'état des lieux d\'entrée contient l\'inventaire du mobilier.',
     seasonal_title: 'Enregistrer les locations saisonnières',
     seasonal_text: 'Ajoutez les revenus par séjour ou par relevé mensuel, avec la commission et la taxe de séjour. Les nuits d\'une résidence principale sont comptées, et le versement est préparé dans les opérations.',
     taxes_title: 'Préparer la fiscalité',
-    taxes_text: 'Ajoutez les immobilisations (terrain, construction, mobilier). La page du résultat compare les deux régimes, et donne les montants des 2031 et 2033. Clôturez ensuite l\'exercice.',
+    taxes_text: 'Ajoutez les immobilisations des locations meublées (terrain, construction, mobilier). La page du résultat compare les deux régimes, et donne les montants des 2031 et 2033, ou de la 2044 pour les locations vides. Elle estime aussi l\'impôt sur une vente. Clôturez ensuite l\'exercice.',
     company_title: 'Créer la SCI',
     company_text: 'Depuis votre tableau de bord, créez la SCI avec son régime fiscal (IR ou IS), puis ajoutez ses associés, leurs parts et les gérants.',
     properties_title: 'Ajouter les biens et les baux',

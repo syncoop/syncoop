@@ -12,7 +12,7 @@
             </div>
             <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-4">
               <span class="text-medium-emphasis">{{ $t('hoa.address') }}</span>
-              <v-btn variant="text" color="primary" class="text-wrap" height="auto" min-height="36" @click="loadAddressFromProfile">{{ $t('hoa.address_useprofile') }}</v-btn>
+              <ProfileAddress :disabled="sending" @load="form.address = $event" />
             </div>
             <div class="w-100">
               <Address :address="form.address" />
@@ -33,16 +33,17 @@
 
 <script>
 import Address from '../../components/form/Address.vue'
+import ProfileAddress from '@/components/form/ProfileAddress.vue'
 import LegalAcceptance from '@/components/LegalAcceptance.vue'
 import HOAService from '../../services/HOAService'
-import UserService from '../../services/UserService'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'HOACreate',
   components: {
     Address,
-    LegalAcceptance
+    LegalAcceptance,
+    ProfileAddress
   },
   data: () => ({
     form: {
@@ -66,14 +67,6 @@ export default {
           UIService.showRestError(error, this.$t('error.creation'))
           this.sending = false
         }
-      )
-    },
-    loadAddressFromProfile () {
-      UserService.getProfile().then(
-        (user) => {
-          this.form.address = user.contact.address
-        },
-        UIService.showRestError
       )
     }
   }

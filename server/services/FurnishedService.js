@@ -2,12 +2,14 @@ import * as sci from '../db/sci.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 import { RuleError } from './errors.js';
 import { getCommercialShare, getFurnishedResult, getMicroResult, isFurnished, PROFESSIONAL_LIMIT } from './furnishedrules.js';
+import { getSocialLevies } from './ownerrules.js';
 import { toDay } from './scirules.js';
-import { getSeasonReceipts } from './SeasonalService.js';
+import { getSeasonCommission, getSeasonReceipts } from './SeasonalService.js';
 
 const sum = (values) => roundAmount(values.reduce((total, value) => total + value, 0));
 // Fees of the activity, and not of the property: they do not count for the limit of the depreciation
-const ACTIVITY_CODES = ['6226'];
+const ACTIVITY_CODES = ['6226', '646'];
+const REFORM_YEAR = 2027;
 
 /** Taxes of the furnished rentals: their part in an SCI with the income tax, and the result of an owner in their own name. */
 export default class FurnishedService {
@@ -27,7 +29,7 @@ export default class FurnishedService {
       received.forEach(({ date, amount }) => add(date, amount / (1 + (lease.vat || 0) / 100), { furnished: isFurnished(lease), property: lease.property }));
     }
     for (const season of await sci.seasons.getAll(condo._id)) {
-      add(season.paydate || season.todate, getSeasonReceipts(season), { furnished: true, property: season.property, commission: season.commission });
+      add(season.paydate || season.todate, getSeasonReceipts(season), { furnished: true, property: season.property, commission: getSeasonCommission(season) });
     }
     for (const { date, amount, vat = 0, property } of await sci.operations.getAll(condo._id, { state: 'confirmed', category: 'other_income' })) {
       add(date, amount - vat, { furnished: false, property });
@@ -50,6 +52,19 @@ export default class FurnishedService {
     return company.regime === 'bic' && !!company.micro;
   }
 
+  /** Balances of the furnished rentals only, before the entries of the end of the year. */
+  async getBalances(condo, exercise, balances, split = undefined) {
+    const kinds = this.container.get('rentalkind');
+    const parts = split || await kinds.getSplit(condo, toDay(exercise.todate).getUTCFullYear());
+    if (!parts.furnished) {
+      return [];
+    }
+    const { current } = await kinds.getUnfurnished(condo, exercise, parts);
+    const known = new Set(balances.map(({ code }) => code));
+    return [...balances, ...Object.keys(current).filter((code) => !known.has(code)).map((code) => ({ code, amount: 0 }))]
+      .map((line) => ({ ...line, amount: roundAmount(line.amount - (current[line.code] || 0)) }));
+  }
+
   /** Rents and charges of an accounting year, by kind of rental. */
   async getExerciseReceipts(condo, { fromdate, todate }, balances) {
     const seasons = await sci.seasons.getAll(condo._id, { todate: { $gte: toDay(fromdate), $lte: toDay(todate) } });
@@ -64,38 +79,69 @@ export default class FurnishedService {
     const exercises = (await this.container.get('accounting').getAllExercises(condo._id, ['closed'])).filter(({ fromdate }) => fromdate < exercise.fromdate).sort((a, b) => b.fromdate - a.fromdate);
     const closing = exercises[0] && await sci.closings.collection.findOne({ exercise: exercises[0]._id });
     if (closing?.fiscal) {
-      const { deferred, deficits } = closing.fiscal;
-      return { deferred, deficits };
+      const { deferred, deficits, parts = [] } = closing.fiscal;
+      return { deferred, deficits, parts };
     }
     const { previouslosses = 0, previousdeferred = 0 } = condo.company;
-    return { deferred: previousdeferred, deficits: previouslosses > 0 ? [{ year: toDay(exercise.fromdate).getUTCFullYear() - 1, amount: previouslosses }] : [] };
+    return { deferred: previousdeferred, parts: [], deficits: previouslosses > 0 ? [{ year: toDay(exercise.fromdate).getUTCFullYear() - 1, amount: previouslosses }] : [] };
   }
 
   /** Receipts of the two previous years, the last one first. The ones before the use of the application are not known. */
   async getPreviousReceipts(condo, exercise) {
     const results = this.container.get('sciresult');
     const exercises = (await this.container.get('accounting').getAllExercises(condo._id)).filter(({ state, fromdate }) => state !== 'canceled' && fromdate < exercise.fromdate).sort((a, b) => b.fromdate - a.fromdate).slice(0, 2);
-    return Promise.all(exercises.map(async (previous) => this.getExerciseReceipts(condo, previous, await results.getBalances(condo, previous))));
+    return Promise.all(exercises.map(async (previous) => this.getExerciseReceipts(condo, previous, await this.getBalances(condo, previous, await results.getBalances(condo, previous)))));
   }
 
   /**
    * Tax result of a year. The sale of a property or of the furniture is not in it: it has its own declaration.
-   * `balances` are the ones of the year, before the entries of its end.
+   * `all` are the balances of the year, before the entries of its end, and `depreciations` the ones of each fixed asset. The unfurnished
+   * rentals are left out. What is deducted is kept by property, for its sale.
    */
-  async getResult(condo, exercise, { balances, depreciation, adjustments = 0, micro }) {
+  async getResult(condo, exercise, { balances: all, depreciations, adjustments = 0, micro }) {
     const year = toDay(exercise.todate).getUTCFullYear();
-    const previous = await this.getPrevious(condo, exercise);
+    const { parts: kept, ...previous } = await this.getPrevious(condo, exercise);
+    const split = await this.container.get('rentalkind').getSplit(condo, year);
+    const balances = await this.getBalances(condo, exercise, all, split);
     const receipts = await this.getExerciseReceipts(condo, exercise, balances);
     if (micro) {
       const { deferred, deficits } = previous;
-      return { micro: true, year, receipts, ...getMicroResult({ receipts, previous: await this.getPreviousReceipts(condo, exercise), year }), deferred, deficits, losses: sum(deficits.map(({ amount }) => amount)) };
+      return { micro: true, year, receipts, ...getMicroResult({ receipts, previous: await this.getPreviousReceipts(condo, exercise), year }), deferred, deficits, losses: sum(deficits.map(({ amount }) => amount)), parts: kept.map((part) => ({ ...part, deducted: 0 })) };
     }
     const get = (filter) => sum(balances.filter(({ code }) => !['657', '757', '681'].includes(code) && filter(code)).map(({ amount }) => amount));
     const isActivity = (code) => ACTIVITY_CODES.includes(code);
     const rents = get((code) => code.startsWith('70'));
     const charges = -get((code) => code[0] === '6' && !isActivity(code));
     const others = roundAmount(get((code) => (code[0] === '7' && !code.startsWith('70')) || isActivity(code)) + adjustments);
-    return { micro: false, year, receipts, rents, charges, others, ...getFurnishedResult({ rents, charges, others, depreciation, ...previous, year, professional: !!condo.company.professional }) };
+    const amounts = new Map(kept.map(({ key, deferred }) => [key, deferred]));
+    let depreciation = 0;
+    for (const { property, component, amount } of depreciations) {
+      const isBuilding = property && component !== 'furniture';
+      const part = isBuilding ? roundAmount(amount * split.get(property)) : amount;
+      const key = isBuilding ? String(property) : 'other';
+      depreciation = roundAmount(depreciation + part);
+      amounts.set(key, roundAmount((amounts.get(key) || 0) + part));
+    }
+    const result = getFurnishedResult({ rents, charges, others, depreciation, ...previous, year, professional: !!condo.company.professional });
+    const total = sum([...amounts.values()]);
+    if (result.deducted + result.deferred > total) {
+      // Kept before the first year here: its property is not known
+      amounts.set('other', roundAmount((amounts.get('other') || 0) + result.deducted + result.deferred - total));
+    }
+    const keys = [...amounts.keys()];
+    const deducted = result.deducted > 0 ? divideAmount(result.deducted, keys.map((key) => amounts.get(key))) : keys.map(() => 0);
+    return { micro: false, year, receipts, rents, charges, others, ...result, parts: keys.map((key, index) => ({ key, deducted: deducted[index], deferred: roundAmount(amounts.get(key) - deducted[index]) })) };
+  }
+
+  /**
+   * Social levies of an owner, or contributions to the social security. Above 23,000 euros, they are always due for the tourist rentals, and
+   * for the other ones when the household earns less with its work. Their amount is only known from the calls of the URSSAF.
+   */
+  getSocial({ company }, { receipts, taxable, year }, balances) {
+    const tourist = roundAmount(receipts.classified + receipts.tourism);
+    const total = roundAmount(receipts.long + tourist);
+    const state = company.professional || tourist > PROFESSIONAL_LIMIT ? 'due' : (total > PROFESSIONAL_LIMIT ? 'compare' : 'none');
+    return { state, paid: -sum(balances.filter(({ code }) => code === '646').map(({ amount }) => amount)), ...(state !== 'due' && { levies: getSocialLevies('furnished', taxable, year) }) };
   }
 
   /** Part of each owner, according to their shares at the end of the year. */
@@ -131,9 +177,11 @@ export default class FurnishedService {
       }
     }
     const chosen = options[isMicro ? 'micro' : 'real'];
+    const kinds = await this.container.get('rentalkind').getSplit(condo, year);
     const total = sum(Object.values(chosen.receipts));
     return {
-      regime, year, exercise: exercise._id, closed: !!closing, ismicro: isMicro, professional: !!condo.company.professional, receipts: chosen.receipts, total, ...options,
+      regime, year, exercise: exercise._id, furnished: kinds.furnished || kinds.hasFurnished, unfurnished: kinds.unfurnished, reform: year >= REFORM_YEAR,
+      social: this.getSocial(condo, { ...chosen, year }, await results.getBalances(condo, exercise)), closed: !!closing, ismicro: isMicro, professional: !!condo.company.professional, receipts: chosen.receipts, total, ...options,
       limit: PROFESSIONAL_LIMIT, over: total > PROFESSIONAL_LIMIT, assets: await sci.assets.count(condo._id) > 0, owners: await this.getOwners(condo, exercise, chosen.taxable)
     };
   }

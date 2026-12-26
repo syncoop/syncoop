@@ -282,6 +282,7 @@ export default class SCIService {
     if ((await this.container.get('sharekey').getAll(condoid)).some(({ shares }) => shares.some(({ item }) => isSame(item, propertyid)))) {
       throw new RuleError('property_used', 'The property is in a share key.');
     }
+    await sci.gains.remove(condoid, { property: propertyid });
     return sci.properties.remove(condoid, { _id: propertyid });
   }
 
@@ -371,7 +372,7 @@ export default class SCIService {
       balance: account?.balance.current ?? 0, late, latecount, leases,
       drafts: await sci.operations.count(condo._id, { state: 'draft', date: { $lte: new Date() } }),
       properties: await sci.properties.count(condo._id, { saledate: { $exists: false } }),
-      exercise: exercise && { _id: exercise._id, label: exercise.label, todate: exercise.todate }
+      exercise: exercise && { _id: exercise._id, label: exercise.label, todate: exercise.todate }, kinds: await this.container.get('rentalkind').getKinds(condo)
     };
   }
 

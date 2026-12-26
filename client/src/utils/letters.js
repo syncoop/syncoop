@@ -73,11 +73,11 @@ export function getLetterFields (t, kind, { property, lease }) {
   }
 }
 
-export function getLetterValues (kind, { lease, property }) {
+export function getLetterValues (kind, { lease, property, regime }) {
   const isDwelling = property?.type === 'dwelling'
   const { rent = 0, charges = 0 } = lease.current || {}
   return {
-    lease: { years: isDwelling ? (isFurnished(lease) ? 1 : 6) : 9, housing: 'collective', heating: 'private', water: 'private' },
+    lease: { years: isDwelling ? (isFurnished(lease) ? 1 : (regime === 'bic' ? 3 : 6)) : 9, housing: 'collective', heating: 'private', water: 'private' },
     guarantee: { limit: Math.round((rent + charges) * 36) },
     formalnotice: { days: 8 }
   }[kind] || {}

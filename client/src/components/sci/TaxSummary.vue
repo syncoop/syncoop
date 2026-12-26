@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h4 class="text-title-large mb-2">{{ $t('sci.income.company') }}</h4>
+    <h4 class="text-title-large mb-2">{{ $t(income.owners ? 'sci.unfurnished.title' : 'sci.income.company') }}</h4>
     <table class="summary">
       <thead>
         <tr>
@@ -11,7 +11,7 @@
       </thead>
       <tbody>
         <tr v-for="line in lines" :key="line" :class="{ strong: ['5', '16', '18'].includes(line) }">
-          <td>{{ line }}</td><td>{{ $t('sci.income.line_' + line) }}</td>
+          <td>{{ getFormLine(line, !!income.owners) }}</td><td>{{ $t('sci.income.line_' + line) }}</td>
           <td v-for="(property, index) in income.properties" :key="index" class="number">{{ formatAmount(property.lines[line]) }}</td>
           <td class="number">{{ formatAmount(income.total[line]) }}</td>
         </tr>
@@ -28,8 +28,9 @@
       <p class="mt-2">{{ $t('sci.furnished.commercial_help') }}</p>
     </template>
 
-    <h4 class="text-title-large mt-6 mb-2">{{ $t('sci.associates') }}</h4>
-    <table class="summary">
+    <OwnerIncome v-if="income.owners" :income="income" />
+    <h4 v-if="!income.owners" class="text-title-large mt-6 mb-2">{{ $t('sci.associates') }}</h4>
+    <table v-if="!income.owners" class="summary">
       <thead>
         <tr>
           <th>{{ $t('sci.associate') }}</th><th class="number">{{ $t('sci.right_usufruct') }}</th><th class="number">{{ $t('sci.right_bare') }}</th><th class="number">%</th>
@@ -44,16 +45,21 @@
         </tr>
       </tbody>
     </table>
-    <p class="mt-4">{{ $t('sci.income.notice') }}</p>
+    <p v-if="!income.owners" class="mt-4">{{ $t('sci.income.notice') }}</p>
   </div>
 </template>
 
 <script>
+import OwnerIncome from '@/components/sci/OwnerIncome.vue'
 import { formatAmount } from '@/plugins/format'
+import { getFormLine } from '@/utils/sci'
 
 /** Property income of an SCI, with the numbers of the lines of the French forms 2072-S and 2044. */
 export default {
   name: 'TaxSummary',
+  components: {
+    OwnerIncome
+  },
   props: {
     income: { type: Object, required: true }
   },
@@ -64,7 +70,8 @@ export default {
     }
   },
   methods: {
-    formatAmount
+    formatAmount,
+    getFormLine
   }
 }
 </script>

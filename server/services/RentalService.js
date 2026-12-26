@@ -2,6 +2,7 @@ import * as sci from '../db/sci.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { checkLeaseRules, getDefaultKind, getLeaseRules } from './furnishedrules.js';
+import { isVatLiable } from './ownerrules.js';
 import { change, runAlone } from './lock.js';
 import { addDays, addMonths, allocatePayments, countDays, getLeaseTerms, getMonth, getMonthlyCall, getMonthStart, getToday, isSettlement, reviseRent, toDay } from './scirules.js';
 
@@ -95,7 +96,7 @@ export default class RentalService {
 
   /** The length, the deposit and the charges depend on the kind of the lease. */
   async checkRules(lease, property, isNew = true) {
-    const code = checkLeaseRules(lease, property, (await this.container.get('condominium').getById(lease.condo)).company.regime, isNew);
+    const code = checkLeaseRules(lease, property, isNew);
     if (code) {
       throw new RuleError(code, 'The lease does not follow the rules of its kind.');
     }
@@ -117,7 +118,7 @@ export default class RentalService {
     if (vat && property.type === 'dwelling') {
       throw new RuleError('vat_dwelling', 'The rent of a dwelling has no VAT.');
     }
-    if (vat && !(await this.container.get('condominium').getById(condoid)).company.vat) {
+    if (vat && !isVatLiable((await this.container.get('condominium').getById(condoid)).company)) {
       throw new RuleError('vat_company', 'The company does not declare the VAT.');
     }
   }

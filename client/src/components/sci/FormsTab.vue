@@ -5,7 +5,7 @@
       <v-chip v-if="forms" size="small">{{ $t(forms.closed ? 'sci.accounts.closed' : 'sci.accounts.estimated') }}</v-chip>
     </div>
     <v-card-text v-if="forms">
-      <v-alert type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.forms.help') }}</v-alert>
+      <v-alert type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.forms.help') }}<template v-if="isOwner"> {{ $t('sci.unfurnished.forms') }}</template></v-alert>
       <v-row>
         <v-col v-for="{ key, name, list } in tables" :key="key" cols="12" md="6">
           <h4 class="text-title-large mb-2">{{ name }}</h4>
@@ -54,7 +54,7 @@ export default {
     tables () {
       return [
         { key: 'a', name: '2033-A', list: ['028', '030', '044', '048', '068', '072', '084', '096', '110', '112', '120', '132', '134', '136', '142', '156', '166', '169', '172', '176', '180'] },
-        { key: 'b', name: '2033-B', list: ['218', '230', '232', '242', '244', '254', '262', '264', '270', '294', '306', '310'] }
+        { key: 'b', name: '2033-B', list: ['218', '230', '232', '242', '244', '252', '254', '262', '264', '270', '294', '306', '310'] }
       ]
     }
   },

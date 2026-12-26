@@ -3,6 +3,7 @@ import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { runAlone } from './lock.js';
+import { isVatLiable } from './ownerrules.js';
 import { CATEGORIES, SCI_NUMBERS } from './scichart.js';
 import { SCI_REGION, addDays, addMonths, toDay } from './scirules.js';
 
@@ -145,7 +146,7 @@ export default class SCIOperationService {
       delete operation.interest;
       delete operation.insurance;
     }
-    if (operation.vat && (!category.vat || !company.vat)) {
+    if (operation.vat && (!category.vat || !isVatLiable(company))) {
       throw new RuleError('vat_company', 'The company does not declare the VAT, or not for this category.');
     }
     const isNew = previous.state !== 'confirmed' || operation.vat > (previous.vat || 0) || operation.category !== previous.category || operation.date.getTime() !== toDay(previous.date).getTime();

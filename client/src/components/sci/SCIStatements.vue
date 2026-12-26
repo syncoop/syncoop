@@ -14,7 +14,7 @@
         </v-table>
       </v-col>
     </v-row>
-    <FurnishedResult v-if="statements.fiscal" class="mt-6" :result="statements.fiscal" />
+    <FurnishedResult v-if="statements.fiscal && (statements.fiscal.micro || statements.fiscal.rents || statements.fiscal.taxable || statements.fiscal.deferred)" class="mt-6" :result="statements.fiscal" />
     <v-table v-if="condoStore.properties.company?.regime === 'is'" density="compact" class="mt-6">
       <tbody>
         <tr><th>{{ $t('sci.accounts.taxable') }}</th><td class="text-right"><MoneyValue :value="statements.tax.taxable" nomark colored /></td></tr>

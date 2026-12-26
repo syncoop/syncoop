@@ -38,6 +38,7 @@ export const SCI_NUMBERS = [
   ['6226', 'Honoraires comptables et juridiques', 'expense'],
   ['627', 'Services bancaires', 'expense'],
   ['635', 'Impôts et taxes', 'expense'],
+  ['646', 'Cotisations sociales personnelles de l\'exploitant', 'expense'],
   ['657', 'Valeurs comptables des immobilisations cédées', 'expense'],
   ['658', 'Charges diverses de gestion courante', 'expense'],
   ['661', 'Charges d\'intérêts', 'expense'],
@@ -98,6 +99,7 @@ export const CATEGORIES = {
   vat_payment: { sign: -1, code: '44551' },
   vat_refund: { sign: 1, code: '44567' },
   tourist_tax: { sign: -1, code: '4478' },
+  social_contributions: { sign: -1, code: '646', regimes: ['bic'] },
   corporate_tax: { sign: -1, code: '444', regimes: ['is'] },
   dividends: { sign: -1, code: '457', needs: 'associate', regimes: COMPANIES },
   other_expense: { sign: -1, code: '658', vat: '44566' }

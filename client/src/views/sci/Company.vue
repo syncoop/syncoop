@@ -170,9 +170,10 @@ export default {
       return this.condoStore.properties.company || {}
     },
     details () {
-      const { siren, regime, capital, manager, address, majorities, reducedrate, vat, micro, professional, previouslosses, previousdeferred } = this.company
+      const { siren, regime, capital, manager, address, majorities, reducedrate, vat, vatscope, micro, professional, previouslosses, previousdeferred, previousproperty } = this.company
       const majority = key => majorities && this.$t('meeting.assembly.majority_' + majorities[key])
       const money = value => value ? formatAmount(value) + ' €' : undefined
+      const vatlabel = this.$t('sci.vat.' + (vat || 'none')) + (vat && vatscope === 'commissions' ? ' - ' + this.$t('sci.vat.scope_commissions') : '')
       const place = address && address.street + ', ' + address.postalcode + ' ' + address.city
       if (this.isOwner) {
         return [
@@ -183,6 +184,8 @@ export default {
           [this.$t('sci.owner.professional'), this.$t(professional ? 'form.yes' : 'form.no')],
           [this.$t('sci.owner.previouslosses'), money(previouslosses)],
           [this.$t('sci.owner.previousdeferred'), money(previousdeferred)],
+          [this.$t('sci.owner.previousproperty'), money(previousproperty)],
+          [this.$t('sci.vat.title'), vatlabel],
           [this.$t('sci.address'), place]
         ]
       }
@@ -195,7 +198,7 @@ export default {
         [this.$t('sci.address'), place],
         [this.$t('sci.majority_ordinary'), majority('ordinary')],
         [this.$t('sci.majority_extraordinary'), majority('extraordinary')],
-        [this.$t('sci.vat.title'), this.$t('sci.vat.' + (vat || 'none'))],
+        [this.$t('sci.vat.title'), vatlabel],
         ...(regime === 'is' ? [[this.$t('sci.reducedrate'), this.$t(reducedrate ? 'form.yes' : 'form.no')], [this.$t('sci.owner.previouslosses'), money(previouslosses)]] : [])
       ]
     }
@@ -221,9 +224,9 @@ export default {
       const { majorities: current, ...company } = this.company
       this.openForm({
         title: this.$t('sci.company'),
-        fields: [
+        fields: ({ vat }) => [
           { key: 'name', label: this.$t('sci.name'), required: true },
-          { key: 'siren', label: this.$t('sci.siren') },
+          { key: 'siren', label: this.$t('sci.siren'), hint: this.isOwner ? this.$t('sci.owner.siren_help') : undefined },
           ...(this.isOwner ? [] : [{ key: 'capital', label: this.$t('sci.capital'), type: 'money' }]),
           { key: 'manager', label: this.$t('sci.manager') },
           ...(this.isOwner ? [
@@ -231,18 +234,19 @@ export default {
             { key: 'professional', label: this.$t('sci.owner.professional'), hint: this.$t('sci.owner.professional_help'), type: 'checkbox' }
           ] : []),
           ...(this.regime === 'ir' ? [] : [{ key: 'previouslosses', label: this.$t('sci.owner.previouslosses'), hint: this.$t('sci.owner.previous_help'), type: 'money' }]),
-          ...(this.isOwner ? [{ key: 'previousdeferred', label: this.$t('sci.owner.previousdeferred'), hint: this.$t('sci.owner.previous_help'), type: 'money' }] : []),
+          ...(this.isOwner ? [{ key: 'previousdeferred', label: this.$t('sci.owner.previousdeferred'), hint: this.$t('sci.owner.previous_help'), type: 'money' }, { key: 'previousproperty', label: this.$t('sci.owner.previousproperty'), hint: this.$t('sci.owner.previousproperty_help'), type: 'money' }] : []),
           ...(this.regime === 'is' ? [{ key: 'reducedrate', label: this.$t('sci.reducedrate'), hint: this.$t('sci.reducedrate_help'), type: 'checkbox' }] : []),
+          { key: 'vat', label: this.$t('sci.vat.title'), type: 'select', items: ['month', 'quarter'].map(value => ({ value, label: this.$t('sci.vat.' + value) })), hint: this.$t('sci.vat.help') },
+          ...(vat ? [{ key: 'vatscope', label: this.$t('sci.vat.scope'), type: 'select', items: ['all', 'commissions'].map(value => ({ value, label: this.$t('sci.vat.scope_' + value) })), hint: this.$t('sci.vat.scope_help') }] : []),
           ...(this.isOwner ? [] : [
-            { key: 'vat', label: this.$t('sci.vat.title'), type: 'select', items: ['month', 'quarter'].map(value => ({ value, label: this.$t('sci.vat.' + value) })), hint: this.$t('sci.vat.help') },
             { key: 'ordinary', label: this.$t('sci.majority_ordinary'), type: 'select', items: majorities, required: true, hint: this.$t('sci.majority_help') },
             { key: 'extraordinary', label: this.$t('sci.majority_extraordinary'), type: 'select', items: majorities, required: true }
           ]),
           { key: 'address', label: this.$t('sci.address'), type: 'address' }
         ],
-        values: { ...company, ...current, name: this.condoStore.properties.name, address: company.address || { country: 'FR' } },
-        save: async ({ name, ordinary, extraordinary, vat, ...values }) => {
-          await SCIService.put(this.condoid, '/company', { name, company: { ...values, ...(vat && { vat }), majorities: { ordinary, extraordinary } } })
+        values: { vatscope: this.isOwner ? 'commissions' : 'all', ...company, ...current, name: this.condoStore.properties.name, address: company.address || { country: 'FR' } },
+        save: async ({ name, ordinary, extraordinary, vat, vatscope, ...values }) => {
+          await SCIService.put(this.condoid, '/company', { name, company: { ...values, ...(vat && { vat, vatscope }), majorities: { ordinary, extraordinary } } })
           this.condoStore.changeCondo(await CondominiumService.getCondo(this.condoid, true))
         }
       })
@@ -311,6 +315,7 @@ export default {
           ...(type === 'dwelling' && tourist ? [
             { key: 'number', label: this.$t('sci.seasonal.number'), hint: this.$t('sci.seasonal.number_help') },
             { key: 'classifieduntil', label: this.$t('sci.seasonal.classifieduntil'), hint: this.$t('sci.seasonal.classifieduntil_help'), type: 'date' },
+            { key: 'services', label: this.$t('sci.seasonal.services'), hint: this.$t('sci.seasonal.services_help'), type: 'checkbox' },
             { key: 'mainhome', label: this.$t('sci.seasonal.mainhome'), type: 'checkbox' },
             ...(mainhome ? [{ key: 'limit', label: this.$t('sci.seasonal.limit'), hint: this.$t('sci.seasonal.limit_help'), type: 'number', step: 1, min: 1, max: 366 }] : [])
           ] : []),
@@ -318,10 +323,10 @@ export default {
           { key: 'address', label: this.$t('sci.address_property'), type: 'address' }
         ],
         values: { type: 'dwelling', limit: 120, ...property, ...property?.tourism, tourist: !!property?.tourism, estate: current?.estate, address: property?.address || { country: 'FR' } },
-        save: ({ estate, link, tourist, tourism, number, classifieduntil, mainhome, limit, ...values }) => {
+        save: ({ estate, link, tourist, tourism, number, classifieduntil, services, mainhome, limit, ...values }) => {
           const target = linkable.find(item => item.estate === estate) || (estate && link)
           const isTourist = tourist && values.type === 'dwelling'
-          const body = { ...values, ...(isTourist && { tourism: { number: (number || '').replace(/\s/g, ''), classifieduntil, mainhome: !!mainhome, ...(mainhome && { limit }) } }), ...(target && { link: { condo: target.condo, estate: target.estate } }) }
+          const body = { ...values, ...(isTourist && { tourism: { number: (number || '').replace(/\s/g, ''), classifieduntil, services: !!services, mainhome: !!mainhome, ...(mainhome && { limit }) } }), ...(target && { link: { condo: target.condo, estate: target.estate } }) }
           return property ? SCIService.put(this.condoid, '/property/' + property._id, body) : SCIService.post(this.condoid, '/property', body)
         }
       })

@@ -95,6 +95,9 @@ export default function (app, container) {
   route('delete', '/season/:itemid', 'write', (condo, { itemid }) => seasonal.remove(condo, itemid), 'sciseason');
   route('get', '/furnished/:year', 'read', (condo, { req }) => container.get('furnished').getYear(condo, req.params.year));
 
+  route('get', '/gains', 'read', (condo) => container.get('gain').getAll(condo));
+  route('put', '/gain/:itemid', 'write', (condo, { body, itemid }) => container.get('gain').save(condo, itemid, body), 'scigain');
+
   const letters = container.get('leaseletter');
   route('get', '/lease/:itemid/letters', 'write', (condo, { itemid }) => letters.getAll(condo._id, itemid));
   route('post', '/lease/:itemid/letter', 'write', (condo, { itemid, body }) => letters.create(condo, itemid, body), 'scileaseletter', true);

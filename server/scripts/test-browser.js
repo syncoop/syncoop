@@ -1010,14 +1010,23 @@ async function useCompany(user, call, hoa) {
 }
 
 /** Furnished and tourist rentals of an owner in their own name. */
-async function useOwner(user, call, hoa) {
+async function useOwner(user, call) {
   let owner;
   let base;
   await step('owner: creation and lease', async () => {
-    await user.go('/hoa/' + hoa._id + '/create-owner');
-    for (const [label, value] of [["Nom de l'activité", 'Meublés du Test'], ['Nom du propriétaire', 'Camille Test et Alix Test'], ['Prénom', 'Camille'], ['Nom', 'Test'], ['Rue', '1 rue du Test'], ['Code Postal', '67000'], ['Ville', 'Strasbourg']]) {
+    await db.collection('users').updateOne({ username: 'manager' }, { $set: { 'contact.address': address } });
+    // Without organisation: it is created with the activity
+    await user.go('/user/create/owner');
+    for (const [label, value] of [["Nom de l'activité", 'Meublés du Test'], ['Prénom', 'Camille'], ['Nom', 'Test'],]) {
       await user.fill(label, value);
     }
+    await user.press("Utiliser l'adresse de mon profil utilisateur");
+    const getName = () => user.page.$$eval('main .v-text-field', (list) => list.find((item) => item.innerText.includes('Nom du propriétaire')).querySelector('input').value);
+    if (await getName() !== 'Camille Test') {
+      throw new Error('The name of the owner is not filled in');
+    }
+    await user.fill('Nom du propriétaire', 'Camille Test et Alix Test');
+    await user.page.$eval('main .v-checkbox input', (box) => box.click());
     await user.shot('owner-create');
     await user.press('Créer');
     const { _id } = await db.collection('condominiums').findOne({ name: 'Meublés du Test' });
@@ -1055,6 +1064,7 @@ async function useOwner(user, call, hoa) {
     await user.fill('Nuits', 1);
     await user.fill('Prix des nuits', 100);
     await user.fill('Commission', 15);
+    await user.expect('Plateforme établie à l\'étranger');
     await user.fill('Taxe de séjour', 2);
     await user.shot('owner-season-form');
     await user.press('Enregistrer');
@@ -1069,6 +1079,24 @@ async function useOwner(user, call, hoa) {
     await user.press('Liasse fiscale');
     await user.expect('2031');
     await user.shot('owner-forms');
+    // An unfurnished house, with its own tax and the estimate of its sale
+    const house = await call('POST', base + '/sci/property', { label: 'Villa', type: 'dwelling', address, purchasedate: (YEAR - 10) + '-01-01' });
+    const empty = await call('POST', base + '/sci/lease', { property: house._id, kind: 'empty', tenants: [{ firstname: 'Gina', lastname: 'Locataire' }], startdate: YEAR + '-01-01', rent: 900, charges: 0, deposit: 0 });
+    await call('POST', base + '/sci/operation', { category: 'rent', label: 'Loyer', amount: 900, date: YEAR + '-01-01', lease: empty._id });
+    await call('POST', base + '/sci/operation', { category: 'purchase', label: 'Achat', amount: 100000, date: YEAR + '-01-01', property: house._id });
+    await user.go(base + '/rentals');
+    await user.go(base + '/result?tab=income');
+    await user.pick('Année', String(YEAR));
+    await user.expect('Forfait (micro-foncier)');
+    await user.expect('630,00');
+    await user.shot('owner-income');
+    await user.press('Plus-values');
+    await user.press('Simuler une vente'); // The last property
+    await user.fill('Prix de vente', 250000);
+    await user.shot('owner-gain-form');
+    await user.press('Enregistrer');
+    await user.expect('Taxe sur les plus-values élevées');
+    await user.shot('owner-gains');
     for (const page of ['dashboard', 'details', 'details?tab=associates', 'details?tab=properties', 'rentals', 'operations', 'deadlines', 'result?tab=accounts', 'result?tab=assets', 'task']) {
       await user.go(base + '/' + page);
       await user.shot('owner-' + page.replace(/\W+/g, '-'));
@@ -1209,7 +1237,7 @@ try {
   // A condominium and an SCI at the same time, as two people would do
   const session = await user.page.evaluate(() => localStorage.getItem('user'));
   const [other, third] = [await openPage(session), await openPage(session)];
-  const parts = { condominium: () => useCondominium(user, call, hoa), company: () => useCompany(other, call, hoa), owner: () => useOwner(third, call, hoa), example: useExample };
+  const parts = { condominium: () => useCondominium(user, call, hoa), company: () => useCompany(other, call, hoa), owner: () => useOwner(third, call), example: useExample };
   if (only && !parts[only]) {
     throw new Error('Unknown part: ' + only);
   }

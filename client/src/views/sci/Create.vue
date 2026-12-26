@@ -6,7 +6,6 @@
         <v-alert v-if="isOwner" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.owner.help') }}</v-alert>
         <v-text-field v-model="form.name" :label="nameLabel" :rules="$rules('required', nameLabel)" :disabled="sending"></v-text-field>
         <template v-if="isOwner">
-          <v-text-field v-model="form.company.manager" :label="$t('sci.owner.manager')" :hint="$t('sci.owner.manager_help')" persistent-hint class="mb-4" :disabled="sending"></v-text-field>
           <v-radio-group v-model="form.company.micro" :label="$t('sci.regime')" :disabled="sending">
             <v-radio v-for="micro in [false, true]" :key="micro" :value="micro" :label="$t(micro ? 'sci.owner.micro' : 'sci.owner.real')"></v-radio>
           </v-radio-group>
@@ -21,13 +20,18 @@
         <DateField v-model="form.exercise.fromdate" :label="$t('sci.fromdate')" :rules="$rules('required', $t('sci.fromdate'))" :disabled="sending"></DateField>
         <DateField v-if="form.company.regime === 'is'" v-model="form.exercise.todate" :label="$t('sci.todate')" :disabled="sending" clearable></DateField>
         <v-text-field v-if="!isOwner" v-model="form.company.capital" type="number" min="0" step="0.01" suffix="€" :label="$t('sci.capital')" :disabled="sending"></v-text-field>
-        <v-text-field v-model="form.company.siren" :label="$t('sci.siren')" :disabled="sending" maxlength="9"></v-text-field>
+        <v-text-field v-model="form.company.siren" :label="$t('sci.siren')" :hint="isOwner ? $t('sci.owner.siren_help') : undefined" :persistent-hint="isOwner" :class="{ 'mb-4': isOwner }" :disabled="sending" maxlength="9"></v-text-field>
 
         <PeopleFields v-model="form.associates" :label="$t(isOwner ? 'sci.owner.owners' : 'sci.associates')" :disabled="sending" :columns="columns" />
         <p class="text-medium-emphasis mb-4">{{ $t(isOwner ? 'sci.owner.owners_help' : 'sci.associates_help') }}</p>
+        <v-text-field v-if="isOwner" v-model="form.company.manager" :label="$t('sci.owner.manager')" :hint="$t('sci.owner.manager_help')" persistent-hint class="mb-4" :disabled="sending"></v-text-field>
 
-        <v-list-subheader>{{ $t(isOwner ? 'sci.owner.address' : 'sci.address') }}</v-list-subheader>
+        <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-2">
+          <span class="text-medium-emphasis">{{ $t(isOwner ? 'sci.owner.address' : 'sci.address') }}</span>
+          <ProfileAddress :disabled="sending" @load="form.company.address = $event" />
+        </div>
         <Address :address="form.company.address" :sending="sending" :optional="!!$route.params.hoaid" />
+        <LegalAcceptance v-if="!$route.params.hoaid" v-model="processing" name="processing" :label="$t(isOwner ? 'legal.accept_processing_owner' : 'legal.accept_processing_sci')" :links="['processing']" :disabled="sending" />
       </v-card-text>
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
       <v-card-actions>
@@ -40,6 +44,8 @@
 <script>
 import Address from '@/components/form/Address.vue'
 import PeopleFields from '@/components/form/PeopleFields.vue'
+import ProfileAddress from '@/components/form/ProfileAddress.vue'
+import LegalAcceptance from '@/components/LegalAcceptance.vue'
 import HOAService from '@/services/HOAService'
 import SCIService from '@/services/SCIService'
 import UIService from '@/services/UIService'
@@ -49,7 +55,9 @@ export default {
   name: 'SCICreate',
   components: {
     Address,
-    PeopleFields
+    LegalAcceptance,
+    PeopleFields,
+    ProfileAddress
   },
   data: () => ({
     form: {
@@ -58,12 +66,17 @@ export default {
       exercise: { fromdate: new Date().getFullYear() + '-01-01' },
       associates: [{}]
     },
+    processing: undefined, // Agreement accepted for the new organisation
     hoaid: undefined,
     sending: false
   }),
   computed: {
     isOwner () {
       return !!this.$route.meta.owner
+    },
+    /** As in the leases, which are in French: "Camille Test et Alix Test". */
+    ownerNames () {
+      return new Intl.ListFormat('fr').format(this.form.associates.map(({ firstname, lastname }) => [firstname, lastname].filter(Boolean).join(' ').trim()).filter(Boolean))
     },
     nameLabel () {
       return this.$t(this.isOwner ? 'sci.owner.name' : 'sci.name')
@@ -75,6 +88,14 @@ export default {
         { key: 'email', label: this.$t('user.email'), type: 'email' },
         { key: 'shares', label: this.$t('sci.shares'), type: 'number', required: true }
       ]
+    }
+  },
+  watch: {
+    /** Follows the owners until it is changed by hand. */
+    ownerNames (value, previous) {
+      if (this.isOwner && (this.form.company.manager || '') === previous) {
+        this.form.company.manager = value
+      }
     }
   },
   created () {
@@ -89,7 +110,7 @@ export default {
       try {
         const { address, ...company } = this.form.company
         // Kept when the SCI is refused, to not create the organisation again
-        this.hoaid = this.$route.params.hoaid || this.hoaid || (await HOAService.createHOA({ name: this.form.name, address }))._id
+        this.hoaid = this.$route.params.hoaid || this.hoaid || (await HOAService.createHOA({ name: this.form.name, address, processing: this.processing }))._id
         const { _id } = await SCIService.create(this.hoaid, { ...this.form, company: { ...company, ...(address.street && { address }) } })
         this.$router.push('/condominium/' + _id + '/dashboard')
       } catch (error) {

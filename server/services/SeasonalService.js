@@ -3,6 +3,7 @@ import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { getYearNights, NIGHTS_LIMIT } from './furnishedrules.js';
 import { change } from './lock.js';
+import { COMMISSION_VAT, getIncludedVat, isVatLiable, STAY_VAT, VAT_LIMITS } from './ownerrules.js';
 import { addDays, countDays, getToday, toDay } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
@@ -10,8 +11,10 @@ const sum = (values) => roundAmount(values.reduce((total, value) => total + valu
 const AMOUNTS = ['gross', 'cleaning', 'commission', 'touristtax'];
 const NIGHTS_NOTICE = 0.9; // Part of the limit from which the managers are told
 
-/** The price of the nights and of the other services, before the commission. */
-export const getSeasonReceipts = ({ gross, cleaning }) => roundAmount(gross + cleaning);
+/** The price of the nights and of the other services, before the commission and without VAT. */
+export const getSeasonReceipts = ({ gross, cleaning, vat = 0 }) => roundAmount(gross + cleaning - vat);
+/** The commission, with its VAT when it is not deducted. */
+export const getSeasonCommission = ({ commission, commissionvat = 0, commissiondeducted }) => roundAmount(commission + (commissiondeducted ? 0 : commissionvat));
 
 /** Income of the tourist rentals and their nights, for the accounts and the declarations. The bookings and the guests are somewhere else. */
 export default class SeasonalService {
@@ -22,11 +25,11 @@ export default class SeasonalService {
 
   /** What the platform, or the guests, have to pay. */
   getNet(season) {
-    return roundAmount(getSeasonReceipts(season) - season.commission + season.touristtax);
+    return roundAmount(season.gross + season.cleaning - season.commission + season.touristtax);
   }
 
   async prepare(condo, values) {
-    const season = sci.seasons.validate({ ...values, ...Object.fromEntries(AMOUNTS.map((key) => [key, values[key] || 0])), entry: undefined, classified: undefined, condo: condo._id });
+    const season = sci.seasons.validate({ ...values, ...Object.fromEntries(AMOUNTS.map((key) => [key, values[key] || 0])), entry: undefined, classified: undefined, vat: undefined, commissionvat: undefined, commissiondeducted: undefined, condo: condo._id });
     AMOUNTS.forEach((key) => {
       season[key] = roundAmount(season[key]);
     });
@@ -49,6 +52,13 @@ export default class SeasonalService {
     if (until && toDay(until) >= season.todate) {
       season.classified = true;
     }
+    const isLiable = isVatLiable(condo.company);
+    if (season.foreign && season.commission > 0) {
+      Object.assign(season, { commissionvat: roundAmount(season.commission * COMMISSION_VAT / 100), commissiondeducted: isLiable });
+    }
+    if (isLiable && property.tourism?.services) {
+      season.vat = getIncludedVat(season.gross + season.cleaning, STAY_VAT);
+    }
     return { season, property };
   }
 
@@ -56,7 +66,8 @@ export default class SeasonalService {
     const operations = this.container.get('scioperation');
     const exercise = await operations.getExercise(condo._id, season.todate);
     const entry = await operations.writeEntry(condo._id, exercise, { label: season.source + ' - ' + property.label, date: season.todate, type: 'invoice' }, [
-      { code: '4118', debit: this.getNet(season) }, { code: '6222', debit: season.commission }, { code: '7061', credit: getSeasonReceipts(season) }, { code: '4478', credit: season.touristtax }
+      { code: '4118', debit: this.getNet(season) }, { code: '6222', debit: getSeasonCommission(season) }, { code: '44566', debit: season.commissiondeducted ? season.commissionvat : 0 },
+      { code: '7061', credit: getSeasonReceipts(season) }, { code: '44571', credit: (season.vat || 0) + (season.commissionvat || 0) }, { code: '4478', credit: season.touristtax }
     ]);
     return entry?._id;
   }
@@ -137,6 +148,19 @@ export default class SeasonalService {
     };
   }
 
+  /** The rentals with hotel services have VAT once their yearly receipts are above a limit, or by choice. */
+  async getVatState(condo, seasons, year) {
+    const isLiable = isVatLiable(condo.company);
+    const hotels = (await sci.properties.getAll(condo._id)).filter(({ tourism }) => tourism?.services).map(({ _id }) => String(_id));
+    const get = (value) => sum(seasons.filter(({ property, todate }) => hotels.includes(String(property)) && todate.getUTCFullYear() === value).map(getSeasonReceipts));
+    const [receipts, previous] = [get(year), get(year - 1)];
+    const isOver = receipts > VAT_LIMITS.higher || previous > VAT_LIMITS.limit;
+    return {
+      ...VAT_LIMITS, liable: isLiable, declared: !!condo.company.vat, receipts, state: hotels.length === 0 || isLiable ? 'none' : (isOver ? 'exceeded' : (receipts > VAT_LIMITS.limit ? 'over' : 'ok')),
+      commissions: sum(seasons.filter(({ todate }) => todate.getUTCFullYear() === year).map(({ commissionvat = 0 }) => commissionvat))
+    };
+  }
+
   /** The income of a year, with its totals by property and by platform. */
   async getYear(condo, value) {
     const year = this.container.get('sciresult').getYear(value);
@@ -144,7 +168,7 @@ export default class SeasonalService {
     const all = await sci.seasons.getAll(condo._id, {}, { todate: -1, _id: -1 });
     const seasons = all.filter(({ todate }) => todate >= from && todate <= to); // The income is the one of the last day
     const summarize = (list) => {
-      const totals = Object.fromEntries(AMOUNTS.map((key) => [key, sum(list.map((season) => season[key]))]));
+      const totals = Object.fromEntries([...AMOUNTS, 'vat', 'commissionvat'].map((key) => [key, sum(list.map((season) => season[key] || 0))]));
       return { ...totals, net: sum(list.map((season) => this.getNet(season))), nights: list.reduce((total, { nights }) => total + nights, 0) };
     };
     const days = countDays(from, to);
@@ -157,7 +181,7 @@ export default class SeasonalService {
       });
     return {
       year, seasons: seasons.map((season) => ({ ...season, net: this.getNet(season) })), properties, total: summarize(seasons),
-      sources: [...Map.groupBy(seasons, ({ source }) => source)].map(([source, list]) => ({ source, ...summarize(list) })), ...await this.getBalances(condo, all)
+      sources: [...Map.groupBy(seasons, ({ source }) => source)].map(([source, list]) => ({ source, ...summarize(list) })), ...await this.getBalances(condo, all), vat: await this.getVatState(condo, all, year)
     };
   }
 
@@ -176,6 +200,13 @@ export default class SeasonalService {
       if (nights > 0 && !property.tourism?.number) {
         suggestions.push({ type: 'season_number', label: property.label });
       }
+    }
+    const { state, declared } = await this.getVatState(condo, seasons, year);
+    if (['over', 'exceeded'].includes(state)) {
+      suggestions.push({ type: 'season_vat', label: String(year) });
+    }
+    if (!declared && seasons.some(({ commissionvat }) => commissionvat > 0)) {
+      suggestions.push({ type: 'season_commissions' });
     }
     const first = new Date(Date.UTC(year, 0, 1));
     const { taxdue } = await this.getBalances(condo, seasons.filter(({ todate }) => todate < first));

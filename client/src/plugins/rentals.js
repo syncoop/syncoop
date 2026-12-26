@@ -32,7 +32,9 @@ const en = {
       undo_help: 'The entry is canceled. It is only possible for the last one, before its payment.',
       notice: 'Amounts for the form 3310-CA3, from what was received and paid. Check the numbers of the lines on the form of the year.',
       late: 'Operations of periods already declared were added, changed or removed. This return includes the difference: {collected} of VAT collected and {deductible} of deductible VAT. If more than €4,000 of VAT collected was left out, ask your accountant whether a corrected return of the period is needed.',
+      scope: 'What is declared', scope_all: 'The whole activity', scope_commissions: 'Only the commissions of foreign platforms', scope_help: 'The commissions alone are for a rental activity without VAT: nothing is then deducted.',
       line_A1: 'Sales, services',
+      line_A3: 'Services bought from a supplier established abroad',
       line_08: 'Rate of 20%, base',
       line_08t: 'Rate of 20%, tax',
       line_09: 'Rate of 5.5%, base',
@@ -55,7 +57,7 @@ const en = {
       a_028: 'Tangible assets, gross', a_030: 'Tangible assets, depreciation', a_044: 'Total of the fixed assets, gross', a_048: 'Total of the fixed assets, depreciation', a_068: 'Tenants', a_072: 'Other receivables', a_084: 'Bank',
       a_096: 'Total of the current assets', a_110: 'Total, gross', a_112: 'Total, depreciation', a_120: 'Capital', a_132: 'Reserves', a_134: 'Retained earnings', a_136: 'Result of the year', a_142: 'Total of the equity', a_156: 'Loans',
       a_166: 'Suppliers', a_169: 'Of which current accounts of the associates', a_172: 'Other debts', a_176: 'Total of the debts', a_180: 'Total of the liabilities',
-      b_218: 'Services', b_230: 'Other income', b_232: 'Total of the operating income', b_242: 'Other external expenses', b_244: 'Taxes', b_254: 'Depreciation of the year', b_262: 'Other expenses', b_264: 'Total of the operating expenses',
+      b_218: 'Services', b_230: 'Other income', b_232: 'Total of the operating income', b_242: 'Other external expenses', b_244: 'Taxes', b_252: 'Social contributions', b_254: 'Depreciation of the year', b_262: 'Other expenses', b_264: 'Total of the operating expenses',
       b_270: 'Operating result', b_294: 'Financial expenses', b_306: 'Corporate tax', b_310: 'Profit or loss'
     },
     profitability: {
@@ -159,7 +161,9 @@ const fr = {
       undo_help: 'L\'écriture est annulée. C\'est possible seulement pour la dernière, avant son paiement.',
       notice: 'Montants pour le formulaire 3310-CA3, d\'après ce qui a été encaissé et payé. Vérifiez les numéros des lignes sur le formulaire de l\'année.',
       late: 'Des opérations de périodes déjà déclarées ont été ajoutées, modifiées ou supprimées. Cette déclaration comprend la différence : {collected} de TVA collectée et {deductible} de TVA déductible. Si plus de 4 000 € de TVA collectée ont été oubliés, demandez à votre comptable si une déclaration rectificative de la période est nécessaire.',
+      scope: 'Ce qui est déclaré', scope_all: 'Toute l\'activité', scope_commissions: 'Seulement les commissions de plateformes étrangères', scope_help: 'Les commissions seules sont pour une activité de location sans TVA : rien n\'est alors déduit.',
       line_A1: 'Ventes, prestations de services',
+      line_A3: 'Achats de services à un fournisseur établi à l\'étranger',
       line_08: 'Taux de 20 %, base',
       line_08t: 'Taux de 20 %, taxe',
       line_09: 'Taux de 5,5 %, base',
@@ -182,7 +186,7 @@ const fr = {
       a_028: 'Immobilisations corporelles, brut', a_030: 'Immobilisations corporelles, amortissements', a_044: 'Total de l\'actif immobilisé, brut', a_048: 'Total de l\'actif immobilisé, amortissements', a_068: 'Clients (locataires)', a_072: 'Autres créances', a_084: 'Disponibilités',
       a_096: 'Total de l\'actif circulant', a_110: 'Total général, brut', a_112: 'Total général, amortissements', a_120: 'Capital', a_132: 'Réserves', a_134: 'Report à nouveau', a_136: 'Résultat de l\'exercice', a_142: 'Total des capitaux propres', a_156: 'Emprunts',
       a_166: 'Fournisseurs', a_169: 'Dont comptes courants d\'associés', a_172: 'Autres dettes', a_176: 'Total des dettes', a_180: 'Total du passif',
-      b_218: 'Prestations de services', b_230: 'Autres produits', b_232: 'Total des produits d\'exploitation', b_242: 'Autres charges externes', b_244: 'Impôts et taxes', b_254: 'Dotations aux amortissements', b_262: 'Autres charges', b_264: 'Total des charges d\'exploitation',
+      b_218: 'Prestations de services', b_230: 'Autres produits', b_232: 'Total des produits d\'exploitation', b_242: 'Autres charges externes', b_244: 'Impôts et taxes', b_252: 'Charges sociales', b_254: 'Dotations aux amortissements', b_262: 'Autres charges', b_264: 'Total des charges d\'exploitation',
       b_270: 'Résultat d\'exploitation', b_294: 'Charges financières', b_306: 'Impôt sur les sociétés', b_310: 'Bénéfice ou perte'
     },
     profitability: {

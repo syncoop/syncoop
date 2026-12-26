@@ -165,6 +165,7 @@ const messages = {
       name: 'Name of the organisation',
       address: 'Address of the organisation',
       address_useprofile: 'Use address from my user profile',
+      address_noprofile: 'There is no address in your profile yet.',
       managers: {
         title: 'Managers',
         description: 'The managers have full access to all the condominiums and SCI of the organisation. The accountants see everything, without changing anything. Only the owner can add or remove them, change the organisation or create condominiums and SCI.',
@@ -898,6 +899,7 @@ const messages = {
       name: 'Nom',
       address: 'Adresse de l\'organisation',
       address_useprofile: 'Utiliser l\'adresse de mon profil utilisateur',
+      address_noprofile: 'Votre profil ne contient pas encore d\'adresse.',
       managers: {
         title: 'Gestionnaires',
         description: 'Les gestionnaires ont un accès complet à toutes les copropriétés et SCI de l\'organisation. Les comptables voient tout, sans rien modifier. Seul le propriétaire peut les ajouter ou les retirer, modifier l\'organisation ou créer des copropriétés et des SCI.',

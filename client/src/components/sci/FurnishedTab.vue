@@ -5,6 +5,7 @@
       <v-chip v-if="data?.exercise" size="small">{{ $t(data.closed ? 'sci.accounts.closed' : 'sci.accounts.estimated') }}</v-chip>
     </div>
     <v-card-text v-if="data && !data.exercise">{{ $t('sci.furnished.noyear') }}</v-card-text>
+    <v-card-text v-else-if="data && !data.furnished">{{ $t('sci.furnished.nofurnished') }}</v-card-text>
     <v-card-text v-else-if="data">
       <v-alert v-for="{ key, type, values } in alerts" :key="key" :type="type" variant="tonal" density="compact" class="mb-4">
         {{ $t('sci.furnished.' + key, values || {}) }}
@@ -24,6 +25,14 @@
       <v-table density="compact">
         <tbody><tr v-for="owner in data.owners" :key="owner.associate"><td>{{ owner.name }}</td><td class="text-right"><MoneyValue :value="owner.amount" nomark /></td></tr></tbody>
       </v-table>
+      <h4 class="text-title-large mt-6 mb-2">{{ $t('sci.furnished.social') }}</h4>
+      <v-table density="compact">
+        <tbody>
+          <tr v-if="data.social.levies"><td>{{ $t('sci.furnished.levies', { rate: formatPercent(data.social.levies.rate / 100) }) }}</td><td class="text-right"><MoneyValue :value="data.social.levies.amount" nomark /></td></tr>
+          <tr v-if="data.social.paid || data.social.state !== 'none'"><td>{{ $t('sci.furnished.contributions') }}</td><td class="text-right"><MoneyValue :value="data.social.paid" nomark /></td></tr>
+        </tbody>
+      </v-table>
+      <p class="mt-2">{{ $t('sci.furnished.social_' + data.social.state, { limit: formatAmount(data.limit) + ' €' }) }}</p>
       <p class="text-medium-emphasis mt-4">{{ $t('sci.furnished.notice') }}</p>
     </v-card-text>
   </v-card>
@@ -32,7 +41,7 @@
 <script>
 import MoneyValue from '@/components/MoneyValue.vue'
 import FurnishedResult from '@/components/sci/FurnishedResult.vue'
-import { formatAmount } from '@/plugins/format'
+import { formatAmount, formatPercent } from '@/plugins/format'
 import sci from '@/utils/sci'
 
 /** Both tax regimes of an owner of furnished rentals, side by side. */
@@ -58,9 +67,11 @@ export default {
       return [{ key: 'micro', result: micro, used: ismicro }, { key: 'real', result: real, used: !ismicro }].filter(({ result }) => result)
     },
     alerts () {
-      const { micro, real, ismicro, closed, over, professional, limit, assets } = this.data
+      const { micro, real, ismicro, closed, over, professional, limit, assets, unfurnished, reform } = this.data
       const money = value => formatAmount(value) + ' €'
       return [
+        reform && { key: 'reform', type: 'warning' },
+        unfurnished && { key: 'split', type: 'info' },
         micro && !micro.allowed && { key: 'micro_refused', type: ismicro ? 'warning' : 'info' },
         micro?.allowed && micro.over && { key: 'micro_over', type: 'warning', values: { limit: money(micro.limits.limit), tourism: money(micro.limits.tourism) } },
         !closed && real && !assets && { key: 'noassets', type: 'info' },
@@ -72,6 +83,8 @@ export default {
     this.refresh()
   },
   methods: {
+    formatAmount,
+    formatPercent,
     async refresh () {
       try {
         this.data = await this.get('/furnished/' + this.year)

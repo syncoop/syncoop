@@ -1,4 +1,5 @@
 import { roundAmount } from './AccountingService.js';
+import { useDeficits } from './ownerrules.js';
 import { addDays, addMonths, countDays, toDay } from './scirules.js';
 
 /* ---- Leases ---- */
@@ -18,7 +19,7 @@ export const LEASE_KINDS = {
   other: {} // Second home, housing for a company, parking...
 };
 
-/** The owner in their own name only has furnished rentals here. */
+/** The owners in their own name mostly have furnished dwellings, but not only. */
 export const getDefaultKind = ({ type }, regime) => {
   if (type === 'dwelling') {
     return regime === 'bic' ? 'furnished' : 'empty';
@@ -29,14 +30,11 @@ export const getLeaseRules = (lease, property) => LEASE_KINDS[lease.kind || getD
 export const isFurnished = ({ kind, furnished }) => !!LEASE_KINDS[kind]?.furnished || (kind === 'other' && !!furnished);
 
 /** Code of the rule which is not respected, or undefined. */
-export function checkLeaseRules(lease, property, regime, isNew = true) {
+export function checkLeaseRules(lease, property, isNew = true) {
   const rules = getLeaseRules(lease, property);
   const { startdate, enddate, tenants = [], index, flatcharges } = lease;
   if (rules.dwelling !== undefined && rules.dwelling !== (property.type === 'dwelling')) {
     return 'lease_kind';
-  }
-  if (regime === 'bic' && ['empty', 'commercial'].includes(lease.kind)) {
-    return 'lease_bic';
   }
   if (rules.maxmonths) {
     const end = enddate && toDay(enddate);
@@ -83,7 +81,6 @@ export function getCommercialShare(receipts, year) {
 
 /** Receipts of the household above which the activity can be professional. */
 export const PROFESSIONAL_LIMIT = 23000;
-const DEFICIT_YEARS = 10;
 const MIN_ALLOWANCE = 305;
 /** Limits of the flat rate regime, from the income of the given year. `tourism` is for the tourist rentals without classification. */
 const MICRO = [
@@ -119,14 +116,7 @@ export function getFurnishedResult({ rents, charges, others = 0, depreciation, d
   const available = roundAmount(depreciation + deferred);
   const deducted = roundAmount(Math.min(limit, available));
   const profit = roundAmount(rents - charges + others - deducted);
-  const valid = deficits.filter((item) => item.year >= year - DEFICIT_YEARS && item.amount > 0).sort((a, b) => a.year - b.year);
-  let left = professional ? 0 : Math.max(0, profit);
-  const rest = valid.map((item) => {
-    const used = Math.min(left, item.amount);
-    left = roundAmount(left - used);
-    return { year: item.year, amount: roundAmount(item.amount - used) };
-  }).filter(({ amount }) => amount > 0);
-  const usedlosses = roundAmount((professional ? 0 : Math.max(0, profit)) - left);
+  const { rest, used: usedlosses } = useDeficits(deficits, professional ? 0 : profit, year);
   if (profit < 0 && !professional) {
     rest.push({ year, amount: -profit });
   }

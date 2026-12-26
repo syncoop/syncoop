@@ -105,7 +105,7 @@ import ExpenseService from '@/services/ExpenseService'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
 import { getOperationFields, getOperationValues } from '@/utils/operation'
-import sci from '@/utils/sci'
+import sci, { isVatLiable } from '@/utils/sci'
 
 export default {
   name: 'BankPage',
@@ -162,7 +162,7 @@ export default {
     async loadLists () {
       if (this.condoStore.isSCI) {
         const [categories, properties, associates, leases, loans, keys] = await Promise.all([...['/categories', '/properties', '/associates', '/leases', '/loans'].map(path => this.get(path)), SCIService.getShareKeys(this.condoid)])
-        return { categories, properties, associates, leases, loans, keys, vat: this.condoStore.properties.company?.vat }
+        return { categories, properties, associates, leases, loans, keys, vat: isVatLiable(this.condoStore.properties.company) }
       }
       const [categories, budgets, numbers] = await Promise.all([
         ExpenseService.getCategories(this.condoStore.locale.region), CondominiumService.getBudgets(this.condoid), CondominiumService.getAccountingNumbers(this.condoid, undefined, this.condoStore.locale.region)
