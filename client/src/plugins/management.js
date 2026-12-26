@@ -191,6 +191,20 @@ const en = {
       assembly: 'Assembly: {label}', call: 'Payment of the call for funds: {label}', task: 'Task: {label}', contract: 'Contract to renew or stop: {label}', supplier_insurance: 'End of the insurance of {label}', log_expired: 'End of validity: {label}', log_planned: 'Planned works: {label}'
     }
   },
+  balances: {
+    title: 'Balances of the co-owners',
+    private: 'Each co-owner only sees their own balance',
+    help: 'Without this option, every co-owner sees the balance of each estate. With it, the accounts of the others are shown as a single total, without their names. The managers and the accountants still see everything. The yearly statements of a closed year still list what each owner owes, and the documents which are already shared do not change.',
+    own: 'The managers chose to only show you your own balance.'
+  },
+  sharing: {
+    title: 'Who sees your contact details?',
+    ask: 'The members only see your name and your email address. If you accept, they also see your phone numbers and your postal address, and the letters can be sent to this address.',
+    accept: 'Show them to the members',
+    on: 'The members see your phone numbers and your postal address.',
+    stop: 'Hide them',
+    limited: 'The other contact details are not shared'
+  },
   poll: {
     title: 'Polls',
     help: 'To know the opinion of everybody. A poll never replaces a vote of the assembly: it decides nothing.',
@@ -517,6 +531,20 @@ const fr = {
     types: {
       assembly: 'Assemblée : {label}', call: 'Paiement de l\'appel de fonds : {label}', task: 'Tâche : {label}', contract: 'Contrat à renouveler ou à résilier : {label}', supplier_insurance: 'Fin de l\'assurance de {label}', log_expired: 'Fin de validité : {label}', log_planned: 'Travaux programmés : {label}'
     }
+  },
+  balances: {
+    title: 'Soldes des copropriétaires',
+    private: 'Chaque copropriétaire ne voit que son propre solde',
+    help: 'Sans cette option, chaque copropriétaire voit le solde de tous les lots. Avec elle, les comptes des autres sont regroupés en un seul total, sans leurs noms. Les gestionnaires et les comptables voient toujours tout. Les annexes d’un exercice clos indiquent toujours ce que doit chaque copropriétaire, et les documents déjà partagés ne changent pas.',
+    own: 'Les gestionnaires ont choisi de ne vous montrer que votre propre solde.'
+  },
+  sharing: {
+    title: 'Qui voit vos coordonnées ?',
+    ask: 'Les membres ne voient que votre nom et votre adresse e-mail. Si vous acceptez, ils voient aussi vos numéros de téléphone et votre adresse postale, et les courriers peuvent être envoyés à cette adresse.',
+    accept: 'Les montrer aux membres',
+    on: 'Les membres voient vos numéros de téléphone et votre adresse postale.',
+    stop: 'Les masquer',
+    limited: 'Les autres coordonnées ne sont pas partagées'
   },
   poll: {
     title: 'Sondages',

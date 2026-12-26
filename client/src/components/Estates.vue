@@ -6,12 +6,13 @@
         <v-btn color="primary" size="small" @click="$refs.shares.open()">{{ $t('estate.shares.fill') }}</v-btn>
       </template>
     </v-alert>
+    <p v-if="condoStore.properties.privatebalances && !condoStore.canAudit" class="ma-4 text-medium-emphasis">{{ $t('balances.own') }}</p>
     <v-data-table :headers="headers" :items="estates" :sort-by="[{ key: 'fullname' }]">
       <template v-slot:item.fullname="{ item }">
         <label v-if="item.refs.owner && item.refs.owner.contact">{{ item.refs.owner.contact.firstname }} {{ item.refs.owner.contact.lastname }}</label>
       </template>
       <template v-slot:item.balance="{ item }">
-        <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + item.refs.account.exercise + '/account/' + item.refs.account._id)" variant="text"><MoneyValue :value="item.refs.account.balance.current" v-if="item.refs.account" /></v-btn>
+        <v-btn v-if="item.refs.account" @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + item.refs.account.exercise + '/account/' + item.refs.account._id)" variant="text"><MoneyValue :value="item.refs.account.balance.current" /></v-btn>
       </template>
       <template v-slot:item.actions="{ item }">
         <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/estate/' + item._id)" icon variant="text">
@@ -33,6 +34,8 @@
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import EstateSharesDialog from '@/components/form/EstateSharesDialog.vue'
 import ImportDialog from '@/components/form/ImportDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
@@ -80,6 +83,7 @@ export default {
     this.getEstates()
   },
   computed: {
+    ...mapStores(useCondoStore),
     missingShares () {
       return this.estates.filter(estate => !(Number(estate.fraction) > 0)).map(estate => estate.num).sort((a, b) => a - b)
     }

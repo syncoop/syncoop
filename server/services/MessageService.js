@@ -14,10 +14,10 @@ export default class MessageService {
         for (let i = 0; i < msgs.length; ++i) {
           msgs[i].refs = {};
           if (msgs[i].fromuser) {
-            msgs[i].refs.fromuser = await userService.getPerson(msgs[i].fromuser)
+            msgs[i].refs.fromuser = await userService.getPerson(msgs[i].fromuser, condoid)
           }
           if (msgs[i].foruser) {
-            msgs[i].refs.foruser = await userService.getPerson(msgs[i].foruser)
+            msgs[i].refs.foruser = await userService.getPerson(msgs[i].foruser, condoid)
           }
         }
       }
@@ -30,6 +30,8 @@ export default class MessageService {
     message.created = new Date();
     message.condo = id(condoid.toString());
     message.fromuser = id(fromuser.toString());
+    // Only the checked one
+    delete message.foruser;
     if (foruser) {
       message.foruser = id(foruser.toString());
     }

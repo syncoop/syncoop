@@ -171,7 +171,7 @@ export const leases = new Store('scileases', {
 
 export const rentcalls = new Store('scirentcalls', {
   lease: oid().required(),
-  type: Joi.string().valid('rent', 'settlement').required(),
+  type: Joi.string().valid('rent', 'settlement', 'correction').required(),
   period: Joi.string().required(), // Month of a rent, or year of a settlement
   fromdate: Joi.date().required(),
   todate: Joi.date().required(),
@@ -181,13 +181,16 @@ export const rentcalls = new Store('scirentcalls', {
   number: Joi.string(), // Of the invoice, with the VAT
   noticed: Joi.date(),
   charges: Joi.number().required(), // Negative when the tenant paid too much
+  rank: Joi.number(), // Several corrections of the same period, or another settlement after a canceled one
+  corrects: oid(), // First invoice of the period: a correction is a credit note, or an additional invoice
+  canceled: Joi.date(), // Settlement which has a credit note
   entry: oid(),
   receipt: oid(),
   latenotified: Joi.date(),
   einvoicenotified: Joi.date(), // The managers know that its electronic invoice cannot be sent
   receiptpending: Joi.boolean() // Its receipt is still to send
 });
-rentcalls.collection.createIndex({ lease: 1, type: 1, period: 1 }, { unique: true });
+rentcalls.collection.createIndex({ lease: 1, type: 1, period: 1, rank: 1 }, { unique: true });
 
 export const operations = new Store('scioperations', {
   date: Joi.date().required(),
@@ -229,7 +232,7 @@ export const assets = new Store('sciassets', {
 /** Documents written for the tenants, with what they said on that day. */
 export const letters = new Store('scileaseletters', {
   lease: oid().required(),
-  kind: Joi.string().valid('lease', 'notice', 'revision', 'settlement', 'formalnotice', 'insurance', 'guarantee', 'inspection').required(),
+  kind: Joi.string().valid('lease', 'notice', 'revision', 'settlement', 'correction', 'formalnotice', 'insurance', 'guarantee', 'inspection').required(),
   date: Joi.date().required(),
   call: oid(),
   inspection: oid(),

@@ -21,7 +21,7 @@
         </div>
       </v-card-text>
       <v-card-actions class="flex-wrap">
-        <v-btn v-if="poll.open" color="primary" variant="text" :disabled="sending || chosen[poll._id].length === 0" @click="run(() => call('post', '/polls/' + poll._id + '/answer', { options: chosen[poll._id] }))">{{ $t(poll.mine.length > 0 ? 'poll.change' : 'poll.answer') }}</v-btn>
+        <v-btn v-if="poll.open && condoStore.canParticipate" color="primary" variant="text" :disabled="sending || chosen[poll._id].length === 0" @click="run(() => call('post', '/polls/' + poll._id + '/answer', { options: chosen[poll._id] }))">{{ $t(poll.mine.length > 0 ? 'poll.change' : 'poll.answer') }}</v-btn>
         <template v-if="canWrite">
           <v-btn v-if="poll.open" variant="text" @click="askAction($t('poll.close'), $t('poll.close_help'), () => call('put', '/polls/' + poll._id + '/close'))">{{ $t('poll.close') }}</v-btn>
           <v-btn color="error" variant="text" @click="askDelete(poll.question, '/polls/' + poll._id)">{{ $t('form.remove') }}</v-btn>

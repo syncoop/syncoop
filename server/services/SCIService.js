@@ -107,7 +107,7 @@ export default class SCIService {
   /** With the address of an account the associate can connect, otherwise only their contact is kept. */
   async preparePerson({ firstname, lastname, email }) {
     const mail = String(email ?? '').trim().toLowerCase();
-    const user = mail ? await this.container.get('user').getByUsernameOrEmail(mail) : undefined;
+    const user = await this.container.get('user').getByEmail(mail);
     if (user && user.state === 'active' && isSame(user.contact.email.toLowerCase(), mail)) {
       return { user: user._id, name: user.contact.firstname + ' ' + user.contact.lastname, email: mail };
     }

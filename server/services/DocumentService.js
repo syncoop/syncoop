@@ -161,9 +161,13 @@ export default class DocumentService {
   async remove(condoid, docid) {
     await this.container.get('mail').checkDocument(condoid, docid);
     this.logger.info('Removing document #' + docid);
+    const doc = await documents.getById(id(condoid.toString()), id(docid.toString()), { manager: true });
     const removal = await documents.removeById(id(condoid.toString()), id(docid.toString()));
     for (const name of ['fundraising', 'assembly', 'rental', 'leaseletter', 'einvoice', 'invoice', 'late', 'letter', 'supplier', 'logbook']) {
       await this.container.get(name).forgetDocument(condoid, docid);
+    }
+    if (doc) {
+      await this.removeFile(condoid, docid, doc.filetype);
     }
     return removal;
   }
@@ -208,6 +212,10 @@ export default class DocumentService {
 
   removeFile(condoid, fileid, filetype = 'pdf') {
     return fs.promises.rm(this.getPath({ condo: condoid, _id: fileid, filetype }), { force: true });
+  }
+
+  removeAllFiles(condoid) {
+    return fs.promises.rm(path.join(config.upload.directory, id(condoid.toString()).toString()), { recursive: true, force: true });
   }
 
   /** The selector is the one of an element which only exists once the page is complete. */

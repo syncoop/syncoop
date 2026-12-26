@@ -38,7 +38,7 @@ export default class BudgetService {
   /** Its calls and its expenses are in the books. */
   async isUsed(condoid, budgetid) {
     const [condo, budget] = [id(condoid.toString()), id(budgetid.toString())];
-    return (await fundraisings.getAll(condo, budget)).length > 0 || await fundings.count(condo, { budget }) > 0 || (await expenses.getAll(condo)).some((expense) => expense.budget && expense.budget.equals(budget));
+    return (await fundraisings.getAll(condo, budget)).length > 0 || await fundings.count(condo, { budget }) > 0 || (await expenses.getAll(condo, true)).some((expense) => expense.budget && expense.budget.equals(budget));
   }
 
   async updateBudget(condoid, budgetid, budget) {

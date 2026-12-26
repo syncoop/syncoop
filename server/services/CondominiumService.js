@@ -1,11 +1,16 @@
-import { id } from '../db/connection.js';
+import db, { id } from '../db/connection.js';
 import * as hoas from '../db/hoas.js';
 import * as condominiums from '../db/condominiums.js';
 import * as estates from '../db/estates.js';
 import * as estatesets from '../db/estatesets.js';
 import { count as countEntries } from '../db/accountingentries.js';
+import { orders } from '../db/connectors.js';
+import { mailings } from '../db/mail.js';
 import { associates } from '../db/sci.js';
 import { RuleError } from './errors.js';
+
+// Who did what stays known
+const KEPT = ['tracks'];
 
 export default class CondominiumService {
   constructor(container) {
@@ -64,23 +69,30 @@ export default class CondominiumService {
         permissions.push('audit');
         authorized = true;
       }
+      const isAccountant = permissions.includes('audit');
 
       if (authorized && hoa.twofactor) {
         permissions.push('twofactor');
       }
 
       // An archive can only be read
-      if (condo.archived) {
-        permissions = permissions.filter((permission) => permission !== 'write');
+      if (condo.archived && permissions.includes('write')) {
+        permissions = [...permissions.filter((permission) => permission !== 'write'), 'audit'];
       }
 
-      // Allow all co-owners in read-only
-      if (!authorized) {
+      // The managers and the members answer, report a problem or write a message. The co-owners change nothing else
+      if (permissions.includes('write')) {
+        permissions.push('participate');
+      }
+      if (!authorized || isAccountant) {
         const isMember = condo.type === 'sci'
           ? await this.container.get('sci').isAssociate(condoid, userid)
           : (await estates.getCurrentlyOwnedEstates(userid, condoid)).length > 0;
-        if (isMember) {
+        if (isMember && !authorized) {
           permissions.push('read');
+        }
+        if (isMember && !condo.archived) {
+          permissions.push('participate');
         }
       }
 
@@ -119,6 +131,10 @@ export default class CondominiumService {
     }
     if (userid) {
       condo.refs.permissions = await this.getCondoPermissionsForUser(condo, userid);
+      if (await this.isKnown(condo, 'user', userid)) {
+        const users = this.container.get('user');
+        condo.refs.sharing = users.isSharing(await users.getById(userid), condo._id);
+      }
     }
   }
 
@@ -155,7 +171,7 @@ export default class CondominiumService {
   async getMember(condo, userid) {
     const managers = await this.getManagers(condo);
     if (managers.includes(userid.toString()) || await this.isKnown(condo, 'user', userid)) {
-      return this.container.get('user').getPerson(userid);
+      return this.container.get('user').getPerson(userid, condo._id);
     }
     return null;
   }
@@ -171,6 +187,28 @@ export default class CondominiumService {
       return this.container.get('guest').getById(guestid);
     }
     return null;
+  }
+
+  /** The co-owners do not follow the contact details of the ones who left. */
+  async hidePast(condo, person) {
+    if (!person) {
+      return person;
+    }
+    const current = [...await this.getManagers(condo), ...(await this.getCurrentOwners(condo._id)).map(({ owner }) => owner)];
+    return current.includes(String(person._id)) ? person : this.getName(person);
+  }
+
+  getName({ _id, contact }) {
+    return { _id, contact: { firstname: contact.firstname, lastname: contact.lastname }, limited: true };
+  }
+
+  hidePastOwners(estate) {
+    for (const { toDate, refs } of estate?.owners || []) {
+      for (const key of ['user', 'guest'].filter((type) => toDate && refs?.[type])) {
+        refs[key] = this.getName(refs[key]);
+      }
+    }
+    return estate;
   }
 
   async getCurrentOwners(condoid, includeUsers = true, includeGuests = true) {
@@ -201,16 +239,25 @@ export default class CondominiumService {
     });
   }
 
-  /** With confirmed entries it is only archived: its books have to be kept for ten years. */
+  /** With confirmed entries it is only archived: its books have to be kept for ten years. So are the paid invoices and the letters. */
   async remove(condoid) {
     const condo = id(condoid.toString());
-    if (await countEntries({ condo, state: 'confirmed' }) > 0) {
+    if (await countEntries({ condo, state: 'confirmed' }) > 0 || await orders.count(condo, { state: { $in: ['paid', 'refunded'] } }) > 0 || await mailings.count(condo, {}) > 0) {
       this.logger.info('Archiving condominium #' + condoid);
       await condominiums.setArchived(condo, new Date());
       return { archived: 1 };
     }
     this.logger.info('Removing condominium #' + condoid);
-    return condominiums.removeById(condo);
+    await this.container.get('bank').disconnectAll(condo);
+    const names = (await db.getNames()).filter((name) => !KEPT.includes(name));
+    const removal = await db.transaction(async () => {
+      for (const name of names) {
+        await db.get(name).remove({ condo });
+      }
+      return condominiums.removeById(condo);
+    });
+    await this.container.get('document').removeAllFiles(condo);
+    return removal;
   }
 
   restore(condoid) {

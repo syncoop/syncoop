@@ -32,7 +32,7 @@ export const transactions = new Store('banktransactions', {
   links: Joi.array().items(oid()), // Entries of a condominium, or operations of an SCI
   made: Joi.string().valid('created', 'confirmed', 'found', 'expense', 'batch'), // What the match did in the books, to undo it
   origin: oid(), // The expense or the direct debits it recorded
-  rest: Joi.object().keys({ made: Joi.string().required(), links: Joi.array().items(oid()).required() }) // Still in the books after a part of its match was removed
+  rest: Joi.object().keys({ made: Joi.string().required(), origin: oid(), links: Joi.array().items(oid()).required() }) // Still in the books after a part of its match was removed
 });
 transactions.collection.createIndex({ account: 1, fingerprint: 1 }, { unique: true });
 transactions.collection.createIndex({ account: 1, date: 1 });
@@ -96,7 +96,7 @@ export const batches = new Store('sepabatches', {
   state: Joi.string().valid('created', 'collected').required(),
   links: Joi.array().items(oid()), // What it wrote in the books
   lines: Joi.array().items(Joi.object().keys({
-    mandate: oid().required(), target: oid().required(), amount: amount().greater(0).required(), details: Joi.object().required()
+    mandate: oid().required(), target: oid().required(), payer: text(100), amount: amount().greater(0).required(), details: Joi.object().required()
   })).min(1).required()
 });
 batches.collection.createIndex({ condo: 1, num: 1 }, { unique: true });

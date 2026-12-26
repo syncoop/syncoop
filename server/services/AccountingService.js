@@ -79,6 +79,7 @@ export default class AccountingService {
     return accountingexercises.create(exercise).then(async (res) => {
       const numbers = await this.getAllAccountingNumbers(region, undefined, undefined, condoid);
       await this.createAccounts(condoid, res._id, numbers.map(number => number._id));
+      await this.container.get('expense').extend(condoid, res);
       return res;
     });
   }
@@ -699,8 +700,14 @@ export default class AccountingService {
       if (entry?.state !== 'draft') {
         return { matched: 0, modified: 0 };
       }
-      await this.getOpenExercise(condoid, entry.exercise);
+      const exercise = await this.getOpenExercise(condoid, entry.exercise);
       this.checkBalance(entry);
+      if (newstate === 'confirmed' && toDay(entry.date) > toDay(exercise.todate)) {
+        // A call for the next year, while this one still waits to be closed
+        entry.exercise = (await this.container.get('closing').getExerciseAfter(condoid, exercise, entry.date))._id;
+        await accountingentries.move(entry.condo, entry._id, entry.exercise, entry.date);
+        await this.createEntryAccounts(entry);
+      }
       this.logger.info('Updating accounting entry #' + entryid + ' with state `' + newstate + '`');
       const confirmed = { condo: entry.condo, exercise: entry.exercise, state: newstate };
       await this.validateEntries([confirmed]);

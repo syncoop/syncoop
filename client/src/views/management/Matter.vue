@@ -121,7 +121,7 @@ export default {
   }),
   computed: {
     canAnswer () {
-      return this.canWrite || (this.matter.mine && !this.condoStore.canAudit)
+      return this.canWrite || (this.matter.mine && this.condoStore.canParticipate)
     },
     supplierName () {
       return this.getSupplier(this.matter.supplier)

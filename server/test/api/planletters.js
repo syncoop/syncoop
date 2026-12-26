@@ -22,7 +22,7 @@ describe('Letters and levels of the plans', () => {
     const users = [await createUser(), await createUser()];
     for (const [index, user] of users.entries()) {
       await api('POST', c.base + '/estate/' + c.estates[index]._id + '/owner', { token, body: { type: 'user', user: { email: user.email } } });
-      await context.db.collection('users').updateOne({ username: user.username }, { $set: { 'contact.address': address } });
+      await context.db.collection('users').updateOne({ username: user.username }, { $set: { 'contact.address': address, sharing: [new ObjectId(c.condo._id)] } });
     }
     await context.db.collection('hoas').updateOne({ _id: new ObjectId(c.hoa._id) }, { $set: { address } });
     config.plan = PLAN;

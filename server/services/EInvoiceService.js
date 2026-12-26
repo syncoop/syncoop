@@ -8,7 +8,7 @@ import { InvalidRequestError, RuleError } from './errors.js';
 import { buildInvoice } from './einvoice/cii.js';
 import { providers } from './einvoice/providers.js';
 import { change, runAlone } from './lock.js';
-import { addDays, getToday, toDay } from './scirules.js';
+import { addDays, getToday, isSettlement, toDay } from './scirules.js';
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -76,19 +76,21 @@ export default class EInvoiceService {
     const [account] = await this.container.get('bank').getAccounts(condo);
     const amount = roundAmount(call.rent + call.charges);
     let preceding;
-    if (amount < 0) {
+    if (call.corrects) {
+      preceding = await this.container.get('rental').getInvoice(condo._id, call.corrects);
+    } else if (amount < 0) {
       // A credit note refers to the invoice it corrects: the last one of the period
       const [last] = await sci.rentcalls.getAll(condo._id, { lease: lease._id, type: 'rent', number: { $exists: true }, fromdate: { $lte: call.todate } }, { fromdate: -1 });
       preceding = last && { number: last.number, date: (await einvoices.getAll(condo._id, { call: last._id }))[0]?.date || last.fromdate };
     }
-    const period = call.type === 'rent' ? call.period : 'année ' + call.period;
+    const period = !isSettlement(call) ? call.period : 'année ' + call.period;
     const where = property?.label ? ' - ' + property.label : '';
     return {
       call, lease, date: getToday(),
       invoice: {
         number: call.number, date: getToday(), duedate: call.duedate, from: call.fromdate, to: call.todate, rate: lease.vat, vat: call.vat || 0, iban: account?.iban, preceding,
         seller: { name: condo.name, siren, address }, buyer: { name: lease.business.name, siren: lease.business.siren, address: property?.address },
-        lines: [{ label: 'Loyer ' + period + where, amount: call.rent }, { label: (call.type === 'rent' ? 'Charges ' : 'Régularisation des charges ') + period + where, amount: call.charges }]
+        lines: [{ label: 'Loyer ' + period + where, amount: call.rent }, { label: (!isSettlement(call) ? 'Charges ' : 'Régularisation des charges ') + period + where, amount: call.charges }]
       }
     };
   }
@@ -131,10 +133,12 @@ export default class EInvoiceService {
   }
 
   /** An invoice which was issued cannot disappear: it needs a credit note. */
-  async checkRemoval(calls) {
-    if (calls.length > 0 && await einvoices.count(calls[0].condo, { call: { $in: calls.map(({ _id }) => _id) }, test: false, state: { $nin: RETRY } }) > 0) {
-      throw new RuleError('einvoice_issued', 'The invoice was already sent.');
-    }
+  async isIssued(condoid, callid) {
+    return await einvoices.count(condoid, { call: callid, test: false, state: { $nin: RETRY } }) > 0;
+  }
+
+  async getDate(condoid, callid) {
+    return (await einvoices.getAll(condoid, { call: callid, state: { $nin: RETRY } }))[0]?.date;
   }
 
   /** What happened to it since, and the payments to declare. */
@@ -270,12 +274,15 @@ export default class EInvoiceService {
     });
   }
 
-  createExpense(condo, { total, date, ...invoice }, { category, label, division, budget, document }) {
+  async createExpense(condo, { total, date, ...invoice }, { category, label, division, budget, document }) {
     if (!category) {
       throw new InvalidRequestError('The category is required.');
     }
+    const day = toDay(date);
+    // Received after the closing of its year: an expense of today
+    const isOpen = day > getToday() || await this.container.get('funding').findExercise(condo._id, day).then(() => true, () => false);
     return this.container.get('expense').createExpense(condo._id, {
-      category, label, fromdate: toDay(date), amount: total, frequency: { type: 'once', factor: 1 }, division: division || { type: 'fraction' }, ...(budget && { budget }), ...(document && { document: document.toString() }), invoice: getSource({ ...invoice, date })
+      category, label, fromdate: isOpen ? day : getToday(), amount: total, frequency: { type: 'once', factor: 1 }, division: division || { type: 'fraction' }, ...(budget && { budget }), ...(document && { document: document.toString() }), invoice: getSource({ ...invoice, date })
     });
   }
 

@@ -61,7 +61,7 @@ export default class CashBookService {
   }
 
   /** What was received and paid during a year, then what is still due at its end. */
-  async getBook(condo, exerciseid) {
+  async getBook(condo, exerciseid, reader = undefined) {
     const closing = this.container.get('closing');
     const data = await closing.load(condo);
     const exercise = data.exercises.find(({ _id }) => isSame(_id, exerciseid));
@@ -73,7 +73,9 @@ export default class CashBookService {
     const groups = new Map();
     const lines = [];
     let initial = 0;
-    for (const { date, label, type, splits, expense } of closing.getExerciseEntries(data, exercise)) {
+    for (const entry of closing.getExerciseEntries(data, exercise)) {
+      const { date, type, splits, expense } = entry;
+      const label = reader ? reader.getLabel(entry) : entry.label;
       const amount = sum(splits.filter(isMoney).map(({ debit = 0, credit = 0 }) => debit - credit));
       if (type === 'opening') {
         initial = roundAmount(initial + amount);
@@ -94,7 +96,8 @@ export default class CashBookService {
       balance = roundAmount(balance + line.in - line.out);
       line.balance = balance;
     });
-    const { claims, debts, funds, loans } = closing.getSituation(data, exercise);
+    const situation = closing.getSituation(data, exercise);
+    const { claims, debts, funds, loans } = reader ? reader.getSituation(situation, exercise) : situation;
     return {
       exercise, initial, balance, lines, groups: [...groups.values()].sort((a, b) => a.code.localeCompare(b.code)),
       totals: { in: sum(lines.map((line) => line.in)), out: sum(lines.map((line) => line.out)) }, claims, debts, funds, loans

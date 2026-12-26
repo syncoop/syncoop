@@ -36,7 +36,7 @@ const getParty = ({ name, siren, vat, address = {} }) => ({
 
 /**
  * The lines are without the VAT. When their total is negative the document is a credit note, with positive amounts.
- * @param {object} invoice number, date, duedate, from, to, seller, buyer, lines: [{ label, amount }], rate, vat, iban, preceding: { number, date }
+ * @param {object} invoice number, date, duedate, from, to, seller, buyer, lines: [{ label, amount }], rate, vat, iban, preceding: { number, date } of the invoice it corrects
  */
 export function buildInvoice({ number, date, duedate, from, to, seller, buyer, lines, rate, vat, iban, preceding }) {
   const isCredit = sum(lines.map(({ amount }) => amount)) < 0;
@@ -84,7 +84,7 @@ export function buildInvoice({ number, date, duedate, from, to, seller, buyer, l
           'ram:SpecifiedTradeSettlementHeaderMonetarySummation': {
             'ram:LineTotalAmount': toMoney(net), 'ram:TaxBasisTotalAmount': toMoney(net), 'ram:TaxTotalAmount': { '@currencyID': 'EUR', '#text': toMoney(tax) }, 'ram:GrandTotalAmount': total, 'ram:DuePayableAmount': total
           },
-          ...(isCredit && preceding && { 'ram:InvoiceReferencedDocument': { 'ram:IssuerAssignedID': preceding.number, 'ram:FormattedIssueDateTime': {
+          ...(preceding && { 'ram:InvoiceReferencedDocument': { 'ram:IssuerAssignedID': preceding.number, 'ram:FormattedIssueDateTime': {
             'qdt:DateTimeString': { '@xmlns:qdt': 'urn:un:unece:uncefact:data:standard:QualifiedDataType:100', ...toDate(preceding.date)['udt:DateTimeString'] }
           } } })
         }

@@ -10,7 +10,7 @@ export default function (app, container) {
     address: createLimiter({ minutes: 15, limit: 100, key: () => [] }),
     login: createLimiter({ minutes: 15, limit: 10, key: (req) => [String(req.body?.username).trim().toLowerCase()], failures: true }),
     code: createLimiter({ minutes: 15, limit: 10, key: (req) => [req.user?._id || getSubject(req.body?.challenge)], shared: true, failures: true }),
-    email: createLimiter({ minutes: 60, limit: 5, key: (req) => [req.params.email.toLowerCase()], shared: true })
+    email: createLimiter({ minutes: 60, limit: 5, key: (req) => [req.params.email.trim().toLowerCase()], shared: true })
   };
 
   const track = function (req, user, action) {

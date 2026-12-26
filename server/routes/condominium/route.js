@@ -19,7 +19,7 @@ export function createRouter(app, container, base, objecttype) {
   const checkReader = (req, res, next) => (req.permissions.includes('write') || req.permissions.includes('audit') ? next() : res.sendStatus(401));
 
   return (method, path, task, { action, everybody = false, open = false, upload } = {}) => {
-    app[method]('/condominium/:condoid/' + base + path, authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, method === 'get' || open ? 'read' : 'write'), ...(everybody || open ? [] : [checkReader]), ...(upload ? [upload] : []), async (req, res) => {
+    app[method]('/condominium/:condoid/' + base + path, authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, method === 'get' ? 'read' : (open ? 'participate' : 'write')), ...(everybody || open ? [] : [checkReader]), ...(upload ? [upload] : []), async (req, res) => {
       try {
         const manager = req.permissions.includes('write') || (method === 'get' && req.permissions.includes('audit'));
         const result = await task(req.condo, { ...req.params, body: req.body ?? {}, query: req.query, user: req.user, file: req.file, reader: { user: id(req.user._id.toString()), manager } });

@@ -25,9 +25,10 @@
       </section>
     </template>
 
-    <template v-else-if="kind === 'notice' || kind === 'settlement'">
-      <h1 class="text-headline-large mb-4">{{ kind === 'settlement' ? 'Régularisation des charges ' + figures.period : (figures.vat ? 'Facture ' + figures.number : "Avis d'échéance") }}</h1>
-      <p>{{ property?.label }}<template v-if="kind === 'notice'"> - période du {{ formatDay(figures.fromdate) }} au {{ formatDay(figures.todate) }}</template></p>
+    <template v-else-if="['notice', 'settlement', 'correction'].includes(kind)">
+      <h1 class="text-headline-large mb-4">{{ chargeTitle }}</h1>
+      <p v-if="kind === 'correction'">Rectifie la facture {{ figures.corrects.number }} du {{ formatDay(figures.corrects.date) }}.</p>
+      <p>{{ property?.label }}<template v-if="kind !== 'settlement'"> - période du {{ formatDay(figures.fromdate) }} au {{ formatDay(figures.todate) }}</template></p>
       <v-table density="compact" class="my-4">
         <tbody>
           <template v-if="kind === 'settlement'">
@@ -35,21 +36,21 @@
             <tr><td>Provisions versées</td><td class="text-right">- {{ formatAmount(figures.statement?.provisions) }} €</td></tr>
           </template>
           <template v-else>
-            <tr><td>Loyer</td><td class="text-right">{{ formatAmount(figures.rent) }} €</td></tr>
+            <tr v-if="figures.rent || kind === 'notice'"><td>Loyer</td><td class="text-right">{{ formatAmount(figures.rent) }} €</td></tr>
             <tr v-if="figures.charges"><td>Charges</td><td class="text-right">{{ formatAmount(figures.charges) }} €</td></tr>
-            <template v-if="figures.vat">
-              <tr><td>Total hors taxe</td><td class="text-right">{{ formatAmount(figures.rent + figures.charges) }} €</td></tr>
-              <tr><td>TVA {{ figures.vatrate }} %</td><td class="text-right">{{ formatAmount(figures.vat) }} €</td></tr>
-            </template>
+          </template>
+          <template v-if="figures.vat">
+            <tr><td>Total hors taxe</td><td class="text-right">{{ formatAmount(figures.rent + figures.charges) }} €</td></tr>
+            <tr><td>TVA {{ figures.vatrate }} %</td><td class="text-right">{{ formatAmount(figures.vat) }} €</td></tr>
           </template>
           <tr><td><strong>{{ figures.total < 0 ? 'En votre faveur' : 'Total' }}</strong></td><td class="text-right"><strong>{{ formatAmount(Math.abs(figures.total)) }} €</strong></td></tr>
         </tbody>
       </v-table>
-      <p>{{ figures.total < 0 ? 'Cette somme sera déduite de vos prochaines échéances.' : 'À payer au plus tard le ' + formatDay(figures.duedate) + '.' }}</p>
+      <p>{{ figures.total < 0 ? (kind === 'correction' ? 'Cette somme est déduite de ce que vous devez, ou de vos prochaines échéances.' : 'Cette somme sera déduite de vos prochaines échéances.') : 'À payer au plus tard le ' + formatDay(figures.duedate) + '.' }}</p>
       <p v-if="figures.late > 0 && kind === 'notice'" class="mt-2">Vos loyers restant dus à ce jour s'élèvent à {{ formatAmount(figures.late) }} €.</p>
       <p v-if="kind === 'settlement'" class="mt-4">Les pièces justificatives sont tenues à votre disposition pendant six mois. Vous pouvez demander le paiement en douze fois lorsque la régularisation vous est adressée plus d'un an après la fin de l'année concernée.</p>
-      <p v-else-if="figures.vat" class="mt-4"><small>Prestation de services. TVA exigible à l'encaissement. Pas d'escompte pour paiement anticipé. En cas de retard, des pénalités au taux d'intérêt appliqué par la Banque centrale européenne à son opération de refinancement la plus récente majoré de 10 points sont dues, ainsi qu'une indemnité forfaitaire pour frais de recouvrement de 40 €.</small></p>
-      <p v-else class="mt-4"><small>Cet avis n'est pas une quittance.</small></p>
+      <p v-if="figures.vat" class="mt-4"><small>Prestation de services. TVA exigible à l'encaissement. Pas d'escompte pour paiement anticipé. En cas de retard, des pénalités au taux d'intérêt appliqué par la Banque centrale européenne à son opération de refinancement la plus récente majoré de 10 points sont dues, ainsi qu'une indemnité forfaitaire pour frais de recouvrement de 40 €.</small></p>
+      <p v-else-if="kind === 'notice'" class="mt-4"><small>Cet avis n'est pas une quittance.</small></p>
     </template>
 
     <template v-else-if="kind === 'revision'">
@@ -148,6 +149,13 @@ export default {
     letter: undefined
   }),
   computed: {
+    chargeTitle () {
+      const { number, period, total, vat } = this.figures
+      if (this.kind === 'settlement') {
+        return 'Régularisation des charges ' + period + (vat ? ' - ' + (total < 0 ? 'avoir ' : 'facture ') + number : '')
+      }
+      return this.kind === 'correction' && total < 0 ? 'Avoir ' + number : (vat ? 'Facture ' + number : "Avis d'échéance")
+    },
     ...mapStores(useCondoStore),
     condo () {
       return this.condoStore.properties

@@ -281,12 +281,12 @@ export default class PaymentService {
   }
 
   /** The provider owes the money until its transfer: account 461. */
-  async writeEntries(condo, { target, provider, label }, { paid, fee, refunded }, date) {
+  async writeEntries(condo, { target, provider, label, payer }, { paid, fee, refunded }, date) {
     const accounting = this.container.get('accounting');
     const { name } = providers[provider];
     const find = async (nclass, code) => (await accounting.findAccountingNumber(condo.region, nclass, code))._id;
     const [transit, costs] = [await find('thirdparty', '461'), await find('expense', '662')];
-    const owner = (await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, target))._id;
+    const owner = await this.container.get('estatesale').getPayerNumber(condo, target, payer);
     const funding = this.container.get('funding');
     // The year of the payment can be closed since
     const { exercise, day } = await funding.findExercise(condo._id, date).then((found) => ({ exercise: found, day: toDay(date) }))
@@ -350,10 +350,20 @@ export default class PaymentService {
       const { _id, condo, kind, state, created } = payment;
       try {
         // The plan of an organisation has no condominium
-        if ((kind !== 'plan' && !(await condominiums.getById(condo))) || (state !== 'paid' && now - created > CHECKS[state][0])) {
+        if (kind !== 'plan' && !(await condominiums.getById(condo))) {
           await payments.set(condo, _id, { state: 'expired' });
-        } else {
-          await this.refresh(payment);
+          continue;
+        }
+        const age = state === 'paid' ? 0 : (now - created) / CHECKS[state][0];
+        // It can be paid since the last check: a provider which does not answer has as much time again
+        const last = await this.refresh(payment).catch((error) => {
+          if (age <= 2) {
+            throw error;
+          }
+          return payment;
+        });
+        if (age > 1 && last.state === state) {
+          await payments.set(condo, _id, { state: 'expired' });
         }
       } catch (error) {
         this.logger.warn('The payment #' + _id + ' is not checked: ' + error.message);

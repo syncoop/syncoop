@@ -19,6 +19,7 @@ import ExpenseService from './services/ExpenseService.js'
 import ClosingService from './services/ClosingService.js'
 import FundingService from './services/FundingService.js'
 import EstateSaleService from './services/EstateSaleService.js'
+import BalancePrivacyService from './services/BalancePrivacyService.js'
 import CashBookService from './services/CashBookService.js'
 import BudgetService from './services/BudgetService.js'
 import FundraisingService from './services/FundraisingService.js'
@@ -75,6 +76,7 @@ Container.set('closing', new ClosingService(Container));
 Container.set('funding', new FundingService(Container));
 Container.set('estatesale', new EstateSaleService(Container));
 Container.set('cashbook', new CashBookService(Container));
+Container.set('balanceprivacy', new BalancePrivacyService(Container));
 Container.set('expense', new ExpenseService(Container));
 Container.set('budget', new BudgetService(Container));
 Container.set('fundraising', new FundraisingService(Container));

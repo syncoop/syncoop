@@ -409,6 +409,10 @@ async function useCondominium(user, call, hoa) {
     await user.press('Enregistrer');
     await user.expect('Fonds de travaux');
     await user.shot('register');
+    await user.page.evaluate(() => [...document.querySelectorAll('.v-switch')].find((item) => item.innerText.includes('ne voit que son propre solde')).querySelector('input').click());
+    await wait(500);
+    await user.expect('Soldes des copropriétaires');
+    await user.shot('private-balances');
     await user.page.$$eval('details', (list) => list.forEach((item) => { item.open = true; }));
     await user.press('Connecter');
     await user.expect('Certificat et clé privée');
@@ -536,9 +540,16 @@ async function useCondominium(user, call, hoa) {
     await owner.press('Enregistrer');
     await owner.expect('Ampoule grillée');
     await owner.shot('coowner-matter');
-    for (const page of ['dashboard', 'matters', 'calendar', 'poll', 'logbook']) {
+    await owner.go(base + '/dashboard');
+    await owner.shot('coowner-sharing');
+    await owner.press('Les montrer aux membres');
+    await owner.expect('Les membres voient vos numéros de téléphone');
+    for (const page of ['dashboard', 'matters', 'calendar', 'poll', 'logbook', 'accounting', 'accounting/cashbook']) {
       await owner.go(base + '/' + page);
     }
+    await owner.go(base + '/details');
+    await owner.expect('Les gestionnaires ont choisi de ne vous montrer que votre propre solde.');
+    await owner.shot('coowner-private-balances');
     await owner.page.close();
 
     const assembly = await call('POST', base + '/meeting/assembly', { label: 'Assemblée avec départ', type: 'ordinary', date: new Date(Date.now() + 40 * DAY).toISOString(), place: 'Salle des fêtes', consultation: 'Les lundis' });
@@ -714,6 +725,15 @@ async function useCompany(user, call, hoa) {
     await user.press('Modifier');
     await user.expect('Envoyer les factures à la plateforme automatiquement');
     await user.press('Annuler');
+    // The tenant has the first invoice, already paid: a credit note reduces it
+    const { calls: [first] } = await call('GET', sci + '/sci/lease/' + commercial._id);
+    await call('PUT', sci + '/sci/lease/' + commercial._id + '/terms', { date: first.fromdate, rent: 900, charges: 100 });
+    // The page is read again
+    await user.go(sci + '/dashboard');
+    await user.go(sci + '/lease/' + commercial._id);
+    await user.expect('Avoir - ' + first.period);
+    await keepDocument(company, 'creditnote', () => user.press('Avoir'));
+    await user.shot('lease-creditnote');
     await user.go(sci + '/result?tab=vat');
     await user.expect('TVA à payer');
     await user.shot('vat');

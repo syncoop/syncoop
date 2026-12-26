@@ -28,12 +28,19 @@ const schema = pubschema.keys({
 
 const expenses = db.get('expenses');
 
-function getAll(condoid) {
-  return expenses.find({ condo: condoid });
+// A removed expense which is still in the books is kept for them, with its budget
+const REMOVED = { removed: { $exists: false } };
+
+function getAll(condoid, withRemoved = false) {
+  return expenses.find({ condo: condoid, ...(!withRemoved && REMOVED) });
 }
 
 function getById(condoid, expenseid) {
-  return expenses.findOne({ condo: condoid, _id: expenseid });
+  return expenses.findOne({ condo: condoid, _id: expenseid, ...REMOVED });
+}
+
+function setRemoved(condoid, expenseid) {
+  return expenses.update({ condo: condoid, _id: expenseid }, { $set: { removed: new Date() } });
 }
 
 /** Throw an error if the expense is invalid. */
@@ -80,5 +87,6 @@ export {
   getById,
   update,
   removeById,
+  setRemoved,
   forgetDocument
 };

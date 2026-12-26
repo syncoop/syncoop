@@ -421,7 +421,7 @@ export default class AssemblyService {
     const represented = [];
     for (const participant of participants) {
       const { code, weight, votes, confirmed } = participant;
-      const { firstname, lastname } = (await this.findPerson(participant.owner))?.contact || {};
+      const { firstname, lastname } = (await this.findPerson(assembly.condo, participant.owner))?.contact || {};
       represented.push({ code, weight, votes, confirmed, voted: state !== 'published' && hasVoted(assembly, participant), refs: { owner: { contact: { firstname, lastname } } } });
     }
     return {
@@ -443,7 +443,7 @@ export default class AssemblyService {
     const owners = [];
     for (const { owner, procuration } of assembly.participants) {
       if (isSame(procuration, guestid)) {
-        const contact = (await this.findPerson(owner))?.contact;
+        const contact = (await this.findPerson(assembly.condo, owner))?.contact;
         owners.push([contact?.firstname, contact?.lastname].filter(Boolean).join(' '));
       }
     }
@@ -460,8 +460,9 @@ export default class AssemblyService {
     return { sent: true };
   }
 
-  async findPerson(personid) {
-    return await this.container.get('user').getById(personid) || this.container.get('guest').getById(personid);
+  async findPerson(condoid, personid) {
+    const user = await this.container.get('user').getPerson(personid, condoid);
+    return user ? { ...user, account: true } : this.container.get('guest').getById(personid);
   }
 
   async notifyParticipants(assembly, key) {
@@ -547,7 +548,7 @@ export default class AssemblyService {
     const values = { attend: attendance?.type === 'self' };
     if (attendance?.type === 'user') {
       const email = attendance.user?.email;
-      const user = (typeof email === 'string') ? await this.container.get('user').getByUsernameOrEmail(email.trim().toLowerCase()) : null;
+      const user = (typeof email === 'string') ? await this.container.get('user').getByEmail(email) : null;
       if (!user) {
         throw new RuleError('user_unknown', 'No user has this email address.');
       }
@@ -703,9 +704,9 @@ export default class AssemblyService {
     // TODO: use MongoDb aggregate/lookup instead...
     assembly.refs = {};
     for (const [index, participant] of assembly.participants.entries()) {
-      participant.refs = { owner: await this.findPerson(participant.owner) };
+      participant.refs = { owner: await this.findPerson(assembly.condo, participant.owner) };
       if (participant.procuration) {
-        participant.refs.procuration = await this.findPerson(participant.procuration);
+        participant.refs.procuration = await this.findPerson(assembly.condo, participant.procuration);
       }
       if (code !== undefined && participant.code === code) {
         assembly.refs.participant = index;

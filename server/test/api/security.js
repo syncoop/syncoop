@@ -57,7 +57,7 @@ describe('Security', () => {
       await api('POST', base + '/estate/' + estates[0]._id + '/owner', { token: admin.token, body: { type: 'user', user: { email: victim.email } } });
       for (const path of ['/user/profile/' + victim._id, base + '/owner/user/' + victim._id]) {
         const res = await api('GET', path, { token: admin.token });
-        expect(res.data.username, path).to.equal(victim.username);
+        expect(res.data.contact.email, path).to.equal(victim.email);
         expect(res.data, path).to.not.have.any.keys(...secrets);
       }
       const { data: profile } = await api('GET', '/user/profile', { token: victim.token });

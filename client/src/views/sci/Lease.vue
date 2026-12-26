@@ -39,23 +39,23 @@
         </thead>
         <tbody>
           <tr v-for="call in calls" :key="call._id">
-            <td>{{ call.type === 'settlement' ? $t('sci.settlement', { year: call.period }) : call.period }}</td>
+            <td>{{ getLabel(call) }}<div v-if="call.number" class="text-medium-emphasis">{{ call.number }}</div></td>
             <td :class="{ 'text-red': call.late }">{{ formatDay(call.duedate) }}</td>
             <td class="text-right"><MoneyValue :value="call.rent" nomark /></td>
             <td class="text-right"><MoneyValue :value="call.charges" nomark /></td>
             <td v-if="lease.vat" class="text-right"><MoneyValue :value="call.vat" nomark /></td>
-            <td class="text-right"><MoneyValue :value="call.paid" nomark /></td>
+            <td class="text-right"><MoneyValue :value="call.paid" nomark /><div v-if="call.credited" class="text-medium-emphasis">{{ $t('sci.credited', { amount: formatAmount(call.credited.rent + call.credited.charges + call.credited.vat) + ' €' }) }}</div></td>
             <td class="text-right"><MoneyValue :value="call.remaining" nomark /></td>
             <td class="text-right">
               <v-btn v-if="call.receipt" size="small" variant="text" @click="$router.push('/condominium/' + condoid + '/document/' + call.receipt)">{{ $t('sci.receipt') }}</v-btn>
-              <v-btn v-else-if="canWrite && call.type === 'rent' && call.remaining === 0 && call.total > 0" size="small" variant="text" :disabled="sending" @click="createReceipt(call)">{{ $t('sci.receipt_create') }}</v-btn>
-              <v-btn v-if="canWrite" size="small" variant="text" @click="$refs.documents.create(call.type === 'rent' ? 'notice' : 'settlement', call._id)">{{ $t(call.type === 'rent' ? (lease.vat ? 'sci.letters.invoice' : 'sci.letters.notice') : 'sci.letters.settlement') }}</v-btn>
+              <v-btn v-else-if="canWrite && call.type === 'rent' && call.remaining === 0 && call.paid > 0" size="small" variant="text" :disabled="sending" @click="createReceipt(call)">{{ $t('sci.receipt_create') }}</v-btn>
+              <v-btn v-if="canWrite" size="small" variant="text" @click="$refs.documents.create({ rent: 'notice' }[call.type] || call.type, call._id)">{{ $t('sci.letters.' + getDocument(call)) }}</v-btn>
               <template v-if="canWrite && call.number">
                 <v-btn icon="mdi-file-code-outline" size="small" variant="text" :title="$t('einvoice.file')" :disabled="sending" @click="saveInvoice(call)"></v-btn>
                 <v-chip v-if="invoices[call._id]" size="small" :color="['failed', 'rejected', 'refused'].includes(invoices[call._id].state) ? 'error' : undefined" @click="$router.push('/condominium/' + condoid + '/einvoices?tab=out')">{{ $t('einvoice.states.' + invoices[call._id].state) }}</v-chip>
                 <v-btn v-if="platform && canSend(call)" icon="mdi-send" size="small" variant="text" :title="$t('einvoice.send')" :disabled="sending" @click="sendInvoice(call)"></v-btn>
               </template>
-              <v-btn v-if="canWrite && call.type === 'settlement'" icon="mdi-delete" size="small" variant="text" :title="$t('form.remove')" @click="askRemoval($t('sci.settlement', { year: call.period }), '/call/' + call._id)"></v-btn>
+              <v-btn v-if="canWrite && call.type === 'settlement' && !call.canceled" icon="mdi-delete" size="small" variant="text" :title="$t('form.remove')" @click="askRemoval($t('sci.settlement', { year: call.period }), '/call/' + call._id)"></v-btn>
             </td>
           </tr>
         </tbody>
@@ -100,6 +100,17 @@ export default {
     this.refresh()
   },
   methods: {
+    formatAmount,
+    getLabel ({ type, period, total }) {
+      const label = period.length === 4 ? this.$t('sci.settlement', { year: period }) : period
+      return type === 'correction' ? this.$t(total < 0 ? 'sci.credit_note' : 'sci.additional_invoice', { label }) : label
+    },
+    getDocument ({ type, total }) {
+      if (type === 'rent') {
+        return this.lease.vat ? 'invoice' : 'notice'
+      }
+      return type === 'correction' && total > 0 ? 'invoice' : type
+    },
     async refresh () {
       try {
         this.lease = await this.get('/lease/' + this.leaseid)
@@ -189,10 +200,13 @@ export default {
         save: values => this.put('/revision', values)
       })
     },
+    getHelp (key) {
+      return this.$t(key) + (this.lease.vat ? '\n\n' + this.$t('sci.correction_help') : '')
+    },
     changeTerms () {
       this.openForm({
         title: this.$t('sci.terms'),
-        text: this.$t('sci.terms_help'),
+        text: this.getHelp('sci.terms_help'),
         fields: [
           { key: 'date', label: this.$t('sci.terms_date'), type: 'date', required: true },
           { key: 'rent', label: this.$t('sci.rent'), type: 'money', required: true },
@@ -205,7 +219,7 @@ export default {
     end () {
       this.openForm({
         title: this.$t('sci.end'),
-        text: this.$t('sci.end_help'),
+        text: this.getHelp('sci.end_help'),
         fields: [{ key: 'enddate', label: this.$t('sci.enddate'), type: 'date' }],
         values: { enddate: this.lease.enddate || getToday() },
         save: ({ enddate }) => this.put('/end', { enddate: enddate || null })

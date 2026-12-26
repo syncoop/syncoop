@@ -135,7 +135,7 @@ export default {
     canSendLink (participant) {
       const representative = participant.refs?.procuration
       return ['published', 'opened'].includes(this.assembly.state) && participant.code && !participant.voted &&
-        representative && !representative.username && representative.contact?.email &&
+        representative && !representative.account && representative.contact?.email &&
         (this.condoStore.hasWritePermission || participant.owner === this.authStore.user._id)
     },
     async sendLink ({ code }) {

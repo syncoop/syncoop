@@ -123,54 +123,125 @@ export function getMonthlyCall(lease, month) {
   return { period: month, fromdate: from, todate: to, rent: roundAmount(rent * ratio), charges: roundAmount(charges * ratio) };
 }
 
+/** The settlements are for a year and the rents for a month, also when they are corrected. */
+export const isSettlement = ({ period }) => period.length === 4;
+
 /**
  * Give the payments of a lease to its calls, the oldest ones first, and to the rent before the charges. A call in favour of the tenant
- * (after a settlement of the charges) is used as a payment, without money received.
+ * (after a settlement of the charges) is used as a payment, without money received. A credit note first reduces what is still due on the invoices
+ * it corrects: only the rest is used as a payment.
  * Returns the paid amount by call, and what each payment was used for. What remains is an advance.
  */
 export function allocatePayments(calls, payments) {
   const byDate = (a, b) => new Date(a.date) - new Date(b.date) || a._id.toString().localeCompare(b._id.toString());
   const getTotal = ({ rent, charges, vat = 0 }) => roundAmount(rent + charges + vat);
   const dues = calls.filter((call) => getTotal(call) > 0)
-    .map((call) => ({ ...call, date: call.duedate, left: { rent: roundAmount(call.rent), charges: roundAmount(call.charges), vat: roundAmount(call.vat || 0) } }))
+    .map((call) => ({ ...call, date: call.duedate, left: { rent: roundAmount(call.rent), charges: roundAmount(call.charges), vat: roundAmount(call.vat || 0) }, credited: { rent: 0, charges: 0, vat: 0 } }))
     .sort(byDate);
   const credits = calls.filter((call) => getTotal(call) < 0)
-    .map((call) => ({ _id: call._id, date: call.duedate, amount: -getTotal(call), credit: true }));
-  const sources = [...payments.filter(({ amount }) => amount > 0), ...credits].sort(byDate);
-  // Money given back to the tenant: taken from the advances
-  let refunds = roundAmount(payments.filter(({ amount }) => amount < 0).reduce((sum, { amount }) => sum - amount, 0));
-  const allocations = sources.map((source) => {
-    const used = { rent: 0, charges: 0, vat: 0 };
+    .map((call) => ({ _id: call._id, date: call.duedate, amount: -getTotal(call), credit: true, corrects: call.corrects, rentshare: call.rent / (call.rent + call.charges), parts: { rent: -call.rent, charges: -call.charges, vat: -(call.vat || 0) } }));
+  const reduce = ({ corrects, amount, parts }) => {
+    const own = dues.filter((due) => [due._id, due.corrects].some((item) => item && item.toString() === corrects.toString()));
+    let left = amount;
+    // The same part of the invoice first, then the others
+    for (const limits of [{ ...parts }, undefined]) {
+      for (const due of own) {
+        for (const part of ['vat', 'rent', 'charges']) {
+          const credited = Math.max(0, Math.min(left, due.left[part], limits ? limits[part] : Infinity));
+          due.left[part] = roundAmount(due.left[part] - credited);
+          due.credited[part] = roundAmount(due.credited[part] + credited);
+          left = roundAmount(left - credited);
+          if (limits) {
+            limits[part] = roundAmount(limits[part] - credited);
+          }
+        }
+      }
+    }
+    return left;
+  };
+  const allocations = [];
+  const use = ({ corrects, parts, ...values }) => {
+    const source = corrects ? { ...values, amount: reduce({ corrects, parts, amount: values.amount }) } : values;
+    const uses = [];
     let left = source.amount;
     for (const due of dues) {
       // Each payment has its part of the VAT
       const rest = getTotal(due.left);
       const share = left >= rest ? due.left.vat : Math.max(roundAmount(Math.min(due.left.vat, left * (due.vat || 0) / getTotal(due))), roundAmount(left - due.left.rent - due.left.charges));
+      const used = { rent: 0, charges: 0, vat: 0 };
       for (const part of ['vat', 'rent', 'charges']) {
         const amount = Math.max(0, Math.min(left, due.left[part], part === 'vat' ? share : Infinity));
         due.left[part] = roundAmount(due.left[part] - amount);
-        used[part] = roundAmount(used[part] + amount);
+        used[part] = amount;
         left = roundAmount(left - amount);
         if (amount > 0) {
           due.lastpayment = source.date;
         }
       }
+      if (getTotal(used) > 0) {
+        uses.push({ due, used });
+      }
     }
-    return { ...source, ...used, advance: left };
-  });
-  for (const allocation of [...allocations].reverse()) {
-    const refunded = Math.min(refunds, allocation.advance);
-    allocation.advance = roundAmount(allocation.advance - refunded);
-    allocation.refunded = refunded;
-    refunds = roundAmount(refunds - refunded);
+    const total = (part) => roundAmount(uses.reduce((sum, { used }) => sum + used[part], 0));
+    if (source.amount > 0) {
+      allocations.push({ ...source, rent: total('rent'), charges: total('charges'), vat: total('vat'), advance: left, refunds: [], returned: [], uses });
+    }
+  };
+  /** Money given back to the tenant, or never received at the end: from the advances, then from the last payments, whose calls are due again. */
+  const giveBack = ({ date, amount: wanted }) => {
+    let left = wanted;
+    for (const allocation of [...allocations].reverse()) {
+      const amount = Math.min(left, allocation.advance);
+      if (amount > 0) {
+        allocation.advance = roundAmount(allocation.advance - amount);
+        allocation.refunds.push({ date, amount });
+        left = roundAmount(left - amount);
+      }
+    }
+    // The payment of the same amount is probably the one which was refused by the bank
+    const rank = ({ amount, credit }) => (credit ? 2 : Number(amount !== wanted));
+    for (const { returned, uses } of [...allocations].reverse().sort((a, b) => rank(a) - rank(b))) {
+      for (const { due, used } of [...uses].reverse()) {
+        const taken = Math.min(left, getTotal(used));
+        if (taken > 0) {
+          const back = { rent: 0, charges: 0, vat: 0 };
+          const share = roundAmount(used.vat * taken / getTotal(used));
+          let rest = taken;
+          for (const [part, limit] of [['vat', share], ['charges', Infinity], ['rent', Infinity], ['vat', Infinity]]) {
+            const amount = Math.min(rest, used[part], limit);
+            used[part] = roundAmount(used[part] - amount);
+            due.left[part] = roundAmount(due.left[part] + amount);
+            back[part] = roundAmount(back[part] + amount);
+            rest = roundAmount(rest - amount);
+          }
+          returned.push({ date, amount: taken, ...back });
+          left = roundAmount(left - taken);
+        }
+      }
+    }
+    return left;
+  };
+  // In the order of the dates, a refund after what was received the same day
+  const refunds = payments.filter(({ amount }) => amount < 0).map(({ _id, date, amount }) => ({ _id, date, amount: -amount, refund: true }));
+  const events = [...payments.filter(({ amount }) => amount > 0), ...credits, ...refunds].sort((a, b) => toDay(a.date) - toDay(b.date) || Number(!!a.refund) - Number(!!b.refund) || byDate(a, b));
+  const early = [];
+  for (const { refund, ...event } of events) {
+    if (refund) {
+      const amount = giveBack(event);
+      early.push(...(amount > 0 ? [{ ...event, amount }] : []));
+    } else {
+      use(event);
+    }
   }
+  // Given back before the payments
+  const missing = early.map(giveBack);
   return {
-    calls: new Map(dues.map(({ _id, left, lastpayment, ...due }) => {
+    calls: new Map(dues.map(({ _id, left, lastpayment, credited, ...due }) => {
       const remaining = getTotal(left);
-      return [_id.toString(), { remaining, paid: roundAmount(getTotal(due) - remaining), lastpayment }];
+      return [_id.toString(), { remaining, paid: roundAmount(getTotal(due) - getTotal(credited) - remaining), lastpayment, ...(getTotal(credited) > 0 && { credited }) }];
     })),
-    payments: allocations,
-    advance: roundAmount(allocations.reduce((sum, { advance }) => sum + advance, 0) - refunds)
+    payments: allocations.map(({ uses, ...allocation }) => allocation),
+    advance: roundAmount([...allocations.map(({ advance }) => advance), ...missing.map((amount) => -amount)].reduce((sum, amount) => sum + amount, 0))
   };
 }
 

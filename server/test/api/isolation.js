@@ -58,7 +58,7 @@ describe('Isolation', function () {
     const owner = await createUser();
     await api('POST', c.base + '/estate/' + c.estates[0]._id + '/owner', { token: c.admin.token, body: { type: 'user', user: { email: owner.email } } });
     // What the co-owners do by themselves
-    const allowed = /\/(message|meeting)(\/|$)|\/matters$|\/matters\/:itemid\/(comment|file)|\/polls\/:itemid\/answer$/;
+    const allowed = /\/(message|meeting)(\/|$)|\/sharing$|\/matters$|\/matters\/:itemid\/(comment|file)|\/polls\/:itemid\/answer$/;
     for (const route of routes.filter(({ method, path }) => method !== 'get' && /^\/condominium\/:/.test(path) && !allowed.test(path))) {
       expect((await call(route, owner.token, { condoid: c.condo._id })).status, route.name).to.equal(401);
     }

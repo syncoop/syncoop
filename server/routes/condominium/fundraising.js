@@ -5,6 +5,9 @@ export default function (app, container) {
   const condominiums = container.get('condominium');
   const fundraisings = container.get('fundraising');
 
+  // The co-owners see the calls once they are published
+  const canSee = ({ permissions }, { state }) => state !== 'draft' || permissions.includes('write') || permissions.includes('audit');
+
   const track = function (req, fundraising, action) {
     container.get('track').create({
       user: req.user._id,
@@ -17,7 +20,7 @@ export default function (app, container) {
 
   app.get('/condominium/:condoid/fundraisings', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     fundraisings.getAll(req.params.condoid, req.query.type).then(async (fundraisings) => {
-      res.json(fundraisings);
+      res.json(fundraisings.filter((fundraising) => canSee(req, fundraising)));
     }).catch((error) => sendError(res, error));
   });
 
@@ -30,7 +33,7 @@ export default function (app, container) {
 
   app.get('/condominium/:condoid/fundraising/:fundraisingid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     fundraisings.getFundraising(req.params.condoid, req.params.fundraisingid).then(async (fundraising) => {
-      if (fundraising == null) return res.sendStatus(404);
+      if (fundraising == null || !canSee(req, fundraising)) return res.sendStatus(404);
       res.json(fundraising);
     }).catch((error) => sendError(res, error));
   });

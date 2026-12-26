@@ -2,7 +2,7 @@
   <div>
     <v-list lines="two">
       <v-list-subheader>{{ $t('estate.owner') }}</v-list-subheader>
-      <ContactSheet v-if="owner.contact" :contact="owner.contact" :username="owner.username" :ownerid="owner._id" />
+      <ContactSheet v-if="owner.contact" :contact="owner.contact" :username="owner.username" :ownerid="owner._id" :limited="owner.limited" />
     </v-list>
   </div>
 </template>

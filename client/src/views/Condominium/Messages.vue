@@ -13,7 +13,7 @@
     <v-tabs-window v-model="tab">
       <v-tabs-window-item value="global">
         <div class="d-flex justify-center ma-5">
-          <v-btn color="primary" @click="$refs.sendDialog.showDialog()">{{ $t('message.sendcondo') }}</v-btn>
+          <v-btn v-if="condoStore.canParticipate" color="primary" @click="$refs.sendDialog.showDialog()">{{ $t('message.sendcondo') }}</v-btn>
         </div>
         <SendMessageDialog ref="sendDialog" :condoid="$route.params.condoid" />
 
@@ -26,6 +26,8 @@
   </div>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import Messages from '../../components/Messages.vue'
 import SendMessageDialog from '../../components/form/SendMessageDialog.vue'
 import CondominiumService from '@/services/CondominiumService'
@@ -36,6 +38,9 @@ export default {
   components: {
     Messages,
     SendMessageDialog
+  },
+  computed: {
+    ...mapStores(useCondoStore)
   },
   data: () => ({
     tab: 'global',

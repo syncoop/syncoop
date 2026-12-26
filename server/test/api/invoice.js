@@ -32,7 +32,7 @@ describe('Invoice files', () => {
     // The tests have no browser
     ({ renderPDF } = documents);
     documents.renderPDF = async (html) => createPDF(String(html.length));
-    c = await createCondominium();
+    c = await createCondominium(new Date('2026-01-01'));
     await api('POST', '/expense/category/defaults', { token: c.admin.token });
     category = (await waitFor(async () => (await api('GET', '/expense/categories?region=fr', { token: c.admin.token })).data.find(({ code }) => code === 'water')))._id;
   });

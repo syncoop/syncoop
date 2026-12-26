@@ -2,6 +2,7 @@ import { id } from '../db/connection.js';
 import * as accountingentries from '../db/accountingentries.js';
 import * as accountingexercises from '../db/accountingexercises.js';
 import * as budgets from '../db/budgets.js';
+import * as expenses from '../db/expenses.js';
 import { fundings } from '../db/fundings.js';
 import * as fundraisings from '../db/fundraisings.js';
 import * as votedbudgets from '../db/votedbudgets.js';
@@ -71,7 +72,7 @@ export default class ClosingService {
       condo, estates, people, exercises, numbers, entries: all,
       budgets: await budgets.getAll(condo._id),
       fundraisings: (await fundraisings.getAll(condo._id)).filter(({ state }) => state === 'published'),
-      expenses: new Map((await this.container.get('expense').getAllExpenses(condo._id)).map((expense) => [expense._id.toString(), expense])),
+      expenses: new Map((await expenses.getAll(condo._id, true)).map((expense) => [expense._id.toString(), expense])),
       number: (numberid) => byId.get(String(numberid)) || { code: '???', label: '' },
       find: (code) => {
         const number = numbers.find((item) => item.code === code && !item.condo);
@@ -303,9 +304,8 @@ export default class ClosingService {
     for (const entry of drafts) {
       const refunded = entry.type === 'closing' && calls.find(([, refund]) => refund === entry._id.toString());
       if (refunded) {
-        // Replaced by the entries of the closing, unless its call is for the next year
-        const call = byId.get(refunded[0]);
-        await (call && isLater(call) ? move(entry) : accounting.removeDraftEntries(condo._id, [entry._id]));
+        // Replaced by the entries of the closing, unless its call is for the next year, where it can already be
+        await (isLater(byId.get(refunded[0]) || entry) ? move(entry) : accounting.removeDraftEntries(condo._id, [entry._id]));
       } else if (entry.auto && !isLater(entry)) {
         await accounting.updateEntryState(condo._id, entry._id, 'confirmed');
       } else if (entry.auto || entry.type === 'payment' || (entry.type === 'fundraising' && isLater(entry))) {
@@ -640,6 +640,24 @@ export default class ClosingService {
     const doc = await documents.generatePDF(condo._id, 'statements', { condoid: condo._id, exerciseid: exercise._id }, user, '#statements');
     await documents.create(condo._id, doc._id, { name: getTexts(user).statements + ' ' + exercise.label, filetype: doc.filetype, category: 'general_assemblies' });
     return { document: doc._id };
+  }
+
+  /** The year of a day after the given one. */
+  async getExerciseAfter(condoid, exercise, date) {
+    const accounting = this.container.get('accounting');
+    const condo = await this.container.get('condominium').getById(condoid);
+    let current = exercise;
+    while (toDay(date) > toDay(current.todate)) {
+      const exercises = (await accounting.getAllExercises(condo._id, ['draft', 'opened', 'closed'])).sort((a, b) => a.fromdate - b.fromdate);
+      current = await this.getNextExercise({ condo, exercises }, current);
+    }
+    return current;
+  }
+
+  /** The year of today, after the ones which still wait to be closed: their balances are not in it yet. */
+  async getOpenYears(condoid) {
+    const working = await this.getWorkingExercise(condoid);
+    return working ? (await this.container.get('accounting').getAllExercises(condoid, ['draft', 'opened'])).filter(({ fromdate }) => fromdate <= working.fromdate).sort((a, b) => a.fromdate - b.fromdate) : [];
   }
 
   /** The accounting year of today, even when the previous one still waits for the assembly. */

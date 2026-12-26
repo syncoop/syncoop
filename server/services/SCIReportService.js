@@ -106,12 +106,18 @@ export default class SCIReportService {
     };
     for (const lease of (await sci.leases.getAll(condo._id)).filter(({ vat }) => vat)) {
       const { payments } = await this.container.get('rental').getAccount(lease);
-      for (const { rent, charges, vat, advance, credit } of payments.filter(({ date }) => isIn(date))) {
-        // A credit only moves what was already declared
-        if (!credit) {
-          const free = roundAmount(advance / (1 + lease.vat / 100));
-          add(lease.vat, rent + charges + free, vat + roundAmount(advance - free));
+      const addFree = (amount) => {
+        const free = roundAmount(amount / (1 + lease.vat / 100));
+        add(lease.vat, free, roundAmount(amount - free));
+      };
+      for (const { date, rent, charges, vat, advance, credit, refunds, returned } of payments) {
+        // A credit only moves what was already declared, until the money is given back
+        if (!credit && isIn(date)) {
+          add(lease.vat, rent + charges, vat);
+          addFree(sum([advance, ...refunds.map(({ amount }) => amount)]));
         }
+        refunds.filter((refund) => isIn(refund.date)).forEach(({ amount }) => addFree(-amount));
+        returned.filter((refund) => isIn(refund.date)).forEach((refund) => add(lease.vat, -roundAmount(refund.rent + refund.charges), -refund.vat));
       }
     }
     for (const { category, amount, vat } of await sci.operations.getAll(condo._id, { state: 'confirmed', vat: { $gt: 0 }, date: { $gte: fromdate, $lte: todate }, opening: { $exists: false } })) {
@@ -124,16 +130,34 @@ export default class SCIReportService {
       }
     }
     const previous = (await sci.vatreturns.getAll(condo._id, { period: { $lt: period } }, { period: -1 }))[0];
+    // The credit which was paid back since is not carried forward again
+    const refunded = previous ? sum((await sci.operations.getAll(condo._id, { category: 'vat_refund', state: 'confirmed', date: { $gt: previous.todate, $lte: todate } })).map(({ amount }) => amount)) : 0;
     const get = (rate, key) => Math.round(bases[rate]?.[key] || 0);
     const lines = {
       A1: Math.round(sum(Object.values(bases).map(({ base }) => base))), '08': get(20, 'base'), '08t': get(20, 'vat'), '09': get(5.5, 'base'), '09t': get(5.5, 'vat'), '9B': get(10, 'base'), '9Bt': get(10, 'vat'),
-      19: Math.round(exact.assets), 20: Math.round(exact.goods), 22: previous?.lines[27] || 0
+      19: Math.round(exact.assets), 20: Math.round(exact.goods), 22: Math.max(0, Math.round((previous?.lines[27] || 0) - refunded))
     };
     lines[16] = lines['08t'] + lines['09t'] + lines['9Bt'];
     lines[23] = lines[19] + lines[20] + lines[22];
     lines[27] = Math.max(0, lines[23] - lines[16]);
     lines[28] = Math.max(0, lines[16] - lines[23]);
     return { period, fromdate, todate, done: false, over: todate < getToday(), lines, exact };
+  }
+
+  /** The returns of a year are in its books, so before its closing. The ones without any amount are not required. */
+  async checkYear(condo, { fromdate, todate }) {
+    if (!condo.company.vat) {
+      return;
+    }
+    const isIn = (item) => toDay(item.todate) >= toDay(fromdate) && toDay(item.todate) <= toDay(todate);
+    const returns = await this.getVatReturns(condo);
+    const last = returns.find(({ done }) => done);
+    for (const { period } of returns.filter((item) => isIn(item) && !item.done && !(last && item.period < last.period))) {
+      const { exact } = await this.getVatReturn(condo, period);
+      if (exact.vat !== 0 || exact.goods !== 0 || exact.assets !== 0) {
+        throw new RuleError('close_vat', 'The VAT of the year is not entirely declared.');
+      }
+    }
   }
 
   /** In the books once it is sent: the VAT to pay, or the credit for the next periods. */
@@ -273,7 +297,12 @@ export default class SCIReportService {
       const occupied = new Set();
       for (const lease of own) {
         const { payments, late: due } = await this.container.get('rental').getAccount(lease);
-        rents += sum(payments.filter(({ date, credit }) => isIn(date) && !credit).map(({ rent, charges, advance }) => rent + charges + advance / (1 + (lease.vat || 0) / 100)));
+        const rate = 1 + (lease.vat || 0) / 100;
+        for (const { date, rent, charges, advance, credit, refunds, returned } of payments) {
+          rents += !credit && isIn(date) ? rent + charges + sum([advance, ...refunds.map(({ amount }) => amount)]) / rate : 0;
+          rents -= sum(returned.filter((refund) => isIn(refund.date)).map((refund) => refund.rent + refund.charges));
+          rents -= sum(refunds.filter((refund) => isIn(refund.date)).map(({ amount }) => amount)) / rate;
+        }
         late += due;
         for (let day = new Date(Math.max(from, toDay(lease.startdate))); day <= Math.min(to, lease.enddate ? toDay(lease.enddate) : to); day = addDays(day, 1)) {
           occupied.add(day.getTime());

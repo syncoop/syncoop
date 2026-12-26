@@ -145,8 +145,11 @@ export default class FundingService {
     const accounting = this.container.get('accounting');
     const condo = await this.container.get('condominium').getById(condoid);
     const number = await accounting.findAccountingNumber(condo.region, 'advance', '105');
-    const exercise = await this.container.get('closing').getWorkingExercise(condo._id);
-    return number && exercise ? (await accounting.getAccountByAccountingNumber(condo._id, exercise._id, number._id)).balance.current : 0;
+    let total = 0;
+    for (const exercise of number ? await this.container.get('closing').getOpenYears(condo._id) : []) {
+      total = roundAmount(total + (await accounting.getAccountByAccountingNumber(condo._id, exercise._id, number._id)).balance.current);
+    }
+    return total;
   }
 
   /** Money of a loan or of a subsidy, which can come in several times. */

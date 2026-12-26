@@ -4,6 +4,7 @@ export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const accounting = container.get('accounting');
+  const privacy = container.get('balanceprivacy');
 
   /** Before any change made by the user. */
   const checkChange = (req, res, next) => accounting.checkManualChange(req.condo, { exerciseid: req.params.exerciseid, entryid: req.params.entryid, isExercise: true }).then(() => next(), (error) => sendError(res, error));
@@ -47,7 +48,11 @@ export default function (app, container) {
   const onlyCondominium = (req, res, next) => (req.condo.type === 'sci' ? res.sendStatus(404) : next());
 
   app.get('/condominium/:condoid/accounting/exercise/:exerciseid/statements', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), onlyCondominium, (req, res) => {
-    closing.getStatements(req.condo, req.params.exerciseid).then((statements) => (statements ? res.json(statements) : res.sendStatus(404))).catch((error) => sendError(res, error));
+    closing.getStatements(req.condo, req.params.exerciseid).then(async (statements) => {
+      if (!statements) return res.sendStatus(404);
+      const reader = await privacy.getReader(req);
+      res.json(reader ? { ...statements, situation: reader.getSituation(statements.situation, statements.exercise) } : statements);
+    }).catch((error) => sendError(res, error));
   });
 
   app.post('/condominium/:condoid/accounting/exercise/:exerciseid/statements', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), onlyCondominium, (req, res) => {

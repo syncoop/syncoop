@@ -59,6 +59,35 @@ describe('SCI rules', () => {
     expect(rules.getMonthlyCall(lease, '2026-04')).to.equal(undefined);
   });
 
+  it('Should never lose a cent, whatever is paid and given back', () => {
+    let seed = 7;
+    const random = (max) => {
+      seed = (seed * 16807) % 2147483647;
+      return seed % max;
+    };
+    const cents = (value) => Math.round(value * 100);
+    const date = () => new Date(Date.UTC(2026, random(12), 1 + random(28)));
+    for (let round = 0; round < 500; ++round) {
+      const calls = Array.from({ length: 1 + random(6) }, (_, index) => ({ _id: 'c' + index, duedate: date(), rent: random(100000) / 100, charges: random(20000) / 100, vat: round % 2 ? random(20000) / 100 : 0 }));
+      const payments = Array.from({ length: random(8) }, (_, index) => ({ _id: 'p' + index, date: date(), amount: (random(120000) - 40000) / 100 }));
+      const result = rules.allocatePayments(calls, payments);
+      const sum = (list) => list.reduce((total, value) => total + cents(value), 0);
+      const due = sum(calls.flatMap(({ rent, charges, vat }) => [rent, charges, vat]));
+      const received = sum(payments.map(({ amount }) => amount));
+      const states = [...result.calls.values()];
+      const remaining = sum(states.map((state) => state.remaining));
+      expect(due - remaining + cents(result.advance), 'round ' + round).to.equal(received);
+      states.forEach((state) => expect(Math.min(state.remaining, state.paid)).to.be.at.least(0));
+      for (const { amount, rent, charges, vat, advance, refunds, returned } of result.payments) {
+        expect(sum([rent, charges, vat, advance, ...refunds.map((item) => item.amount)])).to.equal(cents(amount));
+        returned.forEach((item) => expect(sum([item.rent, item.charges, item.vat])).to.equal(cents(item.amount)));
+        ['rent', 'charges', 'vat'].forEach((part) => expect(sum(returned.map((item) => item[part]))).to.be.at.most(cents({ rent, charges, vat }[part])));
+      }
+      // Something is due and paid in advance at the same time only by mistake
+      expect(remaining > 0 && result.advance > 0).to.equal(false);
+    }
+  });
+
   it('Should give the payments to the oldest calls, and use the credits', () => {
     const call = (id, date, rent, charges) => ({ _id: id, duedate: day(date), rent, charges });
     const calls = [call('1', '2026-01-01', 500, 50), call('2', '2026-02-01', 500, 50), call('3', '2026-02-15', 0, -30), call('4', '2026-03-01', 500, 50)];
@@ -70,6 +99,24 @@ describe('SCI rules', () => {
     expect(payments.map(({ rent, charges }) => [rent, charges])).to.deep.equal([[500, 50], [500, 20], [0, 30]]);
     expect(advance).to.equal(0);
     expect(rules.allocatePayments([], [{ _id: 'a', date: day('2026-01-05'), amount: 100 }, { _id: 'b', date: day('2026-01-06'), amount: -40 }]).advance).to.equal(60);
+  });
+
+  it('Should use a credit note for its own invoice first, then for the others', () => {
+    const call = (id, date, rent, charges, vat, corrects) => ({ _id: id, duedate: day(date), rent, charges, vat, ...(corrects && { corrects }) });
+    const invoices = [call('1', '2026-01-01', 1000, 100, 220), call('2', '2026-02-01', 1000, 100, 220)];
+    const allocate = (credit, payments) => rules.allocatePayments([...invoices, credit], payments);
+    // Nothing paid: the second one is reduced although the first one is older
+    let result = allocate(call('c', '2026-02-10', -500, -50, -110, '2'), []);
+    expect(result.calls.get('1')).to.include({ remaining: 1320, paid: 0 });
+    expect(result.calls.get('2')).to.deep.include({ remaining: 660, paid: 0, credited: { rent: 500, charges: 50, vat: 110 } });
+    expect(result.payments).to.deep.equal([]);
+    // Already paid: it pays the next one, then the rest is given back
+    result = allocate(call('c', '2026-01-10', -1000, -100, -220, '1'), [{ _id: 'a', date: day('2026-01-05'), amount: 1320 }, { _id: 'b', date: day('2026-02-05'), amount: 800 }, { _id: 'r', date: day('2026-03-05'), amount: -800 }]);
+    expect(result.calls.get('1')).to.include({ remaining: 0, paid: 1320 });
+    expect(result.calls.get('2')).to.include({ remaining: 0, paid: 1320 });
+    expect(result.payments.map(({ credit }) => !!credit)).to.deep.equal([false, true, false]);
+    expect(result.payments[2].refunds).to.deep.equal([{ date: day('2026-03-05'), amount: 800 }]);
+    expect(result.advance).to.equal(0);
   });
 
   it('Should depreciate by day, and never the land', () => {

@@ -11,7 +11,7 @@
         <v-list-item-subtitle>{{ contact.firstname + ' ' + contact.lastname }}</v-list-item-subtitle>
 
       <template v-slot:append>
-        <v-btn @click="$refs.sendDialog.showDialog()" icon variant="text">
+        <v-btn v-if="condoStore.canParticipate" @click="$refs.sendDialog.showDialog()" icon variant="text">
           <v-icon color="grey-lighten-1">mdi-message</v-icon>
         </v-btn>
         <SendMessageDialog ref="sendDialog" :condoid="$route.params.condoid" :userid="ownerid" />
@@ -44,18 +44,24 @@
         <v-list-item-title>{{ $t('address.title') }}</v-list-item-title>
         <v-list-item-subtitle><Address :address="contact.address" full="true" /></v-list-item-subtitle>
     </v-list-item>
+    <v-list-item v-if="limited" :subtitle="$t('sharing.limited')"></v-list-item>
   </div>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import Address from './Address.vue'
 import SendMessageDialog from '@/components/form/SendMessageDialog.vue'
 
 export default {
   name: 'ContactSheet',
-  props: ['contact', 'username', 'ownerid'],
+  props: ['contact', 'username', 'ownerid', 'limited'],
   components: {
     Address,
     SendMessageDialog
+  },
+  computed: {
+    ...mapStores(useCondoStore)
   }
 }
 </script>

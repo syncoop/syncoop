@@ -17,7 +17,7 @@
       <v-list-subheader inset>{{ $t('estate.contact') }}</v-list-subheader>
 
       <div v-if="estate.refs.owner !== undefined">
-        <ContactSheet :contact="estate.refs.owner.contact" :username="estate.refs.owner.username" :ownerid="estate.refs.owner._id" />
+        <ContactSheet :contact="estate.refs.owner.contact" :username="estate.refs.owner.username" :ownerid="estate.refs.owner._id" :limited="estate.refs.owner.limited" />
 
         <v-divider></v-divider>
       </div>
@@ -25,9 +25,9 @@
         <v-btn color="primary" @click="$router.push('/condominium/' + estate.condo + '/estate/' + estate._id + '/owner')">{{ $t('estate.changeowner') }}</v-btn>
       </div>
 
-      <v-list-subheader inset>{{ $t('menu.accounting') }}</v-list-subheader>
+      <v-list-subheader v-if="estate.refs.account" inset>{{ $t('menu.accounting') }}</v-list-subheader>
 
-      <v-list-item>
+      <v-list-item v-if="estate.refs.account">
         <template v-slot:prepend>
           <v-icon color="primary">mdi-bank</v-icon>
         </template>

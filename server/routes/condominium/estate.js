@@ -5,6 +5,10 @@ export default function (app, container) {
   const condominiums = container.get('condominium');
   const estates = container.get('estate');
 
+  const privacy = container.get('balanceprivacy');
+
+  const seesAll = ({ permissions }) => permissions.includes('write') || permissions.includes('audit');
+
   const track = function (req, estate, action) {
     container.get('track').create({
       user: req.user._id,
@@ -17,7 +21,8 @@ export default function (app, container) {
 
   app.get('/condominium/:condoid/estates', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     condominiums.getAllEstates(req.params.condoid).then(async (estates) => {
-      res.json(estates);
+      const reader = await privacy.getReader(req);
+      res.json(seesAll(req) ? estates : estates.map((estate) => condominiums.hidePastOwners(reader ? reader.getEstate(estate) : estate)));
     }).catch((error) => sendError(res, error));
   });
 
@@ -38,7 +43,8 @@ export default function (app, container) {
   app.get('/condominium/:condoid/estate/:estateid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     estates.getById(req.params.condoid, req.params.estateid, req.query.withRefs).then(async (estate) => {
       if (estate == null) return res.sendStatus(404);
-      res.json(estate);
+      const reader = await privacy.getReader(req);
+      res.json(seesAll(req) ? estate : condominiums.hidePastOwners(reader ? reader.getEstate(estate) : estate));
     }).catch((error) => sendError(res, error));
   });
 

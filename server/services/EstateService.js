@@ -37,7 +37,7 @@ export default class EstateService {
         let owner = estate.owners[i];
         owner.refs = {};
         if (owner.user) {
-          owner.refs.user = await this.container.get('user').getPerson(owner.user);
+          owner.refs.user = await this.container.get('user').getPerson(owner.user, estate.condo);
           if (i === (estate.owners.length - 1)) {
             estate.refs.owner = owner.refs.user;
           }
@@ -140,7 +140,7 @@ export default class EstateService {
     // The next owner did not agree to anything
     await this.container.get('sepa').revokeAll(condoid, estateid);
     if (owner.type === 'user') {
-      return userService.getByUsernameOrEmail(owner.user?.email).then((user) => {
+      return Promise.resolve(userService.getByEmail(owner.user?.email)).then((user) => {
         if (!user) throw new RuleError('user_unknown', 'No user has this email address.');
         newowner.user = user._id;
         return estates.changeOwner(condoid, estateid, newowner);

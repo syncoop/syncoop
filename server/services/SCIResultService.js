@@ -69,11 +69,21 @@ export default class SCIResultService {
       }
       const { payments } = await this.container.get('rental').getAccount(lease);
       const rate = 1 + (lease.vat || 0) / 100; // The VAT is not an income
-      for (const { rent, charges, advance, amount, credit } of payments.filter(({ date }) => isInYear(date))) {
-        // A credit of charges is not money received: it only replaces it, for a part of the next rents
-        add(lease.property, '1', rent + (credit ? 0 : roundAmount(advance / rate)));
-        const bucket = buckets.get(lease.property.toString());
-        bucket.charges = roundAmount(bucket.charges + charges - (credit ? (amount - advance) / rate : 0));
+      const bucket = buckets.get(lease.property.toString());
+      const addRent = (rent, charges) => {
+        add(lease.property, '1', rent);
+        bucket.charges = roundAmount(bucket.charges + charges);
+      };
+      for (const { date, rent, charges, vat, advance, credit, rentshare = 1, refunds, returned } of payments) {
+        if (isInYear(date)) {
+          // A credit is not money received: it only replaces it, for a part of the next rents
+          const moved = credit ? roundAmount((rent + charges + vat) / rate) : 0;
+          const free = credit ? 0 : roundAmount(sum([advance, ...refunds.map(({ amount }) => amount)]) / rate);
+          addRent(rent + free - moved * rentshare, charges - moved * (1 - rentshare));
+        }
+        // The part of a call which is due again
+        returned.filter((refund) => !credit && isInYear(refund.date)).forEach((refund) => addRent(-refund.rent, -refund.charges));
+        [...refunds, ...(credit ? returned : [])].filter((refund) => isInYear(refund.date)).forEach(({ amount }) => addRent(-amount / rate * rentshare, -amount / rate * (1 - rentshare)));
       }
     }
     rented.forEach((property) => add(property, '7', FLAT_EXPENSE));
@@ -302,6 +312,7 @@ export default class SCIResultService {
       if (await sci.operations.count(condo._id, period) > 0 || drafts.length > 0) {
         throw new RuleError('close_drafts', 'Some operations of the year are not confirmed.');
       }
+      await this.container.get('scireport').checkYear(condo, exercise);
       const correction = roundAmount(Number(adjustments) || 0);
       const statements = await this.getStatements(condo, exercise._id, correction);
       if (statements.assetgap !== 0) {

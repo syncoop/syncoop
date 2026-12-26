@@ -4,6 +4,7 @@ export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const estatesets = container.get('estateset');
+  const seesAll = ({ permissions }) => permissions.includes('write') || permissions.includes('audit');
 
   const track = function (req, estateset, action) {
     container.get('track').create({
@@ -29,8 +30,9 @@ export default function (app, container) {
   });
 
   app.get('/condominium/:condoid/estateset/:estatesetid/estates', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    estatesets.getAllEstates(req.params.condoid, req.params.estatesetid).then((estates) => {
-      res.json(estates);
+    estatesets.getAllEstates(req.params.condoid, req.params.estatesetid).then(async (estates) => {
+      const reader = await container.get('balanceprivacy').getReader(req);
+      res.json(seesAll(req) ? estates : estates.map((estate) => condominiums.hidePastOwners(reader ? reader.getEstate(estate) : estate)));
     }).catch((error) => sendError(res, error));
   });
 

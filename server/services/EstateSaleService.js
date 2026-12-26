@@ -16,6 +16,8 @@ const BUDGET_KINDS = { regular: 'regular', exceptional: 'works', worksfund: 'wor
 
 const isCurrent = ({ toDate }) => !toDate || toDate > new Date();
 
+const getKey = ({ user, guest }) => (user ? 'user:' + user : 'guest:' + guest);
+
 /**
  * Sale of an estate: what the seller and the buyer owe, as in the statement of the article 5 of the decree of March 17th, 1967, and the
  * separation of their accounts. The article 6-2 says who pays: each call belongs to the owner of its date, and what the approval of the
@@ -188,18 +190,41 @@ export default class EstateSaleService {
     if (amount === 0) {
       return undefined;
     }
-    const parent = await accounting.findAccountingNumber(condo.region, 'thirdparty', '450');
     const account = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
-    const others = (await accounting.getAllAccountingNumbers(condo.region, 'thirdparty', parent._id, condo._id)).filter(({ code }) => code.startsWith(account.code + '-A'));
-    const seller = await accounting.createAccountingNumber({
-      label: 'Ancien copropriétaire - ' + sellers.map(({ name }) => name).join(', '), region: condo.region, nclass: 'thirdparty', code: account.code + '-A' + (others.length + 1), parent: parent._id
-    }, condo._id);
+    const seller = await this.createAccount(condo, account, sellers);
     const exercise = await this.container.get('funding').findExercise(condo._id, date);
     const [debit, credit] = amount > 0 ? [seller._id, account._id] : [account._id, seller._id];
     await accounting.createEntry(condo._id, exercise._id, {
       label: 'Vente du lot ' + estate.num, date: toDay(date), type: 'transfer', splits: [{ accountnumber: debit, debit: Math.abs(amount) }, { accountnumber: credit, credit: Math.abs(amount) }]
     });
-    return { account: seller.code, amount };
+    return { number: seller._id, account: seller.code, amount };
+  }
+
+  async createAccount(condo, account, sellers) {
+    const accounting = this.container.get('accounting');
+    const parent = await accounting.findAccountingNumber(condo.region, 'thirdparty', '450');
+    const others = (await accounting.getAllAccountingNumbers(condo.region, 'thirdparty', parent._id, condo._id)).filter(({ code }) => code.startsWith(account.code + '-A'));
+    return accounting.createAccountingNumber({
+      label: 'Ancien copropriétaire - ' + sellers.map(({ name }) => name).join(', '), region: condo.region, nclass: 'thirdparty', code: account.code + '-A' + (others.length + 1), parent: parent._id
+    }, condo._id);
+  }
+
+  /** Account of an estate for a payment: the one of the seller when the payment was started before the sale. The payer is `user:id` or `guest:id`. */
+  async getPayerNumber(condo, estateid, payer) {
+    const accounting = this.container.get('accounting');
+    const account = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estateid);
+    const { _id, owners = [] } = await estates.getById(condo._id, id(estateid.toString())) || {};
+    const owner = owners.findLast((item) => payer && payer === getKey(item));
+    if (!owner?.toDate || !owner.separated) {
+      return account._id;
+    }
+    if (!owner.account) {
+      // Nothing was due on the day of the sale
+      const person = await this.container.get(owner.user ? 'user' : 'guest').getById(owner.user || owner.guest);
+      owner.account = (await this.createAccount(condo, account, [{ name: person ? person.contact.firstname + ' ' + person.contact.lastname : '' }]))._id;
+      await estates.setOwners(condo._id, _id, owners);
+    }
+    return owner.account;
   }
 
   /** The new owner, and the separation of the accounts when it is asked. */
@@ -218,7 +243,12 @@ export default class EstateSaleService {
       const day = start && wanted < start ? start : wanted;
       const settled = settle ? await this.settle(condo, estate, day) : undefined;
       const result = await this.container.get('estate').changeOwner(condo._id, estateid, structuredClone(owner), day);
-      return { ...result, ...(settled && { settled }) };
+      if (settle) {
+        const sellers = new Set((estate.owners || []).filter(isCurrent).map((item) => getKey(item) + new Date(item.fromDate).getTime()));
+        const { owners } = await this.getEstate(condo, estateid);
+        await estates.setOwners(condo._id, estate._id, owners.map((item) => (item.toDate && sellers.has(getKey(item) + new Date(item.fromDate).getTime()) ? { ...item, separated: true, ...(settled && { account: settled.number }) } : item)));
+      }
+      return { ...result, ...(settled && { settled: { account: settled.account, amount: settled.amount } }) };
     });
   }
 }

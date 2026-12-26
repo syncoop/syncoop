@@ -1,10 +1,12 @@
+import * as budgets from '../db/budgets.js';
+import * as expenses from '../db/expenses.js';
 import { reminders } from '../db/management.js';
 import * as fundraisings from '../db/fundraisings.js';
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { runAlone } from './lock.js';
-import { addDays, getToday, toDay } from './scirules.js';
+import { addDays, getToday, isSettlement, toDay } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
 const sum = (values) => roundAmount(values.reduce((total, value) => total + value, 0));
@@ -48,7 +50,7 @@ export default class LateService {
       const { calls, advance } = await rentals.getAccount(lease);
       list.push({
         target: lease._id, label: rentals.getTenantName(lease), payer: 'lease', credit: advance || 0,
-        lines: calls.filter(({ remaining }) => remaining > 0).map(({ type, period, date, duedate, total, remaining }) => ({ type, label: period, date: date || duedate, duedate: toDay(duedate), amount: total, remaining }))
+        lines: calls.filter(({ remaining }) => remaining > 0).map(({ period, date, duedate, total, remaining }) => ({ type: isSettlement({ period }) ? 'settlement' : 'rent', label: period, date: date || duedate, duedate: toDay(duedate), amount: total, remaining }))
       });
     }
     return list;
@@ -56,18 +58,28 @@ export default class LateService {
 
   async getEstateAccounts(condo, isWanted) {
     const accounting = this.container.get('accounting');
-    const exercise = await this.container.get('closing').getWorkingExercise(condo._id);
-    const duedates = new Map((await fundraisings.getAll(condo._id)).flatMap(({ splits }) => splits.flatMap(({ duedate, entries }) => entries.flatMap(({ accountingentries }) => accountingentries.map((entry) => [String(entry), duedate])))));
+    const years = await this.container.get('closing').getOpenYears(condo._id);
+    const calls = (await fundraisings.getAll(condo._id)).flatMap(({ splits }) => splits.flatMap(({ duedate, entries }) => entries.map(({ accountingentries }) => ({ duedate, ids: accountingentries.map(String) }))));
+    const duedates = new Map(calls.flatMap(({ duedate, ids }) => ids.map((entry) => [entry, duedate])));
+    const refunds = new Set(calls.flatMap(({ ids }) => ids.slice(1)));
+    const finished = new Set((await budgets.getAll(condo._id)).filter((budget) => budget.finished).map(({ _id }) => _id.toString()));
+    const works = new Set((await expenses.getAll(condo._id, true)).filter(({ budget }) => finished.has(String(budget))).map(({ _id }) => _id.toString()));
     const list = [];
     for (const estate of (await this.container.get('condominium').getAllEstates(condo._id)).filter(isWanted).sort((a, b) => a.num - b.num)) {
       const owner = (estate.owners || []).findLast(isCurrent);
-      const { contact } = (owner && (owner.user ? await this.container.get('user').getPerson(owner.user) : await this.container.get('guest').getById(owner.guest))) || {};
+      const { contact } = (owner && (owner.user ? await this.container.get('user').getPerson(owner.user, condo._id) : await this.container.get('guest').getById(owner.guest))) || {};
       const number = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
-      const all = exercise ? (await accounting.getAllEntriesOnExercise(condo._id, exercise._id, number._id)).filter(({ state }) => state !== 'canceled') : [];
-      // With calls for funds, the expenses are only charged once the accounts of the year are closed, against the calls which are given back
-      const called = all.some(({ type }) => type === 'fundraising');
+      const all = [];
+      let called = false;
+      for (const year of years) {
+        const entries = (await accounting.getAllEntriesOnExercise(condo._id, year._id, number._id)).filter(({ state }) => state !== 'canceled');
+        // With calls for funds, the expenses are only charged once the accounts of the year are closed or the works finished, against the calls which are given back
+        called ||= entries.some(({ type }) => type === 'fundraising');
+        const isWaiting = ({ _id, type, expense }) => (type === 'detail' && !works.has(String(expense))) || (type === 'closing' && refunds.has(_id.toString()));
+        all.push(...entries.filter((entry) => !called || !isWaiting(entry)));
+      }
       const today = getToday();
-      const items = all.filter(({ type }) => !called || !['detail', 'closing'].includes(type)).flatMap(({ _id, label, date, type, state, splits }) => splits.filter(({ accountnumber }) => isSame(accountnumber, number._id)).map(({ debit = 0, credit = 0 }) => ({
+      const items = all.flatMap(({ _id, label, date, type, state, splits }) => splits.filter(({ accountnumber }) => isSame(accountnumber, number._id)).map(({ debit = 0, credit = 0 }) => ({
         type, label, state, date, duedate: toDay(duedates.get(String(_id)) || date), amount: roundAmount(debit - credit)
       })));
       const confirmed = items.filter(({ state }) => state === 'confirmed');

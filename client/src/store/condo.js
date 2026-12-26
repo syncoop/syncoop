@@ -16,6 +16,8 @@ export const useCondoStore = defineStore('condo', {
     getCondo: state => JSON.parse(JSON.stringify(state.properties)),
     hasReadPermission: state => !!state.properties.refs?.permissions?.includes('read'),
     hasWritePermission: state => !!state.properties.refs?.permissions?.includes('write'),
+    // The managers and the members, unlike the accountants
+    canParticipate: state => !!state.properties.refs?.permissions?.includes('participate'),
     // The managers and the accountants
     canAudit: state => !!state.properties.refs?.permissions?.some(permission => ['write', 'audit'].includes(permission))
   },

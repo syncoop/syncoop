@@ -15,6 +15,9 @@ export default function (app, container) {
     });
   }
 
+  // The agenda is not ready yet
+  const canSee = ({ permissions }, { state }) => state !== 'draft' || permissions.includes('write') || permissions.includes('audit');
+
   const isManager = async function (req) {
     return (await condominiums.getCondoPermissionsForUser(req.condo, req.user._id)).includes('write');
   }
@@ -48,7 +51,7 @@ export default function (app, container) {
   app.get('/condominium/:condoid/meeting/assemblies', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     assemblies.getAll(req.params.condoid).then(async (list) => {
       const manager = await isManager(req);
-      res.json(list.map((assembly) => assemblies.prepareForUser(assembly, req.user._id, manager)));
+      res.json(list.filter((assembly) => canSee(req, assembly)).map((assembly) => assemblies.prepareForUser(assembly, req.user._id, manager)));
     }).catch((error) => sendError(res, error));
   });
 
@@ -61,7 +64,7 @@ export default function (app, container) {
 
   app.get('/condominium/:condoid/meeting/assembly/:assemblyid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     assemblies.getById(req.params.condoid, req.params.assemblyid, req.query.withRefs).then(async (assembly) => {
-      if (assembly == null) return res.sendStatus(404);
+      if (assembly == null || !canSee(req, assembly)) return res.sendStatus(404);
       res.json(assemblies.prepareForUser(assembly, req.user._id, await isManager(req)));
     }).catch((error) => sendError(res, error));
   });
@@ -95,14 +98,14 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/attendance', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), checkParticipant('attendance'), (req, res) => {
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/attendance', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), checkParticipant('attendance'), (req, res) => {
     assemblies.updateParticipantAttendance(req.assembly, req.participant, req.body, req.manager).then((attendance) => {
       res.json(attendance);
       track(req, req.params.assemblyid, 'attendance');
     }).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/vote/:agendaitemid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), checkParticipant('vote'), (req, res) => {
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/vote/:agendaitemid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), checkParticipant('vote'), (req, res) => {
     assemblies.updateParticipantAgendaItemVote(req.assembly, req.participant, req.params.agendaitemid, req.body?.vote).then((voted) => {
       res.json(voted);
       track(req, req.params.assemblyid, 'voted');
@@ -110,7 +113,7 @@ export default function (app, container) {
   });
 
   // Confirm all the votes
-  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/vote', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), checkParticipant('vote'), (req, res) => {
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/vote', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), checkParticipant('vote'), (req, res) => {
     assemblies.confirmParticipantVotes(req.assembly, req.participant).then((voted) => {
       res.json(voted);
       track(req, req.params.assemblyid, 'voteconfirmed');
@@ -156,7 +159,7 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/link', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), checkParticipant('attendance'), (req, res) => {
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/link', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), checkParticipant('attendance'), (req, res) => {
     assemblies.resendLink(req.assembly, req.participant).then((result) => {
       res.json(result);
       track(req, req.params.assemblyid, 'linksent');

@@ -61,6 +61,10 @@ class FundingService extends BaseService {
     return this.call('put', condoid + '/simplified', { simplified })
   }
 
+  setPrivateBalances (condoid, enabled) {
+    return this.call('put', condoid + '/privatebalances', { enabled })
+  }
+
   recordReceipt (condoid, receipt) {
     return this.call('post', condoid + '/accounting/receipt', receipt)
   }

@@ -158,6 +158,7 @@ function ping() {
 export default {
   ping,
   get: (name) => new Collection(name),
+  getNames: async () => (await database.listCollections({ type: 'collection' }, { nameOnly: true }).toArray()).map(({ name }) => name).filter((name) => !name.startsWith('system.')),
   transaction,
   inTransaction,
   checkReplicaSet,

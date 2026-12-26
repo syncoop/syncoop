@@ -30,7 +30,7 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/message/:userid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+  app.post('/condominium/:condoid/message/:userid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), (req, res) => {
     condominiums.getMember(req.condo, req.params.userid).then((member) => {
       if (!member) {
         throw new InvalidRequestError('Unknown member.');
@@ -42,7 +42,7 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/message', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+  app.post('/condominium/:condoid/message', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), (req, res) => {
     messages.sendMessage(req.params.condoid, req.user._id, req.body).then((message) => {
       res.json(message);
       track(req, message._id, 'created');

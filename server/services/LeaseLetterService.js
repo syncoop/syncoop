@@ -1,10 +1,10 @@
 import * as sci from '../db/sci.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { getLeaseTerms, getToday } from './scirules.js';
+import { getLeaseTerms, getToday, isSettlement } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
 const NAMES = {
-  lease: 'Contrat de location', notice: "Avis d'échéance", revision: 'Révision du loyer', settlement: 'Régularisation des charges', formalnotice: 'Mise en demeure',
+  lease: 'Contrat de location', notice: "Avis d'échéance", revision: 'Révision du loyer', settlement: 'Régularisation des charges', correction: 'Avoir', formalnotice: 'Mise en demeure',
   insurance: "Demande d'attestation d'assurance", guarantee: 'Acte de cautionnement', inspection: 'État des lieux'
 };
 const MAX_TEXT = 5000;
@@ -60,7 +60,12 @@ export default class LeaseLetterService {
     }
     if (kind === 'settlement') {
       const call = find('settlement');
-      return { call: call._id, figures: { ...pick(call), statement: await this.container.get('rental').getChargeStatement(condo._id, lease._id, call.period) } };
+      return { call: call._id, figures: { ...pick(call), vatrate: lease.vat, statement: await this.container.get('rental').getChargeStatement(condo._id, lease._id, call.period) } };
+    }
+    if (kind === 'correction') {
+      const call = find('correction');
+      const corrects = await this.container.get('rental').getInvoice(condo._id, call.corrects);
+      return { call: call._id, figures: { ...pick(call), vatrate: lease.vat, corrects } };
     }
     if (kind === 'revision') {
       const terms = [...lease.terms].sort((a, b) => a.date - b.date);
@@ -76,7 +81,7 @@ export default class LeaseLetterService {
       if (late.length === 0) {
         throw new RuleError('reminder_none', 'Nothing is late.');
       }
-      return { figures: { total: lease.late, calls: late.map(pick) } };
+      return { figures: { total: lease.late, calls: late.map((call) => ({ ...pick(call), type: isSettlement(call) ? 'settlement' : 'rent' })) } };
     }
     return { figures: { ...(current || getLeaseTerms(lease, new Date())), deposit: lease.deposit } };
   }
@@ -106,7 +111,7 @@ export default class LeaseLetterService {
       const doc = await documents.generatePDF(condo._id, 'letter', { condoid: condo._id, letterid: letter._id }, { ...user, language: 'fr' }, '#letter');
       // Only for the managers, as the receipts
       await documents.create(condo._id, doc._id, {
-        name: [NAMES[kind], figures.period, this.container.get('rental').getTenantName(lease)].filter(Boolean).join(' - '), filetype: doc.filetype, category: 'rentals', forusers: []
+        name: [kind === 'correction' && figures.total > 0 ? 'Facture complémentaire' : NAMES[kind], figures.period, this.container.get('rental').getTenantName(lease)].filter(Boolean).join(' - '), filetype: doc.filetype, category: 'rentals', forusers: []
       });
       await sci.letters.set(condo._id, letter._id, { document: doc._id });
       return { ...letter, document: doc._id };

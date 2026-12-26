@@ -21,6 +21,7 @@
     </v-form>
     <CondoRegister v-if="!condoStore.isSCI && form.region === 'fr'" :condoid="condoid" />
     <SimplifiedAccounts v-if="!condoStore.isSCI" :condoid="condoid" />
+    <PrivateBalances v-if="!condoStore.isSCI" :condoid="condoid" />
     <GenericDeleteButton :text="$t('books.archive_text')" @delete="onDelete" />
   </div>
 </template>
@@ -30,6 +31,7 @@ import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import CondoRegister from '../CondoRegister.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
+import PrivateBalances from './PrivateBalances.vue'
 import RegionSelection from './RegionSelection.vue'
 import SimplifiedAccounts from './SimplifiedAccounts.vue'
 import CondominiumService from '../../services/CondominiumService'
@@ -41,6 +43,7 @@ export default {
   components: {
     CondoRegister,
     GenericDeleteButton,
+    PrivateBalances,
     RegionSelection,
     SimplifiedAccounts
   },

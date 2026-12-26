@@ -3,7 +3,7 @@ import * as expenses from '../db/expenses.js';
 import * as categories from '../db/expensecategories.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
-import { getToday } from './scirules.js';
+import { getToday, toDay } from './scirules.js';
 
 export const DEFAULT_REGION = 'en';
 
@@ -108,6 +108,9 @@ export default class ExpenseService {
       this.sanitizeExpense(condoid, expense);
       expenses.validate(expense);
       await this.container.get('invoice').checkDocument(expense.condo, expense.document);
+      // The year of today can be missing, when the previous one still waits to be closed
+      await this.container.get('closing').getWorkingExercise(condoid);
+      await this.checkYear(expense);
       const entries = await this.buildExpenseEntries(expense);
 
       this.logger.info('Creating new expense for condominium #' + condoid, expense);
@@ -115,6 +118,40 @@ export default class ExpenseService {
       await this.container.get('accounting').createExpenseEntries(condoid, created._id, entries);
       return created;
     });
+  }
+
+  /** An expense which cannot be in the books anymore would be paid by nobody. A later one waits for its year. */
+  async checkYear({ condo, fromdate, frequency }) {
+    if (frequency?.type && frequency.type !== 'once') {
+      return;
+    }
+    const accounting = this.container.get('accounting');
+    const exercises = (await accounting.getAllExercises(condo)).filter(({ state }) => state !== 'canceled');
+    const open = exercises.filter(({ state }) => state !== 'closed');
+    const isIn = (exercise) => accounting.isInExercise(fromdate, exercise);
+    if (!open.some(isIn) && (exercises.some(isIn) || open.length > 0 && open.every((exercise) => toDay(fromdate) < toDay(exercise.fromdate)))) {
+      throw new RuleError('entry_date', 'There is no open accounting year for this date.');
+    }
+  }
+
+  /** The expenses which continue in a new accounting year. */
+  async extend(condoid, exercise) {
+    const accounting = this.container.get('accounting');
+    for (const expense of await expenses.getAll(id(condoid.toString()))) {
+      const known = new Set((await accounting.getExpenseEntries(condoid, expense._id)).map((entry) => getDay(getPeriod(entry))));
+      try {
+        const entries = await this.buildExpenseEntries(expense, (date) => accounting.isInExercise(date, exercise) && !known.has(getDay(date)));
+        if (entries.length > 0) {
+          await accounting.createExpenseEntries(condoid, expense._id, entries);
+        }
+      } catch (error) {
+        // Its works are finished, or its share key does not exist anymore: the other ones continue
+        if (!(error instanceof RuleError)) {
+          throw error;
+        }
+        this.logger.warn('Expense #' + expense._id + ' does not continue in exercise #' + exercise._id + ': ' + error.message);
+      }
+    }
   }
 
   getExpense(condoid, expenseid) {
@@ -134,9 +171,21 @@ export default class ExpenseService {
     expenses.validate(expense);
     await this.container.get('invoice').checkDocument(expense.condo, expense.document);
     // Prepare everything first, so nothing is changed in case of failure
+    const previous = await this.getExpense(condoid, expenseid);
+    if (!previous) {
+      return { matched: 0, modified: 0 };
+    }
     const existing = await accounting.getExpenseEntries(condoid, expenseid);
+    const closeddays = await this.getClosedDays(condoid, existing);
+    if (String(previous.budget) !== String(expense.budget)) {
+      const budget = previous.budget && await this.container.get('budget').getBudget(expense.condo, previous.budget);
+      // The closed accounts were made with it
+      if (closeddays.size > 0 || budget?.finished) {
+        throw new RuleError('expense_budget', 'The budget of this expense cannot change: its accounts are closed.');
+      }
+    }
     const lastpaidday = [...this.getPaidDays(existing)].sort().at(-1);
-    const isReplaceable = (date) => lastpaidday === undefined || getDay(date) > lastpaidday;
+    const isReplaceable = (date) => (lastpaidday === undefined || getDay(date) > lastpaidday) && !closeddays.has(getDay(date));
     const entries = await this.buildExpenseEntries(expense, isReplaceable);
     const replaced = (await this.getRemovableEntries(condoid, existing)).filter(entry => isReplaceable(getPeriod(entry)));
 
@@ -153,8 +202,14 @@ export default class ExpenseService {
   async getRemovableEntries(condoid, entries) {
     const exercises = await this.container.get('accounting').getAllExercises(condoid, ['draft', 'opened']);
     return entries.filter(entry =>
-      entry.state !== 'canceled' && exercises.some(exercise => exercise._id.equals(entry.exercise))
+      entry.state !== 'canceled' && !entry.reversal && !entry.reversedby && exercises.some(exercise => exercise._id.equals(entry.exercise))
     );
+  }
+
+  /** The periods with an invoice in a closed year: what is still to pay continues in the next one. */
+  async getClosedDays(condoid, entries) {
+    const open = new Set((await this.container.get('accounting').getAllExercises(condoid, ['draft', 'opened'])).map(({ _id }) => _id.toString()));
+    return new Set(entries.filter(({ state, exercise }) => state === 'confirmed' && !open.has(exercise.toString())).map((entry) => getDay(getPeriod(entry))));
   }
 
   getPaidDays(entries) {
@@ -162,7 +217,7 @@ export default class ExpenseService {
     const invoiced = new Set(entries.filter(entry => entry.type === 'invoice').map(getPeriodDay));
     const today = getDay(getToday());
     return new Set(entries
-      .filter(entry => entry.type === 'payment' && entry.state === 'confirmed')
+      .filter(entry => entry.type === 'payment' && entry.state === 'confirmed' && !entry.reversal && !entry.reversedby)
       .map(getPeriodDay)
       // Without invoice, the payment is directly created as confirmed: it isn't paid yet if it's in the future
       .filter(period => invoiced.has(period) || period <= today));
@@ -267,11 +322,18 @@ export default class ExpenseService {
     const accounting = this.container.get('accounting');
     const existing = await accounting.getExpenseEntries(condoid, expenseid);
     const paiddays = this.getPaidDays(existing);
-    const unpaid = (await this.getRemovableEntries(condoid, existing)).filter(entry => !paiddays.has(getDay(getPeriod(entry))));
+    const closeddays = await this.getClosedDays(condoid, existing);
+    const isKept = (entry) => [paiddays, closeddays].some((days) => days.has(getDay(getPeriod(entry))));
+    const unpaid = (await this.getRemovableEntries(condoid, existing)).filter((entry) => !isKept(entry));
 
     this.logger.info('Removing expense #' + expenseid);
     await accounting.removeEntries(condoid, unpaid.map(entry => entry._id));
-    return expenses.removeById(id(condoid.toString()), id(expenseid.toString()));
+    const ids = [id(condoid.toString()), id(expenseid.toString())];
+    if (existing.some((entry) => entry.state !== 'canceled' && isKept(entry))) {
+      const { matched } = await expenses.setRemoved(...ids);
+      return { deleted: matched };
+    }
+    return expenses.removeById(...ids);
   }
 
   getAllCategories(region = undefined) {

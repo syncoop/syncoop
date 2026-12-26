@@ -10,6 +10,7 @@ const schema = Joi.object().keys({
   hoa: Joi.objectId().mongoid(),
   region: Joi.string(),
   simplified: Joi.boolean(), // Accounts of a small condominium
+  privatebalances: Joi.boolean(), // A co-owner does not see what the others owe
   registration: Joi.string(), // Number in the national register
   siren: Joi.string(), // Of the condominium itself
   company: Joi.object(), // Of an SCI, checked with its own model
@@ -40,6 +41,7 @@ function update(condoid, condo) {
   delete condo.refs;
   delete condo.archived;
   delete condo.simplified; // Only when it is allowed
+  delete condo.privatebalances;
   // Checked by their own action
   delete condo.registration;
   delete condo.siren;
@@ -73,6 +75,10 @@ function setSimplified(condoid, simplified) {
   return condominiums.update({ _id: condoid }, { $set: { simplified } });
 }
 
+function setPrivateBalances(condoid, privatebalances) {
+  return condominiums.update({ _id: condoid }, { $set: { privatebalances } });
+}
+
 function setRegistration(condoid, values) {
   const known = Object.entries(values).filter(([, value]) => value);
   const missing = Object.keys(values).filter((key) => !values[key]);
@@ -98,6 +104,7 @@ export {
   setCompany,
   setArchived,
   setSimplified,
+  setPrivateBalances,
   setRegistration,
   update,
   removeById

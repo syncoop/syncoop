@@ -56,6 +56,11 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
+  /** The other members see the phone number and the postal address of the user, or not anymore. */
+  app.put('/condominium/:condoid/sharing', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    container.get('user').setSharing(req.user._id, req.condo._id, req.body?.shared).then((result) => res.json(result)).catch((error) => sendError(res, error));
+  });
+
   app.get('/condominium/list', authService.authenticateAccessToken, (req, res) => {
     condominiums.getAll(req.user._id).then((condos) => {
       res.json(condos);

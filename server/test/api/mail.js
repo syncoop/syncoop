@@ -33,7 +33,7 @@ describe('Letters', () => {
     users = [await createUser(), await createUser()];
     for (const [index, user] of users.entries()) {
       await api('POST', c.base + '/estate/' + c.estates[index]._id + '/owner', { token, body: { type: 'user', user: { email: user.email } } });
-      await context.db.collection('users').updateOne({ username: user.username }, { $set: { 'contact.address': address } });
+      await context.db.collection('users').updateOne({ username: user.username }, { $set: { 'contact.address': address, sharing: [new ObjectId(c.condo._id)] } });
     }
   });
   after(() => {

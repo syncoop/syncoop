@@ -6,7 +6,7 @@
       <div class="d-flex flex-wrap ga-4 pa-4 align-center">
         <v-switch v-model="over" :label="$t('matter.over')" color="primary" density="compact" hide-details></v-switch>
         <v-spacer></v-spacer>
-        <v-btn color="primary" prepend-icon="mdi-plus" @click="create">{{ $t(canWrite ? 'matter.new' : 'matter.report') }}</v-btn>
+        <v-btn v-if="condoStore.canParticipate" color="primary" prepend-icon="mdi-plus" @click="create">{{ $t(canWrite ? 'matter.new' : 'matter.report') }}</v-btn>
       </div>
       <v-list v-if="shown.length > 0" lines="two">
         <v-list-item v-for="item in shown" :key="item._id" :to="link + 'matter/' + item._id" :prepend-icon="icons[item.type]" :title="'n° ' + item.num + ' - ' + item.title"

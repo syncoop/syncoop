@@ -19,7 +19,7 @@ describe('Condominium API', () => {
   it('Should return the condominium with the user permissions', async () => {
     const res = await api('GET', c.base + '/properties?withRefs=true', { token });
     expect(res.data.name).to.equal('My condominium');
-    expect(res.data.refs.permissions).to.deep.equal(['read', 'write']);
+    expect(res.data.refs.permissions).to.deep.equal(['read', 'write', 'participate']);
   });
 
   it('Should refuse access to other users', async () => {
@@ -58,7 +58,7 @@ describe('Condominium API', () => {
       const condo = await api('GET', c.base + '/properties?withRefs=true', { token: owner.token });
       return condo.status === 200 && condo;
     });
-    expect(res.data.refs.permissions).to.deep.equal(['read']);
+    expect(res.data.refs.permissions).to.deep.equal(['read', 'participate']);
     expect((await api('DELETE', c.base, { token: owner.token })).status).to.equal(401);
     const condos = await api('GET', '/condominium/list', { token: owner.token });
     expect(condos.data.map((condo) => condo._id)).to.deep.equal([c.condo._id]);

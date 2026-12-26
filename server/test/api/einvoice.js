@@ -90,7 +90,7 @@ describe('Electronic invoices', () => {
       const { data } = await f('GET', '?direction=out');
       expect(data).to.have.length(1);
       expect(data[0]).to.include({ state: 'sending', reference: '101', total: 1320, vat: 220, number: NEXT + '-0001' });
-      expectCode(await c.f('DELETE', '/lease/' + lease._id), 'einvoice_issued');
+      expectCode(await c.f('DELETE', '/lease/' + lease._id), 'invoice_issued');
     });
 
     it('Should follow it, and declare its payments', async () => {

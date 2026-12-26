@@ -178,6 +178,8 @@ export default class SepaService {
         throw new RuleError('sepa_date', 'The date must be in the next three months.');
       }
       const known = (await mandates.getAll(condo._id)).filter((mandate) => this.isUsable(mandate));
+      // The owner can change before the bank pays
+      const dues = condo.type === 'sci' ? new Map() : await this.container.get('late').getDues(condo);
       const selected = (lines || []).filter(({ amount }) => Number(amount) > 0).map(({ mandate: mandateid, amount }) => {
         const mandate = known.find(({ _id }) => isSame(_id, mandateid));
         if (!mandate) {
@@ -185,7 +187,8 @@ export default class SepaService {
         }
         const { _id, target, reference, signed, name, iban, bic, city, postalcode, country } = mandate;
         // As they are today: the file can be downloaded again later
-        return { mandate: _id, target, amount: roundAmount(Number(amount)), details: { reference, signed, name, iban, ...(bic && { bic }), city, ...(postalcode && { postalcode }), country } };
+        const payer = dues.get(target.toString())?.owner;
+        return { mandate: _id, target, ...(payer && { payer }), amount: roundAmount(Number(amount)), details: { reference, signed, name, iban, ...(bic && { bic }), city, ...(postalcode && { postalcode }), country } };
       });
       if (selected.length === 0 || new Set(selected.map(({ mandate }) => mandate.toString())).size < selected.length || !toBasicText(label, 100)) {
         throw new InvalidRequestError('The label and different mandates are required.');
@@ -223,8 +226,8 @@ export default class SepaService {
         const exercise = await this.container.get('funding').findExercise(condo._id, day);
         const bank = number || (await accounting.findAccountingNumberCondoChild(condo.region, 'financial', '512', condo._id))._id;
         const splits = [{ accountnumber: bank, debit: batch.total }];
-        for (const { target, amount } of batch.lines) {
-          splits.push({ accountnumber: (await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, target))._id, credit: amount });
+        for (const { target, amount, payer } of batch.lines) {
+          splits.push({ accountnumber: await this.container.get('estatesale').getPayerNumber(condo, target, payer), credit: amount });
         }
         links.push((await accounting.createEntry(condo._id, exercise._id, { label: batch.label, date: day, type: 'payment', splits }))._id);
       }

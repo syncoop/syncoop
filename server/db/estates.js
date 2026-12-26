@@ -16,7 +16,9 @@ const schema = Joi.object().keys({
     fromDate: Joi.date().required(),
     toDate: Joi.date(),
     guest: Joi.objectId().mongoid(),
-    user: Joi.objectId().mongoid()
+    user: Joi.objectId().mongoid(),
+    separated: Joi.boolean(), // The accounts were separated with the sale
+    account: Joi.objectId().mongoid() // Own account of the seller
   }).xor('guest', 'user'))
 });
 
@@ -89,6 +91,10 @@ function getCurrentlyOwnedEstates(userid, condoid) {
   return estates.find(criterias);
 }
 
+function setOwners(condoid, estateid, owners) {
+  return estates.update({ condo: condoid, _id: estateid }, { $set: { owners } });
+}
+
 /** Current and past owners are both known by the condominium. */
 function hasOwner(condoid, ownertype, ownerid) {
   return estates.findOne({ condo: condoid, ['owners.' + ownertype]: ownerid }).then((estate) => estate !== null);
@@ -111,6 +117,7 @@ function changeOwner(condoid, estateid, owner) {
 }
 
 export {
+  setOwners,
   schema,
   create,
   getAllByCondo,

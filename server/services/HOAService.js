@@ -121,7 +121,7 @@ export default class HOAService {
     if (!['manager', 'accountant'].includes(role)) {
       throw new InvalidRequestError('Unknown role.');
     }
-    const user = await this.container.get('user').getByUsernameOrEmail(email.trim().toLowerCase());
+    const user = await this.container.get('user').getByEmail(email);
     if (!user || user.state !== 'active') {
       throw new RuleError('manager_unknown', 'No active user has this email address.');
     }

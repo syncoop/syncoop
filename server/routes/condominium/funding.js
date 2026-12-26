@@ -7,6 +7,7 @@ export default function (app, container) {
   const fundings = container.get('funding');
   const sales = container.get('estatesale');
   const cashbook = container.get('cashbook');
+  const privacy = container.get('balanceprivacy');
 
   /** The answer is the result of the task, 404 without any. Each change is in the history. */
   const route = (method, path, permission, task, tracked = undefined) => {
@@ -15,7 +16,7 @@ export default function (app, container) {
         return res.sendStatus(404);
       }
       try {
-        const result = await task(req.condo, req.params, req.body ?? {});
+        const result = await task(req.condo, req.params, req.body ?? {}, req);
         if (result == null) {
           return res.sendStatus(404);
         }
@@ -47,6 +48,7 @@ export default function (app, container) {
   route('get', '/simplified', 'read', (condo) => cashbook.getEligibility(condo));
   route('put', '/simplified', 'write', (condo, params, { simplified }) => cashbook.setSimplified(condo, simplified), ['condominium', 'updated']);
   route('post', '/accounting/receipt', 'write', (condo, params, body) => cashbook.receive(condo, body), ['accountingentry', 'created', (params, { _id }) => _id]);
-  route('get', '/accounting/exercise/:exerciseid/cashbook', 'read', (condo, { exerciseid }) => cashbook.getBook(condo, exerciseid));
+  route('get', '/accounting/exercise/:exerciseid/cashbook', 'read', async (condo, { exerciseid }, body, req) => cashbook.getBook(condo, exerciseid, await privacy.getReader(req)));
+  route('put', '/privatebalances', 'write', (condo, params, { enabled }) => privacy.setPrivate(condo, enabled), ['condominium', 'updated']);
   route('post', '/accounting/exercise/:exerciseid/cashbook', 'write', (condo, { exerciseid }) => cashbook.generateDocument(condo, exerciseid));
 }

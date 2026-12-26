@@ -134,7 +134,12 @@ function getByNewEmailCode(code) {
 }
 
 function replaceEmail(userid, email) {
-  return users.update({ _id: userid }, { $set: { 'contact.email': email }, $unset: { newemail: '' } });
+  return users.update({ _id: userid }, { $set: { 'contact.email': email }, $unset: { newemail: '', confirmcode: '', confirmexpire: '' } });
+}
+
+/** The condominiums and SCI whose members see all the contact details of the user. */
+function setSharing(userid, condoid, shared) {
+  return users.update({ _id: userid }, { [shared ? '$addToSet' : '$pull']: { sharing: condoid } });
 }
 
 /** { secret, enabled, counter, recovery }, or nothing to disable it. */
@@ -187,6 +192,7 @@ export {
   setNewEmail,
   getByNewEmailCode,
   replaceEmail,
+  setSharing,
   setTwoFactor,
   useCode,
   useRecoveryCode,

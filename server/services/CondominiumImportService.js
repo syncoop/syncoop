@@ -148,7 +148,7 @@ export default class CondominiumImportService {
     }
     const people = this.getPeople(lots);
     for (const person of people.values()) {
-      const user = person.email && await this.container.get('user').getByUsernameOrEmail(person.email);
+      const user = person.email && await this.container.get('user').getByEmail(person.email);
       if (user && user.state === 'active' && user.contact.email.toLowerCase() === person.email) {
         person.user = user._id;
       }

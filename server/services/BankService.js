@@ -242,6 +242,13 @@ export default class BankService {
     return { matched: 1 };
   }
 
+  /** The consents given to the banks end with the condominium. */
+  async disconnectAll(condoid) {
+    for (const { sync: { session } } of await bankaccounts.getAll(condoid, { sync: { $exists: true } })) {
+      await sync.close(session).catch((error) => this.logger.error(error));
+    }
+  }
+
   async synchronize(condo, accountid) {
     const account = await this.getAccount(condo, accountid);
     if (!account.sync) {
@@ -300,9 +307,11 @@ export default class BankService {
       ? await sci.operations.getAll(condo._id, { _id: { $in: links }, state: 'confirmed' })
       : (await accountingentries.getByIds(condo._id, links)).filter(({ state, reversedby }) => state === 'confirmed' && !reversedby);
     const known = new Set(alive.map(({ _id }) => _id.toString()));
-    for (const { _id, made, links: all = [] } of matched.filter((item) => (item.links || []).some((link) => !known.has(link.toString())))) {
+    for (const { _id, made, origin, links: all = [] } of matched.filter((item) => (item.links || []).some((link) => !known.has(link.toString())))) {
       const left = all.filter((link) => known.has(link.toString()));
-      await this.release(condo, _id, ['created', 'confirmed'].includes(made) && left.length > 0 ? { made, links: left } : undefined);
+      // The expense stays without its payment
+      const isLeft = made === 'expense' ? await this.container.get('expense').getExpense(condo._id, origin) : ['created', 'confirmed'].includes(made) && left.length > 0;
+      await this.release(condo, _id, isLeft ? { made, links: left, ...(made === 'expense' && { origin }) } : undefined);
     }
   }
 
@@ -331,6 +340,8 @@ export default class BankService {
   /** Everything the suggestions need, read only once. */
   async getContext(condo, account) {
     const used = await this.getUsedLinks(condo, account._id);
+    // The year of today can be new, with its own expected payments
+    const dues = condo.type === 'sci' ? undefined : await this.container.get('late').getDues(condo);
     const context = {
       payout: (await this.container.get('payment').connectors.getUsable(condo._id)).filter(({ test }) => !test),
       rules: new Map((await rules.getAll(condo._id)).map(({ key, choice }) => [key, choice])),
@@ -346,16 +357,12 @@ export default class BankService {
     }
     context.items = (await this.getEntries(condo, account)).filter(({ _id, type }) => !used.has(_id.toString()) && type !== 'opening')
       .map(({ _id, date, label, amount, state }) => ({ _id, date, label, state, amount }));
-    const exercise = await this.container.get('closing').getWorkingExercise(condo._id);
-    const accounting = this.container.get('accounting');
     context.people = [];
     for (const estate of await this.container.get('condominium').getAllEstates(condo._id)) {
       const owner = (estate.owners || []).findLast(isCurrent);
-      const person = owner && (owner.user ? await this.container.get('user').getPerson(owner.user) : await this.container.get('guest').getById(owner.guest));
+      const person = owner && (owner.user ? await this.container.get('user').getPerson(owner.user, condo._id) : await this.container.get('guest').getById(owner.guest));
       const { firstname = '', lastname = '' } = person?.contact || {};
-      const number = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
-      const due = exercise ? -(await accounting.getAccountByAccountingNumber(condo._id, exercise._id, number._id)).balance.current : 0;
-      context.people.push({ target: estate._id, num: estate.num, owner: String(owner?.user || owner?.guest || estate._id), names: [firstname + ' ' + lastname, lastname], due: Math.max(0, roundAmount(due)), active: true });
+      context.people.push({ target: estate._id, num: estate.num, owner: String(owner?.user || owner?.guest || estate._id), names: [firstname + ' ' + lastname, lastname], due: dues.get(estate._id.toString())?.due || 0, active: true });
     }
     return context;
   }
@@ -453,7 +460,7 @@ export default class BankService {
       }
       if (item.rest) {
         const chosen = new Set((choice.links || []).map(String));
-        await this.undoLinks(condo, { made: item.rest.made, links: item.rest.links.filter((link) => !chosen.has(link.toString())) });
+        await this.undoLinks(condo, { ...item.rest, links: item.rest.links.filter((link) => !chosen.has(link.toString())) });
         await transactions.unset(condo._id, item._id, 'rest');
       }
       const { links, made = 'created', origin, rule } = await this[handler](condo, account, item, choice);

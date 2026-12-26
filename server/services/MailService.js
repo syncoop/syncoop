@@ -122,8 +122,8 @@ export default class MailService {
 
   /* ---- People ---- */
 
-  async getPerson(personid) {
-    const user = await this.container.get('user').getById(personid);
+  async getPerson(condoid, personid) {
+    const user = await this.container.get('user').getPerson(personid, condoid);
     const person = user || await this.container.get('guest').getById(personid);
     return person && { type: user ? 'user' : 'guest', contact: person.contact };
   }
@@ -133,7 +133,7 @@ export default class MailService {
     const { participants } = assembly || await this.container.get('assembly').buildParticipants(condo._id, condo.region);
     const people = [];
     for (const { owner } of participants) {
-      const { type, contact } = await this.getPerson(owner) || {};
+      const { type, contact } = await this.getPerson(condo._id, owner) || {};
       if (contact) {
         const { firstname, lastname, email, address } = contact;
         people.push({ key: type + ':' + owner, group: condo.type === 'sci' ? 'associate' : 'owner', owner, firstname, lastname, email, address: hasAddress(address) ? address : undefined });

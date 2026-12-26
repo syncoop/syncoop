@@ -72,10 +72,31 @@ export default class UserService {
     return users.getById(id(userid.toString()));
   }
 
-  /** What the other members of a condominium can know about somebody. */
-  async getPerson(userid) {
+  /**
+   * What the other members of a condominium can know about somebody. Anybody can write an email address in the condominium they created:
+   * the phone number and the postal address are only given once the user accepted it.
+   */
+  async getPerson(userid, condoid) {
     const user = await this.getById(userid);
-    return user && { _id: user._id, username: user.username, contact: user.contact };
+    if (!user) {
+      return user;
+    }
+    const { _id, username, contact } = user;
+    const { firstname, lastname, email } = contact;
+    return this.isSharing(user, condoid) ? { _id, username, contact } : { _id, contact: { firstname, lastname, email }, limited: true };
+  }
+
+  isSharing({ sharing = [] }, condoid) {
+    return sharing.some((item) => item.toString() === condoid.toString());
+  }
+
+  setSharing(userid, condoid, shared) {
+    return users.setSharing(id(userid.toString()), id(condoid.toString()), shared === true);
+  }
+
+  /** To add somebody: their username is not enough, as it is easy to guess. */
+  getByEmail(email) {
+    return typeof email === 'string' && email.includes('@') ? users.getByUsernameOrEmail(email.trim().toLowerCase()) : null;
   }
 
   getByUsernameOrEmail(username) {

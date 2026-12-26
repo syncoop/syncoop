@@ -133,8 +133,7 @@ describe('What must not go wrong with the money', () => {
       const { calls: [, second] } = (await s.f('GET', '/lease/' + lease._id)).data;
       const { status } = await s.f('POST', '/lease/' + lease._id + '/letter', { kind: 'notice', call: second._id });
       expect(status).to.equal(200);
-      expectCode(await s.f('PUT', '/lease/' + lease._id + '/terms', { date: YEAR + '-02-01', rent: 1200, charges: 0 }), 'invoice_issued');
-      expect((await s.f('GET', '/lease/' + lease._id)).data.terms.at(-1).rent).to.equal(1100);
+      expectCode(await s.f('DELETE', '/lease/' + lease._id), 'invoice_issued');
       expect((await s.f('PUT', '/lease/' + lease._id + '/terms', { date: YEAR + '-03-01', rent: 1200, charges: 0 })).status).to.equal(200);
       expect(await getNumbers()).to.eql(all);
     });
