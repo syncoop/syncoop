@@ -74,11 +74,11 @@
       <p class="my-4">Sauf erreur ou omission de notre part, les sommes suivantes restent dues au titre de la location de « {{ property?.label }} » :</p>
       <v-table density="compact" class="my-4">
         <tbody>
-          <tr v-for="(call, index) in figures.calls" :key="index"><td>{{ call.type === 'settlement' ? 'Régularisation des charges ' : 'Échéance ' }}{{ call.period }}, due le {{ formatDay(call.duedate) }}</td><td class="text-right">{{ formatAmount(call.remaining) }} €</td></tr>
+          <tr v-for="(call, index) in figures.calls" :key="index"><td>{{ call.type === 'fee' ? call.label : (call.type === 'settlement' ? 'Régularisation des charges ' : 'Échéance ') + call.period }}, due le {{ formatDay(call.duedate) }}</td><td class="text-right">{{ formatAmount(call.remaining) }} €</td></tr>
           <tr><td><strong>Total</strong></td><td class="text-right"><strong>{{ formatAmount(figures.total) }} €</strong></td></tr>
         </tbody>
       </v-table>
-      <p>Nous vous mettons en demeure de payer cette somme dans un délai de {{ values.days }} jours à compter de la réception de cette lettre. À défaut, nous pourrons faire délivrer un commandement de payer et saisir la justice.</p>
+      <p>Nous vous mettons en demeure de payer cette somme dans un délai de {{ values.days }} jours à compter de la réception de cette lettre. À défaut, nous pourrons faire délivrer un commandement de payer et saisir la justice. Cette somme porte intérêt au taux légal à compter de la présente mise en demeure (article 1231-6 du code civil).</p>
       <p class="mt-4">Si vous rencontrez des difficultés, contactez-nous sans attendre afin de convenir d'un échéancier.<template v-if="isDwelling"> L'agence départementale d'information sur le logement (ADIL) peut aussi vous renseigner gratuitement.</template></p>
     </template>
 

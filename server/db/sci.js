@@ -171,12 +171,14 @@ export const leases = new Store('scileases', {
 
 export const rentcalls = new Store('scirentcalls', {
   lease: oid().required(),
-  type: Joi.string().valid('rent', 'settlement', 'correction').required(),
+  type: Joi.string().valid('rent', 'settlement', 'correction', 'fee').required(),
   period: Joi.string().required(), // Month of a rent, or year of a settlement
   fromdate: Joi.date().required(),
   todate: Joi.date().required(),
   duedate: Joi.date().required(),
   rent: Joi.number().required(),
+  fees: Joi.number(), // Interest or recovery costs of a late payment, without VAT
+  label: text(300), // Of these fees
   vat: Joi.number(),
   number: Joi.string(), // Of the invoice, with the VAT
   noticed: Joi.date(),

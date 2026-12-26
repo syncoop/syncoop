@@ -96,9 +96,12 @@ To try it without certificate, ask the register for a code of its test environme
 
 ## Daily management
 
-The same pages and services are used by a condominium and an SCI: late payments, incidents and works, suppliers and contracts, maintenance log, meters, calendar, polls and letters. See `server/routes/condominium/management.js` and `client/src/views/management`.
+The same pages and services are used by a condominium and an SCI: late payments, incidents and works, suppliers and contracts, maintenance log, works plan, meters, calendar, polls and letters. See `server/routes/condominium/management.js` and `client/src/views/management`.
 
 - **Reminders are never sent alone**: the application proposes the next step, and a manager starts it. A formal notice is a document, sent afterwards as a registered letter.
+- **Interest and recovery costs** are never added alone either: after a formal notice, a manager checks the calculation, then adds them to what the person owes. The legal rates are in `server/services/legalrates.js`. Each half-year, add the new one there or in `LEGAL_RATES`; without it, the manager is asked for it.
+- The **works plan** shows the planned works of the next ten years. It follows the votes of the assemblies, creates the budget of the voted works, and compares the payments to the works fund with the smallest ones of the law.
+- The readings of the meters become a share key, with a fixed part for the heating (30 % by default).
 - A co-owner or an associate can report a problem and answer the polls. The managers choose what the others see.
 - The documents can be PDF files, photos, and Word, Excel or LibreOffice files without macros. Only the content of the file decides what it is.
 - On a phone, the website can be installed like an application. It only keeps a page saying that the network is missing: no data stays on the device.

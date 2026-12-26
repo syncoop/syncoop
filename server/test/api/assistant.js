@@ -170,7 +170,7 @@ describe('Assistants', () => {
     expect(text).to.not.match(/"(email|iban|phone|mobile|votes|password)"/);
 
     // Every tool which reads answers, whatever the entity
-    for (const { name } of tools.filter(({ name }) => ['list_late_payments', 'list_interventions', 'get_suppliers', 'get_maintenance_log', 'get_consumption', 'get_calendar'].includes(name))) {
+    for (const { name } of tools.filter(({ name }) => ['list_late_payments', 'list_interventions', 'get_suppliers', 'get_maintenance_log', 'get_works_plan', 'get_consumption', 'get_calendar'].includes(name))) {
       const answer = await manager.call(name, { entity, ...(name === 'get_consumption' && { type: 'gas', from: '2026-01-01', to: '2026-02-01' }) });
       expect(answer.error, name).to.equal(undefined);
     }

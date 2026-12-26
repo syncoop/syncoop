@@ -25,6 +25,23 @@ export const reminders = new Store('reminders', {
 });
 reminders.collection.createIndex({ condo: 1, target: 1, date: -1 });
 
+/** Interest and recovery costs added to what a late co-owner or tenant owes. */
+export const latefees = new Store('latefees', {
+  target: oid().required(),
+  payer: text().required(),
+  kind: Joi.string().valid('interest', 'cost').required(),
+  label: text(300).required(),
+  date: day().required(),
+  amount: amount().required(),
+  from: day(), // Of the interest
+  to: day(),
+  segments: list(Joi.object().keys({ from: day().required(), to: day().required(), days: Joi.number().required(), base: amount().required(), rate: Joi.number().required(), amount: amount().required() }), 1000),
+  rates: Joi.object().pattern(/^\d{4}-[12]$/, Joi.number().min(0).max(30)), // Legal rates given by the manager, by half-year
+  entry: oid(), // Of a condominium
+  call: oid() // Of an SCI
+});
+latefees.collection.createIndex({ condo: 1, target: 1, date: -1 });
+
 /* ---- Letters ---- */
 
 export const templates = new Store('lettertemplates', { name: text(100).required(), subject: text().required(), text: text(10000).required() });
@@ -104,9 +121,22 @@ export const logentries = new Store('logentries', {
   reference: text(100), // Of the insurance of the works
   document: oid(),
   matter: oid(),
+  planned: day(), // Expected date of the works of the plan, once they are done
+  assembly: oid(), // Which decides about the planned works, with the item of its agenda
+  agendaitem: oid(),
+  budget: oid(), // Of the voted works
   note: text(5000)
 });
 logentries.collection.createIndex({ condo: 1, matter: 1 });
+
+/** Adoption of the multi-year works plan: one by condominium. */
+export const worksplans = new Store('worksplans', {
+  adopted: day(), // Outside the application, otherwise the assembly gives it
+  assembly: oid(),
+  agendaitem: oid(),
+  amount: amount().required() // Of the works when it was adopted
+});
+worksplans.collection.createIndex({ condo: 1 }, { unique: true });
 
 /* ---- Meters ---- */
 

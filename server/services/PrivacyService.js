@@ -60,6 +60,7 @@ export default class PrivacyService {
         return { condominium: condo, question, date, answers: options.filter(({ _id: option }) => chosen.some((item) => isSame(item, option))).map(({ label }) => label) };
       }),
       reminders: await find('reminders', { payer: 'user:' + user }, { user: 0, document: 0 }),
+      latefees: await find('latefees', { payer: 'user:' + user }, { entry: 0, call: 0 }),
       messages: await find('messages', { $or: [{ fromuser: user }, { foruser: user }] }, {}),
       notifications: await find('notifications', { user }, {}),
       actions: await find('tracks', { user }, { previous: 0 })
@@ -94,7 +95,7 @@ export default class PrivacyService {
         for (const { _id, owners } of records.get('estates')) {
           await db.get('estates').update({ _id }, { $set: { owners: owners.map(({ user: owner, ...values }) => (isSame(owner, user._id) ? { ...values, guest } : { ...values, ...(owner && { user: owner }) })) } });
         }
-        for (const name of ['onlinepayments', 'reminders']) {
+        for (const name of ['onlinepayments', 'reminders', 'latefees']) {
           await db.get(name).updateAll({ payer: 'user:' + user._id }, { $set: { payer: 'guest:' + guest } });
         }
         await db.get('letters').updateAll({ key: 'user:' + user._id }, { $set: { key: 'guest:' + guest } });

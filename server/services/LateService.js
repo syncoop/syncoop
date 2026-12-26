@@ -1,6 +1,6 @@
 import * as budgets from '../db/budgets.js';
 import * as expenses from '../db/expenses.js';
-import { reminders } from '../db/management.js';
+import { latefees, reminders } from '../db/management.js';
 import * as fundraisings from '../db/fundraisings.js';
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
@@ -37,7 +37,7 @@ export default class LateService {
 
   /* ---- What is due ---- */
 
-  /** One account for each estate or lease: { target, num, label, payer, lines, credit }. The lines are not all due yet. */
+  /** One account for each estate or lease: { target, num, label, payer, lines, credit }, with everything which was due or paid in `all` and `payments`. The lines are not all due yet. */
   async getAccounts(condo, only = undefined) {
     const isWanted = ({ _id }) => !only || isSame(_id, only);
     return condo.type === 'sci' ? this.getLeaseAccounts(condo, isWanted) : this.getEstateAccounts(condo, isWanted);
@@ -47,10 +47,14 @@ export default class LateService {
     const rentals = this.container.get('rental');
     const list = [];
     for (const lease of (await sci.leases.getAll(condo._id, {}, { num: 1 })).filter(isWanted)) {
-      const { calls, advance } = await rentals.getAccount(lease);
+      const { calls, received, advance } = await rentals.getAccount(lease);
+      const all = calls.map(({ type, label, period, date, duedate, total, remaining }) => ({
+        type: type === 'fee' ? 'fee' : (isSettlement({ period }) ? 'settlement' : 'rent'), label: type === 'fee' ? label : period, date: date || duedate, duedate: toDay(duedate), amount: total, remaining, ...(type === 'fee' && { fee: true })
+      }));
       list.push({
         target: lease._id, label: rentals.getTenantName(lease), payer: 'lease', credit: advance || 0,
-        lines: calls.filter(({ remaining }) => remaining > 0).map(({ period, date, duedate, total, remaining }) => ({ type: isSettlement({ period }) ? 'settlement' : 'rent', label: period, date: date || duedate, duedate: toDay(duedate), amount: total, remaining }))
+        lines: all.filter(({ remaining }) => remaining > 0), all: all.filter(({ amount }) => amount > 0),
+        payments: [...received, ...all.filter(({ amount }) => amount < 0).map(({ duedate, amount }) => ({ date: duedate, amount: -amount }))]
       });
     }
     return list;
@@ -64,6 +68,7 @@ export default class LateService {
     const refunds = new Set(calls.flatMap(({ ids }) => ids.slice(1)));
     const finished = new Set((await budgets.getAll(condo._id)).filter((budget) => budget.finished).map(({ _id }) => _id.toString()));
     const works = new Set((await expenses.getAll(condo._id, true)).filter(({ budget }) => finished.has(String(budget))).map(({ _id }) => _id.toString()));
+    const fees = new Set((await latefees.getAll(condo._id)).map(({ entry }) => String(entry)));
     const list = [];
     for (const estate of (await this.container.get('condominium').getAllEstates(condo._id)).filter(isWanted).sort((a, b) => a.num - b.num)) {
       const owner = (estate.owners || []).findLast(isCurrent);
@@ -76,20 +81,22 @@ export default class LateService {
         // With calls for funds, the expenses are only charged once the accounts of the year are closed or the works finished, against the calls which are given back
         called ||= entries.some(({ type }) => type === 'fundraising');
         const isWaiting = ({ _id, type, expense, settled = [] }) => (type === 'detail' && !works.has(String(expense)) && !settled.some((item) => isSame(item, number._id))) || (type === 'closing' && refunds.has(_id.toString()));
-        all.push(...entries.filter((entry) => !called || !isWaiting(entry)));
+        // A canceled entry and the one which cancels it are neither due nor paid
+        all.push(...entries.filter((entry) => !entry.reversal && !entry.reversedby && (!called || !isWaiting(entry))));
       }
       const today = getToday();
       const items = all.flatMap(({ _id, label, date, type, state, splits }) => splits.filter(({ accountnumber }) => isSame(accountnumber, number._id)).map(({ debit = 0, credit = 0 }) => ({
-        type, label, state, date, duedate: toDay(duedates.get(String(_id)) || date), amount: roundAmount(debit - credit)
+        type, label, state, ...(fees.has(String(_id)) && { fee: true }), date, duedate: toDay(duedates.get(String(_id)) || date), amount: roundAmount(debit - credit)
       })));
       const confirmed = items.filter(({ state }) => state === 'confirmed');
       const known = confirmed.filter(({ amount }) => amount > 0);
-      const lines = settle(known, -sum(confirmed.filter(({ amount }) => amount < 0).map(({ amount }) => amount))).filter(({ remaining }) => remaining > 0);
+      const payments = confirmed.filter(({ amount }) => amount < 0).map(({ date, amount }) => ({ date, amount: -amount }));
+      const lines = settle(known, sum(payments.map(({ amount }) => amount))).filter(({ remaining }) => remaining > 0);
       // The next calls are not in the balance yet
       const next = items.filter(({ state, type, amount, date }) => state === 'draft' && type === 'fundraising' && amount > 0 && toDay(date) > today).map((line) => ({ ...line, remaining: line.amount, next: true }));
       list.push({
         target: estate._id, num: estate.num, payer: owner && (owner.user ? 'user:' + owner.user : 'guest:' + owner.guest), label: [estate.num, contact && contact.firstname + ' ' + contact.lastname].filter(Boolean).join(' - '),
-        credit: Math.max(0, -sum(confirmed.map(({ amount }) => amount))), lines: [...lines, ...next].map(({ state, ...line }) => line)
+        credit: Math.max(0, -sum(confirmed.map(({ amount }) => amount))), lines: [...lines, ...next].map(({ state, ...line }) => line), all: known, payments
       });
     }
     return list;
@@ -128,15 +135,22 @@ export default class LateService {
   async getAll(condo, only = undefined) {
     const today = getToday();
     const history = await reminders.getAll(condo._id, only ? { target: sci.toId(only) } : {}, { date: -1, _id: -1 });
-    return (await this.getAccounts(condo, only)).map(({ target, num, label, payer, lines, credit }) => {
+    const fees = await this.container.get('latefee').getAll(condo._id, only);
+    const list = (await this.getAccounts(condo, only)).map(({ target, num, label, payer, lines, credit }) => {
       const open = lines.filter(({ remaining }) => remaining > 0);
       const late = open.filter(({ duedate }) => duedate < today);
       const item = {
         target, num, label, payer, credit, lines: open, late: sum(late.map(({ remaining }) => remaining)), since: late[0]?.duedate, upcoming: open.filter(({ duedate }) => duedate >= today),
-        history: history.filter((reminder) => isSame(reminder.target, target) && reminder.payer === payer)
+        history: history.filter((reminder) => isSame(reminder.target, target) && reminder.payer === payer),
+        fees: fees.filter((fee) => isSame(fee.target, target) && fee.payer === payer).map(({ _id, kind, label, date, amount }) => ({ _id, kind, label, date, amount }))
       };
       return { ...item, step: payer ? this.getStep(item, today) : undefined };
     });
+    // After a formal notice, the managers can add the interest and the costs
+    for (const item of list.filter(({ history: own }) => own.some(({ kind }) => kind === 'formal'))) {
+      item.rights = await this.container.get('latefee').getRights(condo, item.target);
+    }
+    return list;
   }
 
   /** The people who receive the emails and the letter. */

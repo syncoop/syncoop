@@ -35,7 +35,12 @@ function run(group) {
         return resolve({ group, passes: 0, failures: ['The tests did not run (code ' + code + ')\n' + output.slice(-3000)] });
       }
       const failures = report.failures.map(({ fullTitle, err }) => fullTitle + '\n' + (err.stack || err.message));
-      resolve({ group, passes: report.stats.passes, failures: failures.length === 0 && code !== 0 ? ['Stopped with the code ' + code] : failures });
+      if (failures.length === 0 && code !== 0) {
+        failures.push('Stopped with the code ' + code);
+      }
+      // What the server wrote explains an unexpected error
+      const errors = output.slice(0, start).split('\n').filter((line) => /error|exception/i.test(line));
+      resolve({ group, passes: report.stats.passes, failures: failures.length > 0 && errors.length > 0 ? [...failures, 'Errors of the server:\n' + [...new Set(errors)].slice(0, 15).join('\n').slice(0, 3000)] : failures });
     });
   });
 }

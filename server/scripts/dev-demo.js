@@ -108,6 +108,10 @@ async function createCondominium({ call, invoice, people, hoa }) {
   await call('PUT', base + '/meeting/assembly/' + assembly._id + '/state', { state: 'published' });
   const { documents } = await call('GET', base + '/meeting/assembly/' + assembly._id + '/papers');
   await call('PUT', base + '/meeting/assembly/' + assembly._id + '/papers', { documents: documents.filter(({ exercises }) => exercises.includes(exercise._id)).map((file) => file._id) });
+  for (const [title, years, cost] of [['Réfection de la toiture', 1, 18000], ['Isolation de la façade', 3, 42000], ['Remplacement de la chaudière', 6, 15000]]) {
+    await call('POST', base + '/logbook', { type: 'planned', title, date: (year + years) + '-06-01', cost });
+  }
+  await call('POST', base + '/budget', { label: 'Fonds de travaux', type: 'worksfund', amount: 500, division: fraction });
   await call('POST', base + '/matters', { title: 'Ampoule grillée au deuxième étage', type: 'incident', description: 'À remplacer.' });
 }
 

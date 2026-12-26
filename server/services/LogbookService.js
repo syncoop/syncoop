@@ -38,7 +38,8 @@ export default class LogbookService {
     if (entryid && !previous) {
       return null;
     }
-    const entry = { ...values, matter: previous?.matter, condo: condo._id };
+    const { matter, planned, assembly, agendaitem, budget } = previous || {};
+    const entry = { ...values, matter, planned, assembly, agendaitem, budget, condo: condo._id };
     return previous ? logentries.update(condo._id, previous._id, entry) : logentries.create(entry);
   }
 
@@ -49,7 +50,22 @@ export default class LogbookService {
   /** The planned works are done: they become a line of the past ones. */
   async complete(condo, entryid, { date, cost }) {
     const entry = await logentries.getById(condo._id, sci.toId(entryid));
-    return entry?.type === 'planned' ? logentries.update(condo._id, entry._id, { ...entry, type: 'works', date: date || getToday(), cost: cost ?? entry.cost }) : null;
+    return entry?.type === 'planned' ? logentries.update(condo._id, entry._id, { ...entry, type: 'works', planned: entry.date, date: date || getToday(), cost: cost ?? entry.cost }) : null;
+  }
+
+  async getPlaceNames(condo, texts) {
+    return new Map((await getPlaces(this.container, condo)).map(({ _id, num, label }) => [String(_id), label || texts.estate + ' ' + num]));
+  }
+
+  async writeDocument(condo, html, name) {
+    const documents = this.container.get('document');
+    const file = await documents.writeFile(condo._id, await documents.renderPDF(html));
+    try {
+      return { document: (await documents.create(condo._id, file, { name, filetype: 'pdf', category: 'maintenance' }))._id };
+    } catch (error) {
+      await documents.removeFile(condo._id, file);
+      throw error;
+    }
   }
 
   /** The book as a document, seen by everybody: each co-owner can read it. */
@@ -57,21 +73,15 @@ export default class LogbookService {
     const language = condo.region?.startsWith('fr') ? 'fr' : 'en';
     const texts = getTexts({ language });
     const { entries, contracts: running } = await this.getAll(condo);
-    const places = new Map((await getPlaces(this.container, condo)).map(({ _id, num, label }) => [String(_id), label || texts.estate + ' ' + num]));
+    const places = await this.getPlaceNames(condo, texts);
     const buildings = condo.type === 'sci' ? [] : await this.container.get('condominium').getAllEstatesets(condo._id);
-    const documents = this.container.get('document');
     const today = getToday();
-    const file = await documents.writeFile(condo._id, await documents.renderPDF(render({
+    const html = render({
       language, condo, buildings, sender: await this.container.get('mail').getSender(condo), contracts: running, sections: LOG_TYPES.map((type) => ({ type, entries: entries.filter((entry) => entry.type === type) })), places,
       t: (key) => texts[key], date: formatDay(today, language), day: (date) => (date ? formatDay(date, language) : ''),
       money: (amount) => (amount === undefined ? '' : amount.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', { style: 'currency', currency: 'EUR' }))
-    })));
-    try {
-      return { document: (await documents.create(condo._id, file, { name: texts.logbook + ' ' + today.toISOString().slice(0, 10), filetype: 'pdf', category: 'maintenance' }))._id };
-    } catch (error) {
-      await documents.removeFile(condo._id, file);
-      throw error;
-    }
+    });
+    return this.writeDocument(condo, html, texts.logbook + ' ' + today.toISOString().slice(0, 10));
   }
 
   /** What is not valid anymore, unless there is a newer one with the same name, and the works planned for now. */

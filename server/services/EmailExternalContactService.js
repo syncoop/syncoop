@@ -115,7 +115,7 @@ export default class EmailExternalContactService {
     const french = language === 'fr';
     const money = (amount) => amount.toLocaleString(french ? 'fr-FR' : 'en-GB', { style: 'currency', currency: 'EUR' });
     const texts = getTexts({ language });
-    const getLabel = ({ type, label }) => (isLease ? texts[type === 'settlement' ? 'reminder_settlement' : 'reminder_rent'] + ' ' + label : label);
+    const getLabel = ({ type, label }) => (isLease && type !== 'fee' ? texts[type === 'settlement' ? 'reminder_settlement' : 'reminder_rent'] + ' ' + label : label);
     return this.send(person.email, 'paymentreminder', {
       ...locals, isLease, before: kind === 'before', user: { contact: person }, total: money(total),
       lines: lines.map((line) => ({ label: getLabel(line), date: new Date(line.duedate).toLocaleDateString(french ? 'fr-FR' : 'en-GB', { timeZone: 'UTC' }), amount: money(line.remaining) }))

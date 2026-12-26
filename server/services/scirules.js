@@ -134,9 +134,9 @@ export const isSettlement = ({ period }) => period.length === 4;
  */
 export function allocatePayments(calls, payments) {
   const byDate = (a, b) => new Date(a.date) - new Date(b.date) || a._id.toString().localeCompare(b._id.toString());
-  const getTotal = ({ rent, charges, vat = 0 }) => roundAmount(rent + charges + vat);
+  const getTotal = ({ rent, charges, vat = 0, fees = 0 }) => roundAmount(rent + charges + vat + fees);
   const dues = calls.filter((call) => getTotal(call) > 0)
-    .map((call) => ({ ...call, date: call.duedate, left: { rent: roundAmount(call.rent), charges: roundAmount(call.charges), vat: roundAmount(call.vat || 0) }, credited: { rent: 0, charges: 0, vat: 0 } }))
+    .map((call) => ({ ...call, date: call.duedate, left: { rent: roundAmount(call.rent), charges: roundAmount(call.charges), vat: roundAmount(call.vat || 0), fees: roundAmount(call.fees || 0) }, credited: { rent: 0, charges: 0, vat: 0 } }))
     .sort(byDate);
   const credits = calls.filter((call) => getTotal(call) < 0)
     .map((call) => ({ _id: call._id, date: call.duedate, amount: -getTotal(call), credit: true, corrects: call.corrects, rentshare: call.rent / (call.rent + call.charges), parts: { rent: -call.rent, charges: -call.charges, vat: -(call.vat || 0) } }));
@@ -167,9 +167,9 @@ export function allocatePayments(calls, payments) {
     for (const due of dues) {
       // Each payment has its part of the VAT
       const rest = getTotal(due.left);
-      const share = left >= rest ? due.left.vat : Math.max(roundAmount(Math.min(due.left.vat, left * (due.vat || 0) / getTotal(due))), roundAmount(left - due.left.rent - due.left.charges));
-      const used = { rent: 0, charges: 0, vat: 0 };
-      for (const part of ['vat', 'rent', 'charges']) {
+      const share = left >= rest ? due.left.vat : Math.max(roundAmount(Math.min(due.left.vat, left * (due.vat || 0) / getTotal(due))), roundAmount(left - due.left.rent - due.left.charges - due.left.fees));
+      const used = { rent: 0, charges: 0, vat: 0, fees: 0 };
+      for (const part of ['vat', 'rent', 'charges', 'fees']) {
         const amount = Math.max(0, Math.min(left, due.left[part], part === 'vat' ? share : Infinity));
         due.left[part] = roundAmount(due.left[part] - amount);
         used[part] = amount;
@@ -184,7 +184,7 @@ export function allocatePayments(calls, payments) {
     }
     const total = (part) => roundAmount(uses.reduce((sum, { used }) => sum + used[part], 0));
     if (source.amount > 0) {
-      allocations.push({ ...source, rent: total('rent'), charges: total('charges'), vat: total('vat'), advance: left, refunds: [], returned: [], uses });
+      allocations.push({ ...source, rent: total('rent'), charges: total('charges'), vat: total('vat'), fees: total('fees'), advance: left, refunds: [], returned: [], uses });
     }
   };
   /** Money given back to the tenant, or never received at the end: from the advances, then from the last payments, whose calls are due again. */
@@ -204,10 +204,10 @@ export function allocatePayments(calls, payments) {
       for (const { due, used } of [...uses].reverse()) {
         const taken = Math.min(left, getTotal(used));
         if (taken > 0) {
-          const back = { rent: 0, charges: 0, vat: 0 };
+          const back = { rent: 0, charges: 0, vat: 0, fees: 0 };
           const share = roundAmount(used.vat * taken / getTotal(used));
           let rest = taken;
-          for (const [part, limit] of [['vat', share], ['charges', Infinity], ['rent', Infinity], ['vat', Infinity]]) {
+          for (const [part, limit] of [['vat', share], ['fees', Infinity], ['charges', Infinity], ['rent', Infinity], ['vat', Infinity]]) {
             const amount = Math.min(rest, used[part], limit);
             used[part] = roundAmount(used[part] - amount);
             due.left[part] = roundAmount(due.left[part] + amount);

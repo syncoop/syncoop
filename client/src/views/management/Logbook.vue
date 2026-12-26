@@ -8,6 +8,7 @@
     </div>
     <v-card v-for="type in types" :key="type" class="mb-6">
       <v-card-title>{{ $t('logbook.sections.' + type) }}</v-card-title>
+      <v-card-text v-if="type === 'planned'"><router-link :to="link + 'worksplan'">{{ $t('worksplan.title') }}</router-link></v-card-text>
       <v-table v-if="getEntries(type).length > 0" density="compact">
         <tbody>
           <tr v-for="item in getEntries(type)" :key="item._id">
@@ -48,13 +49,13 @@
 <script>
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
-import CondominiumService from '@/services/CondominiumService'
+import logbook from '@/utils/logbook'
 import management from '@/utils/management'
 import { getToday } from '@/utils/sci'
 
 export default {
   name: 'Logbook',
-  mixins: [management],
+  mixins: [management, logbook],
   components: {
     FormDialog,
     MoneyValue
@@ -80,35 +81,11 @@ export default {
     getEntries (type) {
       return this.entries.filter(entry => entry.type === type)
     },
-    async edit (item = undefined) {
-      try {
-        const [{ suppliers }, documents] = await Promise.all([this.call('get', '/suppliers'), CondominiumService.getDocuments(this.condoid)])
-        const field = (key, options = {}) => ({ key, label: this.$t('logbook.' + key), ...options })
-        this.editForm({
-          title: this.$t(item ? 'form.edit' : 'logbook.add'), item, path: '/logbook',
-          fields: [
-            field('type', { type: 'select', items: this.getItems(this.types, 'logbook.sections.'), required: true }), { key: 'title', label: this.$t('manage.label'), required: true, hint: this.$t('logbook.title_help') },
-            field('date', { type: 'date', required: true }), field('until', { type: 'date', hint: this.$t('logbook.until_help') }), this.placeField(), { key: 'supplier', label: this.$t('supplier.one'), type: 'select', items: suppliers.map(({ _id, name }) => ({ value: _id, label: name })) },
-            field('company'), field('cost', { type: 'money' }), field('reference'), { key: 'document', label: this.$t('contract.document'), type: 'select', items: documents.filter(({ uploaded }) => uploaded).map(({ _id, name }) => ({ value: _id, label: name })) },
-            { key: 'note', label: this.$t('supplier.note'), type: 'textarea' }
-          ],
-          values: { type: 'maintenance', date: getToday() }
-        })
-      } catch (error) {
-        this.showError(error)
-      }
+    edit (item = undefined) {
+      return this.editEntry(item, this.types, { type: 'maintenance', date: getToday() })
     },
-    complete (item) {
-      this.openForm({
-        title: this.$t('logbook.complete'), fields: [{ key: 'date', label: this.$t('sci.date'), type: 'date', required: true }, { key: 'cost', label: this.$t('logbook.cost'), type: 'money' }],
-        values: { date: getToday(), cost: item.cost }, save: values => this.call('put', '/logbook/' + item._id + '/complete', values)
-      })
-    },
-    async createDocument () {
-      const created = await this.run(() => this.call('post', '/logbook/document'))
-      if (created) {
-        this.$router.push(this.link + 'document/' + created.document)
-      }
+    createDocument () {
+      return this.openDocument('/logbook/document')
     }
   }
 }

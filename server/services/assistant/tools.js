@@ -226,12 +226,18 @@ export const tools = [
     run: async (args, api) => clean(await api.get('/condominium/' + args.entity + '/logbook'))
   },
   {
+    name: 'get_works_plan', title: 'Multi-year works plan',
+    description: 'Get the works of the next ten years, by year: cost, state (planned, proposed to an assembly, voted, refused, done), budget and what pays for it. For a condominium, `fund` compares the yearly payment to the works fund with the smallest one of the law.',
+    input: { entity },
+    run: async (args, api) => clean(await api.get('/condominium/' + args.entity + '/worksplan'))
+  },
+  {
     name: 'get_consumption', title: 'Water and energy used',
     description: 'Get what each estate or property used between two days, from the readings of the meters. `main` is the meter of the whole building.',
     input: { entity, type: z.enum(['water_cold', 'water_hot', 'heating', 'heating_units', 'electricity', 'gas']), from: day, to: day },
     async run(args, api) {
       const base = '/condominium/' + args.entity;
-      const [places, use] = await Promise.all([api.get(base + '/places'), api.get(base + '/meters/consumption?' + new URLSearchParams({ type: args.type, from: args.from, to: args.to }))]);
+      const [places, { shares, fixed, ...use }] = await Promise.all([api.get(base + '/places'), api.get(base + '/meters/consumption?' + new URLSearchParams({ type: args.type, from: args.from, to: args.to }))]);
       return { ...use, items: use.items.map(({ target, ...item }) => ({ ...places.find(({ _id }) => _id === target), ...item })) };
     }
   },

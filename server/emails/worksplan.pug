@@ -1,0 +1,65 @@
+doctype html
+html(lang=language)
+  head
+    meta(charset='utf-8')
+    title= t('worksplan')
+    style.
+      body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 10.5pt; line-height: 1.4; color: #212121; }
+      h1 { font-size: 20pt; margin: 0 0 2mm; }
+      h2 { font-size: 13pt; margin: 9mm 0 2mm; page-break-after: avoid; }
+      table { width: 100%; border-collapse: collapse; }
+      tr { page-break-inside: avoid; }
+      th, td { text-align: left; vertical-align: top; padding: 1.5mm 2mm; border-bottom: 0.2mm solid #ddd; }
+      .amount { text-align: right; white-space: nowrap; }
+      .small { font-size: 9pt; color: #555; }
+  body
+    h1= t('worksplan')
+    p
+      strong= condo.name
+    p.small= t('logbook_date') + ' ' + date
+    if plan.adoption.state === 'adopted'
+      p= t('worksplan_adopted') + ' ' + day(plan.adoption.date) + ' (' + money(plan.adoption.amount) + ')'
+    if plan.years.length
+      table
+        thead
+          tr
+            th= t('worksplan_year')
+            th= t('logbook_label')
+            th= t('worksplan_state')
+            th.amount= t('logbook_cost')
+        tbody
+          each item in plan.years
+            each work in item.works
+              tr
+                td= item.year
+                td
+                  = work.title
+                  if work.target
+                    br
+                    span.small= places.get(String(work.target))
+                  if work.company
+                    br
+                    span.small= work.company
+                  if work.note
+                    br
+                    span.small= work.note
+                td= t('worksplan_' + work.state)
+                td.amount= money(work.cost)
+          tr
+            th(colspan=3)= t('worksplan_total')
+            th.amount= money(plan.total)
+    else
+      p= t('logbook_none')
+    if plan.fund
+      h2= t('worksplan_fund')
+      table
+        tbody
+          tr
+            td= t('worksplan_balance')
+            td.amount= money(plan.fund.balance)
+          tr
+            td= t('worksplan_yearly')
+            td.amount= money(plan.fund.yearly)
+          tr
+            td= t('worksplan_minimum')
+            td.amount= money(plan.fund.minimum)

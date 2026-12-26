@@ -37,6 +37,13 @@
               {{ formatDay(reminder.date) }}: {{ $t('late.kinds.' + reminder.kind) }}, {{ formatAmount(reminder.amount) }} €
               <v-btn v-if="reminder.document" size="small" variant="text" @click="$router.push(link + 'document/' + reminder.document)">{{ $t('late.open') }}</v-btn>
             </div>
+            <template v-if="item.fees.length > 0">
+              <h4 class="text-title-medium mt-4">{{ $t('late.fees') }}</h4>
+              <div v-for="fee in item.fees" :key="fee._id">
+                {{ formatDay(fee.date) }}: {{ fee.label }}, {{ formatAmount(fee.amount) }} €
+                <v-btn v-if="canWrite" icon="mdi-delete" size="small" variant="text" :title="$t('form.remove')" @click="askDelete(fee.label, '/late/fee/' + fee._id)"></v-btn>
+              </div>
+            </template>
             <v-alert v-if="item.step === 'legal'" type="warning" variant="tonal" density="compact" class="mt-4">{{ $t(condoStore.isSCI ? 'late.legal_sci' : 'late.legal') }}</v-alert>
             <v-alert v-if="!item.payer" type="info" variant="tonal" density="compact" class="mt-4">{{ $t('late.nobody') }}</v-alert>
             <div v-else-if="canWrite" class="mt-4 d-flex flex-wrap ga-2">
@@ -44,6 +51,10 @@
               <template v-if="item.late > 0">
                 <v-btn size="small" variant="tonal" :disabled="sending" @click="ask('friendly', [item])">{{ $t('late.kinds.friendly') }}</v-btn>
                 <v-btn size="small" variant="tonal" :disabled="sending" @click="ask('formal', [item])">{{ $t('late.kinds.formal') }}</v-btn>
+              </template>
+              <template v-if="item.rights">
+                <v-btn size="small" variant="tonal" :disabled="sending" @click="askInterest(item)">{{ $t('late.interest') }}</v-btn>
+                <v-btn v-if="item.rights.cost" size="small" variant="tonal" :disabled="sending" @click="addCost(item)">{{ $t('late.cost') }}</v-btn>
               </template>
             </div>
           </v-expansion-panel-text>
@@ -61,6 +72,8 @@ import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import { formatAmount } from '@/plugins/format'
 import management from '@/utils/management'
+import { getHalfYears } from '@/utils/rates'
+import { getToday } from '@/utils/sci'
 
 export default {
   name: 'LatePayments',
@@ -99,12 +112,47 @@ export default {
       return this.items.filter(({ step }) => step === kind)
     },
     getLabel ({ type, label }) {
-      return this.condoStore.isSCI ? (type === 'settlement' ? this.$t('sci.settlement', { year: label }) : this.$t('sci.rent') + ' ' + label) : label
+      return this.condoStore.isSCI && type !== 'fee' ? (type === 'settlement' ? this.$t('sci.settlement', { year: label }) : this.$t('sci.rent') + ' ' + label) : label
     },
     ask (kind, items) {
       this.openForm({
         title: this.$t('late.kinds.' + kind), text: this.$t('late.confirm.' + kind, { names: items.map(({ label }) => label).join(', ') }), confirm: true,
         save: () => this.call('post', '/late', { kind, targets: items.map(({ target }) => target) }), saved: result => this.show(kind, result)
+      })
+    },
+    /** The dates and the rates first, then the calculation to check. */
+    async askInterest ({ target, label }) {
+      const path = '/late/' + target
+      const proposal = await this.run(() => this.call('post', path + '/interest', {}))
+      if (!proposal) {
+        return
+      }
+      const { notice, from, rates, rights } = proposal
+      const read = ({ from, to, rate, ...values }) => ({ from, to, rate, rates: Object.fromEntries(getHalfYears(from, to).filter(half => rates[half] === undefined).map(half => [half, values['rate' + half]])) })
+      this.$refs.dialog.open({
+        title: this.$t('late.interest') + ' - ' + label, text: this.$t(this.condoStore.isSCI ? 'late.interest_help_sci' : 'late.interest_help'),
+        fields: values => [
+          { key: 'from', label: this.$t('meter.from'), type: 'date', required: true }, { key: 'to', label: this.$t('meter.to'), type: 'date', required: true },
+          ...(rights.rate ? [{ key: 'rate', label: this.$t('late.rate'), type: 'number', suffix: '%', max: 30, hint: this.$t('late.rate_help') }] : []),
+          ...(isFilled(values.rate) ? [] : getHalfYears(values.from, values.to).filter(half => rates[half] === undefined).map(half => ({ key: 'rate' + half, label: this.$t('late.legal_rate', { period: half.split('-').reverse().join('/') }), type: 'number', suffix: '%', max: 30, required: true, hint: this.$t('late.legal_rate_help') })))
+        ],
+        values: { from: (from || notice).slice(0, 10), to: getToday() },
+        save: async values => ({ values: read(values), result: await this.call('post', path + '/interest', read(values)) }),
+        saved: ({ values, result }) => this.openForm({
+          title: this.$t('late.interest') + ' - ' + label, confirm: true,
+          text: [
+            ...result.segments.map(({ from, to, days, base, rate, amount }) => this.$t('late.segment', { from: this.formatDay(from), to: this.formatDay(to), days, base: formatAmount(base), rate: formatAmount(rate), amount: formatAmount(amount) })),
+            '', this.$t('late.interest_confirm', { amount: formatAmount(result.amount) })
+          ].join('\n'),
+          save: () => this.call('post', path + '/fee', { kind: 'interest', ...values })
+        })
+      })
+    },
+    addCost ({ target, label }) {
+      this.openForm({
+        title: this.$t('late.cost') + ' - ' + label, text: this.$t(this.condoStore.isSCI ? 'late.cost_help_sci' : 'late.cost_help'),
+        fields: [{ key: 'label', label: this.$t('manage.label'), required: true }, { key: 'amount', label: this.$t('sci.amount'), type: 'money', required: true }],
+        save: values => this.call('post', '/late/' + target + '/fee', { kind: 'cost', ...values })
       })
     },
     async show (kind, { done, failed }) {
@@ -119,4 +167,6 @@ export default {
     }
   }
 }
+
+const isFilled = value => value !== undefined && value !== null && value !== ''
 </script>

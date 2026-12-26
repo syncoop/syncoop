@@ -354,9 +354,9 @@ export default class SCIReportService {
       for (const lease of own) {
         const { payments, late: due } = await this.container.get('rental').getAccount(lease);
         const rate = 1 + (lease.vat || 0) / 100;
-        for (const { date, rent, charges, advance, credit, refunds, returned } of payments) {
-          rents += !credit && isIn(date) ? rent + charges + sum([advance, ...refunds.map(({ amount }) => amount)]) / rate : 0;
-          rents -= sum(returned.filter((refund) => isIn(refund.date)).map((refund) => refund.rent + refund.charges));
+        for (const { date, rent, charges, fees, advance, credit, refunds, returned } of payments) {
+          rents += !credit && isIn(date) ? rent + charges + fees + sum([advance, ...refunds.map(({ amount }) => amount)]) / rate : 0;
+          rents -= sum(returned.filter((refund) => isIn(refund.date)).map((refund) => refund.rent + refund.charges + refund.fees));
           rents -= sum(refunds.filter((refund) => isIn(refund.date)).map(({ amount }) => amount)) / rate;
         }
         late += due;

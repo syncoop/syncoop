@@ -729,6 +729,27 @@ async function useManagement(user, call, base, condoid, { place, prefix }) {
     await keepDocument(condoid, prefix + '-logbook', () => user.press('Créer le document'));
   });
 
+  await step(prefix + ': works plan', async () => {
+    await call('POST', base + '/meeting/assembly', { label: 'Assemblée des travaux', type: 'ordinary', date: new Date(Date.now() + 50 * DAY).toISOString(), place: 'Salle des fêtes' });
+    await user.go(base + '/worksplan');
+    await user.press('Prévoir des travaux');
+    await user.fill('Nom', 'Ravalement');
+    await user.fill('Coût', 12000);
+    await user.press('Enregistrer');
+    await user.expect('Ravalement');
+    await user.press('Soumettre le plan à une assemblée');
+    await user.shot(prefix + '-worksplan-form');
+    await user.press('Enregistrer');
+    await user.expect("Le plan est à l'ordre du jour de Assemblée des travaux.");
+    if (prefix === 'condominium') {
+      await user.press('Créer le budget');
+      await user.press('Enregistrer');
+      await user.expect('Votés');
+    }
+    await user.shot(prefix + '-worksplan');
+    await keepDocument(condoid, prefix + '-worksplan', () => user.press('Créer le document'));
+  });
+
   await step(prefix + ': meters, calendar, poll and letter', async () => {
     await user.go(base + '/meters');
     await user.press('Ajouter un compteur');
@@ -744,6 +765,16 @@ async function useManagement(user, call, base, condoid, { place, prefix }) {
     await user.press('Enregistrer');
     await user.expect('15,5');
     await user.shot(prefix + '-meters');
+    if (prefix === 'condominium') {
+      await user.fill('Du', new Date(day(-30)).toLocaleDateString('fr-FR', { timeZone: 'UTC' }));
+      await user.fill('Part fixe', 30);
+      await user.press('Calculer');
+      await user.expect('100 %');
+      await user.shot(prefix + '-heating');
+      await user.press('Créer la clé de répartition');
+      await user.press('Enregistrer');
+      await user.expect('La clé est prête');
+    }
     await user.go(base + '/calendar');
     await user.press('Ajouter une date');
     await user.fill('Nom', 'Fête des voisins');
@@ -775,6 +806,26 @@ async function useManagement(user, call, base, condoid, { place, prefix }) {
     await user.press('Mise en demeure');
     await keepDocument(condoid, prefix + '-formalnotice', () => user.press('Oui'));
     await user.expect('Mise en demeure');
+    // As if it was sent some days ago
+    const { target } = await db.collection('reminders').findOne({ condo: new ObjectId(condoid), kind: 'formal' });
+    const { lines } = await call('GET', base + '/late/' + target);
+    const claimed = new Date(new Date(lines[0].duedate).getTime() + DAY);
+    await db.collection('reminders').updateMany({ target, kind: 'formal' }, { $set: { date: claimed } });
+    await user.go(base + '/late?target=' + place.late);
+    await (await user.page.$('.v-expansion-panel-title')).click();
+    await user.press('Intérêts de retard');
+    await user.shot(prefix + '-interest-dates');
+    await user.press('Enregistrer');
+    await user.expect('seront ajoutés à ce que doit cette personne');
+    await user.shot(prefix + '-interest');
+    await user.press('Oui');
+    await wait(500);
+    if (await db.collection('latefees').countDocuments({ target }) !== 1) {
+      throw new Error('The interest is not added');
+    }
+    await user.expect('Intérêts et frais ajoutés');
+    await wait(400);
+    await user.shot(prefix + '-late-fees');
     await user.go(base + '/dashboard');
     await user.expect('Premiers pas');
     await user.shot(prefix + '-guide');

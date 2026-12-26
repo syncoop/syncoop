@@ -53,7 +53,7 @@ export default class LeaseLetterService {
       }
       return call;
     };
-    const pick = ({ type, period, fromdate, todate, duedate, rent, charges, vat, number, total, remaining }) => ({ type, period, fromdate, todate, duedate, rent, charges, vat, number, total, remaining });
+    const pick = ({ type, period, label, fromdate, todate, duedate, rent, charges, vat, number, total, remaining }) => ({ type, period, label, fromdate, todate, duedate, rent, charges, vat, number, total, remaining });
     if (kind === 'notice') {
       const call = find('rent');
       return { call: call._id, figures: { ...pick(call), vatrate: lease.vat, late: lease.late, advance: lease.advance } };
@@ -81,7 +81,7 @@ export default class LeaseLetterService {
       if (late.length === 0) {
         throw new RuleError('reminder_none', 'Nothing is late.');
       }
-      return { figures: { total: lease.late, calls: late.map((call) => ({ ...pick(call), type: isSettlement(call) ? 'settlement' : 'rent' })) } };
+      return { figures: { total: lease.late, calls: late.map((call) => ({ ...pick(call), type: call.type === 'fee' ? 'fee' : (isSettlement(call) ? 'settlement' : 'rent') })) } };
     }
     return { figures: { ...(current || getLeaseTerms(lease, new Date())), deposit: lease.deposit } };
   }

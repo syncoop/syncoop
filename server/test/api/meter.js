@@ -44,6 +44,22 @@ describe('Meters', () => {
     expect(await books.getBalances((await books.get('/accounting/exercises'))[0]._id)).to.include({ '450-1': -100, '450-2': -60 });
   });
 
+  it('Should keep a fixed part for everybody, such as the one of the heating', async () => {
+    const period = { type: 'water_cold', from: '2025-01-01', to: '2025-12-31' };
+    const fractions = c.estates.slice(0, 2).map(({ fraction }) => fraction);
+    const sum = fractions[0] + fractions[1];
+    const { data } = await call('GET', '/consumption?type=water_cold&from=2025-01-01&to=2025-12-31&fixed=30&base=fraction');
+    expect(data.shares.map(({ value }) => value)).to.eql([50, 30].map((used, index) => Math.round((used / 80 * 70 + fractions[index] / sum * 30) * 1e6) / 1e6));
+    // Somebody without meter still pays the fixed part of the key
+    const { data: base } = await api('POST', c.base + '/sharekey', { token: c.admin.token, body: { label: 'Heating', shares: c.estates.map(({ _id }) => ({ item: _id, value: 1 })) } });
+    const { data: key, status } = await call('POST', '/key', { ...period, fixed: 30, base: base._id, label: 'Heating 2025' });
+    expect(status, JSON.stringify(key)).to.equal(200);
+    expect(key.shares).to.have.length(c.estates.length);
+    expect(key.shares.reduce((total, { value }) => total + value, 0)).to.be.closeTo(100, 0.001);
+    expect((await call('POST', '/key', { ...period, fixed: 100, label: 'x' })).status).to.equal(400);
+    expect((await call('POST', '/key', { ...period, fixed: 30, base: '0'.repeat(24), label: 'x' })).data.code).to.equal('key_unknown');
+  });
+
   it('Should say which meters are not read', async () => {
     const { data } = await call('POST', '', { type: 'water_cold', number: 'C', target: c.estates[0]._id });
     expect((await use('2025-01-01', '2025-12-31')).data.missing).to.eql(['C']);

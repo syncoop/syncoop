@@ -29,7 +29,7 @@ const schema = pubschema.keys({
   auto: Joi.boolean(), // Draft confirmed by itself on its date
   reversal: Joi.objectId().mongoid(), // The entry it cancels
   reversedby: Joi.objectId().mongoid(),
-  linked: Joi.boolean(), // Written from an operation of an SCI, a loan, a subsidy or direct debits: it only changes with it
+  linked: Joi.boolean(), // Written from an operation of an SCI, a loan, a subsidy, direct debits or late fees: it only changes with it
   funding: Joi.objectId().mongoid(), // The loan or the subsidy
   settled: Joi.array().items(Joi.objectId().mongoid()), // Accounts of the owners who paid their part with the sale of their estate, without calls for funds
   lastupdate: Joi.date().required()

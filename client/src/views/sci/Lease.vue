@@ -49,7 +49,7 @@
             <td class="text-right">
               <v-btn v-if="call.receipt" size="small" variant="text" @click="$router.push('/condominium/' + condoid + '/document/' + call.receipt)">{{ $t('sci.receipt') }}</v-btn>
               <v-btn v-else-if="canWrite && call.type === 'rent' && call.remaining === 0 && call.paid > 0" size="small" variant="text" :disabled="sending" @click="createReceipt(call)">{{ $t('sci.receipt_create') }}</v-btn>
-              <v-btn v-if="canWrite" size="small" variant="text" @click="$refs.documents.create({ rent: 'notice' }[call.type] || call.type, call._id)">{{ $t('sci.letters.' + getDocument(call)) }}</v-btn>
+              <v-btn v-if="canWrite && call.type !== 'fee'" size="small" variant="text" @click="$refs.documents.create({ rent: 'notice' }[call.type] || call.type, call._id)">{{ $t('sci.letters.' + getDocument(call)) }}</v-btn>
               <template v-if="canWrite && call.number">
                 <v-btn icon="mdi-file-code-outline" size="small" variant="text" :title="$t('einvoice.file')" :disabled="sending" @click="saveInvoice(call)"></v-btn>
                 <v-chip v-if="invoices[call._id]" size="small" :color="['failed', 'rejected', 'refused'].includes(invoices[call._id].state) ? 'error' : undefined" @click="$router.push('/condominium/' + condoid + '/einvoices?tab=out')">{{ $t('einvoice.states.' + invoices[call._id].state) }}</v-chip>
@@ -101,7 +101,10 @@ export default {
   },
   methods: {
     formatAmount,
-    getLabel ({ type, period, total }) {
+    getLabel ({ type, period, total, label: name }) {
+      if (type === 'fee') {
+        return name + ' (' + formatAmount(total) + ' €)'
+      }
       const label = period.length === 4 ? this.$t('sci.settlement', { year: period }) : period
       return type === 'correction' ? this.$t(total < 0 ? 'sci.credit_note' : 'sci.additional_invoice', { label }) : label
     },

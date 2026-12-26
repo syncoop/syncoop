@@ -35,13 +35,15 @@
           <v-col cols="12" md="4"><v-select v-model="period.type" :items="getItems(knownTypes, 'meter.types.')" item-title="label" item-value="value" :label="$t('meter.type')"></v-select></v-col>
           <v-col cols="12" md="4"><DateField v-model="period.from" :label="$t('meter.from')" /></v-col>
           <v-col cols="12" md="4"><DateField v-model="period.to" :label="$t('meter.to')" /></v-col>
+          <v-col cols="12" md="4"><v-text-field v-model="period.fixed" type="number" min="0" max="99" suffix="%" :label="$t('meter.fixed')" :hint="$t('meter.fixed_help')" persistent-hint></v-text-field></v-col>
+          <v-col v-if="period.fixed > 0" cols="12" md="8"><v-select v-model="period.base" :items="bases" item-title="label" item-value="value" :label="$t('meter.base')" :hint="$t(condoStore.isSCI ? 'meter.base_help_sci' : 'meter.base_help')" persistent-hint></v-select></v-col>
         </v-row>
-        <v-btn variant="tonal" :disabled="sending || !period.type || !period.from || !period.to" @click="calculate">{{ $t('meter.calculate') }}</v-btn>
+        <v-btn variant="tonal" :disabled="sending || !period.type || !period.from || !period.to || (period.fixed > 0 && !period.base)" @click="calculate">{{ $t('meter.calculate') }}</v-btn>
       </v-card-text>
       <template v-if="result">
         <v-table density="compact">
           <tbody>
-            <tr v-for="item in result.items" :key="item.target"><td>{{ getPlace(item.target) }}</td><td class="text-right">{{ formatNumber(item.value) }} {{ result.unit }}</td><td class="text-right">{{ result.total > 0 ? formatNumber(Math.round(item.value / result.total * 1000) / 10) + ' %' : '' }}</td></tr>
+            <tr v-for="item in lines" :key="item.target"><td>{{ getPlace(item.target) }}</td><td class="text-right">{{ formatNumber(item.value) }} {{ result.unit }}</td><td class="text-right">{{ item.share === undefined ? '' : formatNumber(Math.round(item.share * 10) / 10) + ' %' }}</td></tr>
             <tr><th>{{ $t('meter.total') }}</th><th class="text-right">{{ formatNumber(result.total) }} {{ result.unit }}</th><th></th></tr>
             <tr v-if="result.main !== undefined"><td>{{ $t('meter.main') }}</td><td class="text-right">{{ formatNumber(result.main) }} {{ result.unit }}</td><td class="text-right">{{ $t('meter.common', { value: formatNumber(Math.round((result.main - result.total) * 1000) / 1000) + ' ' + result.unit }) }}</td></tr>
           </tbody>
@@ -71,7 +73,8 @@ export default {
   },
   data: () => ({
     meters: [],
-    period: { type: undefined, from: undefined, to: getToday() },
+    keys: [],
+    period: { type: undefined, from: undefined, to: getToday(), fixed: 0, base: undefined },
     result: undefined,
     showKey: false,
     loaded: false
@@ -79,7 +82,24 @@ export default {
   computed: {
     knownTypes () {
       return TYPES.filter(type => this.meters.some(meter => meter.type === type))
+    },
+    bases () {
+      return [...(this.condoStore.isSCI ? [] : [{ value: 'fraction', label: this.$t('meter.fractions') }]), ...this.keys.map(({ _id, label }) => ({ value: _id, label }))]
+    },
+    /** Somebody without meter can have a part of the fixed one. */
+    lines () {
+      const { items, shares } = this.result
+      const targets = [...new Set([...items, ...shares].map(({ target }) => target))]
+      const find = (list, target) => list.find(item => item.target === target)?.value
+      return targets.map(target => ({ target, value: find(items, target) ?? 0, share: find(shares, target) }))
     }
+  },
+  watch: {
+    // The law keeps a fixed part for the heating
+    'period.type' (type) {
+      this.period.fixed = type?.startsWith('heating') ? 30 : 0
+    },
+    period: { deep: true, handler () { this.result = undefined } }
   },
   mounted: function () {
     this.refresh()
@@ -90,8 +110,9 @@ export default {
     },
     async refresh () {
       try {
-        const [meters] = await Promise.all([this.call('get', '/meters'), this.loadPlaces()])
-        Object.assign(this, { meters, loaded: true, result: undefined })
+        const [meters, keys] = await Promise.all([this.call('get', '/meters'), this.call('get', '/sharekeys'), this.loadPlaces()])
+        this.period.base = this.period.base || (this.condoStore.isSCI ? keys[0]?._id : 'fraction')
+        Object.assign(this, { meters, keys, loaded: true, result: undefined })
         this.period.type = this.period.type || this.knownTypes[0]
       } catch (error) {
         this.showError(error)
@@ -137,11 +158,11 @@ export default {
       }
     },
     createKey () {
-      const { type, from, to } = this.period
+      const { type, from, to, fixed, base } = this.period
       this.openForm({
         title: this.$t('meter.key'), text: this.$t('meter.key_help'), fields: [{ key: 'label', label: this.$t('manage.label'), required: true }],
         values: { label: this.$t('meter.types.' + type) + ' ' + this.formatDay(from) + ' - ' + this.formatDay(to) },
-        save: ({ label }) => this.call('post', '/meters/key', { label, type, from, to }), saved: () => { this.showKey = true }
+        save: ({ label }) => this.call('post', '/meters/key', { label, type, from, to, ...(fixed > 0 && { fixed, base }) }), saved: () => { this.showKey = true }
       })
     }
   }

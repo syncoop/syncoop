@@ -56,6 +56,7 @@ export default {
       { link: 'matters', title: 'matter.title' },
       { link: 'poll', title: 'poll.title' },
       { link: 'logbook', title: 'logbook.title' },
+      { link: 'worksplan', title: 'worksplan.title' },
       { link: 'late', title: 'late.title', audit: true },
       { link: 'suppliers', title: 'supplier.title', audit: true },
       { link: 'meters', title: 'meter.title', audit: true },

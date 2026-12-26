@@ -16,6 +16,10 @@ export default function (app, container) {
   late('get', '/:target', async (condo, { target }) => (await get('late').getAll(condo, target))[0]);
   late('post', '', (condo, { body, user }) => get('late').remind(condo, body, user), { action: 'sent' });
 
+  late('post', '/:target/interest', (condo, { target, body }) => get('latefee').getProposal(condo, target, body));
+  late('post', '/:target/fee', (condo, { target, body }) => get('latefee').create(condo, target, body), { action: 'created' });
+  late('delete', '/fee/:itemid', (condo, { itemid }) => get('latefee').remove(condo, itemid), { action: 'deleted' });
+
   const letters = createRouter(app, container, 'letters', 'letter');
   letters('get', '', (condo) => get('letter').getOptions(condo));
   letters('post', '', (condo, { body }) => get('letter').create(condo, body), { action: 'created' });
@@ -57,9 +61,17 @@ export default function (app, container) {
   logbook('put', '/:itemid/complete', (condo, { itemid, body }) => get('logbook').complete(condo, itemid, body), { action: 'updated' });
   logbook('delete', '/:itemid', (condo, { itemid }) => get('logbook').remove(condo, itemid), { action: 'deleted' });
 
+  const worksplan = createRouter(app, container, 'worksplan', 'logentry');
+  worksplan('get', '', (condo, { reader }) => get('worksplan').getPlan(condo, reader.manager), { everybody: true });
+  worksplan('post', '/document', (condo) => get('worksplan').createDocument(condo));
+  worksplan('post', '/agenda', (condo, { body }) => get('worksplan').propose(condo, body), { action: 'updated' });
+  worksplan('put', '/adoption', (condo, { body }) => get('worksplan').setAdoption(condo, body));
+  worksplan('post', '/:itemid/agenda', (condo, { itemid, body }) => get('worksplan').propose(condo, body, itemid), { action: 'updated' });
+  worksplan('post', '/:itemid/budget', (condo, { itemid, body }) => get('worksplan').setBudget(condo, itemid, body), { action: 'updated' });
+
   const meters = createRouter(app, container, 'meters', 'meter');
   meters('get', '', (condo) => get('meter').getAll(condo));
-  meters('get', '/consumption', (condo, { query }) => get('meter').getConsumption(condo, query));
+  meters('get', '/consumption', (condo, { query }) => get('meter').getDivision(condo, query));
   meters('post', '', (condo, { body }) => get('meter').save(condo, body), { action: 'created' });
   meters('post', '/readings', (condo, { body }) => get('meter').addReadings(condo, body), { action: 'updated' });
   meters('post', '/key', (condo, { body }) => get('meter').createKey(condo, body), { action: 'created' });

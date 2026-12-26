@@ -41,11 +41,12 @@ export default class RentalService {
     const deposits = operations.reduce((sum, { category, amount }) => sum + (category === 'deposit_in' ? amount : (category === 'deposit_out' ? -amount : 0)), 0);
     const list = calls.map((call) => {
       const state = allocation.calls.get(call._id.toString()) || { remaining: 0, paid: 0 };
-      return { ...call, total: roundAmount(call.rent + call.charges + (call.vat || 0)), ...state, late: state.remaining > 0 && toDay(call.duedate) < today };
+      return { ...call, total: roundAmount(call.rent + call.charges + (call.vat || 0) + (call.fees || 0)), ...state, late: state.remaining > 0 && toDay(call.duedate) < today };
     });
     return {
       calls: list,
       payments: allocation.payments,
+      received: payments.map(({ date, amount }) => ({ date, amount })),
       late: roundAmount(list.filter(({ late }) => late).reduce((sum, { remaining }) => sum + remaining, 0)),
       remaining: roundAmount(list.reduce((sum, { remaining }) => sum + remaining, 0)),
       advance: allocation.advance,
@@ -163,21 +164,23 @@ export default class RentalService {
     }
     await runAlone('calls' + leaseid, async () => this.removeCalls(await sci.rentcalls.getAll(condoid, { lease: leaseid })));
     await sci.operations.remove(condoid, { lease: leaseid });
+    await this.container.get('latefee').forgetLease(condoid, leaseid);
     this.logger.info('Removing lease #' + leaseid);
     return sci.leases.remove(condoid, { _id: leaseid });
   }
 
   /* ---- Calls ---- */
 
-  async writeCall(lease, { _id, fromdate, rent, charges, vat = 0, label }, date = undefined) {
+  async writeCall(lease, { _id, fromdate, rent, charges, vat = 0, fees = 0, label }, date = undefined) {
     const operations = this.container.get('scioperation');
     const day = date || fromdate;
     const exercise = await operations.getExercise(lease.condo, day);
     const entry = await operations.writeEntry(lease.condo, exercise, { label, date: day, type: 'invoice' }, [
-      { code: '411', owner: { num: lease.num, name: this.getTenantName(lease) }, debit: rent + charges + vat },
+      { code: '411', owner: { num: lease.num, name: this.getTenantName(lease) }, debit: rent + charges + vat + fees },
       { code: '706', credit: rent },
       { code: '708', credit: charges },
-      { code: '44571', credit: vat }
+      { code: '44571', credit: vat },
+      { code: '758', credit: fees }
     ]);
     if (entry) {
       await sci.rentcalls.set(lease.condo, _id, { entry: entry._id });
@@ -192,7 +195,8 @@ export default class RentalService {
   async createCall(lease, call, label, date = undefined) {
     let created;
     try {
-      const invoice = lease.vat ? { vat: roundAmount((call.rent + call.charges) * lease.vat / 100), number: await this.getInvoiceNumber(lease.condo, call.type === 'correction' ? date : call.fromdate) } : {};
+      // The interest and the compensation of a late payment have no VAT
+      const invoice = lease.vat && call.type !== 'fee' ? { vat: roundAmount((call.rent + call.charges) * lease.vat / 100), number: await this.getInvoiceNumber(lease.condo, call.type === 'correction' ? date : call.fromdate) } : {};
       created = await sci.rentcalls.create({ condo: lease.condo, lease: lease._id, ...invoice, ...call });
     } catch (error) {
       if (error.code === 11000) {
@@ -273,6 +277,20 @@ export default class RentalService {
         duedate: isCredit ? today : max(first.duedate, addDays(today, SETTLEMENT_DAYS)), rent, charges, vat: part
       }, (isCredit ? 'Avoir ' : 'Facture complémentaire ') + first.period + ' - ' + this.getTenantName(lease), day);
     }
+  }
+
+  /** Interest or recovery costs of a late payment, due at once. */
+  createFee(lease, { label, amount, date }) {
+    return runAlone('calls' + lease._id, async () => {
+      const known = await sci.rentcalls.getAll(lease.condo, { lease: lease._id, type: 'fee', period: getMonth(date) });
+      return this.createCall(lease, {
+        type: 'fee', period: getMonth(date), rank: Math.max(0, ...known.map(({ rank }) => rank)) + 1, fromdate: date, todate: date, duedate: date, rent: 0, charges: 0, fees: amount, label
+      }, label + ' - ' + this.getTenantName(lease));
+    });
+  }
+
+  async removeFee(condoid, callid) {
+    await this.removeCalls(await sci.rentcalls.getAll(condoid, { _id: callid, type: 'fee' }));
   }
 
   async isClosed({ condo, entry }) {

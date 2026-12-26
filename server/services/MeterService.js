@@ -1,6 +1,6 @@
 import { METERS, meters, readings } from '../db/management.js';
 import * as sci from '../db/sci.js';
-import { InvalidRequestError, RuleError } from './errors.js';
+import { EstateSharesError, InvalidRequestError, RuleError } from './errors.js';
 import { runAlone } from './lock.js';
 import { checkReferences } from './places.js';
 import { addDays, getToday, toDay } from './scirules.js';
@@ -116,12 +116,52 @@ export default class MeterService {
     return { unit: METERS[type], items, missing, total: round(items.reduce((total, { value }) => total + value, 0)), ...(hasMain && { main }) };
   }
 
-  /** The use of each estate or property becomes a share key: the expenses, the budgets and the operations know how to use it. */
-  async createKey(condo, { label, ...period }) {
-    const { items, missing } = await this.getConsumption(condo, period);
+  /** Shares which divide the fixed part: the ones of a key, or the fractions of the estates which have a meter. */
+  async getFixedShares(condo, items, base) {
+    if (base && base !== 'fraction') {
+      const key = await this.container.get('sharekey').getById(condo._id, sci.toId(base));
+      if (!key) {
+        throw new RuleError('key_unknown', 'The share key does not exist anymore.');
+      }
+      return key.shares.map(({ item, value }) => ({ target: item, value }));
+    }
+    if (condo.type === 'sci') {
+      throw new RuleError('fixed_key', 'Choose the share key of the fixed part.');
+    }
+    const estates = (await this.container.get('condominium').getAllEstates(condo._id)).filter(({ _id }) => items.some(({ target }) => isSame(target, _id)));
+    const missing = estates.filter(({ fraction }) => !(fraction > 0));
+    if (missing.length > 0) {
+      throw new EstateSharesError('fraction', missing);
+    }
+    return estates.map(({ _id, fraction }) => ({ target: _id, value: fraction }));
+  }
+
+  /**
+   * Consumption with the part of each one, in percents. For the heating, the law keeps a part of the fuel (30%) for everybody, whatever they use:
+   * `fixed` is this part, divided with the key `base`. The rest follows the meters.
+   */
+  async getDivision(condo, { fixed, base, ...period }) {
+    const result = await this.getConsumption(condo, period);
+    const part = Number(fixed || 0);
+    if (!(part >= 0 && part < 100)) {
+      throw new InvalidRequestError('The fixed part is between 0 and 100 %.');
+    }
+    if (!(result.total > 0)) {
+      return { ...result, fixed: part, shares: [] };
+    }
+    const common = part > 0 ? await this.getFixedShares(condo, result.items, base) : [];
+    const total = common.reduce((sum, { value }) => sum + value, 0);
+    const shares = new Map(result.items.map(({ target, value }) => [String(target), value / result.total * (100 - part)]));
+    common.forEach(({ target, value }) => shares.set(String(target), (shares.get(String(target)) || 0) + value / total * part));
+    return { ...result, fixed: part, shares: [...shares].map(([target, value]) => ({ target, value: Math.round(value * 1e6) / 1e6 })) };
+  }
+
+  /** The part of each estate or property becomes a share key: the expenses, the budgets and the operations know how to use it. */
+  async createKey(condo, { label, ...values }) {
+    const { items, missing, fixed, shares } = await this.getDivision(condo, values);
     if (missing.length > 0) {
       throw Object.assign(new RuleError('reading_missing', 'Some meters have not two readings: ' + missing.join(', ')), { details: { number: missing.join(', ') } });
     }
-    return this.container.get('sharekey').create(condo._id, { label, shares: items.map(({ target, value }) => ({ item: String(target), value })) });
+    return this.container.get('sharekey').create(condo._id, { label, shares: (fixed > 0 ? shares : items).map(({ target, value }) => ({ item: String(target), value })) });
   }
 }

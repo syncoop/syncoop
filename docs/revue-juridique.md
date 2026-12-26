@@ -79,11 +79,20 @@ La durée pour les locataires suit le [référentiel de la CNIL sur la gestion l
   - les paiements sont affectés aux sommes les plus anciennes, sans demander au débiteur ce qu'il a choisi (article 1342-10 du code civil) ;
   - la mise en demeure ne doit réclamer que des sommes déjà exigibles : l'application y met tout ce qui est échu, y compris les régularisations et les travaux ;
   - les rythmes proposés (7 jours, 15 jours, 30 jours) sont des choix du projet, sauf le dernier ;
-  - rien n'est envoyé sans l'action d'un gestionnaire, et les frais de relance ne sont pas calculés.
-- [ ] **Carnet d'entretien** : contenu du décret n° 2001-477 du 30 mai 2001. Le document créé est visible de tous les copropriétaires. Le plan pluriannuel de travaux et le diagnostic technique global y sont de simples lignes : le vote et la mise à jour tous les dix ans ne sont pas suivis.
+  - rien n'est envoyé ni facturé sans l'action d'un gestionnaire.
+- [ ] **Intérêts et frais de retard** (`server/services/LateFeeService.js`, taux dans `server/services/legalrates.js`) : un gestionnaire les ajoute, après une mise en demeure. Points à vérifier :
+  - le taux légal retenu est celui de « tous les autres cas » (2,75 % au second semestre 2026), le créancier étant un syndicat ou une SCI et non un particulier. Les taux depuis 2023 viennent d'articles, pas des arrêtés eux-mêmes ;
+  - chaque somme produit des intérêts à compter de la première mise en demeure faite après son échéance, sur 365 jours, sans intérêts sur les intérêts ni sur les frais. L'application connaît la date de création de la lettre : le gestionnaire indique celle de l'envoi ;
+  - après la clôture d'un exercice, le solde repris compte comme une nouvelle somme : il faut une nouvelle mise en demeure pour faire courir des intérêts ;
+  - la majoration de cinq points après un jugement (article L. 313-3 du code monétaire et financier) n'est pas calculée ;
+  - copropriété : le règlement peut écarter les intérêts (article 36 du décret de 1967), et le juge peut réduire les frais (article 10-1 de la loi de 1965). Ils sont enregistrés au compte 714 ;
+  - logement : ni frais ni taux choisi (article 4 de la loi du 6 juillet 1989). Pour un autre bien, dont un garage loué avec un logement, l'application laisse le gestionnaire juger ;
+  - locataire professionnel : taux du bail et indemnité de 40 €, saisis par le gestionnaire et enregistrés sans TVA au compte 758, ligne 3 de la déclaration 2072 une fois payés.
+- [ ] **Carnet d'entretien** : contenu du décret n° 2001-477 du 30 mai 2001. Le document créé est visible de tous les copropriétaires. Le diagnostic technique global y est une simple ligne.
+- [ ] **Plan pluriannuel de travaux** (`server/services/WorksPlanService.js`) : la décision vient du vote de l'assemblée. Majorité absolue proposée pour le plan, au choix pour les travaux. Cotisation minimale au fonds de travaux : le plus élevé de 5 % du budget prévisionnel et de 2,5 % des travaux du plan adopté (article 14-2-1 de la loi de 1965), sans suivre une éventuelle suspension votée. L'application ne vérifie pas le contenu du projet de plan (analyse du bâti, diagnostic de performance énergétique), ni sa mise à jour tous les dix ans.
 - [ ] **Arrivées et départs pendant l'assemblée** (article 17 du décret de 1967) : l'heure et le vote suivant figurent au procès-verbal. Un copropriétaire parti est absent pour les votes suivants. Peut-il encore donner un pouvoir en partant ?
 - [ ] **Étapes de l'assemblée** : 21 jours en copropriété, 15 jours en SCI, un mois pour notifier le procès-verbal, deux mois pour contester. Les dates sont comptées en jours entiers, sans jour férié ni prolongation, et la fin du délai se calcule sur la dernière lettre reçue connue de l'application.
-- [ ] **Compteurs** : la clé répartit selon la consommation. La part fixe des frais communs du chauffage (30 % en général) reste à répartir à part par le gestionnaire, selon le règlement de copropriété.
+- [ ] **Compteurs** : la clé répartit selon la consommation. Pour le chauffage, 30 % du combustible sont proposés pour tous, répartis selon les tantièmes des lots qui ont un compteur ou selon une clé choisie. Le gestionnaire peut changer ce taux : vérifier les cas où le règlement en garde un autre, et le numéro actuel des articles (code de la construction, R. 174-10 selon une réponse ministérielle).
 - [ ] **Sondages** : présentés comme un simple avis, sans valeur de vote.
 - [ ] **Sinistres** : l'application rappelle les délais habituels de déclaration (5 jours ouvrés, 2 pour un vol), que le contrat peut changer.
 - [ ] **Lien de vote reçu par e-mail** : valeur.
