@@ -135,14 +135,16 @@ export default class LateService {
   async getAll(condo, only = undefined) {
     const today = getToday();
     const history = await reminders.getAll(condo._id, only ? { target: sci.toId(only) } : {}, { date: -1, _id: -1 });
-    const fees = await this.container.get('latefee').getAll(condo._id, only);
+    const latefee = this.container.get('latefee');
+    const fees = await latefee.getAll(condo._id, only);
+    const confirmed = await this.container.get('legalrate').getRates();
     const list = (await this.getAccounts(condo, only)).map(({ target, num, label, payer, lines, credit }) => {
       const open = lines.filter(({ remaining }) => remaining > 0);
       const late = open.filter(({ duedate }) => duedate < today);
       const item = {
         target, num, label, payer, credit, lines: open, late: sum(late.map(({ remaining }) => remaining)), since: late[0]?.duedate, upcoming: open.filter(({ duedate }) => duedate >= today),
         history: history.filter((reminder) => isSame(reminder.target, target) && reminder.payer === payer),
-        fees: fees.filter((fee) => isSame(fee.target, target) && fee.payer === payer).map(({ _id, kind, label, date, amount }) => ({ _id, kind, label, date, amount }))
+        fees: fees.filter((fee) => isSame(fee.target, target) && fee.payer === payer).map((fee) => ({ _id: fee._id, kind: fee.kind, label: fee.label, date: fee.date, amount: fee.amount, rate: latefee.getRateState(fee, confirmed) }))
       };
       return { ...item, step: payer ? this.getStep(item, today) : undefined };
     });

@@ -41,6 +41,7 @@
               <h4 class="text-title-medium mt-4">{{ $t('late.fees') }}</h4>
               <div v-for="fee in item.fees" :key="fee._id">
                 {{ formatDay(fee.date) }}: {{ fee.label }}, {{ formatAmount(fee.amount) }} €
+                <v-chip v-if="fee.rate" size="small" color="orange-darken-4">{{ $t('late.rate_states.' + fee.rate) }}</v-chip>
                 <v-btn v-if="canWrite" icon="mdi-delete" size="small" variant="text" :title="$t('form.remove')" @click="askDelete(fee.label, '/late/fee/' + fee._id)"></v-btn>
               </div>
             </template>
@@ -72,7 +73,7 @@ import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import { formatAmount } from '@/plugins/format'
 import management from '@/utils/management'
-import { getHalfYears } from '@/utils/rates'
+import { formatHalfYear, getHalfYears } from '@/utils/rates'
 import { getToday } from '@/utils/sci'
 
 export default {
@@ -127,21 +128,22 @@ export default {
       if (!proposal) {
         return
       }
-      const { notice, from, rates, rights } = proposal
+      const { notice, from, rates, proposed, rights } = proposal
       const read = ({ from, to, rate, ...values }) => ({ from, to, rate, rates: Object.fromEntries(getHalfYears(from, to).filter(half => rates[half] === undefined).map(half => [half, values['rate' + half]])) })
       this.$refs.dialog.open({
         title: this.$t('late.interest') + ' - ' + label, text: this.$t(this.condoStore.isSCI ? 'late.interest_help_sci' : 'late.interest_help'),
         fields: values => [
           { key: 'from', label: this.$t('meter.from'), type: 'date', required: true }, { key: 'to', label: this.$t('meter.to'), type: 'date', required: true },
           ...(rights.rate ? [{ key: 'rate', label: this.$t('late.rate'), type: 'number', suffix: '%', max: 30, hint: this.$t('late.rate_help') }] : []),
-          ...(isFilled(values.rate) ? [] : getHalfYears(values.from, values.to).filter(half => rates[half] === undefined).map(half => ({ key: 'rate' + half, label: this.$t('late.legal_rate', { period: half.split('-').reverse().join('/') }), type: 'number', suffix: '%', max: 30, required: true, hint: this.$t('late.legal_rate_help') })))
+          ...(isFilled(values.rate) ? [] : getHalfYears(values.from, values.to).filter(half => rates[half] === undefined).map(half => ({ key: 'rate' + half, label: this.$t('late.legal_rate', { period: formatHalfYear(half) }), type: 'number', suffix: '%', max: 30, required: true, hint: this.$t(proposed[half] === undefined ? 'late.legal_rate_help' : 'late.legal_rate_found') })))
         ],
-        values: { from: (from || notice).slice(0, 10), to: getToday() },
+        // Already usable, but marked as not confirmed
+        values: { from: (from || notice).slice(0, 10), to: getToday(), ...Object.fromEntries(Object.entries(proposed).map(([half, rate]) => ['rate' + half, rate])) },
         save: async values => ({ values: read(values), result: await this.call('post', path + '/interest', read(values)) }),
         saved: ({ values, result }) => this.openForm({
           title: this.$t('late.interest') + ' - ' + label, confirm: true,
           text: [
-            ...result.segments.map(({ from, to, days, base, rate, amount }) => this.$t('late.segment', { from: this.formatDay(from), to: this.formatDay(to), days, base: formatAmount(base), rate: formatAmount(rate), amount: formatAmount(amount) })),
+            ...result.segments.map(({ from, to, days, base, rate, amount, unconfirmed }) => this.$t(unconfirmed ? 'late.segment_unconfirmed' : 'late.segment', { from: this.formatDay(from), to: this.formatDay(to), days, base: formatAmount(base), rate: formatAmount(rate), amount: formatAmount(amount) })),
             '', this.$t('late.interest_confirm', { amount: formatAmount(result.amount) })
           ].join('\n'),
           save: () => this.call('post', path + '/fee', { kind: 'interest', ...values })

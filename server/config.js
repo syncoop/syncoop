@@ -21,15 +21,6 @@ export function getSmtpSettings(env) {
 const isOn = (value) => value === 'true';
 const getNumber = (value, missing = 0) => (value ? Number(value) : missing);
 
-/** Legal interest rates by half-year, such as `2027-1:2.6,2027-2:2.5`. */
-export function getLegalRates(value) {
-  const rates = (value || '').split(',').filter((item) => item.trim()).map((item) => item.split(':').map((part) => part.trim()));
-  if (rates.some(([half, rate]) => !/^\d{4}-[12]$/.test(half) || !rate || !(Number(rate) >= 0 && Number(rate) <= 30))) {
-    throw new Error('LEGAL_RATES is a list such as `2027-1:2.6,2027-2:2.5`, see .env.example.');
-  }
-  return Object.fromEntries(rates.map(([half, rate]) => [half, Number(rate)]));
-}
-
 const PLAN_MAIL = {
   mysendingbox: ({ PLAN_MAIL_KEY: key }) => ({ key, test: String(key).startsWith('test_') }),
   maileva: (env) => ({ username: env.PLAN_MAIL_USERNAME, password: env.PLAN_MAIL_PASSWORD, client: env.PLAN_MAIL_CLIENT, secret: env.PLAN_MAIL_SECRET, test: isOn(env.PLAN_MAIL_TEST) })
@@ -149,8 +140,9 @@ export default {
   chargePayments: isOn(process.env.CHARGE_PAYMENTS),
   // Undefined when the service is free
   plan: getPlan(process.env),
+  // Read the next legal interest rate on service-public.fr. An administrator confirms it
+  legalRatesSearch: process.env.LEGAL_RATES_SEARCH !== 'false',
   // Undefined when the assistants cannot connect
-  legalRates: getLegalRates(process.env.LEGAL_RATES),
   mcp: getMcp(process.env, websiteRoot),
   invoiceReader: getInvoiceReader(process.env),
   // Search in the open data of the register of the condominiums, only when a manager asks for it

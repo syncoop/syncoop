@@ -81,7 +81,7 @@ La durée pour les locataires suit le [référentiel de la CNIL sur la gestion l
   - les rythmes proposés (7 jours, 15 jours, 30 jours) sont des choix du projet, sauf le dernier ;
   - rien n'est envoyé ni facturé sans l'action d'un gestionnaire.
 - [ ] **Intérêts et frais de retard** (`server/services/LateFeeService.js`, taux dans `server/services/legalrates.js`) : un gestionnaire les ajoute, après une mise en demeure. Points à vérifier :
-  - le taux légal retenu est celui de « tous les autres cas » (2,75 % au second semestre 2026), le créancier étant un syndicat ou une SCI et non un particulier. Les taux depuis 2023 viennent d'articles, pas des arrêtés eux-mêmes ;
+  - le taux légal retenu est celui de « tous les autres cas » (2,75 % au second semestre 2026), le créancier étant un syndicat ou une SCI et non un particulier. Les taux de 2023 à 2026 sont dans l'application ; les suivants sont lus sur service-public.fr, puis confirmés par un administrateur (utilisables avant, avec la mention « non confirmé »). Ils ne viennent pas des arrêtés eux-mêmes ;
   - chaque somme produit des intérêts à compter de la première mise en demeure faite après son échéance, sur 365 jours, sans intérêts sur les intérêts ni sur les frais. L'application connaît la date de création de la lettre : le gestionnaire indique celle de l'envoi ;
   - après la clôture d'un exercice, le solde repris compte comme une nouvelle somme : il faut une nouvelle mise en demeure pour faire courir des intérêts ;
   - la majoration de cinq points après un jugement (article L. 313-3 du code monétaire et financier) n'est pas calculée ;

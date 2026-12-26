@@ -45,6 +45,7 @@ import InvoiceService from './services/InvoiceService.js'
 import RegisterService from './services/RegisterService.js'
 import DeliveryService from './services/DeliveryService.js'
 import MailService from './services/MailService.js'
+import LegalRateService from './services/LegalRateService.js'
 import LateFeeService from './services/LateFeeService.js';
 import LateService from './services/LateService.js';
 import WorksPlanService from './services/WorksPlanService.js'
@@ -106,6 +107,7 @@ Container.set('register', new RegisterService(Container));
 Container.set('delivery', new DeliveryService(Container));
 Container.set('mail', new MailService(Container));
 Container.set('late', new LateService(Container));
+Container.set('legalrate', new LegalRateService(Container));
 Container.set('latefee', new LateFeeService(Container));
 Container.set('worksplan', new WorksPlanService(Container));
 Container.set('letter', new LetterService(Container));

@@ -27,6 +27,11 @@ class ConnectorService extends BaseService {
     return this.api.request({ method, url: '/plan' + path, data }).then(this.returnResponse)
   }
 
+  /** Legal interest rates, for the administrators. */
+  callRates (method, path = '', data = undefined) {
+    return this.api.request({ method, url: '/legalrates' + path, data }).then(this.returnResponse)
+  }
+
   async saveInvoice (order, type, hoaid = undefined) {
     const { data } = await this.api.get((hoaid ? '/hoa/' + hoaid : '') + '/plan/order/' + order._id + '/' + type, { responseType: 'arraybuffer' })
     download(order[type].number + '.pdf', data, 'application/pdf')

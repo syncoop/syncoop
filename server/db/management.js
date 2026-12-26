@@ -36,7 +36,7 @@ export const latefees = new Store('latefees', {
   from: day(), // Of the interest
   to: day(),
   segments: list(Joi.object().keys({ from: day().required(), to: day().required(), days: Joi.number().required(), base: amount().required(), rate: Joi.number().required(), amount: amount().required() }), 1000),
-  rates: Joi.object().pattern(/^\d{4}-[12]$/, Joi.number().min(0).max(30)), // Legal rates given by the manager, by half-year
+  rates: Joi.object().pattern(/^\d{4}-[12]$/, Joi.number().min(0).max(30)), // Legal rates which were not confirmed yet, by half-year
   entry: oid(), // Of a condominium
   call: oid() // Of an SCI
 });

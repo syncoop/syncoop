@@ -798,6 +798,12 @@ const routes = [
         component: () => import('../views/Admin/Plan.vue')
       },
       {
+        path: 'legalrates',
+        name: 'Manage Legal Rates',
+        meta: { breadCrumb: 'legalrate.title' },
+        component: () => import('../views/Admin/LegalRates.vue')
+      },
+      {
         path: 'expensecategories',
         name: 'Manage Expense Categories',
         meta: { breadCrumb: 'admin.expensecategories' },

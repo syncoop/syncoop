@@ -8,6 +8,7 @@ export const getSchedule = () => [
   { name: 'einvoices', hours: 1 },
   { name: 'retention', hours: 24 },
   { name: 'sci', hours: 12 },
+  { name: 'legalrates', hours: 24 },
   // The banks accept a few readings a day
   ...(config.bankSync.application ? [{ name: 'bank', hours: 8 }] : []),
   ...(config.backup.directory ? [{ name: 'backup', hours: 24 }] : [])

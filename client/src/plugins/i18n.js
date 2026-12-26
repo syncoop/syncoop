@@ -620,6 +620,10 @@ const messages = {
       rent_deposit: 'Give back the deposit: {label}'
     },
     notif: {
+      legalrate: 'Legal interest rate to confirm',
+      legalrate_descr: 'Found on service-public.fr. Check it, then confirm it.',
+      legalrate_missing: 'Legal interest rate not found',
+      legalrate_missing_descr: 'Enter the rate of this half-year, published on service-public.fr.',
       laterent: 'Late rent',
       laterent_descr: 'A rent is not entirely paid.',
       secondvote: 'Second vote opened',
@@ -1371,6 +1375,10 @@ const messages = {
       rent_deposit: 'Rendre le dépôt de garantie : {label}'
     },
     notif: {
+      legalrate: 'Taux d\'intérêt légal à confirmer',
+      legalrate_descr: 'Trouvé sur service-public.fr. Vérifiez-le, puis confirmez-le.',
+      legalrate_missing: 'Taux d\'intérêt légal introuvable',
+      legalrate_missing_descr: 'Saisissez le taux de ce semestre, publié sur service-public.fr.',
       laterent: 'Loyer en retard',
       laterent_descr: 'Un loyer n\'est pas entièrement payé.',
       secondvote: 'Second vote ouvert',

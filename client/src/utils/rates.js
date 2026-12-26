@@ -1,3 +1,6 @@
+/** A half-year such as `2027-1`, as it is read: 1/2027. */
+export const formatHalfYear = half => half.split('-').reverse().join('/')
+
 /** The half-years between two days, such as `2027-1`: each one has its legal interest rate. */
 export function getHalfYears (from, to) {
   if (!from || !to) {

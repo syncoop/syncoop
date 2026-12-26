@@ -517,6 +517,17 @@ async function useCondominium(user, call, hoa) {
     await keepDocument(condo._id, 'plan-invoice', () => user.press('Enregistrer'));
     await user.expect('Payée');
     await user.shot('plan-admin');
+    // A legal rate which was found for the next half-year
+    const next = new Date();
+    next.setUTCMonth(next.getUTCMonth() + 6);
+    await db.collection('legalrates').insertOne({ period: next.getUTCFullYear() + (next.getUTCMonth() < 6 ? '-1' : '-2'), state: 'proposed', rate: 2.6, found: new Date() });
+    await user.go('/admin/legalrates');
+    await user.expect('À confirmer');
+    await user.shot('legal-rates');
+    await user.press('Confirmer');
+    await user.expect('Les intérêts déjà ajoutés ne changent pas');
+    await user.press('Enregistrer');
+    await user.page.waitForFunction(() => !document.body.innerText.includes('À confirmer'));
     await user.go(base + '/plan');
     await user.expect('Prolonger');
     await user.expect('Lettres restantes');

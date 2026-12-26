@@ -9,6 +9,7 @@ import deliveryRoutes from './delivery.js';
 import oauthRoutes from './oauth.js';
 import payRoutes from './pay.js';
 import planRoutes from './plan.js';
+import legalrateRoutes from './legalrate.js';
 import notificationRoutes from './notification.js';
 
 export default function (app, logger) {
@@ -53,4 +54,5 @@ export default function (app, logger) {
   payRoutes(app, Container);
   oauthRoutes(app, Container);
   planRoutes(app, Container);
+  legalrateRoutes(app, Container);
 }
