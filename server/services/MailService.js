@@ -218,7 +218,7 @@ export default class MailService {
     const included = channels.find(({ channel }) => channel === 'included');
     if (included) {
       // Without them, this document cannot be sent this way
-      included.units = await this.getUnits(await this.container.get('document').readFile(condo._id, document._id)).catch(() => undefined);
+      included.units = await this.getUnits(await this.container.get('document').readFile(condo._id, document._id), this.getLetterCount(kind, assembly)).catch(() => undefined);
     }
     return {
       document: { _id: document._id, name: document.name }, kind, fixed: !!fixed, kinds: KINDS.filter((name) => fixed ? name === kind : !['convocation', 'minutes'].includes(name)), registered: REGISTERED, people, selected, channels: channels.filter(({ channel, units }) => channel !== 'included' || units),
@@ -226,9 +226,14 @@ export default class MailService {
     };
   }
 
+  /** The convening letters of everybody are in the same document. */
+  getLetterCount(kind, assembly) {
+    return kind === 'convocation' ? Math.max(1, assembly.participants.length) : 1;
+  }
+
   /** How many included letters a document counts for. */
-  async getUnits(content) {
-    return Math.ceil(await countPages(content) / config.plan.letters.pages);
+  async getUnits(content, letters = 1) {
+    return Math.ceil(Math.ceil(await countPages(content) / letters) / config.plan.letters.pages);
   }
 
   /* ---- Letters ---- */
@@ -328,7 +333,7 @@ export default class MailService {
       return { batch, count: created.length };
     };
     if (channel === 'included') {
-      const units = await this.getUnits(content);
+      const units = await this.getUnits(content, this.getLetterCount(kind, assembly));
       return this.container.get('plan').useLetters(condo, { count: chosen.length, units }, (funds) => createAll(funds, units));
     }
     return createAll();

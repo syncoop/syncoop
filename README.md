@@ -117,6 +117,8 @@ This installs the dependencies if needed, then runs a database, the server and t
 
 MongoDB doesn't need to be installed. The data and uploaded files are kept in `server/.dev`: delete this folder to start again from scratch. Use `-ApiPort` and `-ClientPort` to change the ports, or `-MongoUri` to use your own database, which must be a replica set too.
 
+`.\dev.ps1 -Demo` also adds an example to a database without condominium: a condominium whose last year is closed, with an assembly to prepare, and an SCI which declares the VAT. Its co-owners are `alice`, `bruno` and `chloe`, with the password `demo`. With your own database, run `npm run seed -- --demo` in `server` instead. It refuses to run with `NODE_ENV=production`.
+
 The sections below describe the manual setup.
 
 ## Server
@@ -135,7 +137,7 @@ The API listens on http://localhost:4000. `npm start` runs it without the automa
 
 `npm test` runs the API tests on temporary databases, in several processes: your own database is never used. The first run downloads the MongoDB binary. `npm test -- bank sci` only runs the files with these names.
 
-`npm run test:browser` uses the built application in a real browser, with its own database. Give it a folder to keep the screenshots and the documents: `npm run test:browser -- D:\screens`.
+`npm run test:browser` uses the built application in a real browser, with its own database. Give it a folder to keep the screenshots and the documents: `npm run test:browser -- D:\screens`. Add `condominium`, `company` or `example` after it to only run this part.
 
 ## Backups
 

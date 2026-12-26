@@ -22,6 +22,10 @@ export default function (app, container) {
   app.get('/condominium/:condoid/estates', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     condominiums.getAllEstates(req.params.condoid).then(async (estates) => {
       const reader = await privacy.getReader(req);
+      const { owner } = req.query;
+      if (owner) {
+        estates = estates.filter(({ owners = [] }) => owners.some(({ user, toDate }) => String(user) === owner && (!toDate || new Date(toDate) > new Date())));
+      }
       res.json(seesAll(req) ? estates : estates.map((estate) => condominiums.hidePastOwners(reader ? reader.getEstate(estate) : estate)));
     }).catch((error) => sendError(res, error));
   });

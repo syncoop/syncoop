@@ -325,15 +325,20 @@ export default class AssemblyService {
 
   /**
    * Generate the convening letters of a published assembly, with one letter by co-owner. The document is to be printed or sent by the
-   * managers: they are the only ones to see it, as it contains the addresses.
+   * managers: they are the only ones to see it, as it contains the addresses. `accounts` is the year whose accounts are joined to each letter:
+   * a closed one, as they cannot change between two letters.
    */
-  async generateConvocation(condoid, assemblyid) {
+  async generateConvocation(condoid, assemblyid, { accounts } = {}) {
     const assembly = await this.getById(condoid, assemblyid);
     if (!assembly) {
       return null;
     }
+    const exercise = accounts ? await this.container.get('accounting').getExercise(assembly.condo, accounts) : undefined;
+    if (accounts && exercise?.state !== 'closed') {
+      throw new RuleError('convocation_accounts', 'Only the accounts of a closed year can be joined.');
+    }
     const user = await this.getSyndic(assembly.condo);
-    return this.generateDocument(assembly, 'convocation', ['published'], user, { organizer: user.contact.email }, { forusers: [] });
+    return this.generateDocument(assembly, 'convocation', ['published'], user, { organizer: user.contact.email, accounts: exercise?._id ?? null }, { forusers: [] });
   }
 
   /**
@@ -391,6 +396,7 @@ export default class AssemblyService {
     for (const key of ['convocation', 'attendancesheet', 'minutes']) {
       await assemblies.unsetDocument(id(condoid.toString()), key, id(docid.toString()));
     }
+    await assemblies.forgetPaper(id(condoid.toString()), id(docid.toString()));
   }
 
   /**

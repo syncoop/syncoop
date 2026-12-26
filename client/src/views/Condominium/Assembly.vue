@@ -8,7 +8,7 @@
         <v-btn v-for="action in actions" :key="action.state" class="ma-2" :color="action.color" :disabled="sending" size="small" @click="askState(action)">{{ $t(action.label) }}</v-btn>
       </template>
       <v-btn v-if="canWrite && assembly.convocation" class="ma-2" color="primary" size="small" prepend-icon="mdi-email-open" @click="$router.push('/condominium/' + assembly.condo + '/document/' + assembly.convocation)">{{ $t('meeting.assembly.convocation') }}</v-btn>
-      <v-btn v-else-if="canWrite && assembly.state === 'published'" class="ma-2" color="primary" size="small" prepend-icon="mdi-email-plus" :loading="sending" @click="convocationdiag = true">{{ $t('meeting.assembly.convocation_generate') }}</v-btn>
+      <v-btn v-else-if="canWrite && assembly.state === 'published'" class="ma-2" color="primary" size="small" prepend-icon="mdi-email-plus" :loading="sending" @click="openConvocation">{{ $t('meeting.assembly.convocation_generate') }}</v-btn>
       <v-btn v-if="canWrite && ['published', 'opened', 'closed'].includes(assembly.state)" class="ma-2" color="primary" size="small" prepend-icon="mdi-draw" :loading="sending" @click="sheetdiag = true">{{ $t('meeting.assembly.attendancesheet') }}</v-btn>
       <v-btn v-if="assembly.minutes" class="ma-2" color="primary" size="small" prepend-icon="mdi-file-document" @click="$router.push('/condominium/' + assembly.condo + '/document/' + assembly.minutes)">{{ $t('meeting.assembly.minutes') }}</v-btn>
       <v-btn v-else-if="canWrite && assembly.state === 'closed'" class="ma-2" color="primary" size="small" prepend-icon="mdi-file-document-plus" :loading="sending" @click="openMinutes">{{ $t('meeting.assembly.minutes_generate') }}</v-btn>
@@ -31,6 +31,9 @@
         <v-tab value="results" v-if="assembly.results">
           {{ $t('meeting.assembly.stats') }}
         </v-tab>
+        <v-tab value="papers" v-if="hasPapers">
+          {{ $t('meeting.assembly.papers') }}
+        </v-tab>
         <v-tab value="guide" v-if="condoStore.canAudit">
           {{ $t('guide.steps_title') }}
         </v-tab>
@@ -47,6 +50,9 @@
         </v-tabs-window-item>
         <v-tabs-window-item value="results" v-if="assembly.results">
           <AssemblyResults :assembly="assembly" />
+        </v-tabs-window-item>
+        <v-tabs-window-item value="papers" v-if="hasPapers">
+          <AssemblyPapers :assembly="assembly" @changed="refresh" />
         </v-tabs-window-item>
         <v-tabs-window-item value="guide" v-if="condoStore.canAudit">
           <AssemblyGuide :assembly="assembly" />
@@ -76,6 +82,8 @@
         <v-card-title>{{ $t('meeting.assembly.convocation') }}</v-card-title>
         <v-card-text>
           <p>{{ $t('meeting.assembly.convocation_descr') }}</p>
+          <v-select v-if="years.length > 0" v-model="accounts" :items="years" item-title="label" item-value="_id" clearable :disabled="sending" :label="$t('meeting.assembly.convocation_accounts')" :hint="$t('meeting.assembly.convocation_accounts_help')" persistent-hint class="mt-4"></v-select>
+          <v-alert v-else type="info" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_noaccounts') }}</v-alert>
           <v-alert v-if="incomplete" type="warning" color="orange-darken-4" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_incomplete') }}</v-alert>
           <v-alert v-if="withoutAddress" type="warning" color="orange-darken-4" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_noaddress', { names: withoutAddress }) }}</v-alert>
           <v-alert v-if="assembly.region === 'fr'" type="info" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_fr') }}</v-alert>
@@ -131,6 +139,7 @@ import { useAuthStore } from '@/store/auth'
 import { useCondoStore } from '@/store/condo'
 import AssemblyAgenda from '../../components/AssemblyAgenda.vue'
 import AssemblyGuide from '@/components/AssemblyGuide.vue'
+import AssemblyPapers from '@/components/AssemblyPapers.vue'
 import AssemblyParticipants from '../../components/AssemblyParticipants.vue'
 import AssemblyResults from '../../components/AssemblyResults.vue'
 import AssemblyForm from '../../components/form/AssemblyForm.vue'
@@ -159,6 +168,7 @@ export default {
   components: {
     AssemblyAgenda,
     AssemblyGuide,
+    AssemblyPapers,
     AssemblyParticipants,
     AssemblyResults,
     AssemblyForm,
@@ -171,6 +181,8 @@ export default {
     minutesdiag: false,
     convocationdiag: false,
     sheetdiag: false,
+    years: [],
+    accounts: undefined,
     bureau: {},
     action: { state: 'published', label: 'meeting.assembly.publish' },
     assembly: {
@@ -185,6 +197,10 @@ export default {
     },
     canEdit () {
       return this.canWrite && ['draft', 'published', 'canceled'].includes(this.assembly.state) && !this.assembly.convocation
+    },
+    /** The managers choose them, then the participants can read them until the end of the assembly. */
+    hasPapers () {
+      return this.condoStore.canAudit || (['published', 'opened'].includes(this.assembly.state) && this.assembly.papers?.length > 0)
     },
     withoutAddress () {
       return (this.assembly.participants || []).filter(({ refs }) => !refs?.owner?.contact?.address?.street).map(({ refs }) => getName(refs?.owner)).join(', ')
@@ -237,7 +253,18 @@ export default {
       return this.generate('generateAssemblyMinutes', this.bureau)
     },
     generateConvocation () {
-      return this.generate('generateAssemblyConvocation')
+      return this.generate('generateAssemblyConvocation', { accounts: this.accounts || undefined })
+    },
+    /** The accounts of the last closed year are proposed when they still have to be approved. */
+    async openConvocation () {
+      try {
+        const exercises = await CondominiumService.getAccountingExercises(this.assembly.condo)
+        this.years = exercises.filter(({ state }) => state === 'closed').sort((a, b) => b.fromdate.localeCompare(a.fromdate))
+        this.accounts = this.assembly.type === 'ordinary' && !this.years[0]?.approval ? this.years[0]?._id : undefined
+        this.convocationdiag = true
+      } catch (error) {
+        UIService.showRestError(error)
+      }
     },
     openDocument (docid) {
       this.$router.push('/condominium/' + this.assembly.condo + '/document/' + docid)

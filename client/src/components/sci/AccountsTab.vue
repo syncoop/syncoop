@@ -14,27 +14,7 @@
     <v-card-text v-if="statements">
       <v-alert v-if="!statements.closed" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.accounts.estimated_help') }}</v-alert>
       <v-alert v-if="statements.assetgap !== 0 && !statements.closed && regime === 'is'" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.accounts.assetgap', { amount: formatAmount(statements.assetgap) }) }}</v-alert>
-      <v-row>
-        <v-col cols="12" md="6" v-for="table in tables" :key="table.key">
-          <h4 class="text-title-large mb-2">{{ $t('sci.accounts.' + table.key) }}</h4>
-          <v-table density="compact">
-            <tbody>
-              <tr v-for="line in table.lines" :key="line.code">
-                <td>{{ line.result ? '' : line.code }}</td><td>{{ line.result ? $t('sci.accounts.result') : line.label }}</td>
-                <td class="text-right text-no-wrap"><MoneyValue :value="line.amount" nomark colored /></td>
-              </tr>
-              <tr><td></td><td><strong>{{ $t('sci.total') }}</strong></td><td class="text-right text-no-wrap"><strong><MoneyValue :value="statements.totals[table.key]" nomark /></strong></td></tr>
-            </tbody>
-          </v-table>
-        </v-col>
-      </v-row>
-      <v-table v-if="regime === 'is'" density="compact" class="mt-6">
-        <tbody>
-          <tr><th>{{ $t('sci.accounts.taxable') }}</th><td class="text-right"><MoneyValue :value="statements.tax.taxable" nomark colored /></td></tr>
-          <tr><th>{{ $t('sci.accounts.tax') }}</th><td class="text-right"><MoneyValue :value="statements.tax.tax" nomark /></td></tr>
-          <tr v-if="statements.tax.losses > 0"><th>{{ $t('sci.accounts.losses') }}</th><td class="text-right"><MoneyValue :value="statements.tax.losses" nomark /></td></tr>
-        </tbody>
-      </v-table>
+      <SCIStatements :statements="statements" />
       <p v-if="allocation" class="mt-4">{{ $t('sci.accounts.allocation', { date: formatDay(allocation.date), dividends: formatAmount(allocation.dividends), reserves: formatAmount(allocation.reserves), carried: formatAmount(allocation.carried) }) }}</p>
       <p class="mt-4 text-medium-emphasis">{{ $t('sci.accounts.notice') }}</p>
     </v-card-text>
@@ -44,7 +24,7 @@
 
 <script>
 import FormDialog from '@/components/FormDialog.vue'
-import MoneyValue from '@/components/MoneyValue.vue'
+import SCIStatements from '@/components/sci/SCIStatements.vue'
 import CondominiumService from '@/services/CondominiumService'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
@@ -55,7 +35,7 @@ export default {
   mixins: [sci],
   components: {
     FormDialog,
-    MoneyValue
+    SCIStatements
   },
   data: () => ({
     exercises: [],
@@ -63,9 +43,6 @@ export default {
     statements: undefined
   }),
   computed: {
-    tables () {
-      return ['income', 'expenses', 'assets', 'liabilities'].map(key => ({ key, lines: this.statements[key] }))
-    },
     allocation () {
       return this.statements.closing?.allocation
     },

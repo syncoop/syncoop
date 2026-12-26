@@ -289,9 +289,9 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
-  generateAssemblyConvocation (condoid, assemblyid) {
+  generateAssemblyConvocation (condoid, assemblyid, values) {
     return this.api
-      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/convocation')
+      .post(API_URL + condoid + '/meeting/assembly/' + assemblyid + '/convocation', values)
       .then(this.returnResponse)
   }
 

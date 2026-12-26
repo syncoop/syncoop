@@ -14,6 +14,7 @@ import DocumentService from './services/DocumentService.js'
 import NotificationService from './services/NotificationService.js'
 import MessageService from './services/MessageService.js'
 import AssemblyService from './services/AssemblyService.js'
+import AssemblyPaperService from './services/AssemblyPaperService.js'
 import AccountingService from './services/AccountingService.js'
 import ExpenseService from './services/ExpenseService.js'
 import ClosingService from './services/ClosingService.js'
@@ -71,6 +72,7 @@ Container.set('document', new DocumentService(Container));
 Container.set('notification', new NotificationService(Container));
 Container.set('message', new MessageService(Container));
 Container.set('assembly', new AssemblyService(Container));
+Container.set('assemblypaper', new AssemblyPaperService(Container));
 Container.set('accounting', new AccountingService(Container));
 Container.set('closing', new ClosingService(Container));
 Container.set('funding', new FundingService(Container));

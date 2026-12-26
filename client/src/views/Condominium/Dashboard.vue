@@ -9,17 +9,9 @@
     <v-row justify="space-around">
       <v-col cols="9" sm="4">
         <v-card height="100%">
-          <div class="d-flex align-stretch justify-space-between">
-            <div>
-              <v-card-title>{{ $t('accounting.balance.title') }} {{ $t('condo.title') }}</v-card-title>
-              <v-card-subtitle>{{ $t('accounting.balance.description') }}</v-card-subtitle>
-            </div>
-            <div class="align-self-center">
-              <v-avatar color="primary" size="60">
-                <span><MoneyValue :value="condo.refs?.account?.balance?.current" colored /></span>
-              </v-avatar>
-            </div>
-          </div>
+          <v-card-title>{{ $t('accounting.balance.title') }} {{ $t('condo.title') }}</v-card-title>
+          <v-card-subtitle>{{ $t('accounting.balance.description') }}</v-card-subtitle>
+          <v-card-text class="text-headline-small text-no-wrap pb-0"><MoneyValue :value="money" colored /></v-card-text>
           <v-card-actions>
             <v-btn @click="$router.push('/condominium/' + $route.params.condoid + '/accounting/exercise/' + condo.refs?.account?.exercise + '/account/' + condo.refs?.account?._id)" variant="text">{{ $t('form.view') }}</v-btn>
           </v-card-actions>
@@ -27,21 +19,13 @@
       </v-col>
     </v-row>
 
-    <h4 class="text-headline-large mt-5 mb-5">{{ $t('estate.my') }}</h4>
+    <h4 v-if="estates.length > 0" class="text-headline-large mt-5 mb-5">{{ $t('estate.my') }}</h4>
     <v-row justify="space-around">
       <v-col cols="9" sm="4" v-for="estate in estates" :key="estate._id">
         <v-card height="100%">
-          <div class="d-flex align-stretch justify-space-between">
-            <div>
-              <v-card-title>{{ $t('estate.title') }} #{{ estate.num }}</v-card-title>
-              <v-card-subtitle>{{ $t('accounting.balance.description') }}</v-card-subtitle>
-            </div>
-            <div class="align-self-center">
-              <v-avatar color="primary" size="60">
-                <span><MoneyValue :value="estate.refs?.account?.balance?.current" colored /></span>
-              </v-avatar>
-            </div>
-          </div>
+          <v-card-title>{{ $t('estate.title') }} #{{ estate.num }}</v-card-title>
+          <v-card-subtitle>{{ $t('accounting.balance.description') }}</v-card-subtitle>
+          <v-card-text class="text-headline-small text-no-wrap pb-0"><MoneyValue :value="estate.refs?.account?.balance?.current" colored /></v-card-text>
           <v-card-actions>
             <v-btn @click="$router.push('/condominium/' + $route.params.condoid + '/accounting/exercise/' + estate.refs?.account?.exercise + '/account/' + estate.refs?.account?._id)" variant="text">{{ $t('form.view') }}</v-btn>
           </v-card-actions>
@@ -76,7 +60,11 @@ export default {
     sending: false
   }),
   computed: {
-    ...mapStores(useAuthStore, useCondoStore)
+    ...mapStores(useAuthStore, useCondoStore),
+    /** The money on the bank account is a debit. */
+    money () {
+      return -(this.condo.refs?.account?.balance?.current || 0)
+    }
   },
   mounted: function () {
     this.condo = this.condoStore.getCondo

@@ -50,6 +50,8 @@ const schema = pubschema.keys({
   exercice: Joi.number().required(),
   state: stateschema,
   region: Joi.string().required(), // Its law gives the voting rules
+  accounts: Joi.objectId().mongoid().allow(null), // Closed year whose accounts are in the convening letters
+  papers: Joi.array().items(Joi.objectId().mongoid()), // Supporting documents that the participants can read before the assembly
   checklist: Joi.array().items(Joi.string()), // What the manager checked while preparing it
   movements: Joi.array().items(Joi.object().keys({ owner: Joi.objectId().mongoid().required(), type: Joi.string().valid('arrival', 'departure').required(), date: Joi.date().required(), agendaitem: Joi.objectId().mongoid() })),
   totalweight: Joi.number().min(0).required(), // Of all the estates, with the ones without owner
@@ -141,6 +143,14 @@ function endDocument(condoid, assid, key, docid = undefined) {
 
 function unsetDocument(condoid, key, docid) {
   return assemblies.update({ condo: condoid, [key]: docid }, { $unset: { [key]: '' } });
+}
+
+function setPapers(condoid, assid, papers, states) {
+  return assemblies.update({ condo: condoid, _id: assid, state: { $in: states } }, { $set: { papers } });
+}
+
+function forgetPaper(condoid, docid) {
+  return assemblies.updateAll({ condo: condoid, papers: docid }, { $pull: { papers: docid } });
 }
 
 /** Until the participant confirmed some votes, except for the ones received by correspondence. The votes of the ended items are final. */
@@ -245,6 +255,8 @@ export {
   startDocument,
   endDocument,
   unsetDocument,
+  setPapers,
+  forgetPaper,
   updateParticipantAttendance,
   updateParticipantAgendaItemVote,
   confirmParticipantVotes,

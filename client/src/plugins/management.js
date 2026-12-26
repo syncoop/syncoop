@@ -273,6 +273,19 @@ const en = {
   },
   meeting: {
     assembly: {
+      papers: 'Supporting documents',
+      papers_help: 'Choose the invoices and contracts that the participants can read on the website, from the publication of the agenda until the end of the assembly. Untick what only concerns one person. The people without an account still have to be able to consult them on paper.',
+      papers_descr: 'The invoices and contracts of the accounts, until the end of the assembly.',
+      papers_share: 'Share the selection ({count})',
+      papers_shared: 'Shared now: {count}.',
+      paper_invoice: 'Invoice',
+      paper_contract: 'Contract',
+      accounts: 'Accounts of the year',
+      letter_papers: 'Those who have an account can also read supporting documents on the website, on the page of the assembly, until its end.',
+      letter_accounts: 'The accounts of the year {label} are joined to this letter.',
+      convocation_accounts: 'Join the accounts of the year',
+      convocation_accounts_help: 'They are printed after each letter. Only the closed years are proposed, as their accounts cannot change anymore.',
+      convocation_noaccounts: 'No year is closed: the accounts cannot be joined to the letters.',
       arrival: 'Arrival',
       arrival_help: 'The person votes from now on. The minutes will give the time.',
       departure: 'Departure',
@@ -321,6 +334,8 @@ const en = {
   },
   error: {
     codes: {
+      vat_expired: 'It is too late to deduct this VAT: its period is already declared, and the time limit is the end of the second year after it. Record the operation without VAT.',
+      convocation_accounts: 'Only the accounts of a closed year can be joined.',
       reminder_none: 'There is nothing to claim.',
       reminder_unsent: 'This person has no email address, or the email could not be sent.',
       reminder_recent: 'The same reminder was already made in the last days.',
@@ -614,6 +629,19 @@ const fr = {
   },
   meeting: {
     assembly: {
+      papers: 'Pièces justificatives',
+      papers_help: 'Choisissez les factures et les contrats que les participants peuvent lire sur le site, de la publication de l\'ordre du jour jusqu\'à la fin de l\'assemblée. Décochez ce qui ne concerne qu\'une seule personne. Les personnes sans compte doivent toujours pouvoir les consulter sur papier.',
+      papers_descr: 'Les factures et les contrats des comptes, jusqu\'à la fin de l\'assemblée.',
+      papers_share: 'Partager la sélection ({count})',
+      papers_shared: 'Partagées actuellement : {count}.',
+      paper_invoice: 'Facture',
+      paper_contract: 'Contrat',
+      accounts: 'Comptes de l\'exercice',
+      letter_papers: 'Ceux qui ont un compte peuvent aussi lire des pièces justificatives sur le site, à la page de l\'assemblée, jusqu\'à sa fin.',
+      letter_accounts: 'Les comptes de l\'exercice {label} sont joints à cette lettre.',
+      convocation_accounts: 'Joindre les comptes de l\'exercice',
+      convocation_accounts_help: 'Ils sont imprimés après chaque lettre. Seuls les exercices clôturés sont proposés, car leurs comptes ne peuvent plus changer.',
+      convocation_noaccounts: 'Aucun exercice n\'est clôturé : les comptes ne peuvent pas être joints aux lettres.',
       arrival: 'Arrivée',
       arrival_help: 'La personne vote à partir de maintenant. Le procès-verbal indiquera l\'heure.',
       departure: 'Départ',
@@ -662,6 +690,8 @@ const fr = {
   },
   error: {
     codes: {
+      vat_expired: 'Il est trop tard pour déduire cette TVA : sa période est déjà déclarée, et le délai se termine à la fin de la deuxième année suivante. Enregistrez l\'opération sans TVA.',
+      convocation_accounts: 'Seuls les comptes d\'un exercice clôturé peuvent être joints.',
       reminder_none: 'Il n\'y a rien à réclamer.',
       reminder_unsent: 'Cette personne n\'a pas d\'adresse e-mail, ou l\'e-mail n\'a pas pu être envoyé.',
       reminder_recent: 'La même relance a déjà été faite ces derniers jours.',

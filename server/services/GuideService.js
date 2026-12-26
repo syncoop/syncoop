@@ -68,7 +68,7 @@ export default class GuideService {
     if (!assembly) {
       return null;
     }
-    const { region, state, date, agenda, convocation, minutes, checklist = [], place, consultation } = assembly;
+    const { region, state, date, agenda, convocation, accounts, minutes, checklist = [], place, consultation } = assembly;
     const day = date && toDay(getDay(date));
     const today = getToday();
     const isFrench = region === 'fr';
@@ -79,6 +79,10 @@ export default class GuideService {
     const isDraft = state === 'draft';
     const isOver = state === 'closed';
     const checks = (CHECKS[region] || ['room']).map((key) => ({ key, manual: true, done: checklist.includes(key), ...(key.startsWith('doc_') ? { date: notice } : { date: day }) }));
+    // Already in the letters
+    if (convocation && accounts) {
+      Object.assign(checks.find(({ key }) => key === 'doc_accounts') || {}, { manual: false, done: true });
+    }
     const challenge = isOver && isFrench && minutes && notified.count > 0 ? addMonths(notified.received || notified.sent, 2) : undefined;
     const steps = [
       { key: 'details', done: !!day && !!place && (!isFrench || !!consultation), date: notice },

@@ -1,5 +1,5 @@
 // Use the built application in a real browser, with its own database: every page is opened, and the main actions are done with the mouse and the keyboard.
-// Usage: npm run test:browser -- [folder for the screenshots and the documents]
+// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example: only this part]
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,6 +15,7 @@ import { getCode, getCounter } from '../services/totp.js';
 const server = path.resolve(import.meta.dirname, '..');
 const client = path.resolve(server, '../client');
 const output = process.argv[2] && path.resolve(process.argv[2]);
+const only = process.argv[3];
 const data = mkdtempSync(path.join(tmpdir(), 'syncoop-browser-'));
 const [DB_PORT, API_PORT, WEB_PORT, MAIL_PORT] = [27317, 4300, 8380, 2525];
 const API = 'http://localhost:' + API_PORT;
@@ -206,6 +207,84 @@ async function step(name, action) {
     state = 'FAILED';
   }
   console.log(state + ' ' + name + ' (' + ((Date.now() - time) / 1000).toFixed(1) + ' s)');
+}
+
+/** The example of the development: the accounts and the supporting documents of the annual assemblies. */
+async function useExample() {
+  const open = async (username, password) => {
+    const session = await api()('POST', '/auth/login', { username, password });
+    return { user: await openPage(JSON.stringify(session)), call: api(session.accessToken) };
+  };
+  const find = (name) => db.collection('condominiums').findOne({ name }).then(({ _id }) => String(_id));
+
+  await step('example: accounts in the convening letters', async () => {
+    const condo = await find('Résidence des Lilas');
+    const base = '/condominium/' + condo;
+    const { user } = await open('admin', 'admin');
+    const { _id } = await db.collection('assemblies').findOne({ condo: new ObjectId(condo) });
+    await user.go(base + '/dashboard');
+    await user.shot('example-dashboard');
+    await user.go(base + '/meeting/' + _id);
+    await user.press('Pièces justificatives');
+    await user.expect('Partagées actuellement : 3.');
+    await user.expect('Énergies Kléber');
+    await user.shot('assembly-papers');
+    await user.press('Partager la sélection (3)');
+    await user.press('Générer les convocations');
+    await user.expect("Joindre les comptes de l'exercice");
+    await user.shot('convocation-accounts');
+    await keepDocument(condo, 'convocation-accounts', () => user.press('Générer les convocations'));
+    await user.go(base + '/meeting/' + _id);
+    await user.press('Étapes');
+    await user.shot('assembly-steps-accounts');
+    await user.page.browserContext().close();
+  });
+
+  await step('example: supporting documents for a co-owner', async () => {
+    const condo = await find('Résidence des Lilas');
+    const { user } = await open('alice', 'demo');
+    const { _id } = await db.collection('assemblies').findOne({ condo: new ObjectId(condo) });
+    await user.go('/condominium/' + condo + '/dashboard');
+    // The money of the bank account, then only their own estate with its balance
+    if (!/\+3[^\d-]?240,00€/.test(await user.text())) {
+      throw new Error('The money of the condominium is not on the dashboard');
+    }
+    await user.expect('Lot #1');
+    await user.expect('0,00€');
+    if (/Lot #2/.test(await user.text())) {
+      throw new Error('The estates of the others are shown as their own');
+    }
+    await user.shot('example-coowner');
+    await user.go('/condominium/' + condo + '/meeting/' + _id);
+    await user.press('Pièces justificatives');
+    await user.expect("jusqu'à la fin de l'assemblée");
+    await user.expect('Électricité du Rhin');
+    await user.shot('assembly-papers-coowner');
+    await user.press('Ouvrir la facture');
+    await user.page.browserContext().close();
+  });
+
+  await step('example: annual assembly of the SCI', async () => {
+    const company = await find('SCI du Rhin');
+    const sci = '/condominium/' + company;
+    const { user, call } = await open('admin', 'admin');
+    const year = (await call('GET', sci + '/accounting/exercises')).find(({ state }) => state === 'opened');
+    await user.go(sci + '/result');
+    await user.expect('Entretien et réparations');
+    await user.shot('example-sci-accounts');
+    for (const month of ['01', '04', '07', '10']) {
+      await call('POST', sci + '/sci/vat/' + (YEAR - 1) + '-' + month);
+    }
+    await call('PUT', sci + '/sci/statements/' + year._id + '/close', {});
+    const assembly = sci + '/meeting/assembly';
+    const { _id } = await call('POST', assembly, { label: 'Assemblée annuelle', type: 'ordinary', date: day(40) + 'T18:00:00Z', place: 'Au siège' });
+    await call('POST', assembly + '/' + _id + '/agenda/create', { level: 0, label: 'Approbation des comptes', description: 'Comptes', majority: 'simple', state: 'opened' });
+    await call('PUT', assembly + '/' + _id + '/state', { state: 'published' });
+    await user.go(sci + '/meeting/' + _id);
+    await user.press('Générer les convocations');
+    await keepDocument(company, 'convocation-sci', () => user.press('Générer les convocations'));
+    await user.page.browserContext().close();
+  });
 }
 
 /** Import, bank, direct debits, calls for funds and every page of a condominium. */
@@ -845,7 +924,7 @@ try {
   const build = ended(start(client, vite, 'build', '--outDir', path.join(data, 'web')));
   start(server, 'scripts/dev-db.js', String(DB_PORT), path.join(data, 'db'));
   await waitForPort(DB_PORT);
-  if (await ended(start(server, 'scripts/dev-seed.js')) !== 0) {
+  if (await ended(start(server, 'scripts/dev-seed.js', '--demo')) !== 0) {
     throw new Error('The database is not ready');
   }
   if (await build !== 0) {
@@ -964,7 +1043,11 @@ try {
   // A condominium and an SCI at the same time, as two people would do
   const session = await user.page.evaluate(() => localStorage.getItem('user'));
   const other = await openPage(session);
-  await Promise.all([useCondominium(user, call, hoa), useCompany(other, call, hoa)]);
+  const parts = { condominium: () => useCondominium(user, call, hoa), company: () => useCompany(other, call, hoa), example: useExample };
+  if (only && !parts[only]) {
+    throw new Error('Unknown part: ' + only);
+  }
+  await Promise.all((only ? [parts[only]] : Object.values(parts)).map((part) => part()));
   await mongo.close();
 } catch (error) {
   problems.push(error.stack);
@@ -983,5 +1066,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
-console.log('Everything works in the browser.');
+console.log(only ? 'This part works in the browser.' : 'Everything works in the browser.');
 process.exit();

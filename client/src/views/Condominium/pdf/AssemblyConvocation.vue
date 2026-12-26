@@ -1,6 +1,6 @@
 <template>
   <!-- The identifier tells the server that the page is complete -->
-  <div id="convocation" class="w-100" v-if="assembly && hoa && estatesets">
+  <div id="convocation" class="w-100" v-if="assembly && hoa && estatesets && (!assembly.accounts || statements)">
     <template v-for="(participant, index) in participants" :key="participant.owner">
       <section :class="{ page: index > 0 }">
         <!-- The first one is in the layout -->
@@ -24,7 +24,7 @@
           <tbody>
             <tr><th>{{ $t('meeting.assembly.date') }}</th><td>{{ $datetime(assembly.date) }}</td></tr>
             <tr><th>{{ $t('meeting.assembly.place') }}</th><td>{{ assembly.place || blank }}</td></tr>
-            <tr><th>{{ $t('meeting.assembly.letter_buildings') }}</th><td>{{ addresses }}</td></tr>
+            <tr v-if="addresses"><th>{{ $t('meeting.assembly.letter_buildings') }}</th><td>{{ addresses }}</td></tr>
             <tr><th>{{ $t('meeting.assembly.votes') }}</th><td>{{ $t('meeting.assembly.votecount', { count: participant.weight, total: assembly.totalweight }) }}</td></tr>
           </tbody>
         </v-table>
@@ -38,6 +38,8 @@
         <div class="keep">
           <h2 class="text-title-large mt-6 mb-2">{{ $t('meeting.assembly.consultation') }}</h2>
           <p class="text">{{ assembly.consultation || blank }}</p>
+          <p v-if="assembly.papers?.length > 0" class="mt-2">{{ $t('meeting.assembly.letter_papers') }}</p>
+          <p v-if="statements" class="mt-2">{{ $t('meeting.assembly.letter_accounts', { label: statements.exercise.label }) }}</p>
           <p class="mt-6">{{ $t(isFrench ? 'meeting.assembly.letter_absent_fr' : 'meeting.assembly.letter_absent') }}</p>
           <p v-if="isFrench" class="mt-6"><small>{{ $t('notice.paper_fr') }}</small></p>
           <p class="mt-6 signature">{{ hoa.name }}<br />{{ $t('meeting.assembly.signature') }}</p>
@@ -56,6 +58,12 @@
       </section>
 
       <CorrespondenceVoteForm v-if="isFrench" class="page" :assembly="assembly" :items="items" :owner="participant.refs.owner" :hoa="hoa" :addresses="addresses" />
+
+      <section v-if="statements" class="page">
+        <h1 class="text-headline-small mb-1">{{ $t('meeting.assembly.accounts') }} - {{ condo.name }}</h1>
+        <p class="mb-6">{{ $t('accounting.fromdate') }} {{ $date(statements.exercise.fromdate) }} {{ $t('accounting.todate') }} {{ $date(statements.exercise.todate) }}</p>
+        <component :is="condoStore.isSCI ? 'SCIStatements' : 'Statements'" :statements="statements" />
+      </section>
     </template>
   </div>
 </template>
@@ -64,21 +72,27 @@
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import CorrespondenceVoteForm from '@/components/CorrespondenceVoteForm.vue'
+import Statements from '@/components/books/Statements.vue'
+import SCIStatements from '@/components/sci/SCIStatements.vue'
 import CondominiumService from '@/services/CondominiumService'
+import SCIService from '@/services/SCIService'
 import UIService from '@/services/UIService'
 import { getName, getSections } from '@/utils/assembly'
 
-/** One letter by co-owner, each with its procuration, and in France with the form to vote by correspondence. */
+/** One letter by co-owner, each with its procuration, and in France with the form to vote by correspondence. The accounts of the year can follow. */
 export default {
   name: 'AssemblyConvocation',
   components: {
-    CorrespondenceVoteForm
+    CorrespondenceVoteForm,
+    SCIStatements,
+    Statements
   },
   data: () => ({
     condo: {},
     hoa: undefined,
     assembly: undefined,
     estatesets: undefined,
+    statements: undefined, // The accounts to approve, if they are joined
     blank: '........................................'
   }),
   computed: {
@@ -108,9 +122,12 @@ export default {
     CondominiumService.getEstatesets(condoid).then((estatesets) => {
       this.estatesets = estatesets
     }, UIService.showRestError)
-    CondominiumService.getAssembly(condoid, assemblyid, true).then((assembly) => {
+    CondominiumService.getAssembly(condoid, assemblyid, true).then(async (assembly) => {
+      if (assembly.accounts) {
+        this.statements = await (this.condoStore.isSCI ? SCIService.get(condoid, '/statements/' + assembly.accounts) : CondominiumService.getStatements(condoid, assembly.accounts))
+      }
       this.assembly = assembly
-    }, UIService.showRestError)
+    }).catch(UIService.showRestError)
   },
   methods: {
     getName

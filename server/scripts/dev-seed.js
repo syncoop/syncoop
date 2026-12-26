@@ -1,9 +1,14 @@
 // Fill an empty development database with an administrator and the default accounting data.
-// Usage: MONGODB_URI=... TOKEN_SECRET=... node scripts/dev-seed.js
+// With --demo, also add an example: a condominium and an SCI, with their accounts.
+// Usage: MONGODB_URI=... TOKEN_SECRET=... node scripts/dev-seed.js [--demo]
 import { MongoClient } from 'mongodb';
 
+if (process.env.NODE_ENV === 'production') {
+  throw new Error('Only for the development: the passwords are known by everybody.');
+}
+const withDemo = process.argv.includes('--demo');
 process.env.NODE_ENV = 'test'; // No log nor email preview
-process.env.PASSWORD_MIN = '4'; // Only for this administrator
+process.env.PASSWORD_MIN = '4'; // Only for these users
 delete process.env.SMTP_HOST; // No confirmation email to the administrator
 
 // Check first with a separate connection: the application creates its indexes as soon as it is loaded
@@ -12,7 +17,7 @@ const isEmpty = async (name) => await client.db().collection(name).countDocument
 const createAdmin = await isEmpty('users');
 const createDefaults = await isEmpty('accountingnumbers');
 await client.close();
-if (!createAdmin && !createDefaults) process.exit();
+if (!createAdmin && !createDefaults && !withDemo) process.exit();
 
 const { default: container } = await import('../container.js');
 const { default: db } = await import('../db/connection.js');
@@ -44,6 +49,11 @@ if (createDefaults) {
   await waitForCount('accountingnumbers', { code: { $in: codes } }, codes.length);
   await container.get('expense').createDefaultCategories();
   console.log('Default accounting numbers and expense categories created');
+}
+
+if (withDemo) {
+  const { createDemo } = await import('./dev-demo.js');
+  await createDemo({ container, db, config });
 }
 
 await db.close();

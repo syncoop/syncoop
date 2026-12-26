@@ -4,11 +4,15 @@
 .EXAMPLE
   .\dev.ps1
 .EXAMPLE
+  .\dev.ps1 -Demo
+.EXAMPLE
   .\dev.ps1 -ApiPort 4001 -ClientPort 8081
 .EXAMPLE
   .\dev.ps1 -MongoUri mongodb://localhost/syncoop
 #>
 param(
+  # Add an example to a new database: a condominium and an SCI, with their accounts
+  [switch]$Demo,
   [int]$ApiPort = 4000,
   [int]$ClientPort = 8080,
   [int]$DbPort = 27117,
@@ -41,6 +45,7 @@ function Wait-Port([int]$Port, [string]$Name, $Process, [int]$Seconds = 60) {
   }
 }
 
+if ($Demo -and $MongoUri) { throw 'The example is only added to the database started by this script. For your own one, use "npm run seed -- --demo" in the server folder.' }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js is required, see README.md.' }
 
 $ports = @($ApiPort, $ClientPort)
@@ -85,7 +90,7 @@ try {
     $database = Start-Node $serverDir @('scripts/dev-db.js', $DbPort, '.dev/db')
     $processes += $database
     Wait-Port $DbPort 'database' $database 600
-    $seed = Start-Node $serverDir @('scripts/dev-seed.js')
+    $seed = Start-Node $serverDir (@('scripts/dev-seed.js') + $(if ($Demo) { '--demo' }))
     $seed.WaitForExit()
     if ($seed.ExitCode -ne 0) { throw 'The database could not be initialized, see the messages above.' }
   }

@@ -1,9 +1,19 @@
 import { sendError } from '../errors.js';
+import { createLimiter } from '../limits.js';
+import { createRouter } from './route.js';
 
 export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const assemblies = container.get('assembly');
+
+  // Each one sends an email to an address chosen by a co-owner
+  const getParticipantKey = (req) => ['representative', req.params.assemblyid, String(req.participant.owner)];
+  const limits = {
+    link: createLimiter({ minutes: 60, limit: 5, key: getParticipantKey, shared: true }),
+    representative: createLimiter({ minutes: 60, limit: 10, key: getParticipantKey, shared: true })
+  };
+  const limitRepresentative = (req, res, next) => (['user', 'guest'].includes(req.body?.type) ? limits.representative(req, res, next) : next());
 
   const track = function (req, assembly, action) {
     container.get('track').create({
@@ -98,7 +108,7 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/attendance', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), checkParticipant('attendance'), (req, res) => {
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/attendance', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), checkParticipant('attendance'), limitRepresentative, (req, res) => {
     assemblies.updateParticipantAttendance(req.assembly, req.participant, req.body, req.manager).then((attendance) => {
       res.json(attendance);
       track(req, req.params.assemblyid, 'attendance');
@@ -164,7 +174,7 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/link', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), checkParticipant('attendance'), (req, res) => {
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/link', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), checkParticipant('attendance'), limits.link, (req, res) => {
     assemblies.resendLink(req.assembly, req.participant).then((result) => {
       res.json(result);
       track(req, req.params.assemblyid, 'linksent');
@@ -179,7 +189,7 @@ export default function (app, container) {
   });
 
   app.post('/condominium/:condoid/meeting/assembly/:assemblyid/convocation', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    assemblies.generateConvocation(req.params.condoid, req.params.assemblyid).then((result) => {
+    assemblies.generateConvocation(req.params.condoid, req.params.assemblyid, req.body).then((result) => {
       if (result == null) return res.sendStatus(404);
       res.json(result);
       track(req, req.params.assemblyid, 'convocation');
@@ -239,4 +249,10 @@ export default function (app, container) {
       track(req, req.params.assemblyid, 'updated');
     }).catch((error) => sendError(res, error));
   });
+
+  const papers = createRouter(app, container, 'meeting/assembly', 'assembly');
+  const service = container.get('assemblypaper');
+  papers('get', '/:itemid/papers', (condo, { itemid, reader }) => service.getAll(condo, itemid, reader), { everybody: true });
+  papers('put', '/:itemid/papers', (condo, { itemid, body }) => service.save(condo, itemid, body), { action: 'updated' });
+  papers('get', '/:itemid/papers/:docid', (condo, { itemid, docid, reader }) => service.download(condo, itemid, docid, reader), { everybody: true });
 }

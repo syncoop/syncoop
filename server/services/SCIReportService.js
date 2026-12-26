@@ -181,6 +181,13 @@ export default class SCIReportService {
     };
   }
 
+  /** The VAT left out of a return can only be deducted until the end of the second year after it (article 208 of the annex II of the CGI). */
+  async checkDeduction(condoid, date) {
+    if (getToday().getUTCFullYear() > date.getUTCFullYear() + 2 && await sci.vatreturns.count(condoid, { todate: { $gte: toDay(date) } }) > 0) {
+      throw new RuleError('vat_expired', 'It is too late to deduct this VAT.');
+    }
+  }
+
   /** The periods without a return since the last one, in their order. The ones without any amount are not required. */
   async getMissingPeriods(condo, isWanted) {
     const returns = await this.getVatReturns(condo);

@@ -139,6 +139,10 @@ export default class SCIOperationService {
     if (operation.vat && (!category.vat || !(await this.container.get('condominium').getById(condoid)).company.vat)) {
       throw new RuleError('vat_company', 'The company does not declare the VAT, or not for this category.');
     }
+    const isNew = previous.state !== 'confirmed' || operation.vat > (previous.vat || 0) || operation.category !== previous.category || operation.date.getTime() !== toDay(previous.date).getTime();
+    if (operation.vat && operation.state === 'confirmed' && operation.category !== 'other_income' && isNew) {
+      await this.container.get('scireport').checkDeduction(condoid, operation.date);
+    }
     await this.container.get('invoice').checkDocument(condoid, operation.document);
     const parts = operation.category === 'loan_payment' ? (operation.interest || 0) + (operation.insurance || 0) : Math.max(operation.recoverable || 0, operation.land || 0) + (operation.vat || 0);
     if (roundAmount(parts) > operation.amount) {
