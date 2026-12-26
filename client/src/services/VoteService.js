@@ -1,10 +1,17 @@
 import config from '@/config'
 import BaseService from './BaseService'
 
-/** Votes of a representative without account: the token of their link replaces the session. */
+/** Votes of a representative who is not a member: the token of their link replaces the session. */
 class VoteService extends BaseService {
   constructor () {
     super(config.VITE_API_BASE + '/vote')
+  }
+
+  /** From the session of a representative with an account. */
+  getToken (assemblyid) {
+    return this.api
+      .get('/meeting/assembly/' + assemblyid + '/link', { baseURL: config.VITE_API_BASE })
+      .then(this.returnResponse)
   }
 
   getBallot (token) {

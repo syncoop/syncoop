@@ -120,7 +120,12 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
-  // The representatives without account have a link instead of a session
+  // Not under the condominium, which a representative cannot open
+  app.get('/meeting/assembly/:assemblyid/link', authService.authenticateAccessToken, (req, res) => {
+    Promise.resolve().then(() => assemblies.getOwnLinkToken(req.params.assemblyid, req.user._id)).then((link) => (link ? res.json(link) : res.sendStatus(404))).catch((error) => sendError(res, error));
+  });
+
+  // The representatives who are not members have a link instead of a session
   const checkLink = async function (req, res, next) {
     try {
       req.link = await assemblies.getByLink(req.get('Vote-Token'));

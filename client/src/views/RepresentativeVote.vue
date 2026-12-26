@@ -42,24 +42,28 @@
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useAuthStore } from '@/store/auth'
 import AssemblyBallot from '@/components/AssemblyBallot.vue'
 import UIService from '@/services/UIService'
 import VoteService from '@/services/VoteService'
 import { getName, getSections } from '@/utils/assembly'
 
-/** Page of a representative without account. */
+/** Page of a representative who is not a member: from the link of their email, or from a notification with only the assembly. */
 export default {
   name: 'RepresentativeVote',
   components: {
     AssemblyBallot
   },
   data: () => ({
+    token: undefined,
     ballot: undefined,
     invalid: false,
     sending: false,
     opened: undefined
   }),
   computed: {
+    ...mapStores(useAuthStore),
     assembly () {
       return this.ballot.assembly
     },
@@ -68,6 +72,21 @@ export default {
     }
   },
   mounted: async function () {
+    const { token } = this.$route.params
+    if (/^[0-9a-f]{24}$/.test(token)) {
+      if (!this.authStore.status.loggedIn) {
+        this.$router.replace('/login')
+        return
+      }
+      try {
+        this.token = (await VoteService.getToken(token)).token
+      } catch {
+        this.invalid = true
+        return
+      }
+    } else {
+      this.token = token
+    }
     await this.refresh()
     this.opened = this.ballot?.participants.find(({ voted }) => !voted)?.code
   },
@@ -75,7 +94,7 @@ export default {
     getName,
     async refresh () {
       try {
-        this.ballot = await VoteService.getBallot(this.$route.params.token)
+        this.ballot = await VoteService.getBallot(this.token)
       } catch (error) {
         if (error?.data?.code === 'link_invalid') {
           this.ballot = undefined
@@ -88,7 +107,7 @@ export default {
     async send (method, ...params) {
       this.sending = true
       try {
-        await VoteService[method](this.$route.params.token, ...params)
+        await VoteService[method](this.token, ...params)
       } catch (error) {
         UIService.showRestError(error)
       }

@@ -17,7 +17,7 @@ const CHOICES = { voted: 'for', refused: 'against', skipped: 'abstention' };
 
 const NOTIFICATIONS = { published: 'newassembly', opened: 'voteopened', closed: 'voteclosed' };
 
-// The representatives without account are told about the votes they have to give
+// The representatives who vote with a link are told about the votes they have to give
 const REPRESENTATIVE_NOTIFICATIONS = ['voteopened', 'secondvote'];
 
 const isSame = (a, b) => a !== undefined && a !== null && b !== undefined && b !== null && a.toString() === b.toString();
@@ -186,7 +186,7 @@ export default class AssemblyService {
   }
 
   /**
-   * The representatives without account vote with their own link, see getByLink. The votes received by correspondence are recorded by the
+   * The representatives who are not members vote with their own link, see getByLink. The votes received by correspondence are recorded by the
    * managers: their owner cannot change them.
    */
   canVoteFor(participant, userid) {
@@ -394,28 +394,43 @@ export default class AssemblyService {
   }
 
   /**
-   * Token of the link given to a representative without account. It is not stored, and only works as long as this person represents
-   * somebody for this assembly.
+   * Token of the link given to a representative who cannot open the condominium, with or without account. It is not stored, and only works
+   * as long as this person represents somebody for this assembly.
    */
-  getLinkToken(assemblyid, guestid) {
-    const signature = crypto.createHmac('sha256', config.tokenSecret).update('representative:' + assemblyid + ':' + guestid).digest('hex');
-    return [assemblyid, guestid, signature].join('-');
+  getLinkToken(assemblyid, personid) {
+    const signature = crypto.createHmac('sha256', config.tokenSecret).update('representative:' + assemblyid + ':' + personid).digest('hex');
+    return [assemblyid, personid, signature].join('-');
   }
 
   /** The assembly and the participants represented with the given token. */
   async getByLink(token) {
-    const [assemblyid, guestid] = String(token ?? '').match(/^([0-9a-f]{24})-([0-9a-f]{24})-[0-9a-f]{64}$/)?.slice(1) || [];
-    const valid = assemblyid && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(this.getLinkToken(assemblyid, guestid)));
+    const [assemblyid, personid] = String(token ?? '').match(/^([0-9a-f]{24})-([0-9a-f]{24})-[0-9a-f]{64}$/)?.slice(1) || [];
+    const valid = assemblyid && crypto.timingSafeEqual(Buffer.from(token), Buffer.from(this.getLinkToken(assemblyid, personid)));
     const assembly = valid ? await assemblies.getByLink(id(assemblyid)) : null;
-    const participants = assembly ? assembly.participants.filter(({ procuration }) => isSame(procuration, guestid)) : [];
+    const participants = assembly ? assembly.participants.filter(({ procuration }) => isSame(procuration, personid)) : [];
     if (participants.length === 0) {
       throw new RuleError('link_invalid', 'This link is not valid anymore.');
     }
-    return { assembly, participants, guest: await this.container.get('guest').getById(id(guestid)) };
+    return { assembly, participants, person: await this.findPerson(assembly.condo, id(personid)) };
+  }
+
+  /** The token of a user, from their session: their notifications open the page to vote with it. */
+  async getOwnLinkToken(assemblyid, userid) {
+    const assembly = await assemblies.getByLink(id(assemblyid.toString()));
+    return assembly?.participants.some(({ procuration }) => isSame(procuration, userid)) ? { token: this.getLinkToken(assembly._id, userid) } : null;
+  }
+
+  /** A guest, or a user who cannot open the condominium. The members vote with their session. */
+  async needsLink(condoid, personid) {
+    if (!await this.container.get('user').getById(personid)) {
+      return true;
+    }
+    const condominiums = this.container.get('condominium');
+    return !(await condominiums.getCondoPermissionsForUser(await condominiums.getById(condoid), personid)).includes('participate');
   }
 
   /** What a representative needs to vote, without anything about the other participants. */
-  async prepareForLink({ assembly, participants, guest }) {
+  async prepareForLink({ assembly, participants, person }) {
     const condo = await this.container.get('condominium').getById(assembly.condo);
     const { label, type, date, place, state, totalweight, agenda } = assembly;
     const represented = [];
@@ -426,29 +441,29 @@ export default class AssemblyService {
     }
     return {
       condo: condo.name,
-      representative: { contact: { firstname: guest.contact.firstname, lastname: guest.contact.lastname } },
+      representative: { contact: { firstname: person?.contact.firstname, lastname: person?.contact.lastname } },
       assembly: { label, type, date, place, state, totalweight, agenda },
       participants: represented
     };
   }
 
-  /** Send their link to a representative without account. Returns undefined when it is not possible. */
-  async sendLink(assembly, guestid, key) {
-    const guest = await this.container.get('guest').getById(guestid);
+  /** Send their link to a representative who needs it. Returns undefined when it is not possible. */
+  async sendLink(assembly, personid, key) {
+    const person = await this.findPerson(assembly.condo, personid);
     const externalcontact = this.container.get('externalcontact');
-    if (!guest?.contact.email || !externalcontact.canSend()) {
+    if (!person?.contact.email || !externalcontact.canSend() || !await this.needsLink(assembly.condo, personid)) {
       return undefined;
     }
     const condo = await this.container.get('condominium').getById(assembly.condo);
     const owners = [];
     for (const { owner, procuration } of assembly.participants) {
-      if (isSame(procuration, guestid)) {
+      if (isSame(procuration, personid)) {
         const contact = (await this.findPerson(assembly.condo, owner))?.contact;
         owners.push([contact?.firstname, contact?.lastname].filter(Boolean).join(' '));
       }
     }
-    return externalcontact.sendRepresentative(guest, {
-      key, owners, label: assembly.label, date: assembly.date, place: assembly.place, condoname: condo.name, token: this.getLinkToken(assembly._id, guestid)
+    return externalcontact.sendRepresentative(person, {
+      key, owners, label: assembly.label, date: assembly.date, place: assembly.place, condoname: condo.name, token: this.getLinkToken(assembly._id, personid)
     }, assembly.region);
   }
 
@@ -461,23 +476,28 @@ export default class AssemblyService {
   }
 
   async findPerson(condoid, personid) {
-    const user = await this.container.get('user').getPerson(personid, condoid);
-    return user ? { ...user, account: true } : this.container.get('guest').getById(personid);
+    return await this.container.get('user').getPerson(personid, condoid) || this.container.get('guest').getById(personid);
   }
 
   async notifyParticipants(assembly, key) {
     if (REPRESENTATIVE_NOTIFICATIONS.includes(key)) {
-      for (const guestid of new Set(assembly.participants.filter(({ procuration }) => procuration).map(({ procuration }) => procuration.toString()))) {
-        this.sendLink(assembly, id(guestid), key).catch((error) => this.logger.error(error));
+      for (const personid of new Set(assembly.participants.filter(({ procuration }) => procuration).map(({ procuration }) => procuration.toString()))) {
+        this.sendLink(assembly, id(personid), key).catch((error) => this.logger.error(error));
       }
     }
-    const users = [];
-    for (const userid of assembly.participants.flatMap(({ owner, procuration }) => [owner, procuration]).filter(Boolean)) {
+    const [members, others] = [[], []];
+    for (const userid of new Set(assembly.participants.flatMap(({ owner, procuration }) => [owner, procuration]).filter(Boolean).map(String))) {
       // The guests have no account
-      if (await this.container.get('user').getById(userid)) {
-        users.push(userid);
+      if (await this.container.get('user').getById(id(userid))) {
+        (await this.needsLink(assembly.condo, id(userid)) ? others : members).push(userid);
       }
     }
+    await this.pushNotification(assembly, key, members, '/condominium/' + assembly.condo + '/meeting/' + assembly._id);
+    // The email with their link is enough
+    await this.pushNotification(assembly, key, others, '/vote/' + assembly._id, !REPRESENTATIVE_NOTIFICATIONS.includes(key));
+  }
+
+  pushNotification(assembly, key, users, route, withEmail = true) {
     return this.container.get('notification').pushNotificationToUsers(users, {
       title: 'notif.' + key,
       description: 'notif.' + key + '_descr',
@@ -485,8 +505,8 @@ export default class AssemblyService {
       icon: 'gavel',
       category: 'other',
       label: assembly.label,
-      route: '/condominium/' + assembly.condo + '/meeting/' + assembly._id
-    });
+      route
+    }, withEmail);
   }
 
   async updateAgendaItem(condoid, assemblyid, agendaitemid, { level, label, description, majority, profits, state, mention, amended }) {
@@ -575,13 +595,19 @@ export default class AssemblyService {
     if (!res.matched) {
       throw new RuleError('attendance_closed', 'The attendance cannot change anymore.');
     }
-    if (attendance.type === 'guest' && !isSame(participant.procuration, values.procuration)) {
+    if (values.procuration && !isSame(participant.procuration, values.procuration)) {
       // In the background: the attendance is saved, whatever happens to the email
-      this.getById(assembly.condo, assembly._id)
-        .then((updated) => this.sendLink(updated, values.procuration, 'representative'))
-        .catch((error) => this.logger.error(error));
+      this.tellRepresentative(assembly, values.procuration, attendance.type === 'user').catch((error) => this.logger.error(error));
     }
     return res;
+  }
+
+  async tellRepresentative(assembly, personid, isUser) {
+    const updated = await this.getById(assembly.condo, assembly._id);
+    await this.sendLink(updated, personid, 'representative');
+    if (isUser && await this.needsLink(assembly.condo, personid)) {
+      await this.pushNotification(updated, 'representative', [personid], '/vote/' + assembly._id, false);
+    }
   }
 
   /**
@@ -706,7 +732,8 @@ export default class AssemblyService {
     for (const [index, participant] of assembly.participants.entries()) {
       participant.refs = { owner: await this.findPerson(assembly.condo, participant.owner) };
       if (participant.procuration) {
-        participant.refs.procuration = await this.findPerson(assembly.condo, participant.procuration);
+        const person = await this.findPerson(assembly.condo, participant.procuration);
+        participant.refs.procuration = person && { ...person, link: await this.needsLink(assembly.condo, participant.procuration) };
       }
       if (code !== undefined && participant.code === code) {
         assembly.refs.participant = index;

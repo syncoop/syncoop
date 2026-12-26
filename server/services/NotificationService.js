@@ -11,7 +11,7 @@ export default class NotificationService {
     return notifications.getAll(id(userid.toString()), (condoid) ? id(condoid.toString()) : undefined, readIncluded, limit);
   }
 
-  pushNotificationToUser(notif) {
+  pushNotificationToUser(notif, withEmail = true) {
     this.logger.info('Pusing notification to user #' + notif.user);
     const users = this.container.get('user');
     return users.getById(notif.user).then((user) => {
@@ -34,7 +34,7 @@ export default class NotificationService {
             notif.condo = id(notif.condo.toString());
           }
           return notifications.create(notif).then(async () => {
-            if (unotif.email) {
+            if (unotif.email && withEmail) {
               const contact = this.container.get('externalcontact');
               const condo = notif.condo && await this.container.get('condominium').getById(notif.condo);
               contact.sendToUser(user, 'notification', { ...notif, condoname: condo?.name });
@@ -48,9 +48,9 @@ export default class NotificationService {
   }
 
   /** Each user is only notified once. */
-  pushNotificationToUsers(userids, notif) {
+  pushNotificationToUsers(userids, notif, withEmail = true) {
     const users = [...new Set(userids.map((userid) => userid.toString()))];
-    return Promise.all(users.map((userid) => this.pushNotificationToUser({ ...notif, user: id(userid) })));
+    return Promise.all(users.map((userid) => this.pushNotificationToUser({ ...notif, user: id(userid) }, withEmail)));
   }
 
   pushNotificationToAllUsers(notif) {

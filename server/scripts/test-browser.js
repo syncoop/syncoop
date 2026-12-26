@@ -567,6 +567,21 @@ async function useCondominium(user, call, hoa) {
     }
     await user.expect('Parti');
     await user.shot('assembly-departure');
+
+    // A representative with an account, who is not a member of the condominium
+    await api()('POST', '/auth/register', { username: 'proxy', password: PASSWORD, contact: { firstname: 'Sam', lastname: 'Mandataire', email: 'proxy@example.com' }, language: 'fr', terms: terms.version });
+    await db.collection('users').updateOne({ username: 'proxy' }, { $set: { state: 'active' } });
+    const participant = (await call('GET', link)).participants.find(({ left }) => !left);
+    await call('POST', link + '/participant/' + encodeURIComponent(participant.code) + '/attendance', { type: 'user', user: { email: 'proxy@example.com' } });
+    const proxy = await openPage(JSON.stringify(await api()('POST', '/auth/login', { username: 'proxy', password: PASSWORD })));
+    await proxy.go('/vote/' + assembly._id);
+    await proxy.expect('Bonjour Sam Mandataire');
+    await proxy.shot('representative-account');
+    await proxy.press('Pour');
+    await proxy.press('Confirmer mes votes');
+    await proxy.press('Oui');
+    await proxy.expect('Les votes sont confirmés.');
+    await proxy.page.close();
   });
 
   await step('pages of a condominium', async () => {

@@ -110,7 +110,9 @@ describe('Books', () => {
     expect((await api('DELETE', empty.base, { token: empty.admin.token })).data).to.deep.equal({ deleted: 1 });
   });
 
-  it('Should restore a backup exactly, and refuse a damaged one', async () => {
+  it('Should restore a backup exactly, and refuse a damaged one', async function () {
+    // Four programs are started, while the other tests use the computer
+    this.timeout(120000);
     const folder = await mkdtemp(path.join(tmpdir(), 'syncoop-backup-'));
     try {
       const uri = new URL(process.env.MONGODB_URI);

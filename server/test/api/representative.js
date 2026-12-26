@@ -82,6 +82,45 @@ describe('Representatives and convening letters', () => {
     expect(JSON.stringify(assembly)).to.not.include(votetoken);
   });
 
+  it('Should let a user who is not a member vote with their link, without opening the condominium', async () => {
+    const [stranger, other] = [await createUser(), await createUser()];
+    const a = await create();
+    const getToken = (user) => api('GET', '/meeting/assembly/' + a.assembly._id + '/link', { token: user.token });
+    const getNotifications = async (user, route) => (await context.db.collection('notifications').find({ user: new ObjectId(user._id), route }).toArray()).map(({ title }) => title);
+    const page = '/vote/' + a.assembly._id;
+    expect((await getToken(stranger)).status).to.equal(404);
+    expect((await a.attend(0, { type: 'user', user: { email: stranger.email } })).status).to.equal(200);
+    await received(1);
+    expect(emails[0]).to.include({ to: stranger.email, key: 'representative' });
+    const votetoken = emails[0].token;
+    expect((await getToken(stranger)).data).to.deep.equal({ token: votetoken });
+    expect((await getToken(other)).status).to.equal(404);
+    await waitFor(async () => (await getNotifications(stranger, page)).includes('notif.representative'), 'Missing notification');
+    expect((await api('GET', a.url, { token: stranger.token })).status).to.equal(401);
+    expect((await api('POST', a.url + '/participant/' + a.codes[0] + '/link', { token: users[0].token })).status).to.equal(200);
+    const { data: assembly } = await api('GET', a.url + '?withRefs=true', { token });
+    expect(assembly.participants.find(({ code }) => code === a.codes[0]).refs.procuration.link).to.equal(true);
+
+    await a.setState('opened');
+    await received(3);
+    expect(emails[2]).to.include({ to: stranger.email, key: 'voteopened', token: votetoken });
+    await waitFor(async () => (await getNotifications(stranger, page)).includes('notif.voteopened'), 'Missing notification');
+    expect((await link('GET', '', votetoken)).data.participants.map(({ code }) => code)).to.deep.equal([a.codes[0]]);
+    expect((await link('POST', '/' + a.codes[0] + '/item/' + a.item, votetoken, { vote: 'voted' })).status).to.equal(200);
+    expect((await link('POST', '/' + a.codes[0], votetoken)).status).to.equal(200);
+    expect((await api('GET', a.url, { token })).data.results.items[0].for.count).to.equal(1);
+  });
+
+  it('Should not send a link to a representative who is a member', async () => {
+    const a = await create();
+    expect((await a.attend(0, { type: 'user', user: { email: users[1].email } })).status).to.equal(200);
+    expect((await api('POST', a.url + '/participant/' + a.codes[0] + '/link', { token: users[0].token })).data.code).to.equal('link_unsent');
+    await a.setState('opened');
+    await waitFor(() => context.db.collection('notifications').findOne({ user: new ObjectId(users[1]._id), title: 'notif.voteopened', route: '/condominium/' + c.condo._id + '/meeting/' + a.assembly._id }), 'Missing notification');
+    expect(emails).to.deep.equal([]);
+    expect((await api('POST', a.url + '/participant/' + a.codes[0] + '/vote/' + a.item, { token: users[1].token, body: { vote: 'voted' } })).status).to.equal(200);
+  });
+
   it('Should refuse the links which are forged, of somebody else, or whose procuration was removed', async () => {
     const a = await create(['published', 'opened']);
     await a.attend(0, guest('Paul', 'paul@test.com'));

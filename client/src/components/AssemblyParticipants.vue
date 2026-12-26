@@ -131,11 +131,11 @@ export default {
     canVote ({ canvote, code, correspondence }) {
       return canvote && code && (this.assembly.state === 'opened' || (this.assembly.state === 'published' && !!correspondence))
     },
-    /** The representatives without account vote with a link received by email. */
+    /** The representatives who are not members vote with a link received by email. */
     canSendLink (participant) {
       const representative = participant.refs?.procuration
       return ['published', 'opened'].includes(this.assembly.state) && participant.code && !participant.voted &&
-        representative && !representative.account && representative.contact?.email &&
+        representative?.link && representative.contact?.email &&
         (this.condoStore.hasWritePermission || participant.owner === this.authStore.user._id)
     },
     async sendLink ({ code }) {
