@@ -1,6 +1,6 @@
 <template>
   <div v-if="statements">
-    <h3 class="text-display-small mb-5">{{ $t('books.statements') }} - {{ statements.exercise.label }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('books.statements') }} - {{ statements.exercise.label }}</h3>
     <v-alert v-if="statements.exercise.state !== 'closed'" type="info" variant="tonal" class="mb-4">{{ $t('books.preview') }}</v-alert>
     <v-alert v-if="statements.drafts > 0" type="warning" variant="tonal" class="mb-4">{{ $t('books.drafts', { count: statements.drafts }) }}</v-alert>
     <div v-if="condoStore.hasWritePermission" class="d-flex flex-wrap ga-2 mb-6">

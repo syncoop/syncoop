@@ -9,7 +9,7 @@
             <v-text-field v-model="form.username" :disabled="sending" :label="$t('user.username')" :readonly="!isAdminMode"></v-text-field>
             <v-select v-model="form.state" :items="userstates" item-title="label" item-value="value" v-if="isAdminMode" :label="$t('user.state')"></v-select>
             <v-select v-model="form.roles" :items="userroles" item-title="label" item-value="value" v-if="isAdminMode" :label="$t('user.roles')" multiple chips></v-select>
-            <Contact :contact="form.contact" :sending="sending" :optional-address="isAdminMode" />
+            <Contact v-if="form.username" :contact="form.contact" :sending="sending" :optional-address="isAdminMode" />
             <v-list-subheader>{{ $t('user.notifications.title') }}</v-list-subheader>
             <v-container v-if="form.notifications">
               <v-row>
@@ -82,6 +82,8 @@ export default {
     UserService.getProfile(this.$route.params.userid).then(
       (user) => {
         this.form = user
+        user.contact.address ??= {}
+        user.contact.address.country ||= config.VITE_DEFAULT_COUNTRY
       },
       UIService.showRestError
     )

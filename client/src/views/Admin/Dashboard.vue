@@ -1,82 +1,23 @@
 <template>
-  <div class="d-flex flex-column">
-    <h3 class="text-display-small mt-5 mb-5">{{ $t('admin.title') }}</h3>
-    <v-row justify="space-around">
-      <v-col cols="12" sm="5">
-        <v-card height="100%">
-          <div class="d-flex flex-nowrap justify-space-between">
-            <div>
-              <v-card-title>{{ $t('admin.users') }}</v-card-title>
-              <v-card-subtitle>{{ $t('admin.users_description') }}</v-card-subtitle>
-            </div>
-            <v-icon color="primary" size="15vh">mdi-account-multiple</v-icon>
-          </div>
-          <v-card-actions>
-            <v-btn @click="$router.push('/admin/users')" variant="text">{{ $t('form.manage') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-col>
-      <v-col cols="12" sm="5">
-        <v-card height="100%">
-          <div class="d-flex flex-nowrap justify-space-between">
-            <div>
-              <v-card-title>{{ $t('admin.accounting_numbers') }}</v-card-title>
-              <v-card-subtitle>{{ $t('admin.accounting_numbers_description') }}</v-card-subtitle>
-            </div>
-            <v-icon color="primary" size="15vh">mdi-bank</v-icon>
-          </div>
-          <v-card-actions>
-            <v-btn @click="$router.push('/admin/accountingnumbers')" variant="text">{{ $t('form.manage') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-col>
-      <v-col cols="12" sm="5">
-        <v-card height="100%">
-          <div class="d-flex flex-nowrap justify-space-between">
-            <div>
-              <v-card-title>{{ $t('admin.expensecategories') }}</v-card-title>
-              <v-card-subtitle>{{ $t('admin.expensecategories_description') }}</v-card-subtitle>
-            </div>
-            <v-icon color="primary" size="15vh">mdi-bookmark</v-icon>
-          </div>
-          <v-card-actions>
-            <v-btn @click="$router.push('/admin/expensecategories')" variant="text">{{ $t('form.manage') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-col>
-      <v-col cols="12" sm="5">
-        <v-card height="100%">
-          <div class="d-flex flex-nowrap justify-space-between">
-            <div>
-              <v-card-title>{{ $t('plan.title') }}</v-card-title>
-              <v-card-subtitle>{{ $t('plan.operator') }}</v-card-subtitle>
-            </div>
-            <v-icon color="primary" size="15vh">mdi-star-circle</v-icon>
-          </div>
-          <v-card-actions>
-            <v-btn @click="$router.push('/admin/plan')" variant="text">{{ $t('form.manage') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-col>
-      <v-col cols="12" sm="5">
-        <v-card height="100%">
-          <div class="d-flex flex-nowrap justify-space-between">
-            <div>
-              <v-card-title>{{ $t('legalrate.title') }}</v-card-title>
-              <v-card-subtitle>{{ $t('legalrate.description') }}</v-card-subtitle>
-            </div>
-            <v-icon color="primary" size="15vh">mdi-percent</v-icon>
-          </div>
-          <v-card-actions>
-            <v-btn @click="$router.push('/admin/legalrates')" variant="text">{{ $t('form.manage') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-col>
-    </v-row>
+  <div class="w-100">
+    <h3 class="text-headline-large mb-5">{{ $t('admin.title') }}</h3>
+    <div class="card-grid">
+      <LinkCard :title="$t('admin.users')" :text="$t('admin.users_description')" icon="mdi-account-multiple" to="/admin/users" :action="$t('form.manage')" />
+      <LinkCard :title="$t('admin.accounting_numbers')" :text="$t('admin.accounting_numbers_description')" icon="mdi-bank" to="/admin/accountingnumbers" :action="$t('form.manage')" />
+      <LinkCard :title="$t('admin.expensecategories')" :text="$t('admin.expensecategories_description')" icon="mdi-bookmark" to="/admin/expensecategories" :action="$t('form.manage')" />
+      <LinkCard :title="$t('plan.title')" :text="$t('plan.operator')" icon="mdi-star-circle" to="/admin/plan" :action="$t('form.manage')" />
+      <LinkCard :title="$t('legalrate.title')" :text="$t('legalrate.description')" icon="mdi-percent" to="/admin/legalrates" :action="$t('form.manage')" />
+    </div>
   </div>
 </template>
 
 <script>
+import LinkCard from '@/components/LinkCard.vue'
+
 export default {
+  name: 'AdminDashboard',
+  components: {
+    LinkCard
+  }
 }
 </script>

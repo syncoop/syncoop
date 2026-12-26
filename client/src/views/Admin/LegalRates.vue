@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mt-5 mb-5">{{ $t('legalrate.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('legalrate.title') }}</h3>
     <p class="mb-2">{{ $t('legalrate.help') }}</p>
     <template v-if="rates">
       <p class="mb-4">{{ $t(search ? 'legalrate.search_on' : 'legalrate.search_off') }}</p>

@@ -83,6 +83,13 @@ describe('Legal interest rates', () => {
     expect(await getState('2027-1')).to.include({ state: 'proposed', rate: 2.6 });
   });
 
+  it('Should still ask for the rates which were missed', async () => {
+    expect(service.getExpected(day('2028-01-10'))).to.eql(['2027-1', '2027-2', '2028-1']);
+    pages = getPage([[2028, 1, '2,40'], [2027, 2, '2,50'], [2027, 1, '2,60'], ...KNOWN]);
+    await service.runDaily(day('2028-01-10'));
+    expect(await service.getProposed()).to.eql({ '2027-1': 2.6, '2027-2': 2.5, '2028-1': 2.4 });
+  });
+
   it('Should let only an administrator confirm a valid rate', async () => {
     expect((await call('GET', '', undefined, user.token)).status).to.equal(401);
     expect((await call('PUT', '/2026-2', { rate: 3 }, user.token)).status).to.equal(401);

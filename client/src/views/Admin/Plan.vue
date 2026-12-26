@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mt-5 mb-5">{{ $t('plan.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('plan.title') }}</h3>
     <p class="mb-4">{{ $t('plan.operator_help') }}</p>
     <v-card v-if="orders">
       <PlanOrders v-if="orders.length > 0" :orders="orders" operator>

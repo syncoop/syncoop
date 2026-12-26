@@ -1,6 +1,6 @@
 <template>
-  <v-footer class="footer">
-    <div class="container">
+  <v-footer class="app-footer">
+    <div class="footer-content">
       <nav>
         <ul>
           <li>
@@ -48,8 +48,8 @@
           </li>
         </ul>
       </nav>
-      <div class="copyright text-center">
-        &copy; 2021
+      <div>
+        &copy; 2021-{{ new Date().getFullYear() }}
         <a href="https://www.syncoop.org" target="_blank">Syncoop</a>
       </div>
     </div>

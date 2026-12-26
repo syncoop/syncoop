@@ -26,7 +26,7 @@
         </v-card-actions>
       </v-card>
     </v-form>
-    <v-dialog v-model="confirmdiag" width="80vh">
+    <v-dialog v-model="confirmdiag" max-width="600">
       <v-card>
         <v-card-title>
           <span class="text-headline-small">{{ $t('form.update.title') }}</span>

@@ -1,26 +1,25 @@
 <template>
   <v-card>
-    <v-card-title class="d-flex align-center">
+    <div class="account-filters pa-4">
       <v-select v-model="selectedaccount" :label="$t('accounting.account')"
         :items="accounts" item-title="refs.number.label" item-value="_id" @update:model-value="switchAccount"></v-select>
-      <v-spacer></v-spacer>
       <DateField v-model="fromdate" :label="$t('accounting.fromdate')" clearable @update:model-value="refreshEntries"></DateField>
       <DateField v-model="todate" :label="$t('accounting.todate')" clearable @update:model-value="refreshEntries"></DateField>
-    </v-card-title>
-    <v-card-subtitle v-if="account && account.balance">
+    </div>
+    <v-card-text v-if="account && account.balance">
       <v-row>
-        <v-col cols="3">
+        <v-col cols="12" sm="3">
           <v-select v-model="selectedbalance" :label="$t('accounting.balance.title')"
             :items="balances" item-title="title" item-value="key" @update:model-value="switchBalance"></v-select>
         </v-col>
-        <v-col cols="3">
+        <v-col cols="12" sm="3">
           <MoneyValue :value="account.balance[selectedbalance]" colored />
         </v-col>
-        <v-col cols="5">
+        <v-col cols="12" sm="6">
           <AccountChart :credit="account.balance.sumcredit" :debit="account.balance.sumdebit" />
         </v-col>
       </v-row>
-    </v-card-subtitle>
+    </v-card-text>
     <v-card-text class="py-0">
       <AccountingAccountHistory :condoid="condoid" :account="account" v-if="account && account.refs && account.refs.history" />
     </v-card-text>
@@ -101,3 +100,11 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.account-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 0 16px;
+}
+</style>

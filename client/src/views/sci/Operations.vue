@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t('sci.operations') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('sci.operations') }}</h3>
     <v-card>
       <div class="d-flex flex-wrap ga-4 pa-4 align-center">
         <v-select v-model="year" :items="years" :label="$t('sci.year')" density="compact" hide-details max-width="140" @update:model-value="refresh"></v-select>

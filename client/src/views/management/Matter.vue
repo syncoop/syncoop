@@ -1,6 +1,6 @@
 <template>
   <div v-if="matter" class="w-100">
-    <h3 class="text-display-small mb-5">n° {{ matter.num }} - {{ matter.title }}</h3>
+    <h3 class="text-headline-large mb-5">n° {{ matter.num }} - {{ matter.title }}</h3>
     <v-row>
       <v-col cols="12" md="7">
         <v-card class="mb-6">

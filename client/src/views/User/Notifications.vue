@@ -1,8 +1,8 @@
 <template>
   <div>
-    <div class="text-title-large">{{ $t('user.notifications.title') }}</div>
+    <h3 class="text-headline-large mb-5">{{ $t('user.notifications.title') }}</h3>
 
-    <Notifications :notifications="notifications" />
+    <Notifications v-if="notifications" :notifications="notifications" />
   </div>
 </template>
 <script>
@@ -16,7 +16,7 @@ export default {
     Notifications
   },
   data: () => ({
-    notifications: []
+    notifications: undefined
   }),
   mounted: function () {
     NotificationService.getNotifications(true).then(

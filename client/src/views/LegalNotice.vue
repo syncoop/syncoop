@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="text-page">
     <h1>{{ $t('menu.legalnotice') }}</h1>
     <v-alert v-if="missing.length > 0" type="warning" variant="tonal" class="my-4">{{ $t('legal.notice.missing', { list: missing.map(key => $t('legal.notice.' + key)).join(', ') }) }}</v-alert>
     <section v-for="[title, keys] in parts" :key="title" class="my-6">

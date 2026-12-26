@@ -1,48 +1,22 @@
 <template>
-  <v-app id="syncoop">
-    <v-app-bar color="primary" flat>
-      <v-app-bar-nav-icon class="hidden-lg-and-up" :title="$t('menu.open')" @click="drawer = !drawer"></v-app-bar-nav-icon>
-      <v-container class="py-0 fill-height">
-        <top-logo></top-logo>
-        <v-spacer></v-spacer>
-        <top-navbar v-if="authStore.status.loggedIn"></top-navbar>
-      </v-container>
-    </v-app-bar>
-    <sidebar v-model="drawer"></sidebar>
-    <v-main class="bg-grey-lighten-3">
-      <v-container class="logged-container">
-        <dashboard-content> </dashboard-content>
-      </v-container>
-      <ErrorDisplay />
-      <content-footer v-if="!$route.meta.hideFooter"></content-footer>
-    </v-main>
-  </v-app>
+  <AppShell>
+    <template v-slot:sidebar="{ opened, toggle }">
+      <Sidebar :model-value="opened" @update:model-value="toggle" />
+    </template>
+    <DashboardContent />
+  </AppShell>
 </template>
 
 <script>
-import { mapStores } from 'pinia'
-import { useAuthStore } from '@/store/auth'
-import Sidebar from './HOASidebar.vue'
-import TopLogo from './TopLogo.vue'
-import TopNavbar from './UserTopNavbar.vue'
-import ContentFooter from './ContentFooter.vue'
+import AppShell from './AppShell.vue'
 import DashboardContent from './Content.vue'
-import ErrorDisplay from '@/components/ErrorDisplay.vue'
+import Sidebar from './HOASidebar.vue'
 
 export default {
   components: {
-    Sidebar,
-    TopLogo,
-    TopNavbar,
+    AppShell,
     DashboardContent,
-    ContentFooter,
-    ErrorDisplay
-  },
-  data: () => ({
-    drawer: null // Opened on a large screen only
-  }),
-  computed: {
-    ...mapStores(useAuthStore)
+    Sidebar
   }
 }
 </script>

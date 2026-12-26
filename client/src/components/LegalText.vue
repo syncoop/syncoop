@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="text-page">
     <h1>{{ $t('menu.' + name) }}</h1>
     <v-alert v-if="!envconfig.VITE_LEGAL_REVIEWED" type="warning" variant="tonal" class="my-4">{{ $t('legal.draft') }}</v-alert>
     <section v-for="([title, ...paragraphs], index) in $tm('legal.' + name)" :key="index" class="my-6">

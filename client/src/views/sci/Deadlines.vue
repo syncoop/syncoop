@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t('sci.deadlines.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('sci.deadlines.title') }}</h3>
     <v-card>
       <v-list v-if="deadlines.length > 0" lines="two">
         <v-list-item v-for="(item, index) in deadlines" :key="index" :prepend-icon="isLate(item) ? 'mdi-alert' : 'mdi-calendar'" :base-color="isLate(item) ? 'error' : undefined"

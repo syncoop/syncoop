@@ -29,7 +29,7 @@
       <v-btn @click="deldiag = true" v-if="authStore.user._id === message.fromuser" icon variant="text">
         <v-icon>mdi-delete-sweep</v-icon>
       </v-btn>
-      <v-dialog v-model="deldiag" width="80vh">
+      <v-dialog v-model="deldiag" max-width="600">
         <v-card>
           <v-card-title>
             <span class="text-headline-small">{{ $t('form.delete.title') }}</span>

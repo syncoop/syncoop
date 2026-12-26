@@ -1,6 +1,6 @@
 <template>
   <div v-if="lease">
-    <h3 class="text-display-small mb-5">{{ getTenantName(lease) }}</h3>
+    <h3 class="text-headline-large mb-5">{{ getTenantName(lease) }}</h3>
     <v-card class="mb-6">
       <v-card-title>{{ lease.refs.property?.label }}</v-card-title>
       <v-card-subtitle>{{ formatDay(lease.startdate) }}<template v-if="lease.enddate"> → {{ formatDay(lease.enddate) }}</template></v-card-subtitle>

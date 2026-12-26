@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mb-5">{{ $t('poll.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('poll.title') }}</h3>
     <p class="mb-4">{{ $t('poll.help') }}</p>
     <v-btn v-if="canWrite" class="mb-6" color="primary" prepend-icon="mdi-plus" @click="create">{{ $t('poll.add') }}</v-btn>
     <v-card v-for="poll in polls" :key="poll._id" class="mb-6">

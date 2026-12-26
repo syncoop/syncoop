@@ -1,41 +1,32 @@
 <template>
   <div class="d-flex flex-column">
-    <h3 class="text-display-small mb-5">{{ $t('condo.title') }} {{ $t('menu.dashboard') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ condoStore.getCondo?.name }}</h3>
 
     <GuideCard :condoid="$route.params.condoid" />
     <PayNow :condoid="$route.params.condoid" />
     <ContactSharing />
-    <h4 class="text-headline-large mt-5 mb-5">{{ $t('condo.overview') }}</h4>
-    <v-row justify="space-around">
-      <v-col cols="9" sm="4">
-        <v-card height="100%">
-          <v-card-title>{{ $t('accounting.balance.title') }} {{ $t('condo.title') }}</v-card-title>
-          <v-card-subtitle>{{ $t('accounting.balance.description') }}</v-card-subtitle>
-          <v-card-text class="text-headline-small text-no-wrap pb-0"><MoneyValue :value="money" colored /></v-card-text>
-          <v-card-actions>
-            <v-btn @click="$router.push('/condominium/' + $route.params.condoid + '/accounting/exercise/' + condo.refs?.account?.exercise + '/account/' + condo.refs?.account?._id)" variant="text">{{ $t('form.view') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-col>
-    </v-row>
+    <h4 class="text-headline-small mt-8 mb-4">{{ $t('condo.overview') }}</h4>
+    <div class="card-grid">
+      <LinkCard :title="$t('accounting.balance.title') + ' ' + $t('condo.title')" icon="mdi-bank" :to="'/condominium/' + $route.params.condoid + '/accounting/exercise/' + condo.refs?.account?.exercise + '/account/' + condo.refs?.account?._id">
+        <div class="mb-3">{{ $t('accounting.balance.description') }}</div>
+        <MoneyValue class="text-headline-small text-no-wrap" :value="money" colored />
+      </LinkCard>
+    </div>
 
-    <h4 v-if="estates.length > 0" class="text-headline-large mt-5 mb-5">{{ $t('estate.my') }}</h4>
-    <v-row justify="space-around">
-      <v-col cols="9" sm="4" v-for="estate in estates" :key="estate._id">
-        <v-card height="100%">
-          <v-card-title>{{ $t('estate.title') }} #{{ estate.num }}</v-card-title>
-          <v-card-subtitle>{{ $t('accounting.balance.description') }}</v-card-subtitle>
-          <v-card-text class="text-headline-small text-no-wrap pb-0"><MoneyValue :value="estate.refs?.account?.balance?.current" colored /></v-card-text>
-          <v-card-actions>
-            <v-btn @click="$router.push('/condominium/' + $route.params.condoid + '/accounting/exercise/' + estate.refs?.account?.exercise + '/account/' + estate.refs?.account?._id)" variant="text">{{ $t('form.view') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-col>
-    </v-row>
+    <template v-if="estates.length > 0">
+      <h4 class="text-headline-small mt-8 mb-4">{{ $t('estate.my') }}</h4>
+      <div class="card-grid">
+        <LinkCard v-for="estate in estates" :key="estate._id" :title="$t('estate.title') + ' #' + estate.num" icon="mdi-door" :to="'/condominium/' + $route.params.condoid + '/accounting/exercise/' + estate.refs?.account?.exercise + '/account/' + estate.refs?.account?._id">
+          <div class="mb-3">{{ $t('accounting.balance.description') }}</div>
+          <MoneyValue class="text-headline-small text-no-wrap" :value="estate.refs?.account?.balance?.current" colored />
+        </LinkCard>
+      </div>
+    </template>
   </div>
 </template>
 
 <script>
+import LinkCard from '@/components/LinkCard.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import { useCondoStore } from '@/store/condo'
@@ -49,6 +40,7 @@ import UIService from '@/services/UIService'
 export default {
   name: 'CondoDashboard',
   components: {
+    LinkCard,
     ContactSharing,
     GuideCard,
     MoneyValue,

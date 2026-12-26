@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t('debits.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('debits.title') }}</h3>
     <p class="mb-4">{{ $t('debits.help') }}</p>
     <v-card class="mb-6">
       <v-card-title>{{ $t('debits.creditor') }}</v-card-title>

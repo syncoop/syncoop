@@ -1,3 +1,4 @@
+import * as home from './home'
 import { createI18n } from 'vue-i18n'
 import banking from './banking'
 import books from './books'
@@ -733,29 +734,7 @@ const messages = {
       dataloading: 'Cannot retrieve data.',
       creation: 'Cannot create the item.'
     },
-    home: {
-      catchMsg: 'Cooperative or volunteer homeowners association, professionnals or amators: manage your condominium without making a syncop!',
-      action_title: '',
-      action_text: 'Free your condominium, valorize your estate.',
-      action_button: 'Take control',
-      freedom_title: 'Free as freedom',
-      freedom_text: 'No obligation: join and leave when you want. Syncoop is free and open source (AGPL license). No need to use our servers, you can export your data and host your own instance!',
-      tools_title: 'Tools that do your work',
-      tools_text: 'Don\'t waste your time on paperwork and calculations. Let Syncoop worry about what should be done next and deal with all this boring stuff. Sleep well.',
-      transparency_title: 'Real time transparency',
-      transparency_text: 'Be notified and aware in real-time about any change on your condominium. Dedicated digital space shared by all co-owners.',
-      freebeer_title: 'Free as in beer',
-      freebeer_text: 'All features without fees (except third-party features that we have to pay at use like Postal office). If you don\'t make a business and just help yourself and other co-owners, we believe you pay enough with your time.',
-      accounting_title: 'Accounting with stats',
-      accounting_text: 'View budgets and track expenses. Generate useful statistics to better understand the condominium accountancy evolution.',
-      community_title: 'Community driven',
-      community_text: 'You can contribute to the project in severals ways. Enhance the code, send feedback, get involved.',
-      pro_title: 'For professional as well',
-      pro_text: 'Amateurs and professionals have the same legal requirements, then software. Syncoop is best suited to help ethical professionals on their work.',
-      benefits: 'Benefits'
-    },
     help: {
-      intro: 'The main steps to manage a condominium:',
       hoa_title: 'Create the association',
       hoa_text: 'From your dashboard, create your organisation, then add a condominium or an SCI to it.',
       estates_title: 'Complete the estates',
@@ -1488,29 +1467,7 @@ const messages = {
       dataloading: 'Impossible de récupérer les données.',
       creation: 'Impossible de créer l\'élément.'
     },
-    home: {
-      catchMsg: 'Conçu pour la gestion de votre syndic coopératif de façon bénévole, Syncoop correspond aussi bien aux propriétaires amateurs qu\'aux professionnels soucieux de transparence avec leurs clients.',
-      action_title: '',
-      action_text: 'Libérez votre copropriété, valorisez votre bien.',
-      action_button: 'Prendre le contrôle',
-      freedom_title: 'Libre',
-      freedom_text: 'Pas d\'obligations : rejoignez et quittez quand vous le voulez. Syncoop est libre et open source (licence AGPL). N\'utilisez pas forcément nos serveurs, vous pouvez exporter vos données et héberger votre propre instance !',
-      tools_title: 'Des outils qui font votre travail',
-      tools_text: 'Ne perdez pas votre temps dans la paperasserie et les calculs. Laissez Syncoop s\'occuper pour vous de ce qui doit être fait prochainement et de toutes les choses ennuieuses. Dormez bien.',
-      transparency_title: 'Transparence en temps réel',
-      transparency_text: 'Soyez notifié et informé en temps réel à propos des changements de la copropriété. Profitez d\'un espace digital dédié partagé entre tous les copropriétaires.',
-      freebeer_title: 'Gratuit',
-      freebeer_text: 'Toutes les fonctionnalités sans frais (sauf pour les fonctionnalités tierces que nous devons payer, comme le courrier postal). Si vous n\'en faites pas une affaire et souhaiter juste vous aider vous et les autres copropriétaires, nous pensons que vous ne devez pas donner plus que votre temps.',
-      accounting_title: 'Comptabilité avec statistiques',
-      accounting_text: 'Visualisez les budgets et suivez les dépenses. Générez des statistiques utiles pour comprendre l\'évolution comptable de la copropriété.',
-      community_title: 'Piloté par la communauté',
-      community_text: 'Vous pouvez contribuer au projet de différentes façons. Améliorez le code, envoyez vos retours, impliquez-vous.',
-      pro_title: 'Egalement pour les professionnels',
-      pro_text: 'Amateurs et professionnels ont les mêmes contraintes légales, et donc les mêmes besoins logiciels. Syncoop convient parfaitement au professionnels de l\'immobilier ayant à coeur l\'éthique au travail.',
-      benefits: 'Avantages'
-    },
     help: {
-      intro: 'Les principales étapes pour gérer une copropriété :',
       hoa_title: 'Créer l\'organisation',
       hoa_text: 'Depuis votre tableau de bord, créez votre organisation, puis ajoutez-y une copropriété ou une SCI.',
       estates_title: 'Compléter les lots',
@@ -1549,6 +1506,7 @@ for (const language of ['en', 'fr']) {
   merge(messages[language], invoice[language])
   merge(messages[language], assistant[language])
   merge(messages[language], management[language])
+  merge(messages[language], home[language])
 }
 
 const i18n = createI18n({

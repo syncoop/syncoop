@@ -1,5 +1,6 @@
 <template>
-  <v-list lines="three">
+  <v-card v-if="notifications?.length === 0"><v-card-text>{{ $t('home.no_notification') }}</v-card-text></v-card>
+  <v-list v-else lines="three">
     <div v-for="notif in notifications" :key="notif._id">
       <v-list-item>
         <template v-slot:prepend>

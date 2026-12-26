@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="text-center pt-2" v-if="!readOnly">
+    <div class="d-flex flex-wrap justify-end ga-2 pa-3" v-if="!readOnly">
       <v-btn color="primary" @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exerciseid + '/entry/create')">
         {{ $t('accounting.create') }}
       </v-btn>

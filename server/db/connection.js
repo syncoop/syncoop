@@ -6,11 +6,26 @@ const connectionString = process.env.MONGODB_URI || 'mongodb://localhost/syncoop
 const client = new MongoClient(connectionString);
 const database = client.db();
 const transactions = new AsyncLocalStorage();
+const PING_TIMEOUT = 3000;
+let connection;
+
+/**
+ * Everything waits for the same connection. Without it, a first operation which fails closes the driver for good: a slow start would need a restart.
+ * After a failure, the next operation tries again.
+ */
+function connect() {
+  connection ??= client.connect().catch(() => client.connect()).catch((error) => {
+    connection = undefined;
+    throw error;
+  });
+  return connection;
+}
 
 /** Use the current transaction. It only accepts one operation at a time, even when they are started together. */
-function run(operation) {
+async function run(operation) {
   const current = transactions.getStore();
   if (!current || current.state === 'done') {
+    await connect();
     return operation({});
   }
   const result = current.queue.then(() => {
@@ -28,6 +43,7 @@ async function transaction(task) {
   if (inTransaction()) {
     return task();
   }
+  await connect();
   const session = client.startSession();
   try {
     return await session.withTransaction(() => {
@@ -58,6 +74,7 @@ function inTransaction() {
 const indexes = [];
 
 async function checkReplicaSet() {
+  await connect();
   const { setName } = await database.command({ hello: 1 });
   if (!setName) {
     throw new Error('MongoDB must run as a replica set, see README.md.');
@@ -142,7 +159,7 @@ class Collection {
   }
 
   createIndex(fields, options = undefined) {
-    const created = this.collection.createIndex(fields, options).catch((error) => {
+    const created = connect().then(() => this.collection.createIndex(fields, options)).catch((error) => {
       console.error('Cannot create index on collection `' + this.collection.collectionName + '`', error);
     });
     indexes.push(created);
@@ -151,14 +168,23 @@ class Collection {
 }
 
 /** For the monitoring: fails when the database does not answer. */
-function ping() {
-  return database.command({ ping: 1 }, { timeoutMS: 3000 });
+async function ping() {
+  let timer;
+  const late = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('The database does not answer.')), PING_TIMEOUT);
+  });
+  try {
+    await Promise.race([connect(), late]);
+    await database.command({ ping: 1 }, { timeoutMS: PING_TIMEOUT });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export default {
   ping,
   get: (name) => new Collection(name),
-  getNames: async () => (await database.listCollections({ type: 'collection' }, { nameOnly: true }).toArray()).map(({ name }) => name).filter((name) => !name.startsWith('system.')),
+  getNames: async () => connect().then(async () => (await database.listCollections({ type: 'collection' }, { nameOnly: true }).toArray()).map(({ name }) => name).filter((name) => !name.startsWith('system.'))),
   transaction,
   inTransaction,
   checkReplicaSet,

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t('sci.result') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('sci.result') }}</h3>
     <v-tabs v-model="tab">
       <v-tab v-if="regime === 'ir'" value="income">{{ $t('sci.income.title') }}</v-tab>
       <v-tab value="accounts">{{ $t('sci.accounts.title') }}</v-tab>

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t('online.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('online.title') }}</h3>
     <p class="mb-4">{{ $t('online.help') }}</p>
     <v-tabs v-if="online || payments.length > 0" v-model="tab">
       <v-tab value="links">{{ $t('online.links') }}</v-tab>

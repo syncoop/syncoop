@@ -1,47 +1,17 @@
 <template>
-  <v-app id="syncoop">
-    <v-app-bar color="primary" flat>
-      <v-container class="py-0 fill-height">
-        <top-logo></top-logo>
-
-        <v-spacer></v-spacer>
-
-        <user-top-navbar v-if="authStore.status.loggedIn"></user-top-navbar>
-        <top-navbar v-if="!authStore.status.loggedIn"></top-navbar>
-      </v-container>
-    </v-app-bar>
-
-    <v-main class="bg-grey-lighten-3">
-      <v-container>
-        <dashboard-content> </dashboard-content>
-      </v-container>
-      <ErrorDisplay />
-      <content-footer v-if="!$route.meta.hideFooter"></content-footer>
-    </v-main>
-  </v-app>
+  <AppShell>
+    <DashboardContent />
+  </AppShell>
 </template>
 
 <script>
-import { mapStores } from 'pinia'
-import { useAuthStore } from '@/store/auth'
-import TopLogo from './TopLogo.vue'
-import TopNavbar from './TopNavbar.vue'
-import UserTopNavbar from './UserTopNavbar.vue'
-import ContentFooter from './ContentFooter.vue'
+import AppShell from './AppShell.vue'
 import DashboardContent from './Content.vue'
-import ErrorDisplay from '@/components/ErrorDisplay.vue'
 
 export default {
   components: {
-    TopLogo,
-    TopNavbar,
-    UserTopNavbar,
-    DashboardContent,
-    ContentFooter,
-    ErrorDisplay
-  },
-  computed: {
-    ...mapStores(useAuthStore)
+    AppShell,
+    DashboardContent
   }
 }
 </script>

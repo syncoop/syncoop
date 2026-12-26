@@ -7,8 +7,8 @@
         </v-timeline-item>
         <v-timeline-item v-for="(split, splitindex) in getFilteredSplits(entry)" :key="`${entry._id}-${splitindex}`" :dot-color="getTimelineColor(entry, split)" size="small">
          <v-row class="pt-1">
-           <v-col cols="3">
-             <strong>
+           <v-col cols="12" sm="3">
+             <strong class="text-no-wrap">
               <MoneyValue :value="split.debit * -1" v-if="split.debit > 0" colored />
               <MoneyValue :value="split.credit" v-if="split.credit > 0" colored />
              </strong>

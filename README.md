@@ -1,6 +1,13 @@
 # Syncoop
 
-Management of homeowner associations and condominiums: estates, accounting, budgets, fundraisings, assemblies, documents and messages.
+Management of French condominiums and property companies (SCI), with the French rules built in.
+
+- **Condominiums**: accounting and its five statements, budgets, calls for funds, works fund and plan, assemblies with votes in the room, by correspondence or by a representative, sales of estates, national register
+- **SCI**, with income tax (IR) or corporate tax (IS): leases, rents, receipts, revisions, associates, figures of the declarations 2072, 2065 and 2033, VAT
+- **Both**: bank statements and direct debits, reading of the invoices, late payments with interest, letters with proof, electronic invoices, incidents, meters, calendar, documents, messages, AI assistants
+
+The external services are all optional.
+
 
 - `server`: REST API (Node.js, Express 5, MongoDB)
 - `client`: web application (Vue 3, Vuetify 4, Pinia, Vite)

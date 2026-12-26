@@ -1,6 +1,7 @@
 <template>
   <div>
-      <Fundraisings :condoid="$route.params.condoid" :readOnly="!condoStore.hasWritePermission" />
+    <h3 class="text-headline-large mb-5">{{ $t('menu.fundraising') }}</h3>
+    <Fundraisings :condoid="$route.params.condoid" :readOnly="!condoStore.hasWritePermission" />
   </div>
 </template>
 <script>

@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mb-5">{{ $t('late.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('late.title') }}</h3>
     <p class="mb-4">{{ $t(condoStore.isSCI ? 'late.help_sci' : 'late.help') }}</p>
     <v-card>
       <div class="d-flex flex-wrap ga-4 pa-4 align-center">
@@ -146,7 +146,7 @@ export default {
             ...result.segments.map(({ from, to, days, base, rate, amount, unconfirmed }) => this.$t(unconfirmed ? 'late.segment_unconfirmed' : 'late.segment', { from: this.formatDay(from), to: this.formatDay(to), days, base: formatAmount(base), rate: formatAmount(rate), amount: formatAmount(amount) })),
             '', this.$t('late.interest_confirm', { amount: formatAmount(result.amount) })
           ].join('\n'),
-          save: () => this.call('post', path + '/fee', { kind: 'interest', ...values })
+          save: () => this.call('post', path + '/fee', { kind: 'interest', expected: result.amount, ...values })
         })
       })
     },

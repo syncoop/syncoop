@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mb-5">{{ $t('hoa.title') }} {{ $t('menu.settings') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('menu.settings') }}</h3>
     <v-tabs v-model="tab">
       <v-tab value="managers">
         {{ $t('hoa.managers.title') }}

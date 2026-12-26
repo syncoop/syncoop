@@ -1,29 +1,29 @@
 <template>
-  <span>
-    <v-btn v-if="showAdminBoard" @click="$router.push('/admin/dashboard')" icon variant="text">
+  <div class="d-flex align-center flex-shrink-0">
+    <v-btn v-if="showAdminBoard" @click="$router.push('/admin/dashboard')" :title="$t('admin.title')" icon variant="text">
       <v-icon>mdi-shield-edit</v-icon>
     </v-btn>
 
-    <v-btn @click="$router.push('/user/dashboard')" icon variant="text">
+    <v-btn @click="$router.push('/user/dashboard')" :title="$t('menu.dashboard')" icon variant="text">
       <v-icon>mdi-view-dashboard</v-icon>
     </v-btn>
 
-    <v-btn @click="$router.push('/user/notifications')" icon variant="text">
+    <v-btn @click="$router.push('/user/notifications')" :title="$t('menu.notifications')" icon variant="text">
       <v-badge :content="notifscount" :model-value="notifscount > 0">
         <v-icon>mdi-bell</v-icon>
       </v-badge>
     </v-btn>
 
-    <v-btn @click="$router.push('/user/profile')" icon variant="text">
+    <v-btn @click="$router.push('/user/profile')" :title="$t('user.profile.title')" icon variant="text">
       <v-icon>mdi-account</v-icon>
     </v-btn>
 
-    <v-btn @click.prevent="logOut" icon variant="text">
+    <v-btn @click.prevent="logOut" :title="$t('menu.logout')" icon variant="text">
       <v-icon>mdi-power</v-icon>
     </v-btn>
 
     <LocalChanger />
-  </span>
+  </div>
 </template>
 
 <script>

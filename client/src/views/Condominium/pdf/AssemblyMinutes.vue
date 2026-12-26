@@ -37,7 +37,7 @@
       <h3 class="text-title-medium mt-6 mb-2">{{ $t('meeting.assembly.movements') }}</h3>
       <p v-for="(movement, index) in assembly.movements" :key="index">{{ $datetime(movement.date) }}: {{ $t('meeting.assembly.movement_' + movement.type, { name: getOwner(movement.owner) }) }}<template v-if="movement.agendaitem"> ({{ $t('meeting.assembly.movement_before', { label: assembly.agenda.find(({ _id }) => _id === movement.agendaitem)?.label }) }})</template></p>
     </template>
-    <AssemblyResults class="minutes-item mt-6" :assembly="assembly" attendance-only />
+    <AssemblyResults v-if="assembly.results" class="minutes-item mt-6" :assembly="assembly" attendance-only />
 
     <h2 class="text-title-large mt-8 mb-2">{{ $t('meeting.assembly.agenda') }}</h2>
     <div v-for="{ item, section, result } in items" :key="item._id" class="minutes-item mb-6">

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">
+    <h3 class="text-headline-large mb-5">
       {{ $t('menu.messages') }}
       <span v-if="messages.length > 0">- {{ messages[0].subject }}</span>
     </h3>

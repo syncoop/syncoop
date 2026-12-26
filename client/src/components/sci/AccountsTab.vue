@@ -1,7 +1,7 @@
 <template>
   <v-card>
     <div class="d-flex flex-wrap ga-4 pa-4 align-center">
-      <v-select v-model="exerciseid" :items="exercises" item-title="label" item-value="_id" :label="$t('accounting.exercise.title')" density="compact" hide-details max-width="180" @update:model-value="refresh"></v-select>
+      <v-select v-model="exerciseid" :items="exercises" item-title="label" item-value="_id" :label="$t('accounting.exercise.title')" density="compact" hide-details min-width="180" max-width="240" @update:model-value="refresh"></v-select>
       <v-chip v-if="statements" size="small">{{ $t(statements.closed ? 'sci.accounts.closed' : 'sci.accounts.estimated') }}</v-chip>
       <v-spacer></v-spacer>
       <v-btn variant="text" :disabled="!statements" @click="download">{{ $t('sci.accounts.fec') }}</v-btn>

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t(hoaid ? 'plan.title_pro' : 'plan.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t(hoaid ? 'plan.title_pro' : 'plan.title') }}</h3>
     <v-alert v-if="result" :type="result.type" variant="tonal" class="mb-4">{{ $t('plan.result.' + result.key) }}</v-alert>
     <p v-if="plan && !plan.enabled">{{ $t('plan.off') }}</p>
     <template v-else-if="plan">

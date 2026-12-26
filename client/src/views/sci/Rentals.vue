@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t('sci.rentals') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('sci.rentals') }}</h3>
     <v-card>
       <v-table v-if="leases.length > 0">
         <thead>

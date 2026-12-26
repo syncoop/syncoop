@@ -77,17 +77,21 @@ export default class SCIResultService {
       for (const { date, rent, charges, vat, fees, advance, credit, rentshare = 1, refunds, returned } of payments) {
         if (isInYear(date)) {
           // A credit is not money received: it only replaces it, for a part of the next rents
-          const moved = credit ? roundAmount((rent + charges + vat) / rate) : 0;
+          const moved = credit ? roundAmount((rent + charges + vat + fees) / rate) : 0;
           const free = credit ? 0 : roundAmount(sum([advance, ...refunds.map(({ amount }) => amount)]) / rate);
           addRent(rent + free - moved * rentshare, charges - moved * (1 - rentshare));
-          add(lease.property, '3', credit ? 0 : fees);
+          add(lease.property, '3', fees);
         }
         // The part of a call which is due again
         returned.filter((refund) => !credit && isInYear(refund.date)).forEach((refund) => {
           addRent(-refund.rent, -refund.charges);
           add(lease.property, '3', -refund.fees);
         });
-        [...refunds, ...(credit ? returned : [])].filter((refund) => isInYear(refund.date)).forEach(({ amount }) => addRent(-amount / rate * rentshare, -amount / rate * (1 - rentshare)));
+        [...refunds, ...(credit ? returned : [])].filter((refund) => isInYear(refund.date)).forEach(({ amount, fees: unpaid = 0 }) => {
+          const back = (amount - unpaid) / rate;
+          addRent(-back * rentshare, -back * (1 - rentshare));
+          add(lease.property, '3', -unpaid);
+        });
       }
     }
     rented.forEach((property) => add(property, '7', FLAT_EXPENSE));

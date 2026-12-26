@@ -19,13 +19,13 @@
               <v-expansion-panel-title>{{ $t('fundraising.splits') }}</v-expansion-panel-title>
               <v-expansion-panel-text>
                 <v-row v-for="(split, index) in fundraising.splits" :key="index">
-                  <v-col>
+                  <v-col cols="12" md="6">
                     <DateField v-model="split.requestdate" :disabled="checkDisabled" :label="$t('fundraising.requestdate')" :rules="$rules('required', $t('fundraising.requestdate'))"></DateField>
                     <DateField v-model="split.duedate" :disabled="checkDisabled" :label="$t('fundraising.duedate')" :rules="$rules('required', $t('fundraising.duedate'))"></DateField>
                     <v-text-field v-for="(amount, aindex) in split.amounts" :key="aindex" type="number" min="0" v-model="split.amounts[aindex]" :disabled="checkDisabled" :label="$t('fundraising.amount')"
                     :rules="$rules('required', $t('fundraising.amount'))" required :prefix="locale.unit_money_acronym"></v-text-field>
                   </v-col>
-                  <v-col cols="4">
+                  <v-col cols="10" md="5">
                     <v-virtual-scroll :items="split.entries" height="200" item-height="64">
                     <template v-slot:default="{ item }">
                       <FundraisingSplitEntry :condoid="fundraising.condo" :fundraisingid="fundraising._id" :splitindex="index" :key="item.accountingentries[0]" :item="item" />
@@ -34,7 +34,7 @@
                     </template>
                     </v-virtual-scroll>
                   </v-col>
-                  <v-col cols="1">
+                  <v-col cols="2" md="1">
                     <v-btn color="error" :disabled="checkDisabled" icon size="small" @click="removeSplit(index)">
                       <v-icon>mdi-minus</v-icon>
                     </v-btn>

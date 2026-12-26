@@ -1,5 +1,5 @@
 <template>
-  <v-navigation-drawer>
+  <v-navigation-drawer width="280">
     <v-list-item :title="$t('hoa.title')"></v-list-item>
 
     <v-divider></v-divider>

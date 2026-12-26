@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t('bank.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('bank.title') }}</h3>
     <v-row>
       <v-col v-for="item in accounts" :key="item._id" cols="12" md="6">
         <v-card height="100%" :variant="item._id === accountid ? 'outlined' : 'elevated'" @click="select(item._id)">

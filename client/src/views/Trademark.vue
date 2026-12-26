@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="text-page">
     <h1>Trademark</h1>
 
     <h2>Trademark Usage</h2>

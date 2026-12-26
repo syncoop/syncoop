@@ -11,7 +11,7 @@
     <div>
       <v-btn color="primary" @click="createAgendaItem" :disabled="sending" v-if="isDraft">{{ $t("form.add") }}</v-btn>
     </div>
-    <v-dialog v-model="deldiag" width="80vh">
+    <v-dialog v-model="deldiag" max-width="600">
       <v-card>
         <v-card-title>
           <span class="text-headline-small">{{ $t('form.delete.title') }}</span>

@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mb-5">{{ $t('calendar.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('calendar.title') }}</h3>
     <div class="d-flex flex-wrap ga-3 mb-6 align-center">
       <v-btn v-if="canWrite" color="primary" prepend-icon="mdi-plus" @click="edit()">{{ $t('calendar.add') }}</v-btn>
       <v-btn variant="tonal" prepend-icon="mdi-calendar-export" :disabled="items.length === 0" @click="save">{{ $t('calendar.save') }}</v-btn>

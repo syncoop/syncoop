@@ -2,10 +2,10 @@
   <div>
     <v-list-item lines="two" v-for="(entry) in filteredEntries" :key="entry.id">
       <template v-slot:prepend>
-        <v-avatar color="secondary" size="50">
+        <strong class="text-no-wrap mr-4">
           <MoneyValue :value="entry.splits[0].debit" v-if="entry.splits[0].debit > 0" nomark />
           <MoneyValue :value="entry.splits[0].credit" v-if="entry.splits[0].credit > 0" nomark />
-        </v-avatar>
+        </strong>
       </template>
 
         <v-list-item-title>

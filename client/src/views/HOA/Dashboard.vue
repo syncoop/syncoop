@@ -1,8 +1,8 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t('hoa.title') }} {{ $t('menu.dashboard') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('hoa.title') }}</h3>
     <Overview :hoaid="$route.params.hoaid" />
-    <Condominiums :hoaid='$route.params.hoaid' />
+    <Condominiums class="mt-6" :hoaid="$route.params.hoaid" />
   </div>
 </template>
 <script>

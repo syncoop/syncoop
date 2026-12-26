@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ condoStore.properties.name }}</h3>
+    <h3 class="text-headline-large mb-5">{{ condoStore.properties.name }}</h3>
     <v-tabs v-model="tab">
       <v-tab value="company">{{ $t('sci.company') }}</v-tab>
       <v-tab value="associates">{{ $t('sci.associates') }}</v-tab>

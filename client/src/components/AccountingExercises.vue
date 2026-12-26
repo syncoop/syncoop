@@ -1,6 +1,6 @@
 <template>
-  <v-row justify="space-around">
-    <v-col cols="12" sm="5" v-for="exercise in exercises" :key="exercise._id">
+  <div class="card-grid py-4">
+    <div v-for="exercise in exercises" :key="exercise._id">
       <v-card height="100%" :color="getExerciseColor(exercise.state)">
         <div class="d-flex flex-nowrap justify-space-between">
           <div>
@@ -20,26 +20,13 @@
           <AccountingExerciseStateButtons :condoid="condoid" :exercise="exercise" @changed="load" v-if="!readOnly && !condoStore.isSCI" />
         </v-card-actions>
       </v-card>
-    </v-col>
-    <v-col cols="12" sm="5" v-if="!readOnly && !condoStore.isSCI">
-      <v-card height="100%">
-        <div class="d-flex flex-nowrap justify-space-between">
-          <div>
-            <v-card-title>{{ $t('accounting.exercise.new.title') }}</v-card-title>
-          </div>
-        </div>
-        <v-card-text>
-          {{ $t('accounting.exercise.new.description') }}
-        </v-card-text>
-        <v-card-actions>
-          <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/create')" variant="text">{{ $t('form.create') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-col>
+    </div>
+    <LinkCard v-if="!readOnly && !condoStore.isSCI" :title="$t('accounting.exercise.new.title')" :text="$t('accounting.exercise.new.description')" icon="mdi-plus" :to="'/condominium/' + condoid + '/accounting/exercise/create'" :action="$t('form.create')" />
     <FormDialog ref="dialog" />
-  </v-row>
+  </div>
 </template>
 <script>
+import LinkCard from '@/components/LinkCard.vue'
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import AccountingExerciseStateButtons from '@/components/AccountingExerciseStateButtons.vue'
@@ -50,6 +37,7 @@ import UIService from '@/services/UIService'
 
 export default {
   components: {
+    LinkCard,
     AccountingExerciseStateButtons,
     FormDialog
   },

@@ -4,7 +4,7 @@
     <v-btn color="primary" variant="elevated" class="mr-2" @click="changeState('closed')" v-if="exercise.state === 'opened'">{{ $t('accounting.exercise.state.closed_button') }}</v-btn>
     <v-btn color="error" variant="elevated" class="mr-2" @click="changeState('canceled')" v-if="['draft', 'opened'].includes(exercise.state)">{{ $t('accounting.exercise.state.canceled_button') }}</v-btn>
 
-    <v-dialog v-model="statediag" width="80vh">
+    <v-dialog v-model="statediag" max-width="600">
       <v-card>
         <v-card-title>
           <span class="text-headline-small">{{ $t('form.update.title') }}</span>

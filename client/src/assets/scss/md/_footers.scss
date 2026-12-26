@@ -1,61 +1,30 @@
-footer{
-    padding: 15px;
+.app-footer.v-footer {
+  flex: none;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
 
-    nav,
-    .copyright{
-      display: inline-block;
-    }
+  .footer-content {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 8px 0;
+    font-size: 13px;
+  }
 
-    ul{
-        padding: 0;
-        margin: 0;
-        list-style: none;
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
-        li{
-            display: inline-block;
-
-            a{
-                color: inherit !important;
-                padding: 15px;
-                font-weight: 500;
-                font-size: 12px;
-                text-transform: uppercase;
-                border-radius: 3px;
-                text-decoration: none;
-                position: relative;
-                display: block;
-
-                &:hover{
-                    text-decoration: none;
-                }
-            }
-        }
-    }
-
-    .copyright{
-        padding: 15px 0;
-        margin: 0;
-        .material-icons{
-            font-size: 18px;
-            position: relative;
-            top: 3px;
-        }
-    }
-
-    .btn{
-        margin-top: 0;
-        margin-bottom: 0;
-    }
-
-    .container{
-      border-top: 1px solid;
-      padding-right: 30px;
-      padding-left: 30px;
-      display: flex;
-      justify-content: space-between;
-    }
-}
-
-.logged-container {
-  min-height: 80vh;
+  li a {
+    color: inherit;
+  }
 }

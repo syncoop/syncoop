@@ -4,7 +4,7 @@
       <v-card-title>{{ $t('condo.new.title') }}</v-card-title>
 
       <v-card-text>
-        <v-stepper v-model="steppos">
+        <v-stepper v-model="steppos" :mobile="$vuetify.display.xs">
           <v-stepper-header>
             <v-stepper-item :value="1" :complete="steppos > 1" :title="$t('form.properties')"></v-stepper-item>
             <v-divider></v-divider>

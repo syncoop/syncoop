@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mb-5">{{ $t('logbook.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('logbook.title') }}</h3>
     <p class="mb-4">{{ $t(condoStore.isSCI ? 'logbook.help_sci' : 'logbook.help') }}</p>
     <div v-if="canWrite" class="d-flex flex-wrap ga-3 mb-6">
       <v-btn color="primary" prepend-icon="mdi-plus" @click="edit()">{{ $t('logbook.add') }}</v-btn>

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-4">{{ $t('cashbook.title') }}</h3>
+    <h3 class="text-headline-large mb-4">{{ $t('cashbook.title') }}</h3>
     <p class="mb-4">{{ $t('cashbook.help') }}</p>
     <v-select v-if="exercises.length > 1" v-model="exerciseid" :items="exercises" item-title="label" item-value="_id" :label="$t('sale.year')" max-width="400"></v-select>
     <div v-if="condoStore.hasWritePermission" class="mb-6">

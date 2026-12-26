@@ -1,14 +1,13 @@
 <template>
-  <div>
-    <v-row>
-      <router-link to="/">
-        <img src="../../assets/img/logo_48x.png" alt="Syncoop">
-      </router-link>
-
-      <v-breadcrumbs divider=">" :items="crumbs" class="d-inline align-center"></v-breadcrumbs>
-    </v-row>
+  <div class="d-flex align-center top-logo">
+    <router-link to="/" class="d-flex">
+      <img src="../../assets/img/logo_48x.png" alt="Syncoop" height="48" class="top-logo-image d-none d-sm-block">
+      <img src="../../assets/img/logo_icon.png" alt="Syncoop" height="36" class="top-logo-image d-sm-none">
+    </router-link>
+    <v-breadcrumbs divider=">" :items="crumbs" class="d-none d-sm-flex py-0"></v-breadcrumbs>
   </div>
 </template>
+
 <script>
 export default {
   computed: {

@@ -3,7 +3,7 @@
     <div class="d-flex justify-end ma-5">
       <v-btn color="error" @click="deldiag = true" :disabled="disabled">{{ label || $t('form.delete.button') }}</v-btn>
     </div>
-    <v-dialog v-model="deldiag" width="80vh">
+    <v-dialog v-model="deldiag" max-width="600">
       <v-card>
         <v-card-title>
           <span class="text-headline-small">{{ label || $t('form.delete.title') }}</span>

@@ -5,16 +5,14 @@
         <v-card-title>{{ $t('hoa.new.title') }}</v-card-title>
 
         <v-card-text>
-          <div class="d-flex flex-wrap justify-space-between">
+          <div>
             <div class="w-100">
-              <v-text-field autocomplete="username" v-model="form.name" :disabled="sending" :label="$t('hoa.name')"
+              <v-text-field autocomplete="organization" v-model="form.name" :disabled="sending" :label="$t('hoa.name')"
               :rules="$rules('required', $t('hoa.name'))" required></v-text-field>
             </div>
-            <div class="w-50">
-              <v-list-subheader>{{ $t("hoa.address") }}</v-list-subheader>
-            </div>
-            <div class="w-50">
-              <v-btn @click="loadAddressFromProfile" >{{ $t("hoa.address_useprofile") }}</v-btn>
+            <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-4">
+              <span class="text-medium-emphasis">{{ $t('hoa.address') }}</span>
+              <v-btn variant="text" color="primary" class="text-wrap" height="auto" min-height="36" @click="loadAddressFromProfile">{{ $t('hoa.address_useprofile') }}</v-btn>
             </div>
             <div class="w-100">
               <Address :address="form.address" />

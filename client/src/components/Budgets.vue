@@ -1,7 +1,7 @@
 <template>
   <v-card>
     <v-card-text class="py-0">
-      <div class="text-center pt-2" v-if="!readOnly">
+      <div class="d-flex flex-wrap justify-end ga-2 pa-3" v-if="!readOnly">
         <v-btn color="primary" @click="$router.push('/condominium/' + $route.params.condoid + '/budget/create')">
           {{ $t('budget.create') }}
         </v-btn>

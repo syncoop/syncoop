@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mb-5">{{ $t('supplier.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('supplier.title') }}</h3>
     <v-card class="mb-6">
       <v-card-title class="d-flex flex-wrap align-center">{{ $t('supplier.list') }}<v-spacer></v-spacer><v-btn v-if="canWrite" color="primary" size="small" prepend-icon="mdi-plus" @click="edit()">{{ $t('supplier.add') }}</v-btn></v-card-title>
       <v-card-text v-if="canWrite && proposals.length > 0">

@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t('einvoice.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('einvoice.title') }}</h3>
     <p class="mb-4">{{ $t(condoStore.isSCI ? 'einvoice.help_sci' : 'einvoice.help') }}</p>
     <v-tabs v-model="tab">
       <v-tab value="in">{{ $t('einvoice.received') }}</v-tab>

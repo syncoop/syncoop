@@ -1,11 +1,11 @@
 <template>
-  <div class="w-100">
+  <div class="small-page">
     <v-form @submit.prevent="$validated($event, onSubmit)">
       <v-card>
         <v-card-title>{{ $t('user.register') }}</v-card-title>
 
         <v-card-text>
-          <div class="d-flex flex-wrap justify-space-between">
+          <div class="field-grid">
             <div class="w-100">
               <v-text-field autocomplete="username" v-model="form.username" :disabled="sending" :label="$t('user.username')"
               :rules="$rules('required|alpha|min:3', $t('user.username'))" required></v-text-field>

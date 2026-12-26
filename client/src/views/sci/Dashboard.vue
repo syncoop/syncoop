@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ condoStore.properties.name }}</h3>
+    <h3 class="text-headline-large mb-5">{{ condoStore.properties.name }}</h3>
     <GuideCard :condoid="condoid" />
     <ContactSharing class="mb-5" />
     <v-row>

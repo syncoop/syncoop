@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mb-5">{{ $t('letter.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('letter.title') }}</h3>
     <p class="mb-4">{{ $t('letter.help') }}</p>
     <v-card>
       <v-form ref="form" @submit.prevent="$validated($event, create)">

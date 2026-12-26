@@ -4,7 +4,7 @@
       <DateField v-model="fromdate" :label="$t('expense.fromdate')" clearable @update:model-value="refreshExpenses"></DateField>
     </v-card-title>
     <v-card-text class="py-0">
-      <div class="text-center pt-2" v-if="!readOnly">
+      <div class="d-flex flex-wrap justify-end ga-2 pa-3" v-if="!readOnly">
         <v-btn color="primary" @click="$router.push('/condominium/' + $route.params.condoid + '/expense/create')">
           {{ $t('expense.create') }}
         </v-btn>

@@ -24,7 +24,7 @@
               <v-expansion-panel-title>{{ $t('accounting.splits') }}</v-expansion-panel-title>
               <v-expansion-panel-text>
                 <v-row v-for="(item, index) in entry.splits" :key="index">
-                  <v-col>
+                  <v-col cols="12" sm="5">
                     <v-select v-model="item.accountnumber" :label="$t('accounting.number')" :disabled="checkDisabled"
                       :items="numbers" item-title="label" item-value="_id" :rules="$rules('required', $t('accounting.number'))"></v-select>
                   </v-col>
@@ -34,7 +34,7 @@
                   <v-col>
                     <v-text-field type="number" min="0" v-model="item.credit" :disabled="checkDisabled" :label="$t('accounting.credit')"></v-text-field>
                   </v-col>
-                  <v-col cols="1">
+                  <v-col cols="2" sm="1">
                     <v-btn color="error" :disabled="checkDisabled" icon size="small" @click="removeSplit(index)">
                       <v-icon>mdi-minus</v-icon>
                     </v-btn>

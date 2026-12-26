@@ -36,9 +36,14 @@ export default class LegalRateService {
     return Object.fromEntries((await legalrates.getAll()).filter(({ state }) => state === 'proposed').map(({ period, rate }) => [period, rate]));
   }
 
-  /** The half-years whose rate should exist now: this one, and the next one just before it. */
+  /** The half-years whose rate should exist now: every one after the known rates, and the next one just before it. */
   getExpected(today = getToday()) {
-    return [...new Set([getHalfYear(today), getHalfYear(addDays(today, EARLY_DAYS))])];
+    const periods = [];
+    let start = getNextHalfYear(getHalfYearStart(Object.keys(KNOWN_RATES).sort().at(-1)));
+    for (; start <= addDays(today, EARLY_DAYS); start = getNextHalfYear(start)) {
+      periods.push(getHalfYear(start));
+    }
+    return periods;
   }
 
   async getAll() {

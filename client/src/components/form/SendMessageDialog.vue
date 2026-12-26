@@ -1,5 +1,5 @@
 <template>
-  <v-dialog v-model="showSendDialog" width="80vh">
+  <v-dialog v-model="showSendDialog" max-width="600">
     <v-form v-model="valid" @submit.prevent="$validated($event, onSubmit)">
       <v-card>
         <v-card-title>{{ $t('message.sendnew') }}</v-card-title>

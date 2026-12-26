@@ -18,7 +18,7 @@ const formatShort = (date) => date.toLocaleDateString('fr-FR', { timeZone: 'UTC'
  * The rate is the given one, or the one of each half-year. A period without known rate has none, and is in `missing`.
  */
 export function getInterest({ lines, payments, notices, from, to, rate, rates }) {
-  const days = notices.map(toDay).sort((a, b) => a - b);
+  const days = notices.map((date) => getToday(date)).sort((a, b) => a - b);
   const claimed = lines.map((line) => {
     const notice = days.find((day) => day > toDay(line.duedate));
     return { ...line, start: notice && !line.fee ? latest(notice, from) : undefined };
@@ -113,9 +113,9 @@ export default class LateFeeService {
     return { confirmed, unconfirmed: Object.fromEntries(others) };
   }
 
-  /** Whether an interest used a rate which is still not confirmed, or which was confirmed with another value. */
-  getRateState({ rates = {} }, confirmed) {
-    const entries = Object.entries(rates);
+  /** Whether an interest used a legal rate which is still not confirmed, or whose confirmed value is another one now. */
+  getRateState({ segments = [], agreed }, confirmed) {
+    const entries = agreed ? [] : segments.map(({ from, rate }) => [getHalfYear(from), rate]);
     if (entries.some(([half, rate]) => confirmed[half] !== undefined && confirmed[half] !== rate)) {
       return 'changed';
     }
@@ -147,7 +147,7 @@ export default class LateFeeService {
     const result = getInterest({ lines: account.all, payments: account.payments, notices, from: start.length > 0 ? latest(...start) : undefined, to: end, rate: agreed, rates: { ...unconfirmed, ...given, ...confirmed } });
     // The rates to check once they are confirmed
     const used = agreed === undefined ? result.segments.map((segment) => [getHalfYear(segment.from), segment.rate]).filter(([half, value]) => value !== undefined && confirmed[half] === undefined) : [];
-    return { ...result, from: result.segments[0]?.from, to: end, used: Object.fromEntries(used) };
+    return { ...result, from: result.segments[0]?.from, to: end, used: Object.fromEntries(used), agreed: agreed !== undefined };
   }
 
   /** What could be charged now, with its details. */
@@ -157,7 +157,7 @@ export default class LateFeeService {
       return null;
     }
     const known = await this.getRates(condo._id);
-    const { used, ...interest } = this.calculate(context, known, values);
+    const { used, agreed, ...interest } = this.calculate(context, known, values);
     // With an end, it is the last step before charging it
     if (values?.to) {
       this.checkInterest(interest);
@@ -175,7 +175,8 @@ export default class LateFeeService {
     }
   }
 
-  async create(condo, target, { kind, label, amount, ...values }) {
+  /** `expected` is the amount of the interest that the manager checked: it can change with a payment or a rate recorded meanwhile. */
+  async create(condo, target, { kind, label, amount, expected, ...values }) {
     if (!['interest', 'cost'].includes(kind)) {
       throw new InvalidRequestError('Unknown kind of fee.');
     }
@@ -187,9 +188,12 @@ export default class LateFeeService {
       const { account, rights } = context;
       const fee = { condo: condo._id, target: account.target, payer: account.payer, kind, date: getToday() };
       if (kind === 'interest') {
-        const { segments, missing, used, from, to, amount: total } = this.calculate(context, await this.getRates(condo._id), values);
+        const { segments, missing, used, agreed, from, to, amount: total } = this.calculate(context, await this.getRates(condo._id), values);
         this.checkInterest({ missing, amount: total });
-        Object.assign(fee, { amount: total, from, to, segments, ...(Object.keys(used).length > 0 && { rates: used }) });
+        if (expected !== undefined && Number(expected) !== total) {
+          throw new RuleError('fee_changed', 'The amount is not the same anymore.');
+        }
+        Object.assign(fee, { amount: total, from, to, segments, ...(agreed && { agreed }), ...(Object.keys(used).length > 0 && { rates: used }) });
         fee.label = 'Intérêts de retard du ' + formatShort(from) + ' au ' + formatShort(to);
       } else {
         if (!rights.cost) {
@@ -230,6 +234,9 @@ export default class LateFeeService {
       if (fee.kind === 'interest' && (await this.getAll(condo._id, fee.target)).some((other) => other.kind === 'interest' && other.payer === fee.payer && other.to > fee.to)) {
         throw new RuleError('fee_last', 'Remove the last interest first.');
       }
+      if (!fee.call && await this.isSeparated(condo, fee)) {
+        throw new RuleError('fee_separated', 'The estate was sold, and the account of the seller was separated.');
+      }
       if (fee.call) {
         await this.container.get('rental').removeFee(condo._id, fee.call);
       } else {
@@ -237,6 +244,12 @@ export default class LateFeeService {
       }
       return latefees.remove(condo._id, { _id: fee._id });
     }));
+  }
+
+  /** After a sale with separated accounts, the account of the estate is the one of the buyer. */
+  async isSeparated(condo, { target, payer }) {
+    const estate = await this.container.get('estate').getById(condo._id, target);
+    return (estate?.owners || []).findLast(({ user, guest }) => payer === (user ? 'user:' + user : 'guest:' + guest))?.separated === true;
   }
 
   forgetLease(condoid, leaseid) {

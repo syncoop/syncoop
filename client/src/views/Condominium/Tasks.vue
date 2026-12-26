@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small mb-5">{{ $t('menu.tasks') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('menu.tasks') }}</h3>
 
     <v-card class="mb-6">
       <v-card-title>{{ $t('task.suggestions') }}</v-card-title>

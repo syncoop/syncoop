@@ -5,7 +5,9 @@
       <v-spacer />
       <span class="text-title-medium mb-5">{{ condo?.name }}</span>
     </v-row>
+    <v-progress-linear v-if="!loaded" indeterminate color="primary"></v-progress-linear>
     <v-data-table
+      v-else
       :headers="headers"
       :items="accountnumbersWithEntries"
       class="elevation-1"
@@ -63,6 +65,7 @@ export default {
     condo: undefined,
     exercise: undefined,
     accountnumbers: [],
+    loaded: false,
     headers: [],
     expanded: []
   }),
@@ -96,10 +99,11 @@ export default {
     }, UIService.showRestError)
 
     CondominiumService.getAccountingNumbers(this.$route.params.condoid, undefined, this.condo.region).then(async (accountnumbers) => {
-      for (let i = 0; i < accountnumbers.length; ++i) {
-        accountnumbers[i].account = await CondominiumService.getAccountingAccountByNumber(this.$route.params.condoid, this.$route.params.exerciseid, accountnumbers[i]._id, undefined, {})
-      }
+      await Promise.all(accountnumbers.map(async (accountnumber) => {
+        accountnumber.account = await CondominiumService.getAccountingAccountByNumber(this.$route.params.condoid, this.$route.params.exerciseid, accountnumber._id, undefined, {})
+      }))
       this.accountnumbers = accountnumbers
+      this.loaded = true
     }, UIService.showRestError)
   },
   methods: {

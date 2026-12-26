@@ -1,5 +1,6 @@
 <template>
   <div>
+    <h3 class="text-headline-large mb-5">{{ $t('menu.expenses') }}</h3>
     <v-tabs v-model="tab">
       <v-tab value="expenses">
         {{ $t('expense.title') }}

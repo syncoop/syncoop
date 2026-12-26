@@ -1,45 +1,19 @@
 <template>
-  <div class="w-100">
-    <h3 class="text-display-small mb-5">{{ $t('hoa.title') }}</h3>
-    <v-row justify="space-around">
-      <v-col cols="12" sm="5" v-for="hoa in hoas" :key="hoa._id">
-        <v-card height="100%">
-          <div class="d-flex flex-nowrap justify-space-between">
-            <div>
-              <v-card-title>{{ hoa.name }}</v-card-title>
-              <v-card-subtitle>{{ hoa.name }}</v-card-subtitle>
-            </div>
-          </div>
-          <v-card-actions>
-            <v-btn @click="$router.push('/hoa/' + hoa._id + '/dashboard')" variant="text">{{ $t('form.view') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-col>
-
-      <v-col cols="12" sm="5">
-        <v-card height="100%">
-          <div class="d-flex flex-nowrap justify-space-between">
-            <div>
-              <v-card-title>{{ $t('hoa.new.title') }}</v-card-title>
-            </div>
-          </div>
-          <v-card-text>
-            {{ $t('hoa.new.description') }}
-          </v-card-text>
-          <v-card-actions>
-            <v-btn @click="$router.push('/user/create/hoa')" variant="text">{{ $t('form.create') }}</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-col>
-    </v-row>
+  <div class="card-grid">
+    <LinkCard v-for="hoa in hoas" :key="hoa._id" :title="hoa.name" icon="mdi-account-group" :to="'/hoa/' + hoa._id + '/dashboard'" />
+    <LinkCard :title="$t('hoa.new.title')" :text="$t('hoa.new.description')" icon="mdi-plus" to="/user/create/hoa" :action="$t('form.create')" />
   </div>
 </template>
 
 <script>
+import LinkCard from '@/components/LinkCard.vue'
 import HOAService from '../services/HOAService'
 import UIService from '@/services/UIService'
 
 export default {
+  components: {
+    LinkCard
+  },
   name: 'HOAs',
   data: () => ({
     hoas: []

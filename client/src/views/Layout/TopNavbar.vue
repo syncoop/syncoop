@@ -1,6 +1,6 @@
 <template>
-  <span>
-    <v-btn @click="$router.push('/')" variant="text">
+  <div class="d-flex align-center flex-shrink-0">
+    <v-btn @click="$router.push('/')" variant="text" class="d-none d-sm-inline-flex">
       {{ $t('menu.home') }}
     </v-btn>
 
@@ -13,7 +13,7 @@
     </v-btn>
 
     <LocalChanger />
-  </span>
+  </div>
 </template>
 
 <script>

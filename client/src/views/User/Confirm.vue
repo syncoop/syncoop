@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mt-5 mb-5">{{ $t($route.params.username ? 'user.confirm.title' : 'user.newemail.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t($route.params.username ? 'user.confirm.title' : 'user.newemail.title') }}</h3>
     <div v-if="showError">{{ $t($route.params.username ? 'user.confirm.error' : 'user.newemail.error') }}</div>
     <div v-if="confirmed">
       <span>{{ $t($route.params.username ? 'user.confirm.success' : 'user.newemail.success') }}</span>

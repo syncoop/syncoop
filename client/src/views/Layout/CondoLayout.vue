@@ -1,54 +1,32 @@
 <template>
-  <v-app id="syncoop">
-    <v-app-bar color="primary" flat>
-      <v-app-bar-nav-icon class="hidden-lg-and-up" :title="$t('menu.open')" @click="drawer = !drawer"></v-app-bar-nav-icon>
-      <v-container class="py-0 fill-height">
-        <top-logo></top-logo>
-
-        <v-spacer></v-spacer>
-
-        <top-navbar v-if="authStore.status.loggedIn"></top-navbar>
-      </v-container>
-    </v-app-bar>
-    <sidebar v-model="drawer"></sidebar>
-    <v-main class="bg-grey-lighten-3">
-      <v-container>
-        <dashboard-content v-if="condo"> </dashboard-content>
-      </v-container>
-      <ErrorDisplay />
-      <content-footer v-if="!$route.meta.hideFooter"></content-footer>
-    </v-main>
-  </v-app>
+  <AppShell>
+    <template v-slot:sidebar="{ opened, toggle }">
+      <Sidebar :model-value="opened" @update:model-value="toggle" />
+    </template>
+    <DashboardContent v-if="condo" />
+  </AppShell>
 </template>
 
 <script>
 import { mapStores } from 'pinia'
-import { useAuthStore } from '@/store/auth'
 import { useCondoStore } from '@/store/condo'
-import Sidebar from './CondoSidebar.vue'
-import TopLogo from './TopLogo.vue'
-import TopNavbar from './UserTopNavbar.vue'
-import ContentFooter from './ContentFooter.vue'
-import DashboardContent from './Content.vue'
-import ErrorDisplay from '@/components/ErrorDisplay.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
+import AppShell from './AppShell.vue'
+import DashboardContent from './Content.vue'
+import Sidebar from './CondoSidebar.vue'
 
 export default {
   components: {
-    Sidebar,
-    TopLogo,
-    TopNavbar,
+    AppShell,
     DashboardContent,
-    ContentFooter,
-    ErrorDisplay
+    Sidebar
   },
   data: () => ({
-    condo: undefined,
-    drawer: null // Opened on a large screen only
+    condo: undefined
   }),
   computed: {
-    ...mapStores(useAuthStore, useCondoStore)
+    ...mapStores(useCondoStore)
   },
   mounted: function () {
     CondominiumService.getCondo(this.$route.params.condoid, true).then(

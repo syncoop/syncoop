@@ -1,7 +1,7 @@
 {
   "name": "Syncoop",
   "short_name": "Syncoop",
-  "description": "Gestion de copropriétés et de SCI",
+  "description": "Gestion des copropriétés et des SCI (IR et IS) : comptabilité, assemblées, loyers, courriers",
   "start_url": "/user/dashboard",
   "scope": "/",
   "display": "standalone",

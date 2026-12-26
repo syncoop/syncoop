@@ -110,11 +110,14 @@ export default class SCIReportService {
         const free = roundAmount(amount / (1 + lease.vat / 100));
         add(date, lease.vat, free, roundAmount(amount - free));
       };
-      for (const { date, rent, charges, vat, advance, credit, refunds, returned } of payments) {
+      for (const { date, rent, charges, vat, fees, advance, credit, refunds, returned } of payments) {
         // A credit only moves what was already declared, until the money is given back
         if (!credit) {
           add(date, lease.vat, rent + charges, vat);
           addFree(date, sum([advance, ...refunds.map(({ amount }) => amount)]));
+        } else if (fees > 0) {
+          // Declared with the charges, and now used for a fee which has no VAT
+          addFree(date, -fees);
         }
         refunds.forEach((refund) => addFree(refund.date, -refund.amount));
         returned.forEach((refund) => add(refund.date, lease.vat, -roundAmount(refund.rent + refund.charges), -refund.vat));

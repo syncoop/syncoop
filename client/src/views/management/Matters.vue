@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-display-small mb-5">{{ $t('matter.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('matter.title') }}</h3>
     <p class="mb-4">{{ $t(condoStore.canAudit ? 'matter.help' : 'matter.help_member') }}</p>
     <v-card>
       <div class="d-flex flex-wrap ga-4 pa-4 align-center">

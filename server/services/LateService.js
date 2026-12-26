@@ -10,6 +10,7 @@ import { addDays, getToday, isSettlement, toDay } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
 const sum = (values) => roundAmount(values.reduce((total, value) => total + value, 0));
+const latest = (a, b) => (a > b ? a : b);
 const isCurrent = ({ toDate }) => !toDate || new Date(toDate) > new Date();
 
 /** Days before each step. The law only gives the last one: the other calls for funds of the year can be claimed 30 days after the formal notice. */
@@ -37,7 +38,7 @@ export default class LateService {
 
   /* ---- What is due ---- */
 
-  /** One account for each estate or lease: { target, num, label, payer, lines, credit }, with everything which was due or paid in `all` and `payments`. The lines are not all due yet. */
+  /** One account for each estate or lease: { target, num, label, payer, lines, credit }, with everything which was due or paid in `all` and `payments`, for the interest. The lines are not all due yet. */
   async getAccounts(condo, only = undefined) {
     const isWanted = ({ _id }) => !only || isSame(_id, only);
     return condo.type === 'sci' ? this.getLeaseAccounts(condo, isWanted) : this.getEstateAccounts(condo, isWanted);
@@ -47,14 +48,16 @@ export default class LateService {
     const rentals = this.container.get('rental');
     const list = [];
     for (const lease of (await sci.leases.getAll(condo._id, {}, { num: 1 })).filter(isWanted)) {
-      const { calls, received, advance } = await rentals.getAccount(lease);
-      const all = calls.map(({ type, label, period, date, duedate, total, remaining }) => ({
-        type: type === 'fee' ? 'fee' : (isSettlement({ period }) ? 'settlement' : 'rent'), label: type === 'fee' ? label : period, date: date || duedate, duedate: toDay(duedate), amount: total, remaining, ...(type === 'fee' && { fee: true })
+      const { calls, received, payments, advance } = await rentals.getAccount(lease);
+      const all = calls.map(({ type, label, period, date, duedate, total, remaining, credited }) => ({
+        type: type === 'fee' ? 'fee' : (isSettlement({ period }) ? 'settlement' : 'rent'), label: type === 'fee' ? label : period, date: date || duedate, duedate: toDay(duedate), amount: total, remaining, credited: sum(Object.values(credited || {})), ...(type === 'fee' && { fee: true })
       }));
       list.push({
         target: lease._id, label: rentals.getTenantName(lease), payer: 'lease', credit: advance || 0,
-        lines: all.filter(({ remaining }) => remaining > 0), all: all.filter(({ amount }) => amount > 0),
-        payments: [...received, ...all.filter(({ amount }) => amount < 0).map(({ duedate, amount }) => ({ date: duedate, amount: -amount }))]
+        lines: all.filter(({ remaining }) => remaining > 0).map(({ credited, ...line }) => line),
+        // What a credit note cancels was never due. Only the rest of it is used as a payment
+        all: all.map(({ credited, ...line }) => ({ ...line, amount: roundAmount(line.amount - credited) })).filter(({ amount }) => amount > 0),
+        payments: [...received, ...payments.filter(({ credit }) => credit).map(({ date, amount }) => ({ date, amount }))]
       });
     }
     return list;
@@ -66,28 +69,49 @@ export default class LateService {
     const calls = (await fundraisings.getAll(condo._id)).flatMap(({ splits }) => splits.flatMap(({ duedate, entries }) => entries.map(({ accountingentries }) => ({ duedate, ids: accountingentries.map(String) }))));
     const duedates = new Map(calls.flatMap(({ duedate, ids }) => ids.map((entry) => [entry, duedate])));
     const refunds = new Set(calls.flatMap(({ ids }) => ids.slice(1)));
-    const finished = new Set((await budgets.getAll(condo._id)).filter((budget) => budget.finished).map(({ _id }) => _id.toString()));
-    const works = new Set((await expenses.getAll(condo._id, true)).filter(({ budget }) => finished.has(String(budget))).map(({ _id }) => _id.toString()));
-    const fees = new Set((await latefees.getAll(condo._id)).map(({ entry }) => String(entry)));
+    const closed = (await accounting.getAllExercises(condo._id, ['closed'])).sort((a, b) => a.fromdate - b.fromdate);
+    const finished = new Map((await budgets.getAll(condo._id)).filter((budget) => budget.finished).map((budget) => [budget._id.toString(), toDay(budget.finished)]));
+    const works = new Map((await expenses.getAll(condo._id, true)).filter(({ budget }) => finished.has(String(budget))).map(({ _id, budget }) => [_id.toString(), finished.get(String(budget))]));
+    const charged = await latefees.getAll(condo._id);
+    const fees = new Set(charged.map(({ entry }) => String(entry)));
     const list = [];
     for (const estate of (await this.container.get('condominium').getAllEstates(condo._id)).filter(isWanted).sort((a, b) => a.num - b.num)) {
       const owner = (estate.owners || []).findLast(isCurrent);
       const { contact } = (owner && (owner.user ? await this.container.get('user').getPerson(owner.user, condo._id) : await this.container.get('guest').getById(owner.guest))) || {};
       const number = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
-      const all = [];
       let called = false;
-      for (const year of years) {
+      const read = async (year) => {
         const entries = (await accounting.getAllEntriesOnExercise(condo._id, year._id, number._id)).filter(({ state }) => state !== 'canceled');
         // With calls for funds, the expenses are only charged once the accounts of the year are closed or the works finished, against the calls which are given back
         called ||= entries.some(({ type }) => type === 'fundraising');
         const isWaiting = ({ _id, type, expense, settled = [] }) => (type === 'detail' && !works.has(String(expense)) && !settled.some((item) => isSame(item, number._id))) || (type === 'closing' && refunds.has(_id.toString()));
         // A canceled entry and the one which cancels it are neither due nor paid
-        all.push(...entries.filter((entry) => !entry.reversal && !entry.reversedby && (!called || !isWaiting(entry))));
+        return entries.filter((entry) => !entry.reversal && !entry.reversedby && (!called || !isWaiting(entry))).flatMap(({ _id, label, date, type, state, expense, splits }) => {
+          const duedate = toDay(duedates.get(String(_id)) || date);
+          // Written with an older date, but nobody could pay it before the works were finished or the previous year was closed
+          const since = (type === 'detail' && called && works.get(String(expense))) || (type === 'opening' && getToday(_id.getTimestamp()));
+          return splits.filter(({ accountnumber }) => isSame(accountnumber, number._id)).map(({ debit = 0, credit = 0 }) => ({
+            type, label, state, ...(fees.has(String(_id)) && { fee: true }), date, duedate, claimdate: since ? latest(duedate, since) : duedate, amount: roundAmount(debit - credit)
+          }));
+        });
+      };
+      // The balance of a closed year does not say anymore which part of it is fees: they never give interest
+      let carried = 0;
+      const split = (list) => list.flatMap((item) => {
+        const fee = item.type === 'opening' && item.amount > 0 ? Math.min(carried, item.amount) : 0;
+        return fee > 0 ? [{ ...item, amount: roundAmount(item.amount - fee) }, { ...item, amount: fee, fee: true }].filter(({ amount }) => amount > 0) : [item];
+      });
+      const own = charged.filter(({ target, entry }) => entry && isSame(target, estate._id)).map(({ date }) => date);
+      for (const year of closed.filter(({ todate }) => own.some((date) => date <= todate))) {
+        const known = split(await read(year)).filter(({ state }) => state === 'confirmed');
+        carried = sum(settle(known.filter(({ amount }) => amount > 0), -sum(known.filter(({ amount }) => amount < 0).map(({ amount }) => amount))).filter(({ fee }) => fee).map(({ remaining }) => remaining));
+      }
+      called = false;
+      const items = [];
+      for (const year of years) {
+        items.push(...split(await read(year)));
       }
       const today = getToday();
-      const items = all.flatMap(({ _id, label, date, type, state, splits }) => splits.filter(({ accountnumber }) => isSame(accountnumber, number._id)).map(({ debit = 0, credit = 0 }) => ({
-        type, label, state, ...(fees.has(String(_id)) && { fee: true }), date, duedate: toDay(duedates.get(String(_id)) || date), amount: roundAmount(debit - credit)
-      })));
       const confirmed = items.filter(({ state }) => state === 'confirmed');
       const known = confirmed.filter(({ amount }) => amount > 0);
       const payments = confirmed.filter(({ amount }) => amount < 0).map(({ date, amount }) => ({ date, amount: -amount }));
@@ -96,7 +120,7 @@ export default class LateService {
       const next = items.filter(({ state, type, amount, date }) => state === 'draft' && type === 'fundraising' && amount > 0 && toDay(date) > today).map((line) => ({ ...line, remaining: line.amount, next: true }));
       list.push({
         target: estate._id, num: estate.num, payer: owner && (owner.user ? 'user:' + owner.user : 'guest:' + owner.guest), label: [estate.num, contact && contact.firstname + ' ' + contact.lastname].filter(Boolean).join(' - '),
-        credit: Math.max(0, -sum(confirmed.map(({ amount }) => amount))), lines: [...lines, ...next].map(({ state, ...line }) => line), all: known, payments
+        credit: Math.max(0, -sum(confirmed.map(({ amount }) => amount))), lines: [...lines, ...next].map(({ state, claimdate, ...line }) => line), all: known.map(({ claimdate, ...line }) => ({ ...line, duedate: claimdate })), payments
       });
     }
     return list;

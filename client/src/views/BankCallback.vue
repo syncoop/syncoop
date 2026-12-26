@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h3 class="text-display-small my-5">{{ $t('bank.connect') }}</h3>
+    <h3 class="text-headline-large my-5">{{ $t('bank.connect') }}</h3>
     <v-progress-linear v-if="!failed" indeterminate color="primary"></v-progress-linear>
     <v-alert v-else type="error" variant="tonal">{{ $t('bank.connect_failed') }}</v-alert>
     <v-btn v-if="failed && condoid" class="mt-4" color="primary" @click="$router.push('/condominium/' + condoid + '/bank')">{{ $t('bank.title') }}</v-btn>

@@ -1,8 +1,8 @@
 <template>
   <div>
-    <div class="text-title-large">{{ $t('condo.notifications') }}</div>
+    <h3 class="text-headline-large mb-5">{{ $t('condo.notifications') }}</h3>
 
-    <Notifications v-if="notifications && notifications.length > 0" :notifications="notifications" />
+    <Notifications v-if="notifications" :notifications="notifications" />
   </div>
 </template>
 <script>
@@ -16,7 +16,7 @@ export default {
     Notifications
   },
   data: () => ({
-    notifications: []
+    notifications: undefined
   }),
   mounted: function () {
     NotificationService.getCondoNotifications(this.$route.params.condoid, true).then(

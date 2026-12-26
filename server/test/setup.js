@@ -1,5 +1,6 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { MongoClient } from 'mongodb';
+import { createServer } from 'node:net';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,6 +9,7 @@ let mongod;
 let client;
 let server;
 let uploads;
+let website;
 
 export const context = {
   baseUrl: undefined,
@@ -28,6 +30,10 @@ export const mochaHooks = {
       process.env.LIMIT_ATTEMPTS = 'false'; // All the tests have the same address
       process.env.MCP = 'true';
       delete process.env.SMTP_HOST; // Never send a real email
+      // There is no website: the documents have to fail at once, and never open the one of a developer
+      website = createServer((socket) => socket.destroy());
+      await new Promise((resolve) => website.listen(0, '127.0.0.1', resolve));
+      process.env.PDF_ROOT = 'http://127.0.0.1:' + website.address().port;
       uploads = await mkdtemp(path.join(tmpdir(), 'syncoop-test-'));
       process.env.UPLOAD_DIRECTORY = uploads;
     }
@@ -51,6 +57,7 @@ export const mochaHooks = {
       await new Promise((resolve) => server.close(resolve));
       const { default: db } = await import('../db/connection.js');
       await db.close();
+      await new Promise((resolve) => website.close(resolve));
       await mongod.stop();
       await rm(uploads, { recursive: true, force: true });
     }

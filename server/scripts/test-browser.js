@@ -116,6 +116,37 @@ async function openPage(session = undefined) {
     await page.waitForNetworkIdle({ idleTime: 250 });
     await wait(150);
   };
+  /** What a person would call a broken page: no text can tell it. */
+  const checkLayout = async () => {
+    const found = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth;
+      const list = document.documentElement.scrollWidth > width + 2 ? ['the page is wider than the screen'] : [];
+      const isShown = (element) => element.offsetParent && getComputedStyle(element).visibility !== 'hidden' && element.getBoundingClientRect().width > 0;
+      const bar = document.querySelector('.v-app-bar')?.getBoundingClientRect();
+      const buttons = [...document.querySelectorAll('.v-app-bar .v-btn')].filter(isShown);
+      if (document.querySelector('.app-bar') && buttons.length === 0) {
+        list.push('the bar has no button');
+      }
+      for (const { left, right, top, bottom } of buttons.map((button) => button.getBoundingClientRect())) {
+        if (left < 0 || right > width + 2 || top < bar.top || bottom > bar.bottom + 1) {
+          list.push('a button of the bar is outside of it');
+        }
+      }
+      const texts = '.v-btn__content, .v-card-title, .v-card-subtitle, .v-card-text, .v-list-item-title, .v-tab, .v-chip__content, h1, h2, h3, h4, p';
+      // What is still sliding in or out is outside of the screen for a moment
+      const isMoving = (element) => element.closest('[class*="-enter-active"], [class*="-leave-active"]');
+      for (const element of [...document.querySelectorAll(texts)].filter((element) => isShown(element) && !isMoving(element))) {
+        const { right } = element.getBoundingClientRect();
+        const cut = element.scrollWidth > element.clientWidth + 2 && getComputedStyle(element).overflowX === 'hidden';
+        // The tables, the tabs and the closed menu have their own scrolling
+        if (cut || (right > width + 2 && !element.closest('.v-table__wrapper, .v-slide-group, .v-navigation-drawer'))) {
+          list.push('cut text: ' + element.innerText.trim().slice(0, 60));
+        }
+      }
+      return [...new Set(list)];
+    });
+    found.forEach((text) => report('layout: ' + text));
+  };
   const find = async (script, what, ...args) => {
     for (const end = Date.now() + 8000; Date.now() < end; await wait(100)) {
       const element = (await page.evaluateHandle(script, ...args)).asElement();
@@ -128,10 +159,16 @@ async function openPage(session = undefined) {
   };
   const actions = {
     page,
-    shot: (name) => output && page.screenshot({ path: path.join(output, name + '.png') }),
+    shot: async (name) => {
+      await checkLayout();
+      if (output) {
+        await page.screenshot({ path: path.join(output, name + '.png') });
+      }
+    },
     go: async (url) => {
       await page.evaluate((url) => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(url).then(() => undefined), url);
       await settle();
+      await checkLayout();
     },
     press: async (text) => {
       const element = await find((text) => [...document.querySelectorAll('button, .v-btn, .v-tab')].filter((item) => (item.innerText.trim().toLowerCase() === text.toLowerCase() || item.title === text) && item.offsetParent && !item.disabled).pop(), 'the button ' + text, text);

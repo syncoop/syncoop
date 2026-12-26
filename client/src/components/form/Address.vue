@@ -1,5 +1,5 @@
 <template>
-  <div class="d-flex flex-wrap justify-space-between">
+  <div class="field-grid">
     <div class="w-100">
       <v-text-field v-model="address.street" :disabled="sending" :label="$t('address.street')"
       :rules="required($t('address.street'))"></v-text-field>
