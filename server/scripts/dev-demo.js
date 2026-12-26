@@ -8,7 +8,7 @@ const fraction = { type: 'fraction' };
 const iso = (offset = 0) => new Date(Date.now() + offset * DAY).toISOString();
 
 /**
- * Example of a condominium and of an SCI, for the development. Everything goes through the API, as if somebody did it on the website: the
+ * Example of a condominium, of an SCI and of furnished rentals, for the development. Everything goes through the API, as if somebody did it on the website: the
  * rules are checked, and the accounts are right.
  */
 export async function createDemo({ container, db, config }) {
@@ -50,6 +50,7 @@ export async function createDemo({ container, db, config }) {
     const hoa = await call('POST', '/hoa', { name: 'Syndic de démonstration', address, processing: config.legal.processing });
     await createCondominium({ call, invoice, people, hoa });
     await createCompany({ call, invoice, people, hoa });
+    await createOwner({ call, people, hoa });
     // The history is written in the background
     await new Promise((resolve) => setTimeout(resolve, 1000));
     console.log('Example created. Co-owners and associates: alice, bruno, chloe / ' + PASSWORD);
@@ -141,4 +142,43 @@ async function createCompany({ call, invoice, people, hoa }) {
   }
   await operate('repairs', 'Plomberie', 240, (year - 1) + '-02-11', { property: shop._id, vat: 40, document: await invoice(_id, 'Plomberie Martin', 240) });
   await operate('insurance', 'Assurance', 300, (year - 1) + '-03-02', { property: flat._id });
+}
+
+/** Two owners of furnished rentals in their own name: a flat with a yearly lease, and a studio rented to tourists. */
+async function createOwner({ call, people, hoa }) {
+  const year = new Date().getUTCFullYear();
+  const last = year - 1;
+  const { _id } = await call('POST', '/hoa/' + hoa._id + '/sci', {
+    name: 'Meublés de Chloé', company: { regime: 'bic', micro: false, manager: 'Chloé Bernard', address }, exercise: { fromdate: last + '-01-01' }, associates: [{ email: people[2].email, shares: 100 }]
+  });
+  const base = '/condominium/' + _id + '/sci';
+  const flat = await call('POST', base + '/property', { label: 'Deux-pièces meublé', type: 'dwelling', address, purchasedate: last + '-01-01' });
+  const studio = await call('POST', base + '/property', { label: 'Studio de vacances', type: 'dwelling', address, purchasedate: last + '-01-01', tourism: { number: '67482A1B2C3D4', mainhome: false, classifieduntil: (year + 3) + '-12-31' } });
+  const lease = await call('POST', base + '/lease', {
+    property: flat._id, kind: 'furnished', tenants: [{ firstname: 'Farid', lastname: 'Locataire', email: 'farid.locataire@example.com' }], startdate: last + '-01-01', rent: 750, charges: 50, flatcharges: true, deposit: 1500
+  });
+  const operate = (category, label, amount, date, values = {}) => call('POST', base + '/operation', { category, label, amount, date, ...values });
+  // The deposit was paid
+  for (const { _id: operation } of await call('GET', base + '/operations?state=draft')) {
+    await call('PUT', base + '/operation/' + operation + '/confirm', {});
+  }
+  await operate('owner_in', 'Apport', 250000, last + '-01-01');
+  await operate('purchase', 'Achat du deux-pièces', 140000, last + '-01-02', { property: flat._id, land: 20000 });
+  await operate('purchase', 'Achat du studio', 90000, last + '-01-02', { property: studio._id, land: 15000 });
+  await operate('furniture', 'Mobilier', 7000, last + '-01-05', { property: flat._id });
+  for (const [property, component, value, years] of [[flat, 'land', 20000, 0], [flat, 'structure', 120000, 40], [flat, 'furniture', 7000, 7], [studio, 'land', 15000, 0], [studio, 'structure', 75000, 40]]) {
+    await call('POST', base + '/asset', { label: component === 'furniture' ? 'Mobilier' : (component === 'land' ? 'Terrain' : 'Construction'), component, property: property._id, value, years, startdate: last + '-01-02' });
+  }
+  for (const month of Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'))) {
+    await operate('rent', 'Loyer', 800, last + '-' + month + '-05', { lease: lease._id });
+  }
+  await operate('property_tax', 'Taxe foncière', 1100, last + '-10-12', { property: flat._id });
+  await operate('fees', 'Expert-comptable', 420, last + '-04-20');
+  for (const [month, nights, gross, source] of [['06', 14, 980, 'Airbnb'], ['07', 25, 2125, 'Airbnb'], ['08', 27, 2430, 'Booking']]) {
+    const season = await call('POST', base + '/season', {
+      property: studio._id, source, fromdate: last + '-' + month + '-01', todate: last + '-' + month + '-28', nights, gross, cleaning: 120, commission: Math.round(gross * 0.15), touristtax: 0, paydate: last + '-' + month + '-28'
+    });
+    const [payout] = (await call('GET', base + '/operations?state=draft')).filter((operation) => operation.source === 'season:' + season._id);
+    await call('PUT', base + '/operation/' + payout._id + '/confirm', {});
+  }
 }

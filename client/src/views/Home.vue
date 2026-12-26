@@ -64,7 +64,7 @@ import { useAuthStore } from '@/store/auth'
 export default {
   name: 'Home',
   data: () => ({
-    kinds: { condo: 'mdi-home-city', sci: 'mdi-domain' },
+    kinds: { condo: 'mdi-home-city', sci: 'mdi-domain', owner: 'mdi-sofa' },
     both: {
       bank: 'mdi-bank',
       invoice: 'mdi-receipt-text',
@@ -123,7 +123,7 @@ export default {
 
 .kinds {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
   gap: 24px;
 }
 

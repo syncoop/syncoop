@@ -46,7 +46,8 @@
 import FormDialog from '@/components/FormDialog.vue'
 import InspectionDialog from '@/components/sci/InspectionDialog.vue'
 import SCIService from '@/services/SCIService'
-import { getInspectionRooms, getLetterFields, getLetterValues } from '@/utils/letters'
+import { isFurnished } from '@/utils/lease'
+import { getFurniture, getInspectionRooms, getLetterFields, getLetterValues } from '@/utils/letters'
 import sci, { getToday } from '@/utils/sci'
 
 /** Contract, letters and inspections of a lease. */
@@ -69,7 +70,7 @@ export default {
       return this.lease.tenants.some(({ email }) => email)
     },
     kinds () {
-      return ['lease', 'guarantee', 'insurance', ...(this.lease.index ? ['revision'] : []), ...(this.lease.late > 0 ? ['formalnotice'] : [])]
+      return [...(this.lease.kind === 'other' ? [] : ['lease']), 'guarantee', 'insurance', ...(this.lease.index ? ['revision'] : []), ...(this.lease.late > 0 ? ['formalnotice'] : [])]
     }
   },
   mounted: function () {
@@ -112,11 +113,11 @@ export default {
     /** The state when the tenant leaves starts from the rooms of their arrival. */
     inspect (inspection) {
       const entry = this.inspections.findLast(({ type }) => type === 'in')
-      const base = inspection.type === 'out' && entry ? { rooms: entry.rooms.map(room => ({ ...room, items: room.items.map(item => ({ ...item, comment: '' })) })), meters: entry.meters.map(({ label }) => ({ label })), keys: entry.keys } : getInspectionRooms()
-      this.$refs.inspection.open(inspection._id ? inspection : { ...base, ...inspection, date: getToday() })
+      const base = inspection.type === 'out' && entry ? { rooms: entry.rooms.map(room => ({ ...room, items: room.items.map(item => ({ ...item, comment: '' })) })), meters: entry.meters.map(({ label }) => ({ label })), keys: entry.keys, furniture: entry.furniture?.map(item => ({ ...item, comment: '' })) } : { ...getInspectionRooms(), ...(isFurnished(this.lease) && { furniture: getFurniture() }) }
+      this.$refs.inspection.open(inspection._id ? { ...inspection, ...(isFurnished(this.lease) && { furniture: inspection.furniture || [] }) } : { ...base, ...inspection, date: getToday() })
     },
-    async saveInspection ({ _id, type, date, address, meters, keys, rooms, note }) {
-      const body = { lease: this.lease._id, type, date, address, meters, keys, rooms, note }
+    async saveInspection ({ _id, type, date, address, meters, keys, rooms, furniture, note }) {
+      const body = { lease: this.lease._id, type, date, address, meters, keys, rooms, furniture, note }
       if (await this.run(() => _id ? SCIService.put(this.condoid, '/inspection/' + _id, body) : SCIService.post(this.condoid, '/inspection', body))) {
         this.$refs.inspection.close()
       }

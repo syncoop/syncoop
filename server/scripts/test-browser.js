@@ -1009,6 +1009,73 @@ async function useCompany(user, call, hoa) {
   });
 }
 
+/** Furnished and tourist rentals of an owner in their own name. */
+async function useOwner(user, call, hoa) {
+  let owner;
+  let base;
+  await step('owner: creation and lease', async () => {
+    await user.go('/hoa/' + hoa._id + '/create-owner');
+    for (const [label, value] of [["Nom de l'activité", 'Meublés du Test'], ['Nom du propriétaire', 'Camille Test et Alix Test'], ['Prénom', 'Camille'], ['Nom', 'Test'], ['Rue', '1 rue du Test'], ['Code Postal', '67000'], ['Ville', 'Strasbourg']]) {
+      await user.fill(label, value);
+    }
+    await user.shot('owner-create');
+    await user.press('Créer');
+    const { _id } = await db.collection('condominiums').findOne({ name: 'Meublés du Test' });
+    owner = _id.toString();
+    base = '/condominium/' + owner;
+    await call('POST', base + '/sci/property', { label: 'Studio', type: 'dwelling', address, tourism: { mainhome: true, limit: 90 } });
+    await user.go(base + '/rentals');
+    await user.press('Ajouter un bail');
+    await user.pick('Type de bail', 'Bail mobilité');
+    await user.expect('Sans dépôt de garantie');
+    await user.shot('owner-lease-form');
+    await user.press('Annuler');
+    const [{ _id: property }] = await call('GET', base + '/sci/properties');
+    const tenants = [{ firstname: 'Tom', lastname: 'Locataire', email: 'tom@example.com' }];
+    const lease = await call('POST', base + '/sci/lease', { property, kind: 'mobility', tenants, startdate: (YEAR - 1) + '-01-01', enddate: (YEAR - 1) + '-06-30', rent: 700, charges: 50, flatcharges: true, deposit: 0 });
+    await user.go(base + '/lease/' + lease._id);
+    await user.expect('Bail mobilité');
+    await user.press('Contrat de location');
+    await user.pick('Motif du bail mobilité', 'Stage');
+    for (const [label, value] of [['Période de construction', '1975 à 1989'], ['Nombre de pièces principales', 1], ['Équipements', 'Cuisine équipée'], ['Fait à', 'Strasbourg']]) {
+      await user.fill(label, value);
+    }
+    await keepDocument(owner, 'owner-lease', () => user.press('Enregistrer'));
+    await user.press("État des lieux d'entrée");
+    await user.expect('Inventaire du mobilier');
+    await user.shot('owner-inspection');
+    await user.press('Enregistrer');
+    await keepDocument(owner, 'owner-inspection', () => user.press('Créer le document'));
+  });
+
+  await step('owner: tourist rentals and taxes', async () => {
+    await user.go(base + '/seasonal');
+    await user.press('Ajouter un revenu');
+    await user.fill('Plateforme', 'Airbnb');
+    await user.fill('Nuits', 1);
+    await user.fill('Prix des nuits', 100);
+    await user.fill('Commission', 15);
+    await user.fill('Taxe de séjour', 2);
+    await user.shot('owner-season-form');
+    await user.press('Enregistrer');
+    await user.expect('Par plateforme');
+    await user.expect("il manque le numéro d'enregistrement");
+    await user.shot('owner-seasonal');
+    await user.go(base + '/result');
+    await user.pick('Année', String(YEAR));
+    await user.expect('Régime choisi');
+    await user.expect('Amortissements déduits');
+    await user.shot('owner-taxes');
+    await user.press('Liasse fiscale');
+    await user.expect('2031');
+    await user.shot('owner-forms');
+    for (const page of ['dashboard', 'details', 'details?tab=associates', 'details?tab=properties', 'rentals', 'operations', 'deadlines', 'result?tab=accounts', 'result?tab=assets', 'task']) {
+      await user.go(base + '/' + page);
+      await user.shot('owner-' + page.replace(/\W+/g, '-'));
+    }
+  });
+}
+
 try {
   mkdirSync(env.UPLOAD_DIRECTORY);
   const lines = ['SARL Plomberie Martin', 'SIRET 732 829 320 00074', 'Facture n° F-2026-0142 du 12/01/' + YEAR, 'Total HT 1 000,00', 'TVA 10 % 100,00', 'Total TTC 1 100,00'];
@@ -1141,8 +1208,8 @@ try {
   const hoa = await call('POST', '/hoa', { name: 'Syndicat des Lilas', address, processing });
   // A condominium and an SCI at the same time, as two people would do
   const session = await user.page.evaluate(() => localStorage.getItem('user'));
-  const other = await openPage(session);
-  const parts = { condominium: () => useCondominium(user, call, hoa), company: () => useCompany(other, call, hoa), example: useExample };
+  const [other, third] = [await openPage(session), await openPage(session)];
+  const parts = { condominium: () => useCondominium(user, call, hoa), company: () => useCompany(other, call, hoa), owner: () => useOwner(third, call, hoa), example: useExample };
   if (only && !parts[only]) {
     throw new Error('Unknown part: ' + only);
   }

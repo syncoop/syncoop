@@ -25,7 +25,12 @@ export default class SCIOperationService {
     if (code === '512') {
       return accounting.findAccountingNumber(SCI_REGION, nclass, '512-01', condoid);
     }
-    const number = await accounting.findAccountingNumber(SCI_REGION, nclass, code);
+    let number = await accounting.findAccountingNumber(SCI_REGION, nclass, code);
+    if (!number) {
+      // The chart was extended since the creation of the first company
+      await this.container.get('sci').ensureChart();
+      number = await accounting.findAccountingNumber(SCI_REGION, nclass, code);
+    }
     if (!owner) {
       return number;
     }
@@ -83,8 +88,8 @@ export default class SCIOperationService {
 
   /* ---- Operations ---- */
 
-  getCategories() {
-    return Object.entries(CATEGORIES).filter(([, { hidden }]) => !hidden).map(([key, { sign, needs, recoverable, vat }]) => ({ key, sign, needs, recoverable: !!recoverable, vat: !!vat }));
+  getCategories(regime) {
+    return Object.entries(CATEGORIES).filter(([, { hidden, regimes }]) => !hidden && (!regimes || regimes.includes(regime))).map(([key, { sign, needs, recoverable, vat }]) => ({ key, sign, needs, recoverable: !!recoverable, vat: !!vat }));
   }
 
   getAll(condoid, { year, state, lease } = {}) {
@@ -101,6 +106,10 @@ export default class SCIOperationService {
     const category = CATEGORIES[operation.category];
     if (!category || operation.state === 'dismissed') {
       throw new InvalidRequestError('Unknown category or state.');
+    }
+    const { company } = await this.container.get('condominium').getById(condoid);
+    if (category.regimes && !category.regimes.includes(company.regime)) {
+      throw new RuleError('sci_regime', 'The category is not for this tax regime.');
     }
     operation.date = toDay(operation.date);
     operation.amount = roundAmount(operation.amount);
@@ -136,7 +145,7 @@ export default class SCIOperationService {
       delete operation.interest;
       delete operation.insurance;
     }
-    if (operation.vat && (!category.vat || !(await this.container.get('condominium').getById(condoid)).company.vat)) {
+    if (operation.vat && (!category.vat || !company.vat)) {
       throw new RuleError('vat_company', 'The company does not declare the VAT, or not for this category.');
     }
     const isNew = previous.state !== 'confirmed' || operation.vat > (previous.vat || 0) || operation.category !== previous.category || operation.date.getTime() !== toDay(previous.date).getTime();

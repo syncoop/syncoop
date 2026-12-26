@@ -3,7 +3,7 @@
   <div v-if="letter" id="letter" lang="fr" class="bg-white pa-8">
     <v-row class="mb-4">
       <v-col>
-        <strong>{{ condo.name }}</strong>
+        <strong>{{ getLessorName(condo) }}</strong>
         <template v-if="company.address"><br />{{ company.address.street }}<br />{{ company.address.postalcode }} {{ company.address.city }}</template>
         <template v-if="company.siren"><br />SIREN {{ company.siren }}<template v-if="company.vat"><br />TVA {{ getVatNumber(company.siren) }}</template></template>
       </v-col>
@@ -17,7 +17,7 @@
 
     <template v-if="kind === 'lease'">
       <h1 class="text-headline-large mb-2">{{ leaseTitle }}</h1>
-      <p v-if="isDwelling" class="mb-4"><small>{{ values.furnished ? 'Titre Ier bis' : 'Titre Ier' }} de la loi n° 89-462 du 6 juillet 1989 - contrat type du décret n° 2015-587 du 29 mai 2015</small></p>
+      <p v-if="isDwelling" class="mb-4"><small>{{ { mobility: 'Titre Ier ter', furnished: 'Titre Ier bis', student: 'Titre Ier bis' }[letter.lease.kind] || 'Titre Ier' }} de la loi n° 89-462 du 6 juillet 1989{{ letter.lease.kind === 'mobility' ? '' : ' - contrat type du décret n° 2015-587 du 29 mai 2015' }}</small></p>
       <p v-else class="mb-4"><small>Articles L. 145-1 et suivants du code de commerce</small></p>
       <section v-for="(article, index) in articles" :key="article.title">
         <h2 class="text-title-large mt-5 mb-2">{{ index + 1 }}. {{ article.title }}</h2>
@@ -90,7 +90,7 @@
 
     <template v-else-if="kind === 'guarantee'">
       <h1 class="text-headline-large mb-4">Acte de cautionnement solidaire</h1>
-      <p><strong>{{ values.guarantor }}</strong><template v-if="values.birth">, {{ values.birth }}</template>, demeurant {{ values.guarantoraddress }}, se porte caution solidaire de {{ tenant }}, sans bénéfice de discussion ni de division, envers {{ condo.name }}, bailleur, pour le bail de « {{ property?.label }} »{{ getAddress(property?.address) }} prenant effet le {{ formatDay(letter.lease.startdate) }}.</p>
+      <p><strong>{{ values.guarantor }}</strong><template v-if="values.birth">, {{ values.birth }}</template>, demeurant {{ values.guarantoraddress }}, se porte caution solidaire de {{ tenant }}, sans bénéfice de discussion ni de division, envers {{ getLessorName(condo) }}, bailleur, pour le bail de « {{ property?.label }} »{{ getAddress(property?.address) }} prenant effet le {{ formatDay(letter.lease.startdate) }}.</p>
       <p class="mt-4">Le loyer est de {{ formatAmount(figures.rent) }} € par mois, avec {{ formatAmount(figures.charges) }} € de charges.
         <template v-if="letter.lease.index">Il est révisé chaque année selon l'évolution de l'indice {{ letter.lease.index.type }}, avec pour référence le trimestre {{ letter.lease.index.quarter }}, de valeur {{ letter.lease.index.value }}.</template></p>
       <p class="mt-4">L'engagement couvre les loyers révisés, les charges, les réparations locatives, les indemnités d'occupation et les intérêts, dans la limite de {{ formatAmount(values.limit) }} €. Il est pris {{ values.until ? 'jusqu\'au ' + values.until : 'pour une durée indéterminée' }}.</p>
@@ -102,7 +102,7 @@
 
     <template v-else-if="kind === 'inspection'">
       <h1 class="text-headline-large mb-4">État des lieux {{ letter.inspection.type === 'in' ? "d'entrée" : 'de sortie' }} du {{ formatDay(letter.inspection.date) }}</h1>
-      <p>Logement : {{ property?.label }}{{ getAddress(property?.address) }}<br />Bailleur : {{ condo.name }}{{ getAddress(company.address) }}<br />Locataire : {{ tenant }}
+      <p>Logement : {{ property?.label }}{{ getAddress(property?.address) }}<br />Bailleur : {{ getLessorName(condo) }}{{ getAddress(company.address) }}<br />Locataire : {{ tenant }}
         <template v-if="letter.previous"><br />Date de l'état des lieux d'entrée : {{ formatDay(letter.previous.date) }}</template>
         <template v-if="letter.inspection.address"><br />Nouvelle adresse du locataire : {{ letter.inspection.address }}</template></p>
       <v-table density="compact" class="my-4">
@@ -117,6 +117,16 @@
           <tbody>
             <tr v-for="(item, position) in room.items" :key="position">
               <td>{{ item.label }}</td><td v-if="letter.previous">Entrée : {{ describe(findBefore(room, item)) }}</td><td>{{ letter.previous ? 'Sortie : ' : '' }}{{ describe(item) }}</td>
+            </tr>
+          </tbody>
+        </v-table>
+      </section>
+      <section v-if="letter.inspection.furniture?.length > 0">
+        <h2 class="text-title-large mt-4">Inventaire et état du mobilier</h2>
+        <v-table density="compact">
+          <tbody>
+            <tr v-for="(item, index) in letter.inspection.furniture" :key="index">
+              <td>{{ item.label }}</td><td v-if="letter.previous">Entrée : {{ describeFurniture(letter.previous.furniture?.find(({ label }) => label === item.label)) }}</td><td>{{ letter.previous ? 'Sortie : ' : '' }}{{ describeFurniture(item) }}</td>
             </tr>
           </tbody>
         </v-table>
@@ -139,8 +149,11 @@ import SCIService from '@/services/SCIService'
 import UIService from '@/services/UIService'
 import { formatAmount } from '@/plugins/format'
 import { getLeaseArticles } from '@/utils/leasetext'
-import { formatDay, getTenantName, getVatNumber } from '@/utils/sci'
+import { formatDay, getLessorName, getTenantName, getVatNumber } from '@/utils/sci'
 
+const TITLES = {
+  empty: 'Contrat de location d\'un logement vide', furnished: 'Contrat de location d\'un logement meublé', student: 'Contrat de location d\'un logement meublé à un étudiant', mobility: 'Bail mobilité'
+}
 const STATES = { new: 'neuf', good: 'bon état', used: 'usagé', bad: 'mauvais état', missing: 'absent' }
 
 export default {
@@ -185,13 +198,13 @@ export default {
       return this.property?.type === 'dwelling'
     },
     leaseTitle () {
-      return this.isDwelling ? 'Contrat de location ' + (this.values.furnished ? 'd\'un logement meublé' : 'd\'un logement vide') : 'Bail commercial'
+      return this.isDwelling ? TITLES[this.letter.lease.kind] || TITLES.empty : 'Bail commercial'
     },
     articles () {
       return getLeaseArticles({ letter: this.letter, condo: this.condo, tenant: this.tenant + this.getBusiness() })
     },
     signers () {
-      const lessor = 'Le bailleur : ' + (this.company.manager || this.condo.name)
+      const lessor = 'Le bailleur : ' + (this.company.manager || getLessorName(this.condo))
       const others = { lease: 'Le locataire (chacun signe et paraphe)', inspection: 'Le locataire', guarantee: 'La caution' }[this.kind]
       return others ? [lessor, others] : [lessor]
     },
@@ -214,6 +227,10 @@ export default {
     formatAmount,
     formatDay,
     getVatNumber,
+    getLessorName,
+    describeFurniture (item) {
+      return item ? item.count + ' - ' + this.describe(item) : '-'
+    },
     getAddress (address) {
       return address ? ', ' + [address.street, address.postalcode + ' ' + address.city].join(', ') : ''
     },

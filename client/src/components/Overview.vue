@@ -15,7 +15,7 @@
         <tr v-for="entity in entities" :key="entity._id">
           <td>
             <router-link :to="'/condominium/' + entity._id + '/dashboard'">{{ entity.name }}</router-link>
-            <div class="text-medium-emphasis">{{ entity.type === 'sci' ? $t('sci.short') + ' ' + entity.regime.toUpperCase() : $t('condo.title') }}</div>
+            <div class="text-medium-emphasis">{{ getEntityLabel($t, entity) }}</div>
           </td>
           <td class="text-right text-no-wrap" :class="{ 'text-red': getBalance(entity) < 0 }">{{ formatAmount(getBalance(entity)) }} €</td>
           <td class="text-right text-no-wrap"><span v-if="entity.late > 0" class="text-red">{{ formatAmount(entity.late) }} €</span></td>
@@ -36,7 +36,7 @@
 import HOAService from '@/services/HOAService'
 import UIService from '@/services/UIService'
 import { formatAmount } from '@/plugins/format'
-import { formatDay } from '@/utils/sci'
+import { formatDay, getEntityLabel } from '@/utils/sci'
 import { getSuggestionLink } from '@/utils/suggestions'
 
 /** Everything the association manages, on a single page. */
@@ -56,6 +56,7 @@ export default {
   methods: {
     formatAmount,
     formatDay,
+    getEntityLabel,
     getSuggestionLink,
     /** The money on the bank account is a debit. */
     getBalance ({ balance }) {

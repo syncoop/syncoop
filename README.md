@@ -1,10 +1,12 @@
 # Syncoop
 
-Management of French condominiums and property companies (SCI), with the French rules built in.
+Management of French condominiums, property companies (SCI) and furnished rentals, with the French rules built in.
 
 - **Condominiums**: accounting and its five statements, budgets, calls for funds, works fund and plan, assemblies with votes in the room, by correspondence or by a representative, sales of estates, national register
 - **SCI**, with income tax (IR) or corporate tax (IS): leases, rents, receipts, revisions, associates, figures of the declarations 2072, 2065 and 2033, VAT
-- **Both**: bank statements and direct debits, reading of the invoices, late payments with interest, letters with proof, electronic invoices, incidents, meters, calendar, documents, messages, AI assistants
+- **Furnished rentals in one's own name** (LMNP, LMP): the same leases and accounts, flat rate and real expenses compared, depreciation and its limit, figures of the declarations 2031 and 2033
+- **Tourist rentals**, for an SCI or an owner: income by platform, commissions, nights, tourist tax. Only the management and the accounts: no bookings, no contact with the guests
+- **All of them**: bank statements and direct debits, reading of the invoices, late payments with interest, letters with proof, electronic invoices, incidents, meters, calendar, documents, messages, AI assistants
 
 The external services are all optional.
 
@@ -127,7 +129,7 @@ This installs the dependencies if needed, then runs a database, the server and t
 
 MongoDB doesn't need to be installed. The data and uploaded files are kept in `server/.dev`: delete this folder to start again from scratch. Use `-ApiPort` and `-ClientPort` to change the ports, or `-MongoUri` to use your own database, which must be a replica set too.
 
-`.\dev.ps1 -Demo` also adds an example to a database without condominium: a condominium whose last year is closed, with an assembly to prepare, and an SCI which declares the VAT. Its co-owners are `alice`, `bruno` and `chloe`, with the password `demo`. With your own database, run `npm run seed -- --demo` in `server` instead. It refuses to run with `NODE_ENV=production`.
+`.\dev.ps1 -Demo` also adds an example to a database without condominium: a condominium whose last year is closed, with an assembly to prepare, and an SCI which declares the VAT, and furnished rentals in one's own name. Its co-owners are `alice`, `bruno` and `chloe`, with the password `demo`. With your own database, run `npm run seed -- --demo` in `server` instead. It refuses to run with `NODE_ENV=production`.
 
 The sections below describe the manual setup.
 

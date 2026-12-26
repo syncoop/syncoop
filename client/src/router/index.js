@@ -79,6 +79,7 @@ import SCIDashboard from '../views/sci/Dashboard.vue'
 import SCICompany from '../views/sci/Company.vue'
 import SCIRentals from '../views/sci/Rentals.vue'
 import SCILease from '../views/sci/Lease.vue'
+import SCISeasonal from '../views/sci/Seasonal.vue'
 import SCIOperations from '../views/sci/Operations.vue'
 import SCIResult from '../views/sci/Result.vue'
 import SCICreate from '../views/sci/Create.vue'
@@ -263,6 +264,12 @@ const routes = [
         component: SCICreate
       },
       {
+        path: 'create/owner',
+        name: 'Owner Create',
+        meta: { breadCrumb: 'sci.owner.new.title', owner: true },
+        component: SCICreate
+      },
+      {
         path: 'notifications',
         name: 'User Notifications',
         meta: { breadCrumb: 'menu.notifications' },
@@ -296,6 +303,12 @@ const routes = [
         path: 'create-sci',
         name: 'Organisation SCI Create',
         meta: { breadCrumb: 'sci.new.title' },
+        component: SCICreate
+      },
+      {
+        path: 'create-owner',
+        name: 'Organisation Owner Create',
+        meta: { breadCrumb: 'sci.owner.new.title', owner: true },
         component: SCICreate
       },
       {
@@ -345,6 +358,12 @@ const routes = [
         name: 'SCI Lease',
         meta: { breadCrumb: 'sci.lease' },
         component: SCILease
+      },
+      {
+        path: 'seasonal',
+        name: 'SCI Seasonal',
+        meta: { breadCrumb: 'sci.seasonal.title' },
+        component: SCISeasonal
       },
       {
         path: 'operations',

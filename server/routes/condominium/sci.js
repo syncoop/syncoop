@@ -62,7 +62,7 @@ export default function (app, container) {
   route('put', '/loan/:itemid', 'write', (condo, { body, itemid }) => company.saveLoan(condo._id, body, itemid), 'sciloan');
   route('delete', '/loan/:itemid', 'write', (condo, { itemid }) => company.removeLoan(condo._id, itemid), 'sciloan');
 
-  route('get', '/categories', 'read', () => operations.getCategories());
+  route('get', '/categories', 'read', (condo) => operations.getCategories(condo.company.regime));
   route('get', '/operations', 'read', (condo, { query }) => operations.getAll(condo._id, query));
   route('post', '/operation', 'write', (condo, { body }) => operations.create(condo._id, body), 'scioperation');
   route('put', '/operation/:itemid', 'write', (condo, { body, itemid }) => operations.update(condo._id, itemid, body), 'scioperation');
@@ -87,6 +87,13 @@ export default function (app, container) {
   });
   route('post', '/call/:itemid/receipt', 'write', (condo, { itemid }) => rentals.generateReceipt(condo, itemid), 'scirentcall', true);
   route('delete', '/call/:itemid', 'write', (condo, { itemid }) => rentals.removeSettlement(condo._id, itemid), 'scirentcall');
+
+  const seasonal = container.get('seasonal');
+  route('get', '/seasons/:year', 'read', (condo, { req }) => seasonal.getYear(condo, req.params.year));
+  route('post', '/season', 'write', (condo, { body }) => seasonal.save(condo, body), 'sciseason');
+  route('put', '/season/:itemid', 'write', (condo, { body, itemid }) => seasonal.save(condo, body, itemid), 'sciseason');
+  route('delete', '/season/:itemid', 'write', (condo, { itemid }) => seasonal.remove(condo, itemid), 'sciseason');
+  route('get', '/furnished/:year', 'read', (condo, { req }) => container.get('furnished').getYear(condo, req.params.year));
 
   const letters = container.get('leaseletter');
   route('get', '/lease/:itemid/letters', 'write', (condo, { itemid }) => letters.getAll(condo._id, itemid));

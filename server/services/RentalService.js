@@ -1,6 +1,7 @@
 import * as sci from '../db/sci.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
+import { checkLeaseRules, getDefaultKind, getLeaseRules } from './furnishedrules.js';
 import { change, runAlone } from './lock.js';
 import { addDays, addMonths, allocatePayments, countDays, getLeaseTerms, getMonth, getMonthlyCall, getMonthStart, getToday, isSettlement, reviseRent, toDay } from './scirules.js';
 
@@ -92,10 +93,16 @@ export default class RentalService {
     return property;
   }
 
-  checkDeposit(property, deposit, rent) {
-    // Law of July 6th, 1989, article 22
-    if (property.type === 'dwelling' && Number(deposit) > Math.max(0, Number(rent))) {
-      throw new RuleError('deposit_limit', 'The deposit of a dwelling is at most one month of rent, without the charges.');
+  /** The length, the deposit and the charges depend on the kind of the lease. */
+  async checkRules(lease, property, isNew = true) {
+    const code = checkLeaseRules(lease, property, (await this.container.get('condominium').getById(lease.condo)).company.regime, isNew);
+    if (code) {
+      throw new RuleError(code, 'The lease does not follow the rules of its kind.');
+    }
+    // Law of July 6th, 1989, articles 22 and 25-6
+    const { deposit } = getLeaseRules(lease, property);
+    if (deposit !== undefined && lease.deposit > roundAmount(deposit * lease.terms[0].rent)) {
+      throw new RuleError('deposit_limit', 'The deposit of a dwelling is limited, according to the kind of the lease.');
     }
   }
 
@@ -119,14 +126,15 @@ export default class RentalService {
     const property = await this.prepareProperty(condoid, values);
     await this.checkVat(condoid, property, values.vat);
     this.checkInvoicing(values);
-    this.checkDeposit(property, values.deposit || 0, rent);
+    const kind = values.kind || getDefaultKind(property, (await this.container.get('condominium').getById(condoid)).company.regime);
     const first = await this.getFirstDay(condoid);
     const lease = await runAlone('lease' + condoid, async () => {
       const num = Math.max(0, ...(await sci.leases.getAll(condoid)).map((other) => other.num)) + 1;
       const prepared = sci.leases.validate({
-        ...values, condo: condoid, num, deposit: values.deposit || 0, paymentday: values.paymentday || 1, callsfrom: callsfrom || values.startdate,
+        ...values, kind, condo: condoid, num, deposit: values.deposit || 0, paymentday: values.paymentday || 1, callsfrom: callsfrom || values.startdate,
         terms: [{ date: values.startdate, rent, charges: charges || 0 }]
       });
+      await this.checkRules(prepared, property);
       prepared.callsfrom = max(prepared.startdate, prepared.callsfrom, first);
       this.logger.info('Creating new lease for SCI #' + condoid);
       return sci.leases.create(prepared);
@@ -147,11 +155,12 @@ export default class RentalService {
     if (!lease) {
       return null;
     }
-    const { tenants, business, paymentday, deposit, renewaldate, index, note, emails, einvoice } = values;
-    this.checkDeposit(await this.prepareProperty(condoid, lease), deposit || 0, lease.terms[0].rent);
+    const { tenants, business, paymentday, deposit, renewaldate, index, note, emails, einvoice, kind = lease.kind, furnished = lease.furnished, flatcharges = lease.flatcharges } = values;
+    const changed = { ...lease, tenants, business, paymentday, deposit: deposit || 0, renewaldate, index, note, emails, einvoice, kind, furnished, flatcharges };
+    await this.checkRules(sci.leases.validate(changed), await this.prepareProperty(condoid, lease), false);
     this.checkInvoicing({ einvoice, vat: lease.vat, business });
     this.logger.info('Updating lease #' + leaseid);
-    return sci.leases.update(condoid, leaseid, { ...lease, tenants, business, paymentday, deposit: deposit || 0, renewaldate, index, note, emails, einvoice });
+    return sci.leases.update(condoid, leaseid, changed);
   }
 
   async remove(condoid, leaseid) {
@@ -372,6 +381,10 @@ export default class RentalService {
     if (day && !(day >= toDay(lease.startdate))) {
       throw new InvalidRequestError('The end is before the start.');
     }
+    const { maxmonths } = getLeaseRules(lease, await sci.properties.getById(condoid, lease.property));
+    if (maxmonths && (!day || day > addDays(addMonths(toDay(lease.startdate), maxmonths), -1))) {
+      throw new RuleError('lease_duration', 'This kind of lease cannot last longer.');
+    }
     this.logger.info('Ending lease #' + leaseid);
     // When it goes on, the last month was not entirely called
     const from = [day, lease.enddate].filter(Boolean);
@@ -490,6 +503,9 @@ export default class RentalService {
     // Only once by year: what comes next would never be settled. After the departure of the tenant, nothing else is expected
     if (statement.todate >= getToday()) {
       throw new RuleError('settlement_early', 'The year is not over, and the tenant is still there.');
+    }
+    if ((await sci.leases.getById(condoid, leaseid)).flatcharges) {
+      throw new RuleError('settlement_flat', 'The charges of this lease have a fixed amount.');
     }
     const balance = roundAmount(Number(costs ?? statement.costs) - statement.provisions);
     if (statement.done || balance === 0) {

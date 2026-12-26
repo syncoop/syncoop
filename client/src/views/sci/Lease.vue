@@ -6,8 +6,9 @@
       <v-card-subtitle>{{ formatDay(lease.startdate) }}<template v-if="lease.enddate"> → {{ formatDay(lease.enddate) }}</template></v-card-subtitle>
       <v-table density="compact">
         <tbody>
+          <tr v-if="lease.kind"><th>{{ $t('sci.kind.title') }}</th><td>{{ $t('sci.kind.' + lease.kind) }}</td></tr>
           <tr v-if="lease.current"><th>{{ $t('sci.rent') }}</th><td><MoneyValue :value="lease.current.rent" nomark /></td></tr>
-          <tr v-if="lease.current"><th>{{ $t('sci.charges') }}</th><td><MoneyValue :value="lease.current.charges" nomark /></td></tr>
+          <tr v-if="lease.current"><th>{{ $t(lease.flatcharges ? 'sci.kind.flat' : 'sci.charges') }}</th><td><MoneyValue :value="lease.current.charges" nomark /></td></tr>
           <tr v-if="lease.vat"><th>{{ $t('sci.vat.rate') }}</th><td>{{ lease.vat }} %</td></tr>
           <tr><th>{{ $t('sci.deposit') }}</th><td><MoneyValue :value="lease.deposit" nomark /> ({{ $t('sci.deposit_paid') }}: <MoneyValue :value="lease.depositpaid" nomark />)</td></tr>
           <tr><th>{{ $t('sci.late') }}</th><td><span :class="{ 'text-red': lease.late > 0 }"><MoneyValue :value="lease.late" nomark /></span></td></tr>
@@ -20,7 +21,7 @@
       <v-card-actions v-if="canWrite" class="flex-wrap">
         <v-btn color="primary" variant="text" @click="pay">{{ $t('sci.pay') }}</v-btn>
         <v-btn variant="text" v-if="lease.late > 0" @click="$router.push({ path: '/condominium/' + condoid + '/late', query: { target: leaseid } })">{{ $t('late.title') }}</v-btn>
-        <v-btn variant="text" @click="settle">{{ $t('sci.settle') }}</v-btn>
+        <v-btn v-if="!lease.flatcharges" variant="text" @click="settle">{{ $t('sci.settle') }}</v-btn>
         <v-btn variant="text" v-if="lease.index" @click="revise">{{ $t('sci.revise') }}</v-btn>
         <v-btn variant="text" @click="changeTerms">{{ $t('sci.terms') }}</v-btn>
         <v-btn variant="text" @click="end">{{ $t(lease.enddate ? 'sci.end_change' : 'sci.end') }}</v-btn>
@@ -72,7 +73,7 @@ import MoneyValue from '@/components/MoneyValue.vue'
 import ConnectorService from '@/services/ConnectorService'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
-import { getIndexValues, getLeaseFields } from '@/utils/lease'
+import { getLeaseFields, getLeaseValues } from '@/utils/lease'
 import sci, { getToday } from '@/utils/sci'
 
 export default {
@@ -229,12 +230,12 @@ export default {
       })
     },
     edit () {
-      const { tenants, business, paymentday, deposit, renewaldate, index, note, emails, einvoice } = this.lease
+      const { tenants, business, paymentday, deposit, renewaldate, index, note, emails, einvoice, kind, furnished, flatcharges } = this.lease
       this.openForm({
         title: this.$t('sci.lease'),
-        fields: values => getLeaseFields(this.$t, values, this.lease.refs.property?.type !== 'dwelling', !!this.lease.vat),
-        values: { tenants, businessname: business?.name, businesssiren: business?.siren, paymentday, deposit, renewaldate, note, einvoice, ...emails, indextype: index?.type, indexquarter: index?.quarter, indexvalue: index?.value },
-        save: values => this.put('', getIndexValues(values))
+        fields: values => getLeaseFields(this.$t, values, { type: this.lease.refs.property?.type, regime: this.regime, invoiced: !!this.lease.vat }),
+        values: { kind, furnished, flatcharges, tenants, businessname: business?.name, businesssiren: business?.siren, paymentday, deposit, renewaldate, note, einvoice, ...emails, indextype: index?.type, indexquarter: index?.quarter, indexvalue: index?.value },
+        save: values => this.put('', getLeaseValues(values))
       })
     },
     remove () {

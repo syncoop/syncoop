@@ -10,6 +10,7 @@ import connect from './connect'
 import invoice from './invoice'
 import management from './management'
 import rentals from './rentals'
+import furnished from './furnished'
 import sci from './sci'
 const messages = {
   en: {
@@ -612,7 +613,7 @@ const messages = {
       assembly_open: 'Open the votes of the assembly: {label}',
       assembly_close: 'Close the assembly: {label}',
       sci_shares: 'Fill in the shares of the associates',
-      sci_property: 'Add the properties of the SCI',
+      sci_property: 'Add the properties',
       sci_drafts: 'Confirm the bank operations ({count})',
       sci_close: 'Close the accounting year {label}',
       sci_return: 'Prepare the return of the property income {label}',
@@ -679,7 +680,7 @@ const messages = {
         operation_property: 'Choose the property of the operation.',
         operation_future: 'An operation can only be confirmed on its date.',
         operation_parts: 'A part is higher than the amount.',
-        deposit_limit: 'The deposit of an unfurnished dwelling is at most one month of rent without charges.',
+        deposit_limit: 'The deposit is too high. Without the charges: one month of rent for an unfurnished dwelling, two for a furnished one, and none for a mobility lease.',
         lease_used: 'The lease has payments: end it instead.',
         call_receipted: 'A rent which would change already has its receipt: delete this document first.',
         revision_index: 'The lease has no reference index.',
@@ -1345,7 +1346,7 @@ const messages = {
       assembly_open: 'Ouvrir les votes de l\'assemblée : {label}',
       assembly_close: 'Clôturer l\'assemblée : {label}',
       sci_shares: 'Compléter les parts des associés',
-      sci_property: 'Ajouter les biens de la SCI',
+      sci_property: 'Ajouter les biens',
       sci_drafts: 'Confirmer les opérations bancaires ({count})',
       sci_close: 'Clôturer l\'exercice {label}',
       sci_return: 'Préparer la déclaration des revenus fonciers {label}',
@@ -1412,7 +1413,7 @@ const messages = {
         operation_property: 'Choisissez le bien de l\'opération.',
         operation_future: 'Une opération ne peut être confirmée qu\'à sa date.',
         operation_parts: 'Une des parts dépasse le montant.',
-        deposit_limit: 'Le dépôt de garantie d\'un logement nu est d\'un mois de loyer hors charges au plus.',
+        deposit_limit: 'Le dépôt de garantie est trop élevé. Hors charges : un mois de loyer pour un logement vide, deux pour un meublé, et aucun pour un bail mobilité.',
         lease_used: 'Le bail a des paiements : terminez-le plutôt.',
         call_receipted: 'Un loyer qui changerait a déjà sa quittance : supprimez d\'abord ce document.',
         revision_index: 'Le bail n\'a pas d\'indice de référence.',
@@ -1501,6 +1502,7 @@ const merge = (target, source) => {
 for (const language of ['en', 'fr']) {
   merge(messages[language], banking[language])
   merge(messages[language], rentals[language])
+  merge(messages[language], furnished[language])
   merge(messages[language], mail[language])
   merge(messages[language], connect[language])
   merge(messages[language], invoice[language])

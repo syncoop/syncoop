@@ -25,12 +25,12 @@ LangService.loadLanguage(useLangStore().language)
 
 app.use(i18n)
 
-// The pages shared with the condominiums have some other words for an SCI
+// The pages shared with the condominiums have some other words for an SCI, and for an owner in their own name
 const translate = app.config.globalProperties.$t
 app.config.globalProperties.$t = (key, ...parameters) => {
-  const wording = 'sci.wording.' + key
-  const isUsed = useCondoStore().isSCI && router.currentRoute.value.path.includes('/condominium/') && i18n.global.te(wording)
-  return translate(isUsed ? wording : key, ...parameters)
+  const { isSCI, isOwner } = useCondoStore()
+  const wordings = isSCI && router.currentRoute.value.path.includes('/condominium/') ? [...(isOwner ? ['sci.wording_owner.'] : []), 'sci.wording.'].map(prefix => prefix + key) : []
+  return translate(wordings.find(wording => i18n.global.te(wording)) || key, ...parameters)
 }
 app.use(vuetify)
 app.use(validation)

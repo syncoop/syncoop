@@ -77,7 +77,7 @@ export default {
         fields: ({ component }) => [
           { key: 'label', label: this.$t('sci.label'), required: true },
           { key: 'property', label: this.$t('sci.property'), type: 'select', items: this.propertyItems },
-          { key: 'component', label: this.$t('sci.assets.component'), type: 'select', required: true, items: ['land', 'structure', 'facade', 'installations', 'fittings', 'other'].map(value => ({ value, label: this.$t('sci.assets.component_' + value) })) },
+          { key: 'component', label: this.$t('sci.assets.component'), type: 'select', required: true, items: ['land', 'structure', 'facade', 'installations', 'fittings', 'furniture', 'other'].map(value => ({ value, label: this.$t('sci.assets.component_' + value) })) },
           { key: 'startdate', label: this.$t('sci.assets.startdate'), type: 'date', required: true },
           { key: 'value', label: this.$t('sci.assets.value'), type: 'money', required: true },
           ...(component === 'land' ? [] : [{ key: 'years', label: this.$t('sci.assets.years'), type: 'number', step: 1, required: true }]),

@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import db from './connection.js';
 import * as models from './models.js';
 import { InvalidRequestError } from '../services/errors.js';
+import { LEASE_KINDS } from '../services/furnishedrules.js';
 
 /** The identifiers are sent as texts, and stored as identifiers. */
 export const oid = () => Joi.any().custom((value, helpers) => {
@@ -93,7 +94,11 @@ export const company = Joi.object().keys({
   siren: Joi.string().trim().pattern(/^\d{9}$/).allow(''),
   address: models.address,
   capital: amount(),
-  regime: Joi.string().valid('ir', 'is').required(),
+  regime: Joi.string().valid('ir', 'is', 'bic').required(), // `bic` is an owner in their own name, with furnished rentals
+  micro: Joi.boolean(), // Flat rate instead of the real expenses
+  professional: Joi.boolean(), // Professional owner of furnished rentals
+  previouslosses: amount(), // Before the first year managed here
+  previousdeferred: amount(), // The same for the depreciation which was not deducted
   manager: text(),
   vat: Joi.string().valid('month', 'quarter'), // It has to declare the VAT, on what it receives
   reducedrate: Joi.boolean(), // The conditions of the reduced rate of the corporate tax are met
@@ -129,6 +134,10 @@ export const properties = new Store('sciproperties', {
   purchasedate: Joi.date(),
   saledate: Joi.date(),
   link: Joi.object().keys({ condo: oid().required(), estate: oid().required() }), // Estate of a condominium managed here
+  // Rented to tourists: registration number, end of the classification, and nights allowed by year for a main home
+  tourism: Joi.object().keys({
+    number: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]{13}$/), classifieduntil: Joi.date(), mainhome: Joi.boolean(), limit: Joi.number().integer().min(1).max(366)
+  }),
   note: text(2000)
 });
 
@@ -150,6 +159,9 @@ export const leases = new Store('scileases', {
   })).min(1).required(),
   // Professional tenant, represented by these people
   business: Joi.object().keys({ name: text().required(), siren: Joi.string().trim().pattern(/^\d{9}$/).allow('') }),
+  kind: Joi.string().valid(...Object.keys(LEASE_KINDS)),
+  furnished: Joi.boolean(), // For the kind `other`
+  flatcharges: Joi.boolean(), // Fixed amount, without settlement
   startdate: Joi.date().required(),
   enddate: Joi.date().min(Joi.ref('startdate')),
   callsfrom: Joi.date().required(), // The rents before it are not managed here
@@ -224,7 +236,7 @@ operations.collection.createIndex({ condo: 1, date: 1 });
 export const assets = new Store('sciassets', {
   label: text().required(),
   property: oid(),
-  component: Joi.string().valid('land', 'structure', 'facade', 'installations', 'fittings', 'other').required(),
+  component: Joi.string().valid('land', 'structure', 'facade', 'installations', 'fittings', 'furniture', 'other').required(),
   value: Joi.number().greater(0).required(),
   years: Joi.number().min(0).max(100).required(), // 0 when it is not depreciated
   startdate: Joi.date().required(),
@@ -255,8 +267,30 @@ export const inspections = new Store('sciinspections', {
   rooms: Joi.array().items(Joi.object().keys({
     name: text(100).required(), items: Joi.array().items(Joi.object().keys({ label: text(100).required(), state: Joi.string().valid(...STATES).required(), comment: text(1000) })).max(60).required()
   })).max(40).required(),
+  // Inventory of a furnished dwelling
+  furniture: Joi.array().items(Joi.object().keys({
+    label: text(100).required(), count: Joi.number().integer().min(0).max(1000).required(), state: Joi.string().valid(...STATES).required(), comment: text(1000)
+  })).max(200),
   note: text(5000)
 });
+
+/** What a tourist rental brought, for one stay or a whole month. The bookings and the guests are not managed here. */
+export const seasons = new Store('sciseasons', {
+  property: oid().required(),
+  source: text(60).required(), // Platform, or direct rental
+  fromdate: Joi.date().required(),
+  todate: Joi.date().min(Joi.ref('fromdate')).required(),
+  nights: Joi.number().integer().min(0).max(366).required(),
+  gross: amount().required(), // Price of the nights
+  cleaning: amount().required(), // And other fees paid by the guests
+  commission: amount().required(), // Kept by the platform before its payment
+  touristtax: amount().required(), // Received by the owner, who pays it to the city
+  paydate: Joi.date(), // Of the money expected from the platform
+  classified: Joi.boolean(), // At that time
+  note: text(2000),
+  entry: oid()
+});
+seasons.collection.createIndex({ condo: 1, todate: 1 });
 
 export const vatreturns = new Store('scivatreturns', {
   period: Joi.string().required(),
@@ -289,7 +323,9 @@ export const closings = new Store('sciclosings', {
   allocation: Joi.object().keys({
     date: Joi.date().required(), dividends: amount().required(), reserves: amount().required(), carried: Joi.number().required(), entry: oid(),
     parts: Joi.array().items(Joi.object().keys({ associate: oid().required(), amount: amount().required() })).required()
-  })
+  }),
+  micro: Joi.boolean(), // Without depreciation in the books
+  fiscal: Joi.object() // Tax result of the furnished rentals of an owner
 });
 closings.collection.createIndex({ exercise: 1 }, { unique: true });
 

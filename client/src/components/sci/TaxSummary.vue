@@ -18,6 +18,16 @@
       </tbody>
     </table>
 
+    <template v-if="income.commercial">
+      <h4 class="text-title-large mt-6 mb-2">{{ $t('sci.furnished.commercial') }}</h4>
+      <table class="summary">
+        <tbody>
+          <tr v-for="key in ['receipts', 'expenses', 'result']" :key="key" :class="{ strong: key === 'result' }"><td>{{ $t('sci.furnished.commercial_' + key) }}</td><td class="number">{{ formatAmount(income.commercial[key]) }}</td></tr>
+        </tbody>
+      </table>
+      <p class="mt-2">{{ $t('sci.furnished.commercial_help') }}</p>
+    </template>
+
     <h4 class="text-title-large mt-6 mb-2">{{ $t('sci.associates') }}</h4>
     <table class="summary">
       <thead>

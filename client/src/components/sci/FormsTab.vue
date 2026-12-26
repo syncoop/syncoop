@@ -16,8 +16,12 @@
           </v-table>
         </v-col>
       </v-row>
-      <h4 class="text-title-large mt-6 mb-2">2065</h4>
-      <v-table density="compact">
+      <template v-if="forms.fiscal">
+        <h4 class="text-title-large mt-6 mb-2">2031, 2033-B</h4>
+        <FurnishedResult :result="forms.fiscal" />
+      </template>
+      <h4 v-if="!forms.fiscal" class="text-title-large mt-6 mb-2">2065</h4>
+      <v-table v-if="!forms.fiscal" density="compact">
         <tbody>
           <tr><th>{{ $t('sci.accounts.taxable') }}</th><td class="text-right"><MoneyValue :value="forms.tax.taxable" nomark colored /></td></tr>
           <tr><th>{{ $t('sci.accounts.tax') }}</th><td class="text-right"><MoneyValue :value="forms.tax.tax" nomark /></td></tr>
@@ -29,6 +33,7 @@
 
 <script>
 import MoneyValue from '@/components/MoneyValue.vue'
+import FurnishedResult from '@/components/sci/FurnishedResult.vue'
 import CondominiumService from '@/services/CondominiumService'
 import sci from '@/utils/sci'
 
@@ -37,6 +42,7 @@ export default {
   name: 'FormsTab',
   mixins: [sci],
   components: {
+    FurnishedResult,
     MoneyValue
   },
   data: () => ({

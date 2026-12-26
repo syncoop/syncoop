@@ -22,6 +22,10 @@ export function formatAmount (value) {
   return amount.toLocaleString(getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+export function formatPercent (value) {
+  return (Number(value) || 0).toLocaleString(getLocale(), { style: 'percent', maximumFractionDigits: 1 })
+}
+
 export default {
   install (app) {
     app.config.globalProperties.$date = formatDate

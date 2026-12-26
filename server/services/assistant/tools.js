@@ -176,12 +176,12 @@ export const tools = [
   },
   {
     name: 'get_company', title: 'Properties, associates and leases of an SCI',
-    description: 'Get the properties, the associates with their shares, the loans and the leases of an SCI, with the names of the tenants, the rents and what is late.',
+    description: 'Get the properties, the associates with their shares, the loans, the leases and the tourist rentals of the current year of an SCI (or of an owner in their own name), with the names of the tenants, the rents and what is late.',
     input: { entity },
     async run(args, api) {
       const base = '/condominium/' + args.entity + '/sci';
-      const [properties, associates, loans, leases] = await Promise.all(['/properties', '/associates', '/loans', '/leases'].map((path) => api.get(base + path)));
-      return clean({ properties, associates, loans, leases });
+      const [properties, associates, loans, leases, seasonal] = await Promise.all(['/properties', '/associates', '/loans', '/leases', '/seasons/' + new Date().getFullYear()].map((path) => api.get(base + path)));
+      return clean({ properties, associates, loans, leases, seasonal });
     }
   },
   {

@@ -1,7 +1,7 @@
 import { getTenantName } from '@/utils/sci'
 
 const FIELDS = ['date', 'category', 'label', 'amount', 'property', 'key', 'lease', 'associate', 'loan', 'recoverable', 'interest', 'insurance', 'land', 'vat', 'document', 'note']
-const TARGETS = ['management', 'insurance', 'repairs', 'utilities', 'property_tax', 'condo_provisions', 'other_income', 'bank_fees', 'acquisition_fees', 'other_expense']
+const TARGETS = ['management', 'insurance', 'repairs', 'utilities', 'property_tax', 'condo_provisions', 'other_income', 'bank_fees', 'acquisition_fees', 'other_expense', 'fees', 'platform_fees', 'services', 'furniture', 'seasonal_payout', 'seasonal_refund', 'tourist_tax']
 const toItems = (list = []) => list.map(({ _id, label, name, tenants, business }) => ({ value: _id, label: label || name || getTenantName({ tenants, business }) }))
 
 /** Fields of an operation of an SCI: they depend on its category. */

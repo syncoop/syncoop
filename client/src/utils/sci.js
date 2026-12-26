@@ -24,6 +24,20 @@ export function getTenantName ({ tenants, business }) {
   return business?.name || (tenants || []).map(({ firstname, lastname }) => firstname + ' ' + lastname).join(', ')
 }
 
+/** The name of the owner in the contracts: a company, or the person who rents in their own name. */
+export function getLessorName ({ name, company = {} }) {
+  return (company.regime === 'bic' && company.manager) || name
+}
+
+/** What an entity is, for the lists. */
+export function getEntityLabel (t, { type, regime, company }) {
+  if (type !== 'sci') {
+    return t('condo.title')
+  }
+  const tax = regime || company?.regime
+  return tax === 'bic' ? t('sci.owner.short') : t('sci.short') + (regime ? ' ' + regime.toUpperCase() : '')
+}
+
 /** The VAT number of a French company comes from its SIREN number. */
 export function getVatNumber (siren) {
   return 'FR' + String((12 + 3 * (Number(siren) % 97)) % 97).padStart(2, '0') + siren
@@ -41,6 +55,10 @@ export default {
     },
     regime () {
       return this.condoStore.properties.company?.regime
+    },
+    /** An owner in their own name, without company. */
+    isOwner () {
+      return this.regime === 'bic'
     },
     canWrite () {
       return this.condoStore.hasWritePermission

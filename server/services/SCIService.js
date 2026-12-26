@@ -30,10 +30,10 @@ export default class SCIService {
     });
   }
 
-  /** The income tax is always about a calendar year, unlike the corporate tax. */
+  /** The income tax is about a calendar year, unlike the corporate tax. */
   getFirstExercise({ fromdate, todate }, regime) {
     const from = toDay(fromdate);
-    const last = regime === 'ir' ? new Date(Date.UTC(from.getUTCFullYear(), 11, 31)) : (todate ? toDay(todate) : addDays(addMonths(from, 12), -1));
+    const last = regime !== 'is' ? new Date(Date.UTC(from.getUTCFullYear(), 11, 31)) : (todate ? toDay(todate) : addDays(addMonths(from, 12), -1));
     if (!(last > from) || last > addMonths(from, 24)) {
       throw new InvalidRequestError('The dates of the accounting year are not valid.');
     }
@@ -45,6 +45,9 @@ export default class SCIService {
       throw new InvalidRequestError('The name and the first day of the accounting year are required.');
     }
     const values = sci.check({ majorities: { ordinary: 'unanimity', extraordinary: 'unanimity' }, ...company }, sci.company);
+    if (values.regime === 'bic') {
+      delete values.capital; // An owner is not a company
+    }
     const first = this.getFirstExercise(exercise, values.regime);
     // Check them all first, so nothing is created in case of failure
     const people = [];
@@ -271,7 +274,7 @@ export default class SCIService {
   }
 
   async removeProperty(condoid, propertyid) {
-    for (const store of [sci.leases, sci.operations, sci.loans, sci.assets]) {
+    for (const store of [sci.leases, sci.operations, sci.loans, sci.assets, sci.seasons]) {
       if (await store.count(condoid, { property: propertyid }) > 0) {
         throw new RuleError('property_used', 'The property has leases, operations, loans or fixed assets.');
       }
@@ -380,7 +383,7 @@ export default class SCIService {
     add('sci_shares', getShareTotal(getHoldings(await sci.moves.getAll(condo._id), now)) > 0 ? 0 : 1);
     add('sci_property', await sci.properties.count(condo._id) > 0 ? 0 : 1);
     add('sci_drafts', await sci.operations.count(condo._id, { state: 'draft', date: { $lte: now } }));
-    suggestions.push(...await this.container.get('rental').getSuggestions(condo._id));
+    suggestions.push(...await this.container.get('rental').getSuggestions(condo._id), ...await this.container.get('seasonal').getSuggestions(condo));
 
     const exercise = await this.container.get('accounting').getCurrentExercise(condo._id);
     if (exercise && toDay(now) > exercise.todate) {
@@ -393,6 +396,15 @@ export default class SCIService {
     const exercises = await this.container.get('accounting').getAllExercises(condo._id);
     if (condo.company.regime === 'ir' && [3, 4].includes(now.getUTCMonth()) && exercises.some(({ todate }) => todate.getUTCFullYear() === year)) {
       suggestions.push({ type: 'sci_return', label: year.toString() });
+    }
+    if (condo.company.regime === 'ir') {
+      const { state } = await this.container.get('furnished').getShare(condo, now.getUTCFullYear());
+      if (['close', 'average', 'exceeded'].includes(state)) {
+        suggestions.push({ type: 'sci_furnished', label: now.getUTCFullYear().toString() });
+      }
+    }
+    if (condo.company.regime === 'bic') {
+      return suggestions;
     }
     for (const closing of await sci.closings.getAll(condo._id, { allocation: { $exists: false }, result: { $ne: 0 } })) {
       suggestions.push({ type: 'sci_allocate', label: exercises.find(({ _id }) => isSame(_id, closing.exercise))?.label });

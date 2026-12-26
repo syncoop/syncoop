@@ -9,7 +9,7 @@
         <tbody>
           <tr v-for="lease in leases" :key="lease._id">
             <td><router-link :to="'/condominium/' + condoid + '/lease/' + lease._id">{{ getTenantName(lease) }}</router-link></td>
-            <td>{{ getProperty(lease)?.label }}</td>
+            <td>{{ getProperty(lease)?.label }}<div v-if="lease.kind" class="text-medium-emphasis">{{ $t('sci.kind.' + lease.kind) }}</div></td>
             <td class="text-right"><MoneyValue :value="lease.current?.rent" nomark /></td>
             <td class="text-right"><MoneyValue :value="lease.current?.charges" nomark /></td>
             <td class="text-right"><span v-if="lease.late > 0" class="text-red"><MoneyValue :value="lease.late" nomark /></span></td>
@@ -32,7 +32,7 @@ import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import SCIService from '@/services/SCIService'
 import sci, { getToday } from '@/utils/sci'
-import { getLeaseFields, getIndexValues, getVatField } from '@/utils/lease'
+import { getLeaseFields, getLeaseKinds, getLeaseValues, getVatField, isLimited } from '@/utils/lease'
 
 export default {
   name: 'SCIRentals',
@@ -65,22 +65,24 @@ export default {
       return startdate.slice(0, 10) > getToday()
     },
     create () {
+      const only = this.properties.length === 1 ? this.properties[0] : undefined
+      const getType = values => this.getProperty(values)?.type || 'dwelling'
       this.openForm({
         title: this.$t('sci.lease'),
         text: this.$t('sci.lease_help'),
         fields: values => [
           { key: 'property', label: this.$t('sci.property'), type: 'select', required: true, items: this.properties.filter(({ saledate }) => !saledate).map(({ _id, label }) => ({ value: _id, label })) },
           { key: 'startdate', label: this.$t('sci.startdate'), type: 'date', required: true },
+          ...(isLimited(values) ? [{ key: 'enddate', label: this.$t('sci.enddate'), type: 'date', required: true }] : []),
           { key: 'callsfrom', label: this.$t('sci.callsfrom'), type: 'date' },
           { key: 'rent', label: this.$t('sci.rent'), type: 'money', required: true },
           { key: 'charges', label: this.$t('sci.charges'), type: 'money' },
-          ...(this.condoStore.properties.company?.vat && this.properties.some(({ _id, type }) => _id === values.property && type !== 'dwelling') ? [getVatField(this.$t)] : []),
-          ...getLeaseFields(this.$t, values, this.properties.some(({ _id, type }) => _id === values.property && type !== 'dwelling'))
+          ...(this.condoStore.properties.company?.vat && getType(values) !== 'dwelling' ? [getVatField(this.$t)] : []),
+          ...getLeaseFields(this.$t, values, { type: getType(values), regime: this.regime })
         ],
-        values: { tenants: [{}], paymentday: 1, startdate: getToday(), property: this.properties.length === 1 ? this.properties[0]._id : undefined },
-        save: ({ vat, ...values }) => {
-          const taxed = vat && this.properties.some(({ _id, type }) => _id === values.property && type !== 'dwelling')
-          return SCIService.post(this.condoid, '/lease', { ...getIndexValues(values), ...(taxed && { vat }) })
+        values: { tenants: [{}], paymentday: 1, startdate: getToday(), property: only?._id, kind: only && getLeaseKinds(only.type, this.regime)[0] },
+        save: ({ vat, enddate, ...values }) => {
+          return SCIService.post(this.condoid, '/lease', { ...getLeaseValues(values), ...(isLimited(values) && { enddate }), ...(vat && getType(values) !== 'dwelling' && { vat }) })
         }
       })
     }

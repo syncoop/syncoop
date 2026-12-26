@@ -32,7 +32,7 @@
         </template>
         <v-list-item v-for="item in managementMenu.filter(({ audit }) => !audit || condoStore.canAudit)" :key="item.link" @click="$router.push(getCondoLink(item.link))" :title="$t(item.title)"></v-list-item>
       </v-list-group>
-      <v-list-item @click="$router.push(getCondoLink('meeting'))" prepend-icon="mdi-gavel" :title="$t('menu.meetings')"></v-list-item>
+      <v-list-item v-if="!condoStore.isOwner" @click="$router.push(getCondoLink('meeting'))" prepend-icon="mdi-gavel" :title="$t('menu.meetings')"></v-list-item>
       <v-list-item @click="$router.push(getCondoLink('document'))" prepend-icon="mdi-file-document-multiple" :title="$t('menu.documents')"></v-list-item>
       <v-list-item v-if="condoStore.canAudit" @click="$router.push(getCondoLink('mail'))" prepend-icon="mdi-email-seal" :title="$t('mail.title')"></v-list-item>
       <v-list-item v-if="hasPlan" @click="$router.push(getCondoLink('plan'))" prepend-icon="mdi-star-circle" :title="$t('plan.title')"></v-list-item>
@@ -64,6 +64,7 @@ export default {
     ],
     sciMenu: [
       { link: 'rentals', icon: 'mdi-home-account', title: 'sci.rentals' },
+      { link: 'seasonal', icon: 'mdi-beach', title: 'sci.seasonal.title' },
       { link: 'operations', icon: 'mdi-swap-horizontal', title: 'sci.operations' },
       { link: 'bank', icon: 'mdi-bank-transfer', title: 'bank.title', audit: true },
       { link: 'debits', icon: 'mdi-bank-transfer-in', title: 'debits.title', audit: true },

@@ -3,7 +3,7 @@
     <h1 class="text-headline-large mb-6">{{ $t('sci.receipt') }}</h1>
     <v-row>
       <v-col>
-        <strong>{{ condo.name }}</strong>
+        <strong>{{ getLessorName(condo) }}</strong>
         <template v-if="condo.company?.address"><br />{{ condo.company.address.street }}<br />{{ condo.company.address.postalcode }} {{ condo.company.address.city }}</template>
         <template v-if="condo.company?.siren"><br />SIREN {{ condo.company.siren }}</template>
       </v-col>
@@ -12,7 +12,7 @@
         <template v-if="call.property?.address"><br />{{ call.property.address.street }}<br />{{ call.property.address.postalcode }} {{ call.property.address.city }}</template>
       </v-col>
     </v-row>
-    <p class="mt-8">{{ $t('sci.receipt_text', { lessor: condo.name, tenant, amount: formatAmount(call.total) + ' €', from: formatDay(call.fromdate), to: formatDay(call.todate), property: call.property?.label }) }}</p>
+    <p class="mt-8">{{ $t('sci.receipt_text', { lessor: getLessorName(condo), tenant, amount: formatAmount(call.total) + ' €', from: formatDay(call.fromdate), to: formatDay(call.todate), property: call.property?.label }) }}</p>
     <v-table density="compact" class="my-6">
       <tbody>
         <tr><td>{{ $t('sci.rent') }}</td><td class="text-right">{{ formatAmount(call.rent) }} €</td></tr>
@@ -23,7 +23,7 @@
       </tbody>
     </v-table>
     <p>{{ $t('sci.receipt_made', { date: formatDay(today) }) }}</p>
-    <p class="mt-8">{{ condo.company?.manager || condo.name }}</p>
+    <p class="mt-8">{{ condo.company?.manager || getLessorName(condo) }}</p>
     <p class="mt-12 text-body-medium">{{ $t('sci.receipt_notice') }}</p>
   </div>
 </template>
@@ -34,7 +34,7 @@ import { useCondoStore } from '@/store/condo'
 import SCIService from '@/services/SCIService'
 import UIService from '@/services/UIService'
 import { formatAmount } from '@/plugins/format'
-import { formatDay, getTenantName, getToday } from '@/utils/sci'
+import { formatDay, getLessorName, getTenantName, getToday } from '@/utils/sci'
 
 export default {
   name: 'RentReceipt',
@@ -58,7 +58,8 @@ export default {
   },
   methods: {
     formatAmount,
-    formatDay
+    formatDay,
+    getLessorName
   }
 }
 </script>

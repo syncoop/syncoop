@@ -16,6 +16,7 @@
             <PeopleFields v-model="room.items" :columns="columns" />
           </div>
           <v-btn class="mt-4" variant="tonal" prepend-icon="mdi-plus" @click="form.rooms.push({ name: '', items: [{ state: 'good' }] })">{{ $t('sci.inspections.room_add') }}</v-btn>
+          <PeopleFields v-if="form.furniture" v-model="form.furniture" class="mt-4" empty :label="$t('sci.inspections.furniture')" :columns="[columns[0], { key: 'count', label: $t('sci.inspections.count'), type: 'number', required: true }, ...columns.slice(1)]" />
           <v-textarea v-model="form.note" class="mt-4" :label="$t('sci.note')" rows="2" auto-grow></v-textarea>
         </v-form>
       </v-card-text>
@@ -64,9 +65,9 @@ export default {
       if ((await this.$refs.form.validate()).valid) {
         // Without what the server does not know
         const clean = (list, keys) => list.map(item => Object.fromEntries(keys.map(key => [key, item[key] ?? '']).filter(([key, value]) => value !== '' || key === 'label')))
-        const { meters, keys, rooms, ...values } = this.form
+        const { meters, keys, rooms, furniture, ...values } = this.form
         this.$emit('save', {
-          ...values, address: values.address || undefined, note: values.note || undefined, meters: clean(meters, ['label', 'value']), keys: clean(keys, ['label', 'count']).map(key => ({ ...key, count: Number(key.count) })),
+          ...values, ...(furniture && { furniture: clean(furniture, ['label', 'count', 'state', 'comment']).map(item => ({ ...item, count: Number(item.count) })) }), address: values.address || undefined, note: values.note || undefined, meters: clean(meters, ['label', 'value']), keys: clean(keys, ['label', 'count']).map(key => ({ ...key, count: Number(key.count) })),
           rooms: rooms.map(({ name, items }) => ({ name, items: clean(items, ['label', 'state', 'comment']) }))
         })
       }

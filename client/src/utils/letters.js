@@ -1,4 +1,19 @@
+import { isFurnished, isLimited } from '@/utils/lease'
+
 const YES_NO = ['heating', 'water']
+/** Situations of a tenant which allow a mobility lease. */
+export const REASONS = {
+  training: 'en formation professionnelle', studies: 'en études supérieures', apprentice: 'en contrat d\'apprentissage', internship: 'en stage', volunteer: 'en engagement volontaire dans le cadre d\'un service civique',
+  transfer: 'en mutation professionnelle', mission: 'en mission temporaire dans le cadre de son activité professionnelle'
+}
+
+/** What a furnished dwelling has at least (decree of July 31st, 2015). */
+export function getFurniture () {
+  return [
+    'Literie avec couette ou couverture', 'Volets ou rideaux dans les chambres', 'Plaques de cuisson', 'Four ou four à micro-ondes', 'Réfrigérateur', 'Congélateur, ou compartiment à -6 °C au plus', 'Vaisselle pour les repas', 'Ustensiles de cuisine',
+    'Table', 'Sièges', 'Étagères de rangement', 'Luminaires', 'Matériel d\'entretien ménager'
+  ].map(label => ({ label, count: 1, state: 'good', comment: '' }))
+}
 
 /** Rooms which every dwelling has. The documents of a lease are in French, as the law which applies to them. */
 export function getInspectionRooms () {
@@ -12,7 +27,7 @@ export function getInspectionRooms () {
 }
 
 /** What the lease does not know, and which has to be in the document. */
-export function getLetterFields (t, kind, { property }) {
+export function getLetterFields (t, kind, { property, lease }) {
   const field = (key, options = {}) => ({ key, label: t('sci.letters.field_' + key), ...options })
   const isDwelling = property?.type === 'dwelling'
   switch (kind) {
@@ -20,8 +35,8 @@ export function getLetterFields (t, kind, { property }) {
       return [
         ...(isDwelling
           ? [
-              field('furnished', { type: 'checkbox' }),
-              field('years', { type: 'number', step: 1, min: 1, required: true, hint: t('sci.letters.field_years_help') }),
+              ...(lease.kind === 'mobility' ? [field('reason', { type: 'select', required: true, items: Object.keys(REASONS).map(value => ({ value, label: t('sci.letters.reason_' + value) })) })] : []),
+              ...(isLimited(lease) ? [] : [field('years', { type: 'number', step: 1, min: 1, required: true, hint: t('sci.letters.field_years_help') })]),
               field('taxid', { hint: t('sci.letters.field_taxid_help') }),
               field('housing', { type: 'select', required: true, items: ['single', 'collective'].map(value => ({ value, label: t('sci.letters.housing_' + value) })) }),
               field('built', { required: true }),
@@ -30,8 +45,7 @@ export function getLetterFields (t, kind, { property }) {
               field('energycost', { hint: t('sci.letters.field_energycost_help') }),
               field('previousrent', { hint: t('sci.letters.field_previousrent_help') }),
               field('reference', { hint: t('sci.letters.field_reference_help') }),
-              field('servitude', { type: 'checkbox' }),
-              field('fixed', { type: 'checkbox' })
+              field('servitude', { type: 'checkbox' })
             ]
           : [
               field('years', { type: 'number', step: 1, min: 1, required: true, hint: t('sci.letters.field_years_commercial') }),
@@ -63,7 +77,7 @@ export function getLetterValues (kind, { lease, property }) {
   const isDwelling = property?.type === 'dwelling'
   const { rent = 0, charges = 0 } = lease.current || {}
   return {
-    lease: { years: isDwelling ? 6 : 9, housing: 'collective', heating: 'private', water: 'private' },
+    lease: { years: isDwelling ? (isFurnished(lease) ? 1 : 6) : 9, housing: 'collective', heating: 'private', water: 'private' },
     guarantee: { limit: Math.round((rent + charges) * 36) },
     formalnotice: { days: 8 }
   }[kind] || {}

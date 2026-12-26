@@ -28,6 +28,8 @@ import TaskService from './services/TaskService.js'
 import ShareKeyService from './services/ShareKeyService.js'
 import SCIService from './services/SCIService.js'
 import SCIOperationService from './services/SCIOperationService.js'
+import FurnishedService from './services/FurnishedService.js'
+import SeasonalService from './services/SeasonalService.js'
 import SCIResultService from './services/SCIResultService.js'
 import RentalService from './services/RentalService.js'
 import PrivacyService from './services/PrivacyService.js'
@@ -90,6 +92,8 @@ Container.set('sharekey', new ShareKeyService(Container));
 Container.set('sci', new SCIService(Container));
 Container.set('scioperation', new SCIOperationService(Container));
 Container.set('sciresult', new SCIResultService(Container));
+Container.set('furnished', new FurnishedService(Container));
+Container.set('seasonal', new SeasonalService(Container));
 Container.set('rental', new RentalService(Container));
 Container.set('privacy', new PrivacyService(Container));
 Container.set('health', new HealthService(Container));

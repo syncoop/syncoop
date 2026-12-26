@@ -8,12 +8,12 @@
       <template v-if="canWrite && statements">
         <v-btn v-if="exerciseid === exercises.at(-1)?._id && !statements.closed" variant="text" @click="openBalances">{{ $t('sci.opening.title') }}</v-btn>
         <v-btn v-if="canClose" color="primary" @click="close">{{ $t('sci.accounts.close') }}</v-btn>
-        <v-btn v-if="statements.closed && statements.result !== 0 && !statements.closing.allocation" color="primary" @click="allocate">{{ $t('sci.accounts.allocate') }}</v-btn>
+        <v-btn v-if="statements.closed && !isOwner && statements.result !== 0 && !statements.closing.allocation" color="primary" @click="allocate">{{ $t('sci.accounts.allocate') }}</v-btn>
       </template>
     </div>
     <v-card-text v-if="statements">
       <v-alert v-if="!statements.closed" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.accounts.estimated_help') }}</v-alert>
-      <v-alert v-if="statements.assetgap !== 0 && !statements.closed && regime === 'is'" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.accounts.assetgap', { amount: formatAmount(statements.assetgap) }) }}</v-alert>
+      <v-alert v-if="statements.assetgap !== 0 && !statements.closed && regime !== 'ir'" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.accounts.assetgap', { amount: formatAmount(statements.assetgap) }) }}</v-alert>
       <SCIStatements :statements="statements" />
       <p v-if="allocation" class="mt-4">{{ $t('sci.accounts.allocation', { date: formatDay(allocation.date), dividends: formatAmount(allocation.dividends), reserves: formatAmount(allocation.reserves), carried: formatAmount(allocation.carried) }) }}</p>
       <p class="mt-4 text-medium-emphasis">{{ $t('sci.accounts.notice') }}</p>
@@ -74,8 +74,8 @@ export default {
     close () {
       this.openForm({
         title: this.$t('sci.accounts.close'),
-        text: this.$t('sci.accounts.close_help_' + this.regime),
-        fields: this.regime === 'is' ? [{ key: 'adjustments', label: this.$t('sci.accounts.adjustments'), type: 'money', min: null, hint: this.$t('sci.accounts.adjustments_help') }] : [],
+        text: this.$t('sci.accounts.close_help_' + (this.statements.micro ? 'micro' : this.regime)),
+        fields: this.regime === 'is' || (this.isOwner && !this.statements.micro) ? [{ key: 'adjustments', label: this.$t('sci.accounts.adjustments'), type: 'money', min: null, hint: this.$t('sci.accounts.adjustments_help') }] : [],
         save: values => SCIService.put(this.condoid, '/statements/' + this.exerciseid + '/close', values)
       })
     },
@@ -115,7 +115,7 @@ export default {
         text: this.$t('sci.opening.help', { date: formatDay(proposal.date) }),
         fields: [
           { key: 'bank', label: this.$t('sci.opening.bank'), type: 'money', min: null },
-          { key: 'reserves', label: this.$t('sci.accounts.reserves'), type: 'money' },
+          ...(this.isOwner ? [] : [{ key: 'reserves', label: this.$t('sci.accounts.reserves'), type: 'money' }]),
           ...(proposal.regime === 'is' ? [{ key: 'depreciation', label: this.$t('sci.assets.depreciation'), type: 'money' }] : []),
           ...lists.flatMap(list => [
             ...(proposal[list].length > 0 ? [{ key: list, type: 'title', label: this.$t('sci.opening.' + list) }] : []),

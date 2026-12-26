@@ -1,15 +1,16 @@
 <template>
   <div class="w-100">
     <div class="card-grid">
-      <LinkCard v-for="condo in condos" :key="condo._id" :title="condo.name" :text="$t(condo.type === 'sci' ? 'sci.short' : 'condo.title')" :icon="condo.type === 'sci' ? 'mdi-domain' : 'mdi-home-city'" :to="'/condominium/' + condo._id" />
+      <LinkCard v-for="condo in condos" :key="condo._id" :title="condo.name" :text="getEntityLabel($t, condo)" :icon="getIcon(condo)" :to="'/condominium/' + condo._id" />
       <LinkCard v-if="isOwner" :title="$t('condo.new.title')" :text="$t('condo.new.description')" icon="mdi-plus" :to="'/hoa/' + hoaid + '/create'" :action="$t('form.create')" />
       <LinkCard v-if="isOwner || !hoaid" :title="$t('sci.new.title')" :text="$t('sci.new.description')" icon="mdi-plus" :to="hoaid ? '/hoa/' + hoaid + '/create-sci' : '/user/create/sci'" :action="$t('form.create')" />
+      <LinkCard v-if="isOwner || !hoaid" :title="$t('sci.owner.new.title')" :text="$t('sci.owner.new.description')" icon="mdi-plus" :to="(hoaid ? '/hoa/' + hoaid + '/create-owner' : '/user/create/owner')" :action="$t('form.create')" />
     </div>
 
     <template v-if="archives.length > 0">
       <h4 class="text-headline-small mt-8 mb-2">{{ $t('books.archived') }}</h4>
       <v-list>
-        <v-list-item v-for="condo in archives" :key="condo._id" :title="condo.name" :subtitle="$t(condo.type === 'sci' ? 'sci.short' : 'condo.title')">
+        <v-list-item v-for="condo in archives" :key="condo._id" :title="condo.name" :subtitle="getEntityLabel($t, condo)">
           <template v-slot:append>
             <v-btn variant="text" color="primary" @click="restore(condo)">{{ $t('books.restore') }}</v-btn>
           </template>
@@ -26,6 +27,7 @@ import { useAuthStore } from '@/store/auth'
 import HOAService from '../services/HOAService'
 import CondominiumService from '../services/CondominiumService'
 import UIService from '@/services/UIService'
+import { getEntityLabel } from '@/utils/sci'
 
 export default {
   components: {
@@ -46,6 +48,10 @@ export default {
     }
   },
   methods: {
+    getEntityLabel,
+    getIcon ({ type, company }) {
+      return type === 'sci' ? (company?.regime === 'bic' ? 'mdi-sofa' : 'mdi-domain') : 'mdi-home-city'
+    },
     async loadArchives () {
       if (this.isOwner) {
         try {

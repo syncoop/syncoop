@@ -107,4 +107,16 @@ Le compte 450 reste lié au lot. À la vente, si le gestionnaire le demande, le 
 - [ ] **TVA sur les loyers** : loyers et charges hors taxe, TVA facturée au 44571 et exigible à l'encaissement. La déclaration retient la part de TVA des paiements reçus, et celle des dépenses payées (44562 et 44566). À la déclaration, le solde va au 44551, ou au 44567 en cas de crédit.
 - [ ] **Numéros de lignes de la CA3 et de cases de la 2033-A et 2033-B** : écrits de mémoire, le site des impôts étant indisponible. L'écran demande de les vérifier.
 - [ ] **Soldes de reprise d'une SCI** : le report à nouveau est la différence. Les loyers impayés avant la reprise ne sont pas repris.
-- [ ] **Rentabilité** : rendements calculés sur le prix d'achat, les frais et les travaux, ramenés à une année pleine.
+- [ ] **Rentabilité** : rendements calculés sur le prix d'achat, les frais, les travaux et le mobilier, ramenés à une année pleine.
+- [ ] **Location meublée dans une SCI à l'IR** (`server/services/FurnishedService.js`) : recettes hors taxe suivies par année civile, limite de 10 % sur l'année ou en moyenne avec les trois précédentes ([BOI-IS-CHAMP-10-30](https://bofip.impots.gouv.fr/doctrine/pgp/6585-PGP)). Ces recettes et les dépenses des biens loués seulement en meublé sortent de la 2072. À confirmer : le formulaire où les déclarer, et le partage des charges d'un bien loué vide puis meublé (elles restent dans les revenus fonciers).
+
+## 5. Points à valider : location meublée en nom propre
+
+- [ ] **Compte 108** : apports, prélèvements et résultat des années closes. Aucune affectation.
+- [ ] **Limite des amortissements** (article 39 C, [BOFiP](https://bofip.impots.gouv.fr/doctrine/pgp/4527-PGP)) : loyers et charges facturés, moins les charges des biens et les intérêts. Les honoraires comptables et juridiques (6226) n'entrent pas dans ce calcul. Le calcul est global, pas bien par bien. L'excédent est reporté sans limite de durée : à confirmer.
+- [ ] **Déficits** : reportés dix ans sur les locations meublées ([BOFiP](https://bofip.impots.gouv.fr/bofip/3610-PGP.html)). Pour un loueur professionnel ([BOFiP](https://bofip.impots.gouv.fr/doctrine/pgp/3615-PGP)), le déficit de l'année va au revenu global. Les cotisations sociales ne sont pas calculées.
+- [ ] **Micro-BIC** ([BOFiP](https://bofip.impots.gouv.fr/doctrine/pgp/14069-PGP), [service-public.fr](https://www.service-public.gouv.fr/particuliers/vosdroits/F32744)) : 77 700 € pour 2025 et 83 600 € de 2026 à 2028, abattement de 50 % ; 15 000 € et 30 % pour les meublés de tourisme non classés ; abattement minimal de 305 €. Le calcul prend les recettes facturées de l'exercice, sans distinguer les encaissements. Les plafonds sont comparés au total de l'activité, pas à celui du foyer.
+- [ ] **Passage du forfait au réel** : les amortissements des années au forfait sont considérés comme déduits, par une écriture 108 / 281.
+- [ ] **Vente d'un bien** : écritures 657 et 757, hors du résultat imposable. La plus-value n'est pas calculée.
+- [ ] **Locations saisonnières** : produit brut au 7061 au dernier jour du séjour ou du relevé, commission au 6222, taxe de séjour au 4478, somme attendue au 4118. La TVA (prestations para-hôtelières, commission d'une plateforme étrangère) n'est pas gérée.
+- [ ] **Numéros de cases de la 2031 et de la 2033** : écrits de mémoire, à vérifier.

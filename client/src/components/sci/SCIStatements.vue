@@ -14,6 +14,7 @@
         </v-table>
       </v-col>
     </v-row>
+    <FurnishedResult v-if="statements.fiscal" class="mt-6" :result="statements.fiscal" />
     <v-table v-if="condoStore.properties.company?.regime === 'is'" density="compact" class="mt-6">
       <tbody>
         <tr><th>{{ $t('sci.accounts.taxable') }}</th><td class="text-right"><MoneyValue :value="statements.tax.taxable" nomark colored /></td></tr>
@@ -28,11 +29,13 @@
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import MoneyValue from '@/components/MoneyValue.vue'
+import FurnishedResult from '@/components/sci/FurnishedResult.vue'
 
 /** Result and balance sheet of an SCI. */
 export default {
   name: 'SCIStatements',
   components: {
+    FurnishedResult,
     MoneyValue
   },
   props: {

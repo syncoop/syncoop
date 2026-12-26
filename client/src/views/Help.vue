@@ -21,7 +21,8 @@ export default {
     kind: 'condo',
     steps: {
       condo: ['hoa', 'estates', 'finance', 'share', 'follow', 'phone'],
-      sci: ['company', 'properties', 'rents', 'operations', 'result', 'associates', 'follow', 'phone']
+      sci: ['company', 'properties', 'rents', 'operations', 'result', 'associates', 'follow', 'phone'],
+      owner: ['owner', 'furnished', 'rents', 'seasonal', 'operations', 'taxes', 'follow', 'phone']
     }
   }),
   computed: {
@@ -29,7 +30,7 @@ export default {
   },
   created () {
     // Opened from the menu of an SCI
-    this.kind = this.condoStore.isSCI ? 'sci' : 'condo'
+    this.kind = this.condoStore.isOwner ? 'owner' : (this.condoStore.isSCI ? 'sci' : 'condo')
   }
 }
 </script>

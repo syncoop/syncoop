@@ -206,7 +206,7 @@ describe('Accounts and supporting documents of an assembly', function () {
     const client = new MongoClient(uri.href);
     try {
       const db = client.db();
-      expect(await db.collection('condominiums').countDocuments()).to.equal(2);
+      expect(await db.collection('condominiums').countDocuments()).to.equal(3);
       expect(await db.collection('accountingexercices').countDocuments({ state: 'closed' })).to.equal(1);
       expect((await db.collection('assemblies').findOne()).papers).to.have.length(3);
       for (const { label, splits } of await db.collection('accountingentries').find().toArray()) {
@@ -218,7 +218,7 @@ describe('Accounts and supporting documents of an assembly', function () {
         expect((await db.collection(name).find(drafts).toArray()).map(({ label }) => label).join(), name).to.equal('');
       }
       expect((await seed()).stdout).to.include('not added');
-      expect(await db.collection('condominiums').countDocuments()).to.equal(2);
+      expect(await db.collection('condominiums').countDocuments()).to.equal(3);
     } finally {
       await client.db().dropDatabase();
       await client.close();

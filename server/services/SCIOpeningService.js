@@ -3,6 +3,7 @@ import * as sci from '../db/sci.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
+import { getAssetCodes } from './scichart.js';
 import { addDays, getDepreciation, getLoanSchedule, toDay } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
@@ -31,16 +32,21 @@ export default class SCIOpeningService {
     const isOld = (date) => date && toDay(date) < first;
     const done = (await sci.operations.count(condo._id, { opening: true })) > 0 || await this.hasEntries(condo, exercise);
     const assets = (await sci.assets.getAll(condo._id)).filter(({ startdate, disposaldate }) => isOld(startdate) && !isOld(disposaldate));
-    const associates = (await this.container.get('sci').getAssociates(condo._id, first)).filter(({ bare, usufruct }) => bare + usufruct > 0);
+    const isOwner = condo.company.regime === 'bic';
+    const isFurniture = ({ component }) => component === 'furniture';
+    const associates = isOwner ? [] : (await this.container.get('sci').getAssociates(condo._id, first)).filter(({ bare, usufruct }) => bare + usufruct > 0);
     const capital = divideAmount(condo.company.capital || 0, associates.map(({ bare }) => bare));
+    const getTotal = (list) => (condo.company.regime === 'ir' ? 0 : sum(list.map((asset) => getDepreciation(asset, addDays(first, -1)))));
     return {
       done, closed: exercise.state !== 'opened', date: first, regime: condo.company.regime, bank: 0, reserves: 0,
       properties: (await sci.properties.getAll(condo._id, {}, { label: 1 })).filter(({ saledate }) => !isOld(saledate)).map(({ _id, label }) => {
-        const own = assets.filter(({ property }) => isSame(property, _id));
+        const own = assets.filter(({ property, component }) => isSame(property, _id) && !isFurniture({ component }));
         const land = sum(own.filter(({ component }) => component === 'land').map(({ value }) => value));
         return { target: _id, label, land, amount: sum(own.map(({ value }) => value)) };
       }),
-      depreciation: condo.company.regime === 'is' ? sum(assets.map((asset) => getDepreciation(asset, addDays(first, -1)))) : 0,
+      furniture: sum(assets.filter(isFurniture).map(({ value }) => value)),
+      depreciation: getTotal(assets.filter((asset) => !isFurniture(asset))),
+      furnituredepreciation: getTotal(assets.filter(isFurniture)),
       loans: (await sci.loans.getAll(condo._id)).filter(({ firstdate }) => isOld(addDays(firstdate, -31))).map((loan) => ({
         target: loan._id, label: loan.label, amount: (getLoanSchedule(loan).findLast(({ date }) => date < first) || { remaining: loan.amount }).remaining
       })),
@@ -55,7 +61,7 @@ export default class SCIOpeningService {
   }
 
   async apply(condo, values) {
-    const { done, closed, date, depreciation } = await this.getProposal(condo);
+    const { done, closed, date, depreciation, furniture, furnituredepreciation } = await this.getProposal(condo);
     if (done || closed) {
       throw new RuleError('opening_done', 'The opening balances are already recorded, or the first year is closed.');
     }
@@ -87,11 +93,17 @@ export default class SCIOpeningService {
         retained += amount(value);
       }
       const [bank, reserves] = [amount(values.bank), amount(values.reserves)];
-      const result = roundAmount(bank - depreciation - reserves - retained);
+      // The furniture has its own accounts
+      const correction = roundAmount(bank + furniture - furnituredepreciation - depreciation - reserves);
+      const result = roundAmount(correction - retained);
+      const codes = getAssetCodes('furniture');
       // 110 already has the opposite of the amounts above
-      const lines = [{ code: '512', debit: bank }, { code: '2813', credit: depreciation }, { code: '1068', credit: reserves }];
-      const correction = roundAmount(bank - depreciation - reserves);
-      lines.push(...(result >= 0 ? [{ code: '110', credit: correction }] : [{ code: '110', credit: retained }, { code: '119', debit: -result }]));
+      const lines = [{ code: '512', debit: bank }, { code: '2813', credit: depreciation }, { code: codes.code, debit: furniture }, { code: codes.depreciation, credit: furnituredepreciation }, { code: '1068', credit: reserves }];
+      if (condo.company.regime === 'bic') {
+        lines.push({ code: '110', credit: retained }, { code: '108', credit: result });
+      } else {
+        lines.push(...(result >= 0 ? [{ code: '110', credit: correction }] : [{ code: '110', credit: retained }, { code: '119', debit: -result }]));
+      }
       const exercise = await this.getFirstExercise(condo);
       await operations.writeEntry(condo._id, exercise, { label: LABEL + ' - Soldes', date, type: 'opening' }, lines);
       this.logger.info('Opening balances of SCI #' + condo._id + ' recorded');

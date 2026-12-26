@@ -1,0 +1,154 @@
+<template>
+  <div>
+    <h3 class="text-headline-large mb-2">{{ $t('sci.seasonal.title') }}</h3>
+    <p class="text-medium-emphasis mb-5">{{ $t('sci.seasonal.help') }}</p>
+    <v-card class="mb-6">
+      <div class="d-flex flex-wrap ga-4 pa-4 align-center">
+        <v-select v-model="year" :items="years" :label="$t('sci.year')" density="compact" hide-details max-width="140" @update:model-value="refresh"></v-select>
+        <v-spacer></v-spacer>
+        <v-btn v-if="canWrite && dwellings.length > 0" color="primary" prepend-icon="mdi-plus" @click="edit()">{{ $t('sci.seasonal.add') }}</v-btn>
+      </div>
+      <v-card-text v-if="data">
+        <v-alert v-if="loaded && dwellings.length === 0" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.seasonal.noproperty') }}</v-alert>
+        <v-alert v-for="property in data.properties.filter(({ over }) => over)" :key="property.property" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.seasonal.over', { label: property.label, limit: property.limit }) }}</v-alert>
+        <v-alert v-for="property in missing" :key="'number' + property.property" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.seasonal.missing', { label: property.label }) }}</v-alert>
+        <div class="figures">
+          <div v-for="{ key, value } in figures" :key="key"><div class="text-medium-emphasis">{{ $t('sci.seasonal.' + key) }}</div><div class="text-title-large"><MoneyValue :value="value" nomark /></div></div>
+        </div>
+      </v-card-text>
+    </v-card>
+
+    <template v-if="data">
+      <v-card v-for="table in tables" :key="table.key" class="mb-6" :title="$t('sci.seasonal.by_' + table.key)">
+        <v-table density="compact">
+          <thead>
+            <tr>
+              <th>{{ $t(table.key === 'property' ? 'sci.property' : 'sci.seasonal.source') }}</th><th class="text-right">{{ $t('sci.seasonal.nights') }}</th>
+              <th v-for="key in amounts" :key="key" class="text-right">{{ $t('sci.seasonal.' + key) }}</th>
+              <template v-if="table.key === 'property'"><th class="text-right">{{ $t('sci.seasonal.average') }}</th><th class="text-right">{{ $t('sci.seasonal.occupancy') }}</th></template>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in table.rows" :key="row.property || row.source">
+              <td>{{ row.label || row.source }}</td><td class="text-right text-no-wrap">{{ row.limit ? row.nights + ' / ' + row.limit : row.nights }}</td>
+              <td v-for="key in amounts" :key="key" class="text-right"><MoneyValue :value="row[key]" nomark /></td>
+              <template v-if="table.key === 'property'"><td class="text-right"><MoneyValue v-if="row.average" :value="row.average" nomark /></td><td class="text-right">{{ row.occupancy }} %</td></template>
+            </tr>
+          </tbody>
+        </v-table>
+      </v-card>
+
+      <v-card :title="$t('sci.seasonal.list')">
+        <v-table v-if="data.seasons.length > 0" density="compact">
+          <thead>
+            <tr><th>{{ $t('sci.period') }}</th><th>{{ $t('sci.property') }}</th><th>{{ $t('sci.seasonal.source') }}</th><th class="text-right">{{ $t('sci.seasonal.nights') }}</th><th v-for="key in amounts" :key="key" class="text-right">{{ $t('sci.seasonal.' + key) }}</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="season in data.seasons" :key="season._id">
+              <td>{{ formatDay(season.fromdate) }} - {{ formatDay(season.todate) }}<div v-if="season.note" class="text-medium-emphasis">{{ season.note }}</div></td>
+              <td>{{ properties.find(({ _id }) => _id === season.property)?.label }}</td><td>{{ season.source }}</td><td class="text-right">{{ season.nights }}</td>
+              <td v-for="key in amounts" :key="key" class="text-right"><MoneyValue :value="season[key]" nomark /></td>
+              <td class="text-right text-no-wrap">
+                <template v-if="canWrite">
+                  <v-btn icon="mdi-pencil" size="small" variant="text" :title="$t('form.edit')" @click="edit(season)"></v-btn>
+                  <v-btn icon="mdi-delete" size="small" variant="text" :title="$t('form.remove')" @click="askRemoval(season.source + ' ' + formatDay(season.todate), '/season/' + season._id)"></v-btn>
+                </template>
+              </td>
+            </tr>
+          </tbody>
+        </v-table>
+        <v-card-text v-else>{{ $t('sci.seasonal.empty') }}</v-card-text>
+      </v-card>
+    </template>
+    <FormDialog ref="dialog" />
+  </div>
+</template>
+
+<script>
+import FormDialog from '@/components/FormDialog.vue'
+import MoneyValue from '@/components/MoneyValue.vue'
+import SCIService from '@/services/SCIService'
+import sci, { getToday } from '@/utils/sci'
+
+/** Income of the tourist rentals, for the accounts. The bookings and the guests stay on the platforms. */
+export default {
+  name: 'SCISeasonal',
+  mixins: [sci],
+  components: {
+    FormDialog,
+    MoneyValue
+  },
+  data: () => ({
+    year: new Date().getFullYear(),
+    data: undefined,
+    properties: [],
+    loaded: false,
+    amounts: ['gross', 'cleaning', 'commission', 'touristtax', 'net']
+  }),
+  computed: {
+    years () {
+      const year = new Date().getFullYear()
+      return Array.from({ length: 5 }, (_, index) => year - index)
+    },
+    dwellings () {
+      return this.properties.filter(({ type }) => type === 'dwelling')
+    },
+    missing () {
+      return this.data.properties.filter(({ tourism, nights }) => nights > 0 && !tourism.number)
+    },
+    tables () {
+      return [{ key: 'property', rows: this.data.properties }, { key: 'source', rows: this.data.sources }].filter(({ rows }) => rows.length > 0)
+    },
+    figures () {
+      const { total, expected, taxdue } = this.data
+      return [{ key: 'net', value: total.net }, { key: 'commission', value: total.commission }, { key: 'expected', value: expected }, { key: 'taxdue', value: taxdue }]
+    }
+  },
+  mounted: function () {
+    this.refresh()
+  },
+  methods: {
+    async refresh () {
+      try {
+        const [data, properties] = await Promise.all([this.get('/seasons/' + this.year), this.get('/properties')])
+        Object.assign(this, { data, properties, loaded: true })
+      } catch (error) {
+        this.showError(error)
+      }
+    },
+    edit (season = undefined) {
+      const money = (key, required = false) => ({ key, label: this.$t('sci.seasonal.' + key), type: 'money', required, hint: ['commission', 'touristtax'].includes(key) ? this.$t('sci.seasonal.' + key + '_help') : undefined })
+      const day = value => value?.slice(0, 10)
+      this.openForm({
+        title: this.$t('sci.seasonal.add'),
+        text: this.$t('sci.seasonal.add_help'),
+        fields: [
+          { key: 'property', label: this.$t('sci.property'), type: 'select', required: true, items: this.dwellings.map(({ _id, label }) => ({ value: _id, label })) },
+          { key: 'source', label: this.$t('sci.seasonal.source'), hint: this.$t('sci.seasonal.source_help'), required: true },
+          { key: 'fromdate', label: this.$t('sci.startdate'), type: 'date', required: true },
+          { key: 'todate', label: this.$t('sci.enddate'), type: 'date', required: true },
+          { key: 'nights', label: this.$t('sci.seasonal.nights'), type: 'number', step: 1, required: true },
+          money('gross', true), money('cleaning'), money('commission'), money('touristtax'),
+          { key: 'paydate', label: this.$t('sci.seasonal.paydate'), type: 'date' },
+          { key: 'note', label: this.$t('sci.note'), type: 'textarea' }
+        ],
+        values: season
+          ? { ...season, fromdate: day(season.fromdate), todate: day(season.todate), paydate: day(season.paydate) }
+          : { property: this.dwellings.length === 1 ? this.dwellings[0]._id : undefined, source: this.data.seasons[0]?.source, fromdate: getToday().slice(0, 8) + '01', todate: getToday() },
+        save: ({ property, source, fromdate, todate, nights, gross, cleaning, commission, touristtax, paydate, note }) => {
+          const body = { property, source, fromdate, todate, nights: Number(nights), gross: Number(gross), cleaning: Number(cleaning) || 0, commission: Number(commission) || 0, touristtax: Number(touristtax) || 0, paydate: paydate || undefined, note }
+          return season ? SCIService.put(this.condoid, '/season/' + season._id, body) : SCIService.post(this.condoid, '/season', body)
+        }
+      })
+    }
+  }
+}
+</script>
+
+<style scoped>
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+}
+</style>

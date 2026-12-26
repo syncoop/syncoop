@@ -2,9 +2,9 @@
 export const en = {
   menu: { open: 'Open the menu', logout: 'Log out' },
   home: {
-    entities: 'Condominiums and SCI',
+    entities: 'Condominiums, SCI and rentals',
     no_notification: 'No notification.',
-    title: 'Manage your condominium or your SCI yourselves',
+    title: 'Manage your condominium, your SCI or your furnished rentals yourselves',
     catchMsg: 'Accounts, assemblies, rents, letters and taxes in one place, with the French rules built in. For volunteers, families and professionals who like transparency.',
     action_button: 'Create an account',
     login_button: 'Sign in',
@@ -30,10 +30,23 @@ export const en = {
         'IR: property income, share of each associate and figures of the 2072',
         'IS: accounting, depreciation, balance sheet and figures of the 2065 and 2033',
         'VAT, invoices and credit notes for the rentals which have it',
-        'Associates, current accounts, assemblies and calendar of the declarations'
+        'Associates, current accounts, assemblies and calendar of the declarations',
+        'Unfurnished, furnished, student, mobility and commercial leases, with the follow-up of the 10% limit of an SCI with income tax'
       ]
     },
-    both_title: 'And for both',
+    owner: {
+      title: 'For furnished rentals in your own name',
+      text: 'LMNP or LMP, alone or in joint ownership: the leases, the accounts and the taxes, without creating a company.',
+      features: [
+        'Flat rate (micro-BIC) and real expenses compared every year',
+        'Depreciation of the property and the furniture, limited as the law asks, with the rest kept for later',
+        'Figures of the 2031 and 2033, losses of the previous years, thresholds to watch',
+        'Furnished, student and mobility leases, with the inventory of the furniture',
+        'Tourist rentals: income by platform, commissions, nights, tourist tax and registration number',
+        'No bookings and no messages to the guests: they stay on your platforms'
+      ]
+    },
+    both_title: 'And for all',
     both: {
       bank: { title: 'Bank', text: 'Import the statements, match them with what is expected, prepare the SEPA direct debits.' },
       invoice: { title: 'Reading of the invoices', text: 'Give a PDF or a photo: the expense is filled in, and you check it. By default, nothing leaves the server.' },
@@ -51,20 +64,29 @@ export const en = {
       freedom: { title: 'Free software', text: 'Open source, with the AGPL license. Export your data, leave when you want, or host your own instance.' },
       transparency: { title: 'Transparency', text: 'The co-owners and the associates follow the accounts and the decisions, without waiting for the yearly assembly.' },
       tools: { title: 'Less paperwork', text: 'The calculations, the documents and the dates are prepared for you. You keep the decisions.' },
-      pro: { title: 'For professionals as well', text: 'An organisation can manage several condominiums and SCI, with several managers.' }
+      pro: { title: 'For professionals as well', text: 'An organisation can manage several condominiums, SCI and rentals, with several managers.' }
     },
     start_title: 'Ready to start?',
-    start_text: 'Create your account, then your first condominium or SCI. The help shows the steps.'
+    start_text: 'Create your account, then your first condominium, SCI or furnished rental. The help shows the steps.'
   },
   about: {
-    text: 'Syncoop is a free software to manage French condominiums and property companies (SCI), with income tax or corporate tax. It covers the accounts, the assemblies, the rentals, the letters and the daily life.',
+    text: 'Syncoop is a free software to manage French condominiums and property companies (SCI), with income tax or corporate tax, and furnished rentals in one\'s own name. It covers the accounts, the assemblies, the rentals, the letters and the daily life.',
     license: 'Its source code is open, with the AGPL license: anybody can read it, improve it and host it.',
     limits: 'It prepares the accounts, the documents and the figures of the declarations, but does not replace the advice of an accountant or a lawyer.'
   },
   help: {
-    intro: 'The main steps, for a condominium or for an SCI.',
+    intro: 'The main steps, for a condominium, an SCI or furnished rentals.',
     condo: 'Condominium',
     sci: 'SCI',
+    owner: 'Furnished rentals',
+    owner_title: 'Create the activity',
+    owner_text: 'From your dashboard, create it with the names of the owners, their parts and the tax regime: flat rate or real expenses. It can change from one year to the next.',
+    furnished_title: 'Add the properties, the furniture and the leases',
+    furnished_text: 'Add the properties, then their lease: furnished, student or mobility. The entry inspection has the inventory of the furniture.',
+    seasonal_title: 'Record the tourist rentals',
+    seasonal_text: 'Add the income by stay or by monthly statement, with the commission and the tourist tax. The nights of a main home are counted, and the payment is prepared in the operations.',
+    taxes_title: 'Prepare the taxes',
+    taxes_text: 'Add the fixed assets (land, building, furniture). The page of the result compares both regimes, and gives the figures of the 2031 and 2033. Then close the year.',
     company_title: 'Create the SCI',
     company_text: 'From your dashboard, create the SCI with its tax system (IR or IS), then add its associates, their shares and the managers.',
     properties_title: 'Add the properties and the leases',
@@ -83,9 +105,9 @@ export const en = {
 export const fr = {
   menu: { open: 'Ouvrir le menu', logout: 'Se déconnecter' },
   home: {
-    entities: 'Copropriétés et SCI',
+    entities: 'Copropriétés, SCI et locations',
     no_notification: 'Aucune notification.',
-    title: 'Gérez vous-mêmes votre copropriété ou votre SCI',
+    title: 'Gérez vous-mêmes votre copropriété, votre SCI ou vos locations meublées',
     catchMsg: 'Comptes, assemblées, loyers, courriers et fiscalité au même endroit, avec les règles françaises intégrées. Pour les bénévoles, les familles et les professionnels qui aiment la transparence.',
     action_button: 'Créer un compte',
     login_button: 'Se connecter',
@@ -111,10 +133,23 @@ export const fr = {
         'IR : revenus fonciers, part de chaque associé et montants de la 2072',
         'IS : comptabilité, amortissements, bilan et montants des 2065 et 2033',
         'TVA, factures et avoirs pour les locations qui y sont soumises',
-        'Associés, comptes courants, assemblées et calendrier des déclarations'
+        'Associés, comptes courants, assemblées et calendrier des déclarations',
+        'Baux vides, meublés, étudiants, mobilité et commerciaux, avec le suivi de la limite de 10 % d\'une SCI à l\'IR'
       ]
     },
-    both_title: 'Et pour les deux',
+    owner: {
+      title: 'Pour les meublés en nom propre',
+      text: 'LMNP ou LMP, seul ou en indivision : les baux, les comptes et la fiscalité, sans créer de société.',
+      features: [
+        'Forfait (micro-BIC) et régime réel comparés chaque année',
+        'Amortissement du bien et du mobilier, limité comme le veut la loi, avec le report du reste',
+        'Montants des 2031 et 2033, déficits antérieurs, seuils à surveiller',
+        'Baux meublés, étudiants et mobilité, avec l\'inventaire du mobilier',
+        'Locations saisonnières : revenus par plateforme, commissions, nuits, taxe de séjour et numéro d\'enregistrement',
+        'Ni réservations, ni messages aux voyageurs : ils restent sur vos plateformes'
+      ]
+    },
+    both_title: 'Et pour tous',
     both: {
       bank: { title: 'Banque', text: 'Importez les relevés, rapprochez-les de ce qui est attendu, préparez les prélèvements SEPA.' },
       invoice: { title: 'Lecture des factures', text: 'Donnez un PDF ou une photo : la dépense est remplie, et vous la vérifiez. Par défaut, rien ne quitte le serveur.' },
@@ -132,20 +167,29 @@ export const fr = {
       freedom: { title: 'Logiciel libre', text: 'Open source, sous licence AGPL. Exportez vos données, partez quand vous voulez, ou hébergez votre propre instance.' },
       transparency: { title: 'Transparence', text: 'Les copropriétaires et les associés suivent les comptes et les décisions, sans attendre l\'assemblée annuelle.' },
       tools: { title: 'Moins de paperasse', text: 'Les calculs, les documents et les dates sont préparés pour vous. Les décisions restent les vôtres.' },
-      pro: { title: 'Aussi pour les professionnels', text: 'Une organisation peut gérer plusieurs copropriétés et SCI, avec plusieurs gestionnaires.' }
+      pro: { title: 'Aussi pour les professionnels', text: 'Une organisation peut gérer plusieurs copropriétés, SCI et locations, avec plusieurs gestionnaires.' }
     },
     start_title: 'Prêt à commencer ?',
-    start_text: 'Créez votre compte, puis votre première copropriété ou SCI. L\'aide montre les étapes.'
+    start_text: 'Créez votre compte, puis votre première copropriété, SCI ou location meublée. L\'aide montre les étapes.'
   },
   about: {
-    text: 'Syncoop est un logiciel libre pour gérer les copropriétés et les sociétés civiles immobilières (SCI), à l\'impôt sur le revenu ou sur les sociétés. Il couvre les comptes, les assemblées, les locations, les courriers et la vie courante.',
+    text: 'Syncoop est un logiciel libre pour gérer les copropriétés et les sociétés civiles immobilières (SCI), à l\'impôt sur le revenu ou sur les sociétés, et les locations meublées en nom propre. Il couvre les comptes, les assemblées, les locations, les courriers et la vie courante.',
     license: 'Son code source est ouvert, sous licence AGPL : chacun peut le lire, l\'améliorer et l\'héberger.',
     limits: 'Il prépare les comptes, les documents et les montants des déclarations, mais ne remplace pas les conseils d\'un comptable ou d\'un avocat.'
   },
   help: {
-    intro: 'Les principales étapes, pour une copropriété ou pour une SCI.',
+    intro: 'Les principales étapes, pour une copropriété, une SCI ou des locations meublées.',
     condo: 'Copropriété',
     sci: 'SCI',
+    owner: 'Locations meublées',
+    owner_title: 'Créer l\'activité',
+    owner_text: 'Depuis votre tableau de bord, créez-la avec le nom des propriétaires, leurs parts et le régime fiscal : forfait ou réel. Il peut changer d\'une année à l\'autre.',
+    furnished_title: 'Ajouter les biens, le mobilier et les baux',
+    furnished_text: 'Ajoutez les biens, puis leur bail : meublé, étudiant ou mobilité. L\'état des lieux d\'entrée contient l\'inventaire du mobilier.',
+    seasonal_title: 'Enregistrer les locations saisonnières',
+    seasonal_text: 'Ajoutez les revenus par séjour ou par relevé mensuel, avec la commission et la taxe de séjour. Les nuits d\'une résidence principale sont comptées, et le versement est préparé dans les opérations.',
+    taxes_title: 'Préparer la fiscalité',
+    taxes_text: 'Ajoutez les immobilisations (terrain, construction, mobilier). La page du résultat compare les deux régimes, et donne les montants des 2031 et 2033. Clôturez ensuite l\'exercice.',
     company_title: 'Créer la SCI',
     company_text: 'Depuis votre tableau de bord, créez la SCI avec son régime fiscal (IR ou IS), puis ajoutez ses associés, leurs parts et les gérants.',
     properties_title: 'Ajouter les biens et les baux',

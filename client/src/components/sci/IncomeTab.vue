@@ -11,6 +11,9 @@
     <v-card-text v-if="income">
       <v-alert v-if="income.drafts > 0" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.income.drafts', { count: income.drafts }) }}</v-alert>
       <v-alert v-if="income.unassigned" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.income.unassigned_help') }}</v-alert>
+      <v-alert v-if="income.commercial" :type="['ok', 'none'].includes(income.commercial.state) ? 'info' : 'warning'" variant="tonal" density="compact" class="mb-4">
+        {{ $t('sci.furnished.share', { share: formatPercent(income.commercial.share), average: formatPercent(income.commercial.average) }) }} {{ $t('sci.furnished.share_' + income.commercial.state) }}
+      </v-alert>
       <div class="overflow-x-auto"><TaxSummary :income="income" /></div>
     </v-card-text>
     <FormDialog ref="dialog" />
@@ -21,6 +24,7 @@
 import FormDialog from '@/components/FormDialog.vue'
 import TaxSummary from '@/components/sci/TaxSummary.vue'
 import SCIService from '@/services/SCIService'
+import { formatPercent } from '@/plugins/format'
 import sci from '@/utils/sci'
 
 const LINES = ['3', '10', '11', '14']
@@ -46,6 +50,7 @@ export default {
     this.refresh()
   },
   methods: {
+    formatPercent,
     async refresh () {
       try {
         this.income = await this.get('/income/' + this.year)
