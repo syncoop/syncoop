@@ -74,7 +74,7 @@ export const en = {
       daily: { title: 'Daily life', text: 'Incidents and works, suppliers and contracts, meters, calendar, polls and messages.' },
       documents: { title: 'Documents', text: 'A shared space, where each person sees what concerns them.' },
       einvoice: { title: 'Electronic invoices', text: 'Receive and send them through a registered platform, or download the file.' },
-      assistant: { title: 'AI assistants', text: 'If the site allows it, connect yours: it reads what you can read, and can prepare a task or an expense if you accept it. It never pays, votes or sends.' },
+      assistant: { title: 'AI assistants', text: 'Connect your AI assistant: it reads what you can read, and can prepare a task or an expense if you accept it. It never pays or votes.' },
       phone: { title: 'On a phone', text: 'Everything also works on a small screen, and the site can be installed like an application.' }
     },
     optional: 'The external services (bank connection, letters, card payments, electronic invoices, artificial intelligence) are optional: everything can be done without them. Some depend on the settings of this site.',
@@ -204,7 +204,7 @@ export const fr = {
       daily: { title: 'Quotidien', text: 'Incidents et travaux, fournisseurs et contrats, compteurs, calendrier, sondages et messages.' },
       documents: { title: 'Documents', text: 'Un espace partagé, où chacun voit ce qui le concerne.' },
       einvoice: { title: 'Factures électroniques', text: 'Recevez-les et envoyez-les par une plateforme agréée, ou téléchargez le fichier.' },
-      assistant: { title: 'Assistants IA', text: 'Si le site le permet, connectez le vôtre : il lit ce que vous pouvez lire, et peut préparer une tâche ou une dépense si vous l\'acceptez. Il ne paie, ne vote et n\'envoie jamais.' },
+      assistant: { title: 'Assistants IA', text: 'Connectez votre assistant IA : il lit ce que vous pouvez lire, et peut préparer une tâche ou une dépense si vous l\'acceptez. Il ne paie et ne vote jamais.' },
       phone: { title: 'Sur téléphone', text: 'Tout fonctionne aussi sur un petit écran, et le site peut s\'installer comme une application.' }
     },
     optional: 'Les services externes (connexion bancaire, courrier, paiement par carte, factures électroniques, intelligence artificielle) sont facultatifs : tout peut se faire sans eux. Certains dépendent des réglages de ce site.',

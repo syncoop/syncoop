@@ -11,7 +11,6 @@
       </dl>
       <v-alert v-if="password" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('agenda.server.once') }}</v-alert>
       <p v-else-if="access.used" class="text-medium-emphasis mb-4">{{ $t('agenda.server.used', { date: $datetime(access.used) }) }}</p>
-      <p class="text-medium-emphasis">{{ $t('agenda.server.steps') }}</p>
     </v-card-text>
     <v-card-actions>
       <v-btn color="primary" variant="text" @click="create">{{ $t(access.created ? 'agenda.server.replace' : 'agenda.server.create') }}</v-btn>

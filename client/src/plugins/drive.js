@@ -57,7 +57,6 @@ const en = {
     server: {
       title: 'Read from a phone or a computer',
       help: 'Your calendar application (iPhone, Mac, Thunderbird, or Android with DAVx⁵) reads the dates of Syncoop directly, with one calendar for each condominium or SCI. It can only read them.',
-      steps: 'iPhone: Settings > Apps > Calendar > Calendar Accounts > Add Account > Other > Add CalDAV Account. Thunderbird: New Calendar > On the Network. DAVx⁵: Login with URL and user name. The password ends when you change the one of your account or close your sessions.',
       password: 'Password', missing: 'To create', created: 'Created on {date}', once: 'Copy this password now: it is not shown again.', used: 'Last used: {date}',
       create: 'Create the password', replace: 'New password', replace_help: 'The previous password stops working: the applications which use it need the new one. Do you want to continue?', remove: 'The applications cannot read your dates anymore. Do you want to continue?'
     },
@@ -210,7 +209,6 @@ const fr = {
     server: {
       title: 'Lire depuis un téléphone ou un ordinateur',
       help: 'Votre application d\'agenda (iPhone, Mac, Thunderbird, ou Android avec DAVx⁵) lit directement les dates de Syncoop, avec un agenda par copropriété ou SCI. Elle peut seulement les lire.',
-      steps: 'iPhone : Réglages > Apps > Calendrier > Comptes de calendrier > Ajouter un compte > Autre > Ajouter un compte CalDAV. Thunderbird : Nouvel agenda > Sur le réseau. DAVx⁵ : connexion avec une URL et un nom d\'utilisateur. Le mot de passe prend fin quand vous changez celui de votre compte ou fermez vos sessions.',
       password: 'Mot de passe', missing: 'À créer', created: 'Créé le {date}', once: 'Copiez ce mot de passe maintenant : il ne sera plus affiché.', used: 'Dernière utilisation : {date}',
       create: 'Créer le mot de passe', replace: 'Nouveau mot de passe', replace_help: 'Le mot de passe précédent ne fonctionnera plus : les applications qui l\'utilisent auront besoin du nouveau. Voulez-vous continuer ?', remove: 'Les applications ne pourront plus lire vos dates. Voulez-vous continuer ?'
     },

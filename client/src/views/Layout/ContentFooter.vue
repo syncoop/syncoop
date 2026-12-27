@@ -49,7 +49,7 @@
         </ul>
       </nav>
       <div>
-        &copy; 2021-{{ new Date().getFullYear() }}
+        &copy; 2026-{{ new Date().getFullYear() }}
         <a href="https://www.syncoop.org" target="_blank">Syncoop</a>
       </div>
     </div>
