@@ -5,7 +5,9 @@ import morgan from 'morgan';
 import swaggerJsdoc from 'swagger-jsdoc';
 import swaggerUi from 'swagger-ui-express';
 import config from './config.js';
+import container from './container.js';
 import logger from './logger.js';
+import caldavRoutes from './routes/caldav.js';
 import { sendError } from './routes/errors.js';
 import routes from './routes/index.js';
 import { SESSION_HEADER } from './services/AuthenticationService.js';
@@ -20,6 +22,7 @@ morgan.token('path', (req) => getLoggedUrl(req.originalUrl));
 
 app.use(morgan(':method :path :status :res[content-length] - :response-time ms', { skip: () => process.env.NODE_ENV === 'test' }));
 app.use(helmet());
+caldavRoutes(app, container);
 // Only the website can use the API from a browser
 app.use(cors({ origin: [...new Set([config.websiteRoot, config.pdfRoot].map((url) => new URL(url).origin))], exposedHeaders: [SESSION_HEADER] }));
 app.use(express.json());

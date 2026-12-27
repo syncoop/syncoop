@@ -4,9 +4,9 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
 
-// The assistants use the address of the website, as in the Caddyfile
+// The assistants and the calendar applications use the address of the website, as in the Caddyfile
 const { VITE_API_BASE: target } = process.env
-const proxy = target?.startsWith('http') ? Object.fromEntries(['^/mcp$', '^/oauth/', '^/\\.well-known/oauth-'].map(path => [path, { target }])) : undefined
+const proxy = target?.startsWith('http') ? Object.fromEntries(['^/mcp$', '^/oauth/', '^/\\.well-known/oauth-', '^/caldav(/|$)', '^/\\.well-known/caldav$'].map(path => [path, { target }])) : undefined
 
 export default defineConfig({
   plugins: [

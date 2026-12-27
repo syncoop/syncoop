@@ -23,6 +23,11 @@
 	handle @assistants {
 		reverse_proxy server:4000
 	}
+	# The calendar applications of the users, when the server allows them
+	@calendars path /caldav /caldav/* /.well-known/caldav
+	handle @calendars {
+		reverse_proxy server:4000
+	}
 	handle {
 		root * /srv
 		@assets path /assets/*

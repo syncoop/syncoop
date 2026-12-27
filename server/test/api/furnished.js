@@ -236,6 +236,9 @@ describe('Tourist rentals', () => {
     // The payment follows the corrections until it is confirmed
     expect((await s.f('PUT', '/season/' + data._id, { ...stay, property: s.property._id, gross: 2100, paydate: YEAR + '-08-02' })).status).to.equal(200);
     expect((await s.f('GET', '/operations?state=draft')).data[0].amount).to.equal(2010);
+    const [shown] = (await api('GET', s.base + '/calendar', { token: s.admin.token })).data.filter(({ type }) => type === 'stay');
+    expect(shown).to.include({ target: data._id, property: s.property._id, label: 'Airbnb - Flat', nights: 20, amount: 2010 });
+    expect([shown.date, shown.enddate].map((date) => date.slice(0, 10))).to.eql([stay.fromdate, stay.todate]);
     await s.f('PUT', '/operation/' + drafts[0]._id + '/confirm');
     expectCode(await s.f('DELETE', '/season/' + data._id), 'season_used');
     const year = await getYear();

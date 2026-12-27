@@ -61,6 +61,8 @@ export default class PrivacyService {
       applications: await find('oauthgrants', { user }, { name: 1, client: 1, scopes: 1, created: 1, used: 1 }),
       passkeys: await this.container.get('passkey').getAll(user),
       drives: await find('drives', { condo: user }, { condo: 0 }),
+      calendars: await find('calendars', { condo: user }, { condo: 0 }),
+      calendaraccess: await find('calendaraccesses', { user }, { created: 1, used: 1 }),
       meters: await this.container.get('meterlink').getOfUser(user),
       reports: (await find('matters', { $or: [{ author: user }, { 'events.user': user }] }, {})).map(({ condo, num, title, description, place, state, author, events, created }) => ({
         condominium: condo, num, created, ...(isSame(author, user) && { title, description, place, state }), messages: events.filter((event) => isSame(event.user, user) && event.text).map(({ date, text }) => ({ date, text }))
@@ -124,6 +126,8 @@ export default class PrivacyService {
       await this.container.get('oauth').removeGrants({ user: user._id });
       await this.container.get('passkey').removeAll(user._id);
       await this.container.get('drive').forget(user._id);
+      await this.container.get('calendarsync').forget(user._id);
+      await this.container.get('calendarserver').removeAccess(user._id);
       await db.get('hoas').updateAll({ $or: [{ users: user._id }, { accountants: user._id }] }, { $pull: { users: user._id, accountants: user._id } });
       await db.get('documents').updateAll({ forusers: user._id }, { $pull: { forusers: user._id } });
       // What was reported stays useful to the others, without its author

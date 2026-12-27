@@ -63,6 +63,11 @@ export const CONTRACTS = {
    */
   drive: { account: true, functions: ({ connect }) => (connect ? ['open', 'connect', 'finish'] : ['open']) },
   /**
+   * Own calendar of a user: `open(credentials)` returns { put(name, content), remove(name) }, for files which have a single date each. Its errors have `whole` when the next
+   * ones would fail too, and the `target` of the credentials is the same for the same calendar.
+   */
+  calendar: { account: true, functions: ['open'] },
+  /**
    * Meters read by the service of their network, with the account of the operator. `types` are the ones of `METERS`, `history` the years which can be read, and `readNumber(text)` returns the number of a
    * delivery point, or undefined. `request({ number, holder, start, from, until })` returns { reference, state, until }, with the states waiting, active, refused or ended, and `getAccesses()` a list of them
    * with { number, proof, reason }: a proof `asked` is given with `sendProof(reference, pdf)`. `revoke(reference)` ends an access, and `getReadings(number, from, to)` returns { date, value, reset, estimated }.
@@ -104,7 +109,9 @@ export const CONTRACTS = {
   timestamp: { single: true, functions: ['stamp'] },
   email: { functions: [] },
   /** What the users connect to this server: `accepts(origin)` tells if a page of this website can use it. */
-  assistant: { single: true, functions: ['accepts'] }
+  assistant: { single: true, functions: ['accepts'] },
+  /** The calendar applications of the users can read their dates, on this server. */
+  calendarserver: { single: true, functions: [] }
 };
 
 /** Fails when a module does not respect its contract: the server does not start. */

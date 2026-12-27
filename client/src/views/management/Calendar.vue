@@ -4,11 +4,17 @@
     <div class="d-flex flex-wrap ga-3 mb-6 align-center">
       <v-btn v-if="canWrite" color="primary" prepend-icon="mdi-plus" @click="edit()">{{ $t('calendar.add') }}</v-btn>
       <v-btn variant="tonal" prepend-icon="mdi-calendar-export" :disabled="items.length === 0" @click="save">{{ $t('calendar.save') }}</v-btn>
-      <v-switch v-model="past" :label="$t('calendar.past')" color="primary" density="compact" hide-details></v-switch>
+      <v-btn variant="tonal" prepend-icon="mdi-calendar-sync" to="/user/calendar">{{ $t('agenda.title') }}</v-btn>
+      <v-btn-toggle v-model="view" mandatory density="comfortable" color="primary" variant="outlined" divided>
+        <v-btn v-for="(icon, key) in views" :key="key" :value="key" :prepend-icon="icon">{{ $t('calendar.views.' + key) }}</v-btn>
+      </v-btn-toggle>
+      <v-switch v-if="view === 'list'" v-model="past" :label="$t('calendar.past')" color="primary" density="compact" hide-details></v-switch>
     </div>
-    <v-card v-for="month in months" :key="month.key" class="mb-6">
-      <v-card-title class="text-capitalize">{{ month.label }}</v-card-title>
-      <v-list lines="two">
+    <CalendarGrid v-if="view !== 'list' && loaded" v-model="day" :items="bars" :view="view" class="mb-6" @open="open" />
+    <v-card v-for="month in groups" :key="month.key" class="mb-6">
+      <v-card-title class="title">{{ month.label }}</v-card-title>
+      <v-card-text v-if="month.items.length === 0">{{ $t('calendar.nothing') }}</v-card-text>
+      <v-list v-else lines="two">
         <v-list-item v-for="(item, index) in month.items" :key="index" :value="month.key + index" :prepend-icon="icons[item.type] || 'mdi-calendar'" :title="getTitle(item)" :subtitle="getSubtitle(item)" :to="getLink(item)">
           <div v-if="item.description" class="text-pre-line">{{ item.description }}</div>
           <template v-slot:append>
@@ -21,42 +27,65 @@
         </v-list-item>
       </v-list>
     </v-card>
-    <p v-if="loaded && months.length === 0">{{ $t('calendar.empty') }}</p>
+    <p v-if="loaded && groups.length === 0">{{ $t('calendar.empty') }}</p>
     <FormDialog ref="dialog" />
   </div>
 </template>
 
 <script>
+import CalendarGrid from '@/components/CalendarGrid.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import i18n from '@/plugins/i18n'
+import { formatAmount } from '@/plugins/format'
 import { download } from '@/utils/download'
 import management from '@/utils/management'
 import { getToday } from '@/utils/sci'
 
-const LINKS = { assembly: ({ target }) => 'meeting/' + target, call: () => 'fundraisings', task: () => 'task', contract: () => 'suppliers', supplier_insurance: () => 'suppliers', log_expired: () => 'logbook', log_planned: () => 'logbook', deadline: () => 'deadlines' }
+const LINKS = { assembly: ({ target }) => 'meeting/' + target, call: () => 'fundraisings', task: () => 'task', contract: () => 'suppliers', supplier_insurance: () => 'suppliers', log_expired: () => 'logbook', log_planned: () => 'logbook', deadline: () => 'deadlines', stay: () => 'seasonal' }
+const COLOURS = { event: 'indigo', assembly: 'deep-purple', call: 'green-darken-2', task: 'blue-grey', contract: 'brown', supplier_insurance: 'brown', log_expired: 'orange-darken-4', log_planned: 'orange-darken-4', deadline: 'red-darken-2', stay: 'teal-darken-2' }
+const VIEW = 'calendar' // Each person keeps their choice in this browser
 const pad = value => String(value).padStart(2, '0')
 /** The hours are the ones of the user, and the whole days have none. */
 const getLocalDay = date => [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-')
 const getDay = ({ date, allday }) => allday ? date.slice(0, 10) : getLocalDay(new Date(date))
+const getLastDay = item => item.enddate ? (item.allday ? item.enddate.slice(0, 10) : getLocalDay(new Date(item.enddate))) : getDay(item)
 const getTime = value => pad(new Date(value).getHours()) + ':' + pad(new Date(value).getMinutes())
 
 export default {
   name: 'Calendar',
   mixins: [management],
   components: {
+    CalendarGrid,
     FormDialog
   },
   data: () => ({
     items: [],
     past: false,
+    day: getToday(),
+    view: ['month', 'week'].find(view => view === localStorage.getItem(VIEW)) || 'list',
+    views: { list: 'mdi-format-list-bulleted', month: 'mdi-calendar-month', week: 'mdi-calendar-week' },
     loaded: false,
-    icons: { event: 'mdi-calendar-star', assembly: 'mdi-gavel', call: 'mdi-currency-eur', task: 'mdi-content-paste', contract: 'mdi-file-sign', supplier_insurance: 'mdi-shield-check', log_expired: 'mdi-clipboard-alert', log_planned: 'mdi-hammer-wrench', deadline: 'mdi-calendar-clock' }
+    icons: { event: 'mdi-calendar-star', assembly: 'mdi-gavel', call: 'mdi-currency-eur', task: 'mdi-content-paste', contract: 'mdi-file-sign', supplier_insurance: 'mdi-shield-check', log_expired: 'mdi-clipboard-alert', log_planned: 'mdi-hammer-wrench', deadline: 'mdi-calendar-clock', stay: 'mdi-beach' }
   }),
   computed: {
+    bars () {
+      return this.items.map((item, index) => ({
+        key: item.type + index, item, from: getDay(item), until: getLastDay(item), title: this.getTitle(item), detail: item.type === 'stay' ? this.getStay(item) : item.place, time: item.allday ? undefined : getTime(item.date),
+        icon: this.icons[item.type], colour: COLOURS[item.type]
+      }))
+    },
+    /** The list of the months, or of the selected day under the calendar. */
+    groups () {
+      if (this.view === 'list') {
+        return this.months
+      }
+      const label = new Date(this.day + 'T12:00').toLocaleDateString(i18n.global.locale.value, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+      return this.loaded ? [{ key: this.day, label, items: this.bars.filter(({ from, until }) => from <= this.day && until >= this.day).map(({ item }) => item) }] : []
+    },
     months () {
       const months = new Map()
       const today = getToday()
-      for (const item of this.items.filter(item => this.past || (item.enddate && item.allday ? item.enddate.slice(0, 10) : getDay(item)) >= today)) {
+      for (const item of this.items.filter(item => this.past || getLastDay(item) >= today)) {
         const key = getDay(item).slice(0, 7)
         if (!months.has(key)) {
           months.set(key, { key, label: new Date(key + '-15T12:00').toLocaleDateString(i18n.global.locale.value, { month: 'long', year: 'numeric' }), items: [] })
@@ -64,6 +93,11 @@ export default {
         months.get(key).items.push(item)
       }
       return [...months.values()]
+    }
+  },
+  watch: {
+    view (view) {
+      localStorage.setItem(VIEW, view)
     }
   },
   mounted: function () {
@@ -78,13 +112,27 @@ export default {
         this.showError(error)
       }
     },
+    getStay ({ nights, amount }) {
+      return this.$t('calendar.stay', { nights, amount: formatAmount(amount) })
+    },
+    /** Its page, or its form for what was added here. */
+    open ({ item, from }) {
+      const link = this.getLink(item)
+      if (link) {
+        this.$router.push(link)
+      } else if (this.canWrite && item.type === 'event') {
+        this.edit(item)
+      } else {
+        this.day = from
+      }
+    },
     getTitle ({ type, kind, label }) {
       return type === 'deadline' ? this.$t('sci.deadlines.' + kind, { label }) : type === 'event' ? label : this.$t('calendar.types.' + type, { label })
     },
     getSubtitle (item) {
       const { date, enddate, allday, place } = item
       const day = formatDate => allday ? this.formatDay(formatDate) : this.$datetime(formatDate)
-      return [day(date) + (enddate ? ' → ' + (allday ? this.formatDay(enddate) : getDay(item) === getLocalDay(new Date(enddate)) ? getTime(enddate) : this.$datetime(enddate)) : ''), place].filter(Boolean).join(' - ')
+      return [day(date) + (enddate ? ' → ' + (allday ? this.formatDay(enddate) : getDay(item) === getLocalDay(new Date(enddate)) ? getTime(enddate) : this.$datetime(enddate)) : ''), place, item.type === 'stay' && this.getStay(item)].filter(Boolean).join(' - ')
     },
     getLink (item) {
       return LINKS[item.type] ? this.link + LINKS[item.type](item) : undefined
@@ -100,7 +148,7 @@ export default {
         ],
         values: item
           ? { title: item.label, allday: item.allday, date: getDay(item), enddate: item.allday ? item.enddate?.slice(0, 10) : undefined, place: item.place, description: item.description, managers: item.managers, ...(!item.allday && { from: getTime(item.date), to: item.enddate && getTime(item.enddate) }) }
-          : { allday: true, managers: false, date: getToday() },
+          : { allday: true, managers: false, date: this.view === 'list' ? getToday() : this.day },
         save: ({ from, to, ...values }) => {
           const date = values.allday ? values.date : new Date(values.date + 'T' + from).toISOString()
           const enddate = values.allday ? values.enddate : to && new Date(values.date + 'T' + to).toISOString()
@@ -119,3 +167,9 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.title::first-letter {
+  text-transform: uppercase;
+}
+</style>

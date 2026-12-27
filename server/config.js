@@ -105,6 +105,12 @@ export function getPlan(env) {
   return plan;
 }
 
+/** The calendar applications send their password with each request, at the address of the website. */
+export function getCaldav(root) {
+  const { protocol, hostname, pathname } = new URL(root);
+  return pathname === '/' && (protocol === 'https:' || ['localhost', '127.0.0.1'].includes(hostname)) ? { address: root + '/caldav/' } : undefined;
+}
+
 /** Server for the AI assistants, optional. They reach it at the address of the website, which gives access to the data: it has to be encrypted. */
 export function getMcp(env, root) {
   const enabled = isOn(env.MCP);
@@ -194,6 +200,7 @@ export default {
   rentIndexes: process.env.RENT_INDEXES !== 'false',
   // Undefined when the assistants cannot connect
   mcp: getMcp(process.env, websiteRoot),
+  caldav: getCaldav(websiteRoot),
   modules: {
     // The administrators can turn on and configure the modules on the website
     web: process.env.MODULES_WEB !== 'false',

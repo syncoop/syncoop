@@ -109,6 +109,7 @@ const en = {
     seasonal: {
       title: 'Tourist rentals', help: 'The income, the nights and the tourist tax, for the accounts and the declarations. The bookings and the guests stay on your platforms.',
       add: 'Add an income', add_help: 'One line by stay, or by statement of a platform, such as one for each month. The income counts for the year of its last day.',
+      calendar: 'Calendar of the stays', finished: 'Ended in this period - nights: {nights}, received: {amount} €',
       list: 'Income of the year', empty: 'There is no income for this year.', noproperty: 'Add a dwelling to the properties first.',
       by_property: 'By property', by_source: 'By platform', source: 'Platform', source_help: 'Such as Airbnb, Booking, or direct.',
       nights: 'Nights', gross: 'Price of the nights', cleaning: 'Cleaning and services', commission: 'Commission', commission_help: 'Kept by the platform, without VAT when it is established abroad.',
@@ -270,6 +271,7 @@ const fr = {
     seasonal: {
       title: 'Locations saisonnières', help: 'Les revenus, les nuits et la taxe de séjour, pour les comptes et les déclarations. Les réservations et les voyageurs restent sur vos plateformes.',
       add: 'Ajouter un revenu', add_help: 'Une ligne par séjour, ou par relevé de plateforme, par exemple un par mois. Le revenu compte pour l\'année de son dernier jour.',
+      calendar: 'Calendrier des séjours', finished: 'Terminés sur la période - nuits : {nights}, reçu : {amount} €',
       list: 'Revenus de l\'année', empty: 'Il n\'y a pas de revenu pour cette année.', noproperty: 'Ajoutez d\'abord un logement dans les biens.',
       by_property: 'Par bien', by_source: 'Par plateforme', source: 'Plateforme', source_help: 'Par exemple Airbnb, Booking ou en direct.',
       nights: 'Nuits', gross: 'Prix des nuits', cleaning: 'Ménage et services', commission: 'Commission', commission_help: 'Gardée par la plateforme, hors TVA si elle est établie à l\'étranger.',

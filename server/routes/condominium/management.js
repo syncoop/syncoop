@@ -1,6 +1,7 @@
 import { templates } from '../../db/management.js';
 import { InvalidRequestError } from '../../services/errors.js';
-import { buildCalendar } from '../../services/LifeService.js';
+import { buildCalendar, identify } from '../../services/calendarfile.js';
+import { getTexts } from '../../services/texts.js';
 import { toId } from '../../db/sci.js';
 import { getPlaces } from '../../services/places.js';
 import { createRouter, receiveFile } from './route.js';
@@ -97,7 +98,7 @@ export default function (app, container) {
 
   const calendar = createRouter(app, container, 'calendar', 'event');
   calendar('get', '', (condo, { reader }) => get('life').getCalendar(condo, reader), { everybody: true });
-  calendar('get', '/file', async (condo, { reader }) => ({ calendar: buildCalendar(condo, await get('life').getCalendar(condo, reader)) }), { everybody: true });
+  calendar('get', '/file', async (condo, { reader, user }) => ({ calendar: buildCalendar(condo.name, identify(condo, await get('life').getCalendar(condo, reader)), getTexts(user)) }), { everybody: true });
   calendar('post', '', (condo, { body, user }) => get('life').saveEvent(condo, body, undefined, user._id), { action: 'created' });
   calendar('put', '/:itemid', (condo, { itemid, body }) => get('life').saveEvent(condo, body, itemid), { action: 'updated' });
   calendar('delete', '/:itemid', (condo, { itemid }) => get('life').removeEvent(condo, itemid), { action: 'deleted' });

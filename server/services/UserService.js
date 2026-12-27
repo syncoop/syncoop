@@ -144,6 +144,11 @@ export default class UserService {
     });
   }
 
+  /** Outside of a session: whether they have the two-step sign-in, or a passkey. */
+  async isSecured({ _id, twofactor }) {
+    return !!twofactor?.enabled || (await this.container.get('passkey').getAll(_id)).length > 0;
+  }
+
   /**
    * Profile changed by the user. Several rights are found from the email address, so a new one needs a `proof`, and is only used once its owner
    * confirmed it. The previous one is told.

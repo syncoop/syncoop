@@ -205,6 +205,12 @@ const routes = [
         component: () => import('../views/User/Drive.vue')
       },
       {
+        path: 'calendar',
+        name: 'User Calendar',
+        meta: { breadCrumb: 'agenda.title' },
+        component: () => import('../views/User/Calendar.vue')
+      },
+      {
         path: 'create/hoa',
         name: 'HOA Create',
         meta: { breadCrumb: 'hoa.new.title' },

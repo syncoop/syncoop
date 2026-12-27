@@ -249,6 +249,12 @@ const en = {
     add: 'Add a date',
     save: 'Save for another calendar',
     past: 'Show the past',
+    views: { list: 'List', month: 'Month', week: 'Week' },
+    today: 'Today',
+    previous: 'Previous',
+    next: 'Next',
+    nothing: 'Nothing on this day.',
+    stay: 'Nights: {nights} - {amount} €',
     empty: 'Nothing is planned.',
     allday: 'All day',
     date: 'Date',
@@ -256,7 +262,7 @@ const en = {
     from: 'From (hour)',
     to: 'To (hour)',
     types: {
-      assembly: 'Assembly: {label}', call: 'Payment of the call for funds: {label}', task: 'Task: {label}', contract: 'Contract to renew or stop: {label}', supplier_insurance: 'End of the insurance of {label}', log_expired: 'End of validity: {label}', log_planned: 'Planned works: {label}'
+      assembly: 'Assembly: {label}', call: 'Payment of the call for funds: {label}', task: 'Task: {label}', contract: 'Contract to renew or stop: {label}', supplier_insurance: 'End of the insurance of {label}', log_expired: 'End of validity: {label}', log_planned: 'Planned works: {label}', stay: '{label}'
     }
   },
   balances: {
@@ -689,6 +695,12 @@ const fr = {
     add: 'Ajouter une date',
     save: 'Enregistrer pour un autre agenda',
     past: 'Afficher le passé',
+    views: { list: 'Liste', month: 'Mois', week: 'Semaine' },
+    today: 'Aujourd\'hui',
+    previous: 'Précédent',
+    next: 'Suivant',
+    nothing: 'Rien ce jour-là.',
+    stay: 'Nuits : {nights} - {amount} €',
     empty: 'Rien n\'est prévu.',
     allday: 'Toute la journée',
     date: 'Date',
@@ -696,7 +708,7 @@ const fr = {
     from: 'De (heure)',
     to: 'À (heure)',
     types: {
-      assembly: 'Assemblée : {label}', call: 'Paiement de l\'appel de fonds : {label}', task: 'Tâche : {label}', contract: 'Contrat à renouveler ou à résilier : {label}', supplier_insurance: 'Fin de l\'assurance de {label}', log_expired: 'Fin de validité : {label}', log_planned: 'Travaux programmés : {label}'
+      assembly: 'Assemblée : {label}', call: 'Paiement de l\'appel de fonds : {label}', task: 'Tâche : {label}', contract: 'Contrat à renouveler ou à résilier : {label}', supplier_insurance: 'Fin de l\'assurance de {label}', log_expired: 'Fin de validité : {label}', log_planned: 'Travaux programmés : {label}', stay: '{label}'
     }
   },
   balances: {

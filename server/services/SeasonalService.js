@@ -138,6 +138,15 @@ export default class SeasonalService {
     return { nights, limit, over: !!limit && nights > limit };
   }
 
+  /** For the calendar. */
+  async getStays(condo) {
+    const labels = new Map((await sci.properties.getAll(condo._id)).map(({ _id, label }) => [String(_id), label]));
+    return (await sci.seasons.getAll(condo._id)).map((season) => ({
+      type: 'stay', target: season._id, property: season.property, label: season.source + ' - ' + (labels.get(String(season.property)) || ''), date: season.fromdate, enddate: season.todate, allday: true,
+      nights: season.nights, amount: this.getNet(season)
+    }));
+  }
+
   /** What is still expected from the platforms, and the tourist tax still to pay to the city. */
   async getBalances(condo, seasons) {
     const operations = await sci.operations.getAll(condo._id, { state: 'confirmed', category: { $in: ['seasonal_payout', 'seasonal_refund', 'tourist_tax'] } });

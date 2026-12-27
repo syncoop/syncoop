@@ -31,7 +31,7 @@ export function getZone(address) {
 
 /**
  * Request to an address typed by a user. It never reaches the network of this server, unless `local` is set by the administrator: the address is
- * checked when the connection opens, as a name can change. The other modules only talk to known services, with `createHttp`. Returns { status, body }.
+ * checked when the connection opens, as a name can change. The other modules only talk to known services, with `createHttp`. Returns { status, headers, body }.
  */
 export function requestOutside(url, { method = 'GET', headers = {}, body, local = false, timeout = TIMEOUT } = {}) {
   const { protocol, hostname } = new URL(url);
@@ -64,7 +64,7 @@ export function requestOutside(url, { method = 'GET', headers = {}, body, local 
         }
         chunks.push(chunk);
       });
-      response.on('end', () => resolve({ status: response.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks).toString('utf8') }));
       response.on('error', fail);
     });
     request.on('error', fail);

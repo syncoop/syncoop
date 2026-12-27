@@ -1,8 +1,8 @@
 <template>
   <div>
     <p class="my-4">{{ $t(kind + '.providers.' + (own ? 'help_user' : 'help')) }}</p>
-    <p v-if="kind === 'drive'" class="mb-4">{{ $t('drive.providers.help_more') }}</p>
-    <p v-if="kind === 'drive' && loaded && providers.length === 0">{{ $t('drive.providers.none') }}</p>
+    <p v-if="isCopy" class="mb-4">{{ $t(kind + '.providers.help_more') }}</p>
+    <p v-if="isCopy && loaded && providers.length === 0">{{ $t(kind + '.providers.none') }}</p>
     <v-card v-for="provider in providers" :key="provider.provider" class="mb-4" variant="outlined">
       <v-card-title>{{ provider.name }}
         <v-chip v-if="provider.off" size="small">{{ $t('connector.off') }}</v-chip>
@@ -14,6 +14,7 @@
         <p v-if="provider.validto">{{ $t('connector.validto', { date: $date(provider.validto) }) }}</p>
         <a :href="provider.website" target="_blank" rel="noopener noreferrer">{{ provider.website }}</a>
         <DriveState v-if="provider.drive" :state="provider.drive" :run="() => call('post', provider.provider + '/copy')" @change="provider.drive = $event" />
+        <DriveState v-if="provider.state" kind="agenda" :state="provider.state" :run="() => call('post', provider.provider + '/copy')" @change="provider.state = $event" />
       </v-card-text>
       <v-card-actions>
         <v-btn v-if="provider.connect && !provider.off" color="primary" variant="text" @click="connect(provider)">{{ $t(provider.connected ? 'drive.reconnect' : 'connector.connect') }}</v-btn>
@@ -44,7 +45,7 @@ export default {
     condoid: { type: String, default: undefined },
     hoaid: { type: String, default: undefined }, // Instead of `condoid`, for the letters, the signatures, the text messages and the drive
     own: { type: Boolean, default: false }, // The ones of the user
-    kind: { type: String, required: true } // Texts: `mail`, `sign`, `online`, `einvoice`, `register`, `drive`, `sms` or `bankaccount`
+    kind: { type: String, required: true } // Texts: `mail`, `sign`, `online`, `einvoice`, `register`, `drive`, `agenda`, `sms` or `bankaccount`
   },
   emits: ['change'],
   data: () => ({
@@ -52,11 +53,15 @@ export default {
     loaded: false
   }),
   computed: {
+    /** Something is sent there by itself. */
+    isCopy () {
+      return ['drive', 'agenda'].includes(this.kind)
+    },
     locale () {
       return this.$i18n.locale
     },
     path () {
-      return { mail: '/mail', sign: '/signature', online: '/payments/accounts', einvoice: '/einvoices/accounts', register: '/register/accounts', drive: '/drive', sms: '/sms', bankaccount: '/bank/providers' }[this.kind]
+      return { mail: '/mail', sign: '/signature', online: '/payments/accounts', einvoice: '/einvoices/accounts', register: '/register/accounts', drive: '/drive', agenda: '/calendar', sms: '/sms', bankaccount: '/bank/providers' }[this.kind]
     }
   },
   mounted: function () {
@@ -85,10 +90,10 @@ export default {
     },
     /** Which documents a user wants on their own drive. */
     getChoices (drive) {
-      return this.own ? { shared: drive?.shared ?? true, personal: drive?.personal ?? true } : {}
+      return this.own && this.kind === 'drive' ? { shared: drive?.shared ?? true, personal: drive?.personal ?? true } : {}
     },
     getChoiceFields () {
-      return this.own ? ['shared', 'personal'].map(key => ({ key, type: 'checkbox', label: this.$t(this.kind + '.' + key) })) : []
+      return this.own && this.kind === 'drive' ? ['shared', 'personal'].map(key => ({ key, type: 'checkbox', label: this.$t(this.kind + '.' + key) })) : []
     },
     /** The access is given on the page of the service, which sends the user back to `DriveCallback`. */
     connect ({ provider, name, private: isPrivate, description, drive }) {

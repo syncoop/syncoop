@@ -2,6 +2,8 @@ import anah from './anah/index.js';
 import ar24 from './ar24/index.js';
 import b2brouter from './b2brouter/index.js';
 import brevo from './brevo/index.js';
+import caldav from './caldav/index.js';
+import caldavserver from './caldavserver/index.js';
 import claude from './claude/index.js';
 import consoapi from './consoapi/index.js';
 import config from '../config.js';
@@ -44,7 +46,7 @@ import yousign from './yousign/index.js';
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
-  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp
+  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, caldavserver
 ].map(checkModule);
 
 for (const module of modules) {

@@ -33,6 +33,8 @@ import GainService from './services/GainService.js';
 import RentalKindService from './services/RentalKindService.js';
 import FurnishedService from './services/FurnishedService.js'
 import SeasonalService from './services/SeasonalService.js'
+import CalendarServerService from './services/CalendarServerService.js'
+import CalendarSyncService from './services/CalendarSyncService.js'
 import DriveService from './services/DriveService.js'
 import MeterImportService from './services/MeterImportService.js'
 import SCIResultService from './services/SCIResultService.js'
@@ -149,6 +151,8 @@ Container.set('meter', new MeterService(Container));
 Container.set('meterlink', new MeterLinkService(Container));
 Container.set('meterimport', new MeterImportService(Container));
 Container.set('drive', new DriveService(Container));
+Container.set('calendarsync', new CalendarSyncService(Container));
+Container.set('calendarserver', new CalendarServerService(Container));
 Container.set('life', new LifeService(Container));
 Container.set('guide', new GuideService(Container));
 Container.set('track', new TrackService(Container));

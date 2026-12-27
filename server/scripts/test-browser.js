@@ -1193,6 +1193,13 @@ async function useManagement(user, call, base, condoid, { place, prefix }) {
     await user.press('Enregistrer');
     await user.expect('Fête des voisins');
     await user.shot(prefix + '-calendar');
+    await user.press('Semaine');
+    await user.expect('Fête des voisins');
+    await user.shot(prefix + '-calendar-week');
+    await user.press('Mois');
+    await user.expect('Fête des voisins');
+    await user.shot(prefix + '-calendar-month');
+    await user.press('Liste');
     await user.go(base + '/poll');
     await user.press('Nouveau sondage');
     await user.fill('Question', 'Quelle couleur ?');
@@ -1646,7 +1653,14 @@ async function useOwner(user, call) {
     await user.press('Enregistrer');
     await user.expect('Par plateforme');
     await user.expect("il manque le numéro d'enregistrement");
+    await user.expect('Calendrier des séjours');
+    await user.expect('Terminés sur la période - nuits : 1');
     await user.shot('owner-seasonal');
+    await user.go(base + '/calendar');
+    await user.press('Mois');
+    await user.expect('Airbnb - ');
+    await user.shot('owner-calendar-stays');
+    await user.press('Liste');
     await user.go(base + '/result');
     await user.pick('Année', String(YEAR));
     await user.expect('Régime choisi');
@@ -1930,7 +1944,7 @@ try {
     await user.shot('modules');
     await db.collection('users').updateOne({ username: 'manager' }, { $set: { 'twofactor.counter': 0 } });
     await pressIn('Nextcloud', '.v-btn');
-    await user.expect('Autoriser les drives du réseau local');
+    await user.expect('Autoriser les adresses du réseau local');
     await user.page.$$eval('.v-dialog .v-checkbox', (list) => list.at(-1).querySelector('input').click());
     await user.fill('Mot de passe actuel', PASSWORD);
     await user.fill('Code', getCode(secret, getCounter()));
@@ -1968,12 +1982,40 @@ try {
     }
   });
 
-  await step('access to Google Drive', async () => {
-    // As an administrator saved them: nothing of this test goes to Google
+  /** As an administrator saved them. */
+  const encryptSettings = (values) => {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', Buffer.from(hkdfSync('sha256', env.SECRETS_KEY || env.TOKEN_SECRET, '', 'syncoop-secrets', 32)), iv);
-    const content = Buffer.concat([cipher.update(JSON.stringify({ client: 'app', secret: 'secret' })), cipher.final()]);
-    await db.collection('modules').updateOne({ _id: 'googledrive' }, { $set: { on: true, values: [iv, cipher.getAuthTag(), content].map((part) => part.toString('base64')).join('.') } }, { upsert: true });
+    const content = Buffer.concat([cipher.update(JSON.stringify(values)), cipher.final()]);
+    return [iv, cipher.getAuthTag(), content].map((part) => part.toString('base64')).join('.');
+  };
+
+  await step('dates in an own calendar', async () => {
+    const { startCalendar } = await import('../test/caldav.js');
+    const calendar = await startCalendar('secret');
+    await db.collection('modules').updateOne({ _id: 'caldav' }, { $set: { on: true, values: encryptSettings({ local: true }) } }, { upsert: true });
+    try {
+      await user.go('/user/calendar');
+      await user.press('Créer le mot de passe');
+      await user.expect('il ne sera plus affiché');
+      await user.shot('calendar-server');
+      await user.press('Connecter');
+      await user.fill('Adresse', calendar.url);
+      await user.fill('Identifiant', 'jane');
+      await user.fill("Mot de passe d'application", 'secret');
+      await user.shot('calendar-form');
+      await user.press('Enregistrer');
+      await user.press('Synchroniser maintenant');
+      await user.expect('Dernière synchronisation');
+      await user.shot('calendar-sync');
+    } finally {
+      await calendar.stop();
+    }
+  });
+
+  await step('access to Google Drive', async () => {
+    // Nothing of this test goes to Google
+    await db.collection('modules').updateOne({ _id: 'googledrive' }, { $set: { on: true, values: encryptSettings({ client: 'app', secret: 'secret' }) } }, { upsert: true });
     await user.go('/user/dashboard');
     await user.go('/user/drive');
     await user.expect('une société américaine');

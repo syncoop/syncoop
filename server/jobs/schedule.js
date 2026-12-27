@@ -22,6 +22,7 @@ export const getSchedule = () => [
   { name: 'pictures', hours: 1 },
   { name: 'bank', hours: 8 },
   { name: 'drives', hours: 1 },
+  { name: 'calendars', hours: 1 },
   { name: 'meters', hours: 24 },
   ...(config.backup.directory ? [{ name: 'backup', hours: 24 }] : [])
 ];

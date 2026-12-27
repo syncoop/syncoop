@@ -4,6 +4,7 @@ import * as fundraisings from '../db/fundraisings.js';
 import { events, polls } from '../db/management.js';
 import * as sci from '../db/sci.js';
 import * as tasks from '../db/tasks.js';
+import { identify } from './calendarfile.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { runAlone } from './lock.js';
 import { addDays, getToday, toDay } from './scirules.js';
@@ -24,10 +25,12 @@ export default class LifeService {
     const own = (await events.getAll(condo._id, {}, { date: 1 })).filter(({ managers }) => manager || !managers);
     const meetings = (await assemblies.getAllByCondo(condo._id)).filter(({ state, date }) => date && (state === 'published' || state === 'opened' || state === 'closed' || (manager && state === 'draft')));
     const calls = condo.type === 'sci' ? [] : (await fundraisings.getAll(condo._id)).filter(({ state }) => state === 'published');
+    const stays = condo.type === 'sci' ? await this.container.get('seasonal').getStays(condo) : [];
     const list = [
       ...own.map(({ _id, title, ...event }) => ({ ...event, type: 'event', target: _id, label: title })),
       ...meetings.map(({ _id, label, date, place }) => ({ type: 'assembly', target: _id, label, date, place, allday: false })),
-      ...calls.flatMap(({ _id, label, splits }) => splits.map(({ duedate }, index) => ({ type: 'call', target: _id, label: label + ' ' + (index + 1) + '/' + splits.length, date: duedate, allday: true })))
+      ...calls.flatMap(({ _id, label, splits }) => splits.map(({ duedate }, index) => ({ type: 'call', target: _id, label: label + ' ' + (index + 1) + '/' + splits.length, date: duedate, allday: true }))),
+      ...stays
     ];
     if (manager) {
       const others = [
@@ -38,6 +41,23 @@ export default class LifeService {
       list.push(...others.map((item) => ({ ...item, allday: true, managers: true })));
     }
     return list.sort((a, b) => a.date - b.date);
+  }
+
+  /** The dates of each condominium and SCI of a user, or of a single one, with the rights of the pages: [{ condo, dates }]. */
+  async getOfUser(user, condoid = undefined) {
+    const condominiums = this.container.get('condominium');
+    const result = [];
+    if (user?.state !== 'active') {
+      return result;
+    }
+    for (const condo of await condominiums.getAll({ _id: user._id, secured: await this.container.get('user').isSecured(user) })) {
+      // Without organisation, it is only a name: the two-step sign-in is missing
+      const permissions = condo.hoa && (!condoid || isSame(condo._id, condoid)) ? await condominiums.getCondoPermissionsForUser(condo, user._id) : [];
+      if (permissions.includes('read')) {
+        result.push({ condo, dates: identify(condo, await this.getCalendar(condo, { user: user._id, manager: permissions.includes('write') || permissions.includes('audit') })) });
+      }
+    }
+    return result;
   }
 
   async saveEvent(condo, values, eventid = undefined, user = undefined) {
@@ -145,28 +165,4 @@ export default class LifeService {
       this.logger.error(error);
     }
   }
-}
-
-/** File for the other calendars (RFC 5545). */
-export function buildCalendar(condo, list) {
-  const escape = (text) => String(text ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
-  // A line has 75 bytes at most
-  const fold = (line) => {
-    const parts = [''];
-    for (const character of line) {
-      if (Buffer.byteLength(parts.at(-1) + character) > 73) {
-        parts.push(' ');
-      }
-      parts[parts.length - 1] += character;
-    }
-    return parts.join('\r\n');
-  };
-  const stamp = (date) => new Date(date).toISOString().replace(/[-:]|\.\d{3}/g, '');
-  const getDay = (date) => stamp(toDay(date)).slice(0, 8);
-  const lines = list.flatMap(({ type, target, label, date, enddate, allday, place, description }, index) => [
-    'BEGIN:VEVENT', 'UID:' + [type, target || index, getDay(date)].join('-') + '@syncoop', 'DTSTAMP:' + stamp(new Date()),
-    ...(allday ? ['DTSTART;VALUE=DATE:' + getDay(date), 'DTEND;VALUE=DATE:' + getDay(addDays(enddate || date, 1))] : ['DTSTART:' + stamp(date), ...(enddate ? ['DTEND:' + stamp(enddate)] : [])]),
-    'SUMMARY:' + escape(label || type), ...(place ? ['LOCATION:' + escape(place)] : []), ...(description ? ['DESCRIPTION:' + escape(description)] : []), 'END:VEVENT'
-  ]);
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Syncoop//Calendar//EN', 'X-WR-CALNAME:' + escape(condo.name), ...lines, 'END:VCALENDAR', ''].map(fold).join('\r\n');
 }

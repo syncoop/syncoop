@@ -52,6 +52,9 @@ curl -ksS https://localhost:18443/.well-known/oauth-authorization-server | grep 
 [ "$(curl -ksS -o /dev/null -w '%{http_code}' -X POST https://localhost:18443/mcp)" = 401 ]
 [ "$(curl -ksS -o /dev/null -w '%{http_code}' -X POST https://localhost:18443/oauth/token)" = 400 ]
 echo 'assistants: ready'
+[ "$(curl -ksS -o /dev/null -w '%{http_code}' -X PROPFIND https://localhost:18443/caldav/)" = 401 ]
+curl -ksSI -X OPTIONS https://localhost:18443/caldav/ | grep -qi 'dav: 1, calendar-access'
+echo 'calendars: ready'
 
 first exec -T server node scripts/backup.js /data/backups
 backup=$(first exec -T server ls /data/backups | tr -d '\r' | sort | tail -1)

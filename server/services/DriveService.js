@@ -7,14 +7,13 @@ import * as hoas from '../db/hoas.js';
 import { Connectors } from './connectors.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { MIME } from './files.js';
-import { runUnlessLocked } from './lock.js';
 import { decrypt, encrypt } from './mail/secrets.js';
+import { runSync } from './sync.js';
 
 const ATTEMPTS = 5; // For a file which fails alone
 const IN_A_ROW = 3;
 const NOW = 20000; // Somebody waits for the answer
 const RUN = 5 * 60000;
-const PATIENCE = 24 * 3600000; // Before somebody is told that the drive does not answer
 const CONNECTION = 20 * 60000; // To give the access on the page of the service
 const IDLE = 30 * 86400000; // Microsoft ends an access after 90 days without use, Google after 6 months
 const STOPPED = ['drive_refused', 'drive_ended', 'connector_missing']; // Trying again with the same password could lock the account
@@ -148,7 +147,7 @@ export default class DriveService {
       return { entities: [], filter: {} };
     }
     // What they manage goes to the drive of the organisation. The rule of the two-step sign-in is the one of the pages
-    const secured = !!user.twofactor?.enabled || (await this.container.get('passkey').getAll(owner)).length > 0;
+    const secured = await this.container.get('user').isSecured(user);
     const own = new Set([...(await estates.getCurrentlyOwnedEstates(owner)).map(({ condo }) => String(condo)), ...(await this.container.get('sci').getAllByUser(owner)).map(({ _id }) => String(_id))]);
     const entities = (await this.container.get('condominium').getAll({ _id: owner, secured })).filter(({ _id, hoa }) => hoa && own.has(String(_id)));
     return { entities, filter: { $or: [...(shared ? [{ forusers: { $exists: false } }] : []), ...(personal ? [{ forusers: owner }] : [])] } };
@@ -204,22 +203,8 @@ export default class DriveService {
 
   /** Copy what is missing, once at a time, and remember how it ended. */
   run(drive, limit = RUN) {
-    const { condo: owner, provider } = drive;
-    const save = (changes) => drives.collection.update({ condo: owner, provider }, changes);
-    return runUnlessLocked('drive:' + owner + provider, async () => {
-      try {
-        await this.copy(drive, limit);
-        await save({ $set: { done: new Date() }, $unset: { failed: '', error: '', notified: '' } });
-      } catch (error) {
-        this.logger.warn('The drive of #' + owner + ' failed: ' + error.message);
-        const failed = drive.failed || new Date();
-        const code = error.code && /^[a-z_]+$/.test(error.code) ? error.code : 'drive_failed';
-        const told = !drive.notified && (STOPPED.includes(code) || code === 'drive_full' || Date.now() - failed > PATIENCE);
-        await save({ $set: { failed, error: code, ...(told && { notified: true }) } });
-        if (told) {
-          await this.notify(drive);
-        }
-      }
+    return runSync({
+      kind: 'drive', item: drive, collection: drives.collection, logger: this.logger, fatal: [...STOPPED, 'drive_full'], task: () => this.copy(drive, limit), notify: () => this.notify(drive)
     });
   }
 

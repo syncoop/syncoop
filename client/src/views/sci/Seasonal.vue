@@ -40,6 +40,19 @@
         </v-table>
       </v-card>
 
+      <template v-if="stays.length > 0">
+        <div class="d-flex flex-wrap align-center ga-3 mb-3">
+          <h4 class="text-title-large">{{ $t('sci.seasonal.calendar') }}</h4>
+          <v-btn-toggle v-model="view" mandatory density="compact" color="primary" variant="outlined" divided>
+            <v-btn v-for="key in ['month', 'week']" :key="key" :value="key">{{ $t('calendar.views.' + key) }}</v-btn>
+          </v-btn-toggle>
+          <v-chip v-for="{ _id, label, colour } in legend" :key="_id" :color="colour" size="small" variant="flat">{{ label }}</v-chip>
+        </div>
+        <CalendarGrid v-model="day" v-slot="{ period }" :items="bars" :view="view" class="mb-6" @open="open">
+          <span class="text-medium-emphasis">{{ getFinished(period) }}</span>
+        </CalendarGrid>
+      </template>
+
       <v-card :title="$t('sci.seasonal.list')">
         <v-table v-if="data.seasons.length > 0" density="compact">
           <thead>
@@ -67,17 +80,22 @@
 </template>
 
 <script>
+import CalendarGrid from '@/components/CalendarGrid.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
+import ConnectorService from '@/services/ConnectorService'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
 import sci, { getToday } from '@/utils/sci'
+
+const COLOURS = ['teal-darken-2', 'indigo', 'deep-orange-darken-3', 'purple', 'brown', 'blue-grey-darken-1', 'green-darken-3', 'pink-darken-2']
 
 /** Income of the tourist rentals, for the accounts. The bookings and the guests stay on the platforms. */
 export default {
   name: 'SCISeasonal',
   mixins: [sci],
   components: {
+    CalendarGrid,
     FormDialog,
     MoneyValue
   },
@@ -85,6 +103,9 @@ export default {
     year: new Date().getFullYear(),
     data: undefined,
     properties: [],
+    stays: [],
+    day: getToday(),
+    view: 'month',
     loaded: false,
     amounts: ['gross', 'cleaning', 'commission', 'touristtax', 'net']
   }),
@@ -95,6 +116,16 @@ export default {
     },
     dwellings () {
       return this.properties.filter(({ type }) => type === 'dwelling')
+    },
+    /** One colour for each property. */
+    legend () {
+      return this.dwellings.filter(({ _id }) => this.stays.some(({ property }) => property === _id)).map(({ _id, label }, index) => ({ _id, label, colour: COLOURS[index % COLOURS.length] }))
+    },
+    bars () {
+      return this.stays.map(stay => ({
+        ...stay, key: stay.target, from: stay.date.slice(0, 10), until: stay.enddate.slice(0, 10), title: stay.label, detail: this.$t('calendar.stay', { nights: stay.nights, amount: formatAmount(stay.amount) }),
+        colour: this.legend.find(({ _id }) => _id === stay.property)?.colour || COLOURS[0]
+      }))
     },
     missing () {
       return this.data.properties.filter(({ tourism, nights }) => nights > 0 && !tourism.number)
@@ -117,10 +148,27 @@ export default {
     },
     async refresh () {
       try {
-        const [data, properties] = await Promise.all([this.get('/seasons/' + this.year), this.get('/properties')])
-        Object.assign(this, { data, properties, loaded: true })
+        const [data, properties, dates] = await Promise.all([this.get('/seasons/' + this.year), this.get('/properties'), ConnectorService.call(this.condoid, 'get', '/calendar')])
+        Object.assign(this, { data, properties, stays: dates.filter(({ type }) => type === 'stay'), loaded: true })
       } catch (error) {
         this.showError(error)
+      }
+    },
+    /** The income counts for the day of its end, as in the accounts. */
+    getFinished ({ from, until }) {
+      const ended = this.bars.filter(stay => stay.until >= from && stay.until <= until)
+      const sum = key => ended.reduce((total, stay) => total + stay[key], 0)
+      return this.$t('sci.seasonal.finished', { nights: sum('nights'), amount: formatAmount(sum('amount')) })
+    },
+    async open ({ target, until }) {
+      const year = Number(until.slice(0, 4))
+      if (year !== this.year) {
+        this.year = year
+        await this.refresh()
+      }
+      const season = this.data.seasons.find(({ _id }) => _id === target)
+      if (season && this.canWrite) {
+        this.edit(season)
       }
     },
     edit (season = undefined) {

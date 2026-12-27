@@ -39,6 +39,30 @@ const en = {
     done: 'Last copy: {date}',
     now: 'Copy now'
   },
+  agenda: {
+    title: 'Sync',
+    send: 'Send to an online calendar',
+    description: 'The dates of Syncoop in your own calendar',
+    providers: {
+      help_user: 'The dates of everything you can see here, such as the assemblies, the payments, the tasks, the deadlines and the stays, are sent to your own calendar every hour. They go to a separate calendar, "Syncoop", that you can show or hide.',
+      help_more: 'It goes one way: nothing is read from your calendar, and your own appointments are never touched. Change a date here, not there. Only what you can see is sent, and the amounts are not.',
+      none: 'No calendar is available on this site.',
+      remove: 'The dates are not sent anymore. The ones which are already in your calendar stay there: you can remove the calendar "Syncoop" there.',
+      caldav: {
+        help: 'A calendar with CalDAV: Nextcloud, iCloud (iPhone, Mac), Infomaniak, and others. Google Calendar and Outlook do not accept it: use the file of the page "Calendar" for them.',
+        account: 'Nextcloud: the address of its website, your user name, and an application password (Settings > Security). iCloud: https://caldav.icloud.com, your Apple address, and an app-specific password created on account.apple.com. Infomaniak: https://sync.infomaniak.com, the user name given by config.infomaniak.com, and an application password.',
+        url: 'Address', username: 'User name', password: 'Application password', calendar: 'Name of the calendar (Syncoop if it is empty)'
+      }
+    },
+    server: {
+      title: 'Read from a phone or a computer',
+      help: 'Your calendar application (iPhone, Mac, Thunderbird, or Android with DAVx⁵) reads the dates of Syncoop directly, with one calendar for each condominium or SCI. It can only read them.',
+      steps: 'iPhone: Settings > Apps > Calendar > Calendar Accounts > Add Account > Other > Add CalDAV Account. Thunderbird: New Calendar > On the Network. DAVx⁵: Login with URL and user name. The password ends when you change the one of your account or close your sessions.',
+      password: 'Password', missing: 'To create', created: 'Created on {date}', once: 'Copy this password now: it is not shown again.', used: 'Last used: {date}',
+      create: 'Create the password', replace: 'New password', replace_help: 'The previous password stops working: the applications which use it need the new one. Do you want to continue?', remove: 'The applications cannot read your dates anymore. Do you want to continue?'
+    },
+    copied: '{copied} date(s) in your calendar', done: 'Last sync: {date}', now: 'Sync now'
+  },
   meter: {
     import: 'Import a file',
     import_help: 'The CSV or Excel file of the company which reads the meters, with one line by meter. It needs the columns "Number" and "Index". "Date", "Previous index", "Previous date", "Type", "Lot", "Place" and "Estimated" are also read.',
@@ -81,16 +105,23 @@ const en = {
       lot: 'This lot or property does not exist.', twice: 'This meter is there twice on the same day.', lower: 'The index is lower than the one before, or higher than the one after. For a replaced meter, write its reading by hand.'
     }
   },
-  notif: { meterlink_ended: 'A meter is not read anymore', meterlink_ended_descr: 'The automatic reading ended, was refused, or its consent is over. The page of the meters says why.', drive: 'Your documents are not copied anymore', drive_descr: 'The drive does not accept the copies of the documents. Open its settings to see why.' },
+  notif: { meterlink_ended: 'A meter is not read anymore', meterlink_ended_descr: 'The automatic reading ended, was refused, or its consent is over. The page of the meters says why.', calendar: 'Your calendar is not up to date anymore', calendar_descr: 'Your calendar does not accept the dates. Open its settings to see why.', drive: 'Your documents are not copied anymore', drive_descr: 'The drive does not accept the copies of the documents. Open its settings to see why.' },
   module: {
-    kinds: { drive: 'Copies on a drive', metering: 'Automatic reading of the meters' },
+    kinds: { drive: 'Copies on a drive', calendar: 'Calendars of the users', calendarserver: 'Calendars read by applications', metering: 'Automatic reading of the meters' },
     data: { meter: 'number and postal code of a meter' },
-    setup: { enedis: 'The contract is for a company, on datahub-enedis.fr. In the developer portal, create an application, whose name is shown to the holders, then subscribe to the interfaces "Services souscrits" and "Mesures". Give Enedis this return address:\n{redirect}\nThen copy the identifiers of the application here. Only the meters of the individuals can be connected this way.', googledrive: 'To be done once, for everybody. In Google Cloud (console.cloud.google.com): create a project, turn on "Google Drive API", then fill in the consent screen for external users and publish it. While it stays in testing, each connection ends after 7 days. Create an OAuth client of the type "Web application", with this redirect address:\n{redirect}\nThen copy its identifiers here. Each organisation and each user then connects their own account.', onedrive: 'To be done once, for everybody. In Microsoft Entra (entra.microsoft.com), "App registrations": create an application for the accounts of any organisation and the personal accounts, with this redirect address of the type "Web":\n{redirect}\nAdd the delegated permission Files.ReadWrite.AppFolder of Microsoft Graph, then a client secret, and copy here the application ID and the value of the secret. The secret expires: replace it before its date. The name of the application is the one of the folder of the users.', consoapi: 'Free service made by an individual, for the individuals who cannot sign a contract with Enedis. It depends on its author, and blocks the servers which call it too much. For a site open to many people, its author asks for a name which identifies the site.', grdf: 'Free, but the contract is only for a company or an association. GRDF then gives the identifier by email and the secret by text message, with the addresses to use. Those who connect a meter give their consent, which is kept as a proof.', webdav: 'Each organisation and each user enters their own drive. Without the next choice, the addresses of the local network of this server are refused.' },
-    settings: { enedis: { client: 'Client ID', secret: 'Client Secret', sandbox: 'Test environment of Enedis (sandbox), without real meters' }, googledrive: { client: 'Client ID', secret: 'Client secret' }, onedrive: { client: 'Application (client) ID', secret: 'Value of the client secret' }, consoapi: { agent: 'Name of this site, sent with each call' }, grdf: { company: 'Name of the company which signed the contract', client: 'Client ID', secret: 'Client Secret', token: 'Address of the tokens', url: 'Address of the API' }, local: 'Allow the drives on the local network of this server, also without https' }
+    setup: { enedis: 'The contract is for a company, on datahub-enedis.fr. In the developer portal, create an application, whose name is shown to the holders, then subscribe to the interfaces "Services souscrits" and "Mesures". Give Enedis this return address:\n{redirect}\nThen copy the identifiers of the application here. Only the meters of the individuals can be connected this way.', googledrive: 'To be done once, for everybody. In Google Cloud (console.cloud.google.com): create a project, turn on "Google Drive API", then fill in the consent screen for external users and publish it. While it stays in testing, each connection ends after 7 days. Create an OAuth client of the type "Web application", with this redirect address:\n{redirect}\nThen copy its identifiers here. Each organisation and each user then connects their own account.', onedrive: 'To be done once, for everybody. In Microsoft Entra (entra.microsoft.com), "App registrations": create an application for the accounts of any organisation and the personal accounts, with this redirect address of the type "Web":\n{redirect}\nAdd the delegated permission Files.ReadWrite.AppFolder of Microsoft Graph, then a client secret, and copy here the application ID and the value of the secret. The secret expires: replace it before its date. The name of the application is the one of the folder of the users.', consoapi: 'Free service made by an individual, for the individuals who cannot sign a contract with Enedis. It depends on its author, and blocks the servers which call it too much. For a site open to many people, its author asks for a name which identifies the site.', grdf: 'Free, but the contract is only for a company or an association. GRDF then gives the identifier by email and the secret by text message, with the addresses to use. Those who connect a meter give their consent, which is kept as a proof.', caldav: 'Each user enters their own calendar. Without the next choice, the addresses of the local network of this server are refused.', webdav: 'Each organisation and each user enters their own drive. Without the next choice, the addresses of the local network of this server are refused.' },
+    settings: { enedis: { client: 'Client ID', secret: 'Client Secret', sandbox: 'Test environment of Enedis (sandbox), without real meters' }, googledrive: { client: 'Client ID', secret: 'Client secret' }, onedrive: { client: 'Application (client) ID', secret: 'Value of the client secret' }, consoapi: { agent: 'Name of this site, sent with each call' }, grdf: { company: 'Name of the company which signed the contract', client: 'Client ID', secret: 'Client Secret', token: 'Address of the tokens', url: 'Address of the API' }, local: 'Allow the addresses of the local network of this server, also without https' }
   },
   error: {
     codes: {
       address_forbidden: 'This address is not allowed: it is on a private network.',
+      calendar_address: 'No calendar answers at this address. It must start with https://',
+      calendar_create: 'Your service refuses to create a calendar from here: create one there with this name, then try again.',
+      calendar_missing: 'The calendar was removed there: connect it again.',
+      calendar_refused: 'The calendar refused the user name or the password.',
+      calendar_full: 'The space of your calendar is full.',
+      calendar_failed: 'The calendar answered with an error.',
+      calendar_unreachable: 'The calendar does not answer.',
       drive_address: 'No drive answers at this address. It must start with https://',
       drive_ended: 'The access to the drive is over: connect it again.',
       drive_state: 'The connection expired: start again.',
@@ -161,6 +192,30 @@ const fr = {
     done: 'Dernière copie : {date}',
     now: 'Copier maintenant'
   },
+  agenda: {
+    title: 'Synchroniser',
+    send: 'Envoyer vers un agenda en ligne',
+    description: 'Les dates de Syncoop dans votre propre agenda',
+    providers: {
+      help_user: 'Les dates de tout ce que vous voyez ici (assemblées, paiements, tâches, échéances, séjours...) sont envoyées dans votre propre agenda toutes les heures. Elles vont dans un agenda séparé, « Syncoop », que vous pouvez afficher ou masquer.',
+      help_more: 'L\'envoi est à sens unique : rien n\'est lu dans votre agenda, et vos rendez-vous personnels ne sont jamais touchés. Modifiez une date ici, pas là-bas. Seul ce que vous pouvez voir est envoyé, sans les montants.',
+      none: 'Aucun agenda n\'est disponible sur ce site.',
+      remove: 'Les dates ne sont plus envoyées. Celles déjà présentes dans votre agenda y restent : vous pouvez y supprimer l\'agenda « Syncoop ».',
+      caldav: {
+        help: 'Un agenda avec CalDAV : Nextcloud, iCloud (iPhone, Mac), Infomaniak, et d\'autres. Google Agenda et Outlook ne l\'acceptent pas : utilisez pour eux le fichier de la page « Calendrier ».',
+        account: 'Nextcloud : l\'adresse de son site, votre identifiant, et un mot de passe d\'application (Paramètres > Sécurité). iCloud : https://caldav.icloud.com, votre adresse Apple, et un mot de passe pour application créé sur account.apple.com. Infomaniak : https://sync.infomaniak.com, l\'identifiant donné par config.infomaniak.com, et un mot de passe d\'application.',
+        url: 'Adresse', username: 'Identifiant', password: 'Mot de passe d\'application', calendar: 'Nom de l\'agenda (Syncoop s\'il est vide)'
+      }
+    },
+    server: {
+      title: 'Lire depuis un téléphone ou un ordinateur',
+      help: 'Votre application d\'agenda (iPhone, Mac, Thunderbird, ou Android avec DAVx⁵) lit directement les dates de Syncoop, avec un agenda par copropriété ou SCI. Elle peut seulement les lire.',
+      steps: 'iPhone : Réglages > Apps > Calendrier > Comptes de calendrier > Ajouter un compte > Autre > Ajouter un compte CalDAV. Thunderbird : Nouvel agenda > Sur le réseau. DAVx⁵ : connexion avec une URL et un nom d\'utilisateur. Le mot de passe prend fin quand vous changez celui de votre compte ou fermez vos sessions.',
+      password: 'Mot de passe', missing: 'À créer', created: 'Créé le {date}', once: 'Copiez ce mot de passe maintenant : il ne sera plus affiché.', used: 'Dernière utilisation : {date}',
+      create: 'Créer le mot de passe', replace: 'Nouveau mot de passe', replace_help: 'Le mot de passe précédent ne fonctionnera plus : les applications qui l\'utilisent auront besoin du nouveau. Voulez-vous continuer ?', remove: 'Les applications ne pourront plus lire vos dates. Voulez-vous continuer ?'
+    },
+    copied: '{copied} date(s) dans votre agenda', done: 'Dernière synchronisation : {date}', now: 'Synchroniser maintenant'
+  },
   meter: {
     import: 'Importer un fichier',
     import_help: 'Le fichier CSV ou Excel de la société qui relève les compteurs, avec une ligne par compteur. Il faut les colonnes « Numéro » et « Index ». « Date », « Ancien index », « Date ancien index », « Type », « Lot », « Emplacement » et « Estimé » sont aussi lues.',
@@ -203,16 +258,23 @@ const fr = {
       lot: 'Ce lot ou ce bien n\'existe pas.', twice: 'Ce compteur est présent deux fois le même jour.', lower: 'L\'index est plus petit que le précédent, ou plus grand que le suivant. Pour un compteur remplacé, notez son relevé à la main.'
     }
   },
-  notif: { meterlink_ended: 'Un compteur n\'est plus relevé', meterlink_ended_descr: 'Le relevé automatique est terminé, refusé, ou son consentement a expiré. La page des compteurs indique pourquoi.', drive: 'Vos documents ne sont plus copiés', drive_descr: 'Le drive n\'accepte plus les copies des documents. Ouvrez ses réglages pour voir pourquoi.' },
+  notif: { meterlink_ended: 'Un compteur n\'est plus relevé', meterlink_ended_descr: 'Le relevé automatique est terminé, refusé, ou son consentement a expiré. La page des compteurs indique pourquoi.', calendar: 'Votre agenda n\'est plus à jour', calendar_descr: 'Votre agenda n\'accepte plus les dates. Ouvrez ses réglages pour voir pourquoi.', drive: 'Vos documents ne sont plus copiés', drive_descr: 'Le drive n\'accepte plus les copies des documents. Ouvrez ses réglages pour voir pourquoi.' },
   module: {
-    kinds: { drive: 'Copies sur un drive', metering: 'Relevé automatique des compteurs' },
+    kinds: { drive: 'Copies sur un drive', calendar: 'Agendas des utilisateurs', calendarserver: 'Agendas lus par des applications', metering: 'Relevé automatique des compteurs' },
     data: { meter: 'numéro et code postal d\'un compteur' },
-    setup: { enedis: 'Le contrat est réservé à une entreprise, sur datahub-enedis.fr. Dans le portail développeur, créez une application, dont le nom est montré aux titulaires, puis souscrivez aux interfaces « Services souscrits » et « Mesures ». Donnez à Enedis cette adresse de retour :\n{redirect}\nCopiez ensuite ici les identifiants de l\'application. Seuls les compteurs des particuliers peuvent être connectés ainsi.', googledrive: 'À faire une seule fois, pour tout le monde. Dans Google Cloud (console.cloud.google.com) : créez un projet, activez « Google Drive API », puis remplissez l\'écran de consentement pour des utilisateurs externes et publiez-le. Tant qu\'il reste en test, chaque connexion s\'arrête au bout de 7 jours. Créez un client OAuth de type « Application Web », avec cette adresse de redirection :\n{redirect}\nCopiez ensuite ses identifiants ici. Chaque organisation et chaque utilisateur connecte alors son propre compte.', onedrive: 'À faire une seule fois, pour tout le monde. Dans Microsoft Entra (entra.microsoft.com), « Inscriptions d\'applications » : créez une application pour les comptes de toutes les organisations et les comptes personnels, avec cette adresse de redirection de type « Web » :\n{redirect}\nAjoutez l\'autorisation déléguée Files.ReadWrite.AppFolder de Microsoft Graph, puis un secret client, et copiez ici l\'ID d\'application et la valeur du secret. Le secret expire : remplacez-le avant sa date. Le nom de l\'application est celui du dossier chez les utilisateurs.', consoapi: 'Service gratuit fait par un particulier, pour les particuliers qui ne peuvent pas signer de contrat avec Enedis. Il dépend de son auteur, et bloque les serveurs qui l\'appellent trop. Pour un site ouvert à de nombreuses personnes, son auteur demande un nom qui identifie le site.', grdf: 'Gratuit, mais le contrat est réservé à une société ou une association. GRDF donne ensuite l\'identifiant par e-mail et le secret par SMS, avec les adresses à utiliser. Ceux qui connectent un compteur donnent leur consentement, qui est conservé comme preuve.', webdav: 'Chaque organisation et chaque utilisateur saisit son propre drive. Sans le choix suivant, les adresses du réseau local de ce serveur sont refusées.' },
-    settings: { enedis: { client: 'Client ID', secret: 'Client Secret', sandbox: 'Environnement de test d\'Enedis (bac à sable), sans vrais compteurs' }, googledrive: { client: 'ID client', secret: 'Code secret du client' }, onedrive: { client: 'ID d\'application (client)', secret: 'Valeur du secret client' }, consoapi: { agent: 'Nom de ce site, envoyé à chaque appel' }, grdf: { company: 'Nom de la société qui a signé le contrat', client: 'Client ID', secret: 'Client Secret', token: 'Adresse des jetons', url: 'Adresse de l\'API' }, local: 'Autoriser les drives du réseau local de ce serveur, même sans https' }
+    setup: { enedis: 'Le contrat est réservé à une entreprise, sur datahub-enedis.fr. Dans le portail développeur, créez une application, dont le nom est montré aux titulaires, puis souscrivez aux interfaces « Services souscrits » et « Mesures ». Donnez à Enedis cette adresse de retour :\n{redirect}\nCopiez ensuite ici les identifiants de l\'application. Seuls les compteurs des particuliers peuvent être connectés ainsi.', googledrive: 'À faire une seule fois, pour tout le monde. Dans Google Cloud (console.cloud.google.com) : créez un projet, activez « Google Drive API », puis remplissez l\'écran de consentement pour des utilisateurs externes et publiez-le. Tant qu\'il reste en test, chaque connexion s\'arrête au bout de 7 jours. Créez un client OAuth de type « Application Web », avec cette adresse de redirection :\n{redirect}\nCopiez ensuite ses identifiants ici. Chaque organisation et chaque utilisateur connecte alors son propre compte.', onedrive: 'À faire une seule fois, pour tout le monde. Dans Microsoft Entra (entra.microsoft.com), « Inscriptions d\'applications » : créez une application pour les comptes de toutes les organisations et les comptes personnels, avec cette adresse de redirection de type « Web » :\n{redirect}\nAjoutez l\'autorisation déléguée Files.ReadWrite.AppFolder de Microsoft Graph, puis un secret client, et copiez ici l\'ID d\'application et la valeur du secret. Le secret expire : remplacez-le avant sa date. Le nom de l\'application est celui du dossier chez les utilisateurs.', consoapi: 'Service gratuit fait par un particulier, pour les particuliers qui ne peuvent pas signer de contrat avec Enedis. Il dépend de son auteur, et bloque les serveurs qui l\'appellent trop. Pour un site ouvert à de nombreuses personnes, son auteur demande un nom qui identifie le site.', grdf: 'Gratuit, mais le contrat est réservé à une société ou une association. GRDF donne ensuite l\'identifiant par e-mail et le secret par SMS, avec les adresses à utiliser. Ceux qui connectent un compteur donnent leur consentement, qui est conservé comme preuve.', caldav: 'Chaque utilisateur saisit son propre agenda. Sans le choix suivant, les adresses du réseau local de ce serveur sont refusées.', webdav: 'Chaque organisation et chaque utilisateur saisit son propre drive. Sans le choix suivant, les adresses du réseau local de ce serveur sont refusées.' },
+    settings: { enedis: { client: 'Client ID', secret: 'Client Secret', sandbox: 'Environnement de test d\'Enedis (bac à sable), sans vrais compteurs' }, googledrive: { client: 'ID client', secret: 'Code secret du client' }, onedrive: { client: 'ID d\'application (client)', secret: 'Valeur du secret client' }, consoapi: { agent: 'Nom de ce site, envoyé à chaque appel' }, grdf: { company: 'Nom de la société qui a signé le contrat', client: 'Client ID', secret: 'Client Secret', token: 'Adresse des jetons', url: 'Adresse de l\'API' }, local: 'Autoriser les adresses du réseau local de ce serveur, même sans https' }
   },
   error: {
     codes: {
       address_forbidden: 'Cette adresse n\'est pas autorisée : elle est sur un réseau privé.',
+      calendar_address: 'Aucun agenda ne répond à cette adresse. Elle doit commencer par https://',
+      calendar_create: 'Votre service refuse la création d\'un agenda depuis ici : créez-en un chez lui avec ce nom, puis réessayez.',
+      calendar_missing: 'L\'agenda a été supprimé là-bas : reconnectez-le.',
+      calendar_refused: 'L\'agenda a refusé l\'identifiant ou le mot de passe.',
+      calendar_full: 'L\'espace de votre agenda est plein.',
+      calendar_failed: 'L\'agenda a répondu par une erreur.',
+      calendar_unreachable: 'L\'agenda ne répond pas.',
       drive_address: 'Aucun drive ne répond à cette adresse. Elle doit commencer par https://',
       drive_ended: 'L\'accès au drive a pris fin : reconnectez-le.',
       drive_state: 'La connexion a expiré : recommencez.',
