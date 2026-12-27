@@ -14,7 +14,7 @@
       </div>
       <div class="hero-wall" aria-hidden="true">
         <div v-for="row in 6" :key="row" class="brickrow">
-          <div v-for="brick in 6" :key="brick" class="brick"></div>
+          <div v-for="brick in 6" :key="brick" class="brick" :class="{ broken: broken.includes(row + '-' + brick), blinking: blinking === row + '-' + brick }" @click="breakBrick(row + '-' + brick)"></div>
         </div>
       </div>
     </v-sheet>
@@ -54,16 +54,30 @@
         <v-btn variant="outlined" to="/help">{{ $t('menu.help') }}</v-btn>
       </div>
     </v-sheet>
+
+    <v-dialog v-model="playing" fullscreen @after-leave="rebuild">
+      <WallGame @close="playing = false" />
+    </v-dialog>
   </div>
 </template>
 
 <script>
+import { defineAsyncComponent } from 'vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 
+const BROKEN = 5 // Bricks before the hidden game
+const BLINK_DELAY = 15000 // After the opening of the page, or the last broken brick
+
 export default {
   name: 'Home',
+  components: {
+    WallGame: defineAsyncComponent(() => import('@/components/WallGame.vue'))
+  },
   data: () => ({
+    broken: [],
+    blinking: undefined, // Until a brick is broken
+    playing: false,
     kinds: { condo: 'mdi-home-city', sci: 'mdi-domain', owner: 'mdi-sofa' },
     both: {
       bank: 'mdi-bank',
@@ -85,6 +99,40 @@ export default {
   }),
   computed: {
     ...mapStores(useAuthStore)
+  },
+  mounted: function () {
+    this.waitBlink()
+  },
+  beforeUnmount: function () {
+    clearTimeout(this.timer)
+    clearTimeout(this.blink)
+  },
+  methods: {
+    rebuild () {
+      this.broken = []
+      this.waitBlink()
+    },
+    waitBlink () {
+      clearTimeout(this.blink)
+      this.blink = setTimeout(() => {
+        if (!this.playing) {
+          const bricks = Array.from({ length: 36 }, (_, index) => (Math.floor(index / 6) + 1) + '-' + (index % 6 + 1)).filter(brick => !this.broken.includes(brick))
+          this.blinking = bricks[Math.floor(Math.random() * bricks.length)]
+        }
+      }, BLINK_DELAY)
+    },
+    breakBrick (brick) {
+      if (this.broken.includes(brick)) {
+        return
+      }
+      this.broken.push(brick)
+      this.blinking = undefined
+      this.waitBlink()
+      if (this.broken.length === BROKEN) {
+        // The last one has the time to fall
+        this.timer = setTimeout(() => { this.playing = true }, 700)
+      }
+    }
   }
 }
 </script>
@@ -118,6 +166,78 @@ export default {
 
   @media (max-width: 839px) {
     display: none;
+  }
+}
+
+.brick {
+  position: relative;
+  user-select: none;
+}
+
+.broken {
+  z-index: 1; // Its pieces fall in front of the others
+  background: none;
+  box-shadow: none;
+
+  // Its two pieces
+  &::before,
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+    background: #448aff;
+    border-radius: 2px;
+    box-shadow: 0 0 19px 1px #005bf5 inset;
+    animation: fall 0.7s ease-in forwards;
+  }
+
+  &::before {
+    --turn: -50deg;
+    --side: -14px;
+
+    clip-path: polygon(0 0, 55% 0, 42% 35%, 58% 60%, 46% 100%, 0 100%);
+  }
+
+  &::after {
+    --turn: 65deg;
+    --side: 14px;
+
+    clip-path: polygon(55% 0, 100% 0, 100% 100%, 46% 100%, 58% 60%, 42% 35%);
+  }
+}
+
+.blinking {
+  cursor: pointer;
+  animation: blink 3s ease-in-out infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes fall {
+  15% {
+    transform: translate(calc(var(--side) / 4), -4px);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--side), 140px) rotate(var(--turn));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blinking {
+    opacity: 0.6;
+    animation: none;
+  }
+
+  .broken::before,
+  .broken::after {
+    animation: none;
+    opacity: 0;
   }
 }
 

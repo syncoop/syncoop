@@ -533,6 +533,50 @@ async function useCondominium(user, call, hoa) {
   });
 
   // Only in the database, so that the accounts of the next steps do not change
+  await step('game behind the wall', async () => {
+    const guest = await openPage();
+    // Without waiting for the fifteen seconds
+    await guest.page.evaluateOnNewDocument(() => {
+      const { setTimeout: start } = window;
+      window.setTimeout = (action, delay, ...values) => start(action, delay === 15000 ? 300 : delay, ...values);
+    });
+    await guest.page.reload({ waitUntil: 'load' });
+    await guest.page.waitForSelector('.blinking', { timeout: 8000 });
+    const breakBricks = (from, to) => guest.page.$$eval('.hero-wall .brick', (bricks, from, to) => bricks.slice(from, to).forEach((brick) => brick.click()), from, to);
+    await breakBricks(0, 4);
+    if (await guest.page.$('.blinking.broken')) {
+      throw new Error('A broken brick blinks');
+    }
+    await wait(250);
+    await guest.shot('game-bricks');
+    await wait(1000);
+    if (await guest.page.$('.wall-game')) {
+      throw new Error('The game starts too early');
+    }
+    await breakBricks(4, 5);
+    await guest.expect('Vous avez cassé le mur');
+    await guest.shot('game-start');
+    await guest.press('Défendre la maison');
+    await guest.page.keyboard.down('Space');
+    for (let move = 0; move < 6; move++) {
+      const key = move % 2 ? 'ArrowLeft' : 'ArrowRight';
+      await guest.page.keyboard.down(key);
+      await wait(1500);
+      await guest.page.keyboard.up(key);
+    }
+    await guest.shot('game-playing');
+    await guest.page.keyboard.up('Space');
+    await guest.page.keyboard.press('KeyP');
+    await guest.expect('Séance suspendue');
+    await guest.press('Reprendre');
+    await guest.press('Fermer');
+    await wait(600);
+    if (await guest.page.$('.wall-game') || await guest.page.$('.broken')) {
+      throw new Error('The wall is not built again');
+    }
+    await guest.page.close();
+  });
+
   await step('long lists', async () => {
     const { _id: category } = await db.collection('expensecategories').findOne({ code: { $exists: true } });
     const known = { condo: new ObjectId(condo._id), long: true };

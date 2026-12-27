@@ -1,6 +1,22 @@
 /** Presentation of the application: home page, about and help. */
 export const en = {
   menu: { open: 'Open the menu', logout: 'Log out' },
+  game: {
+    saved: '{amount} saved', best: 'Record: {amount}', lives: 'Lives left',
+    keys: 'Mouse or finger: aim, and press to throw bricks. Keyboard: arrows and space bar, P for a pause.',
+    year: 'Year {year}', year_boss: 'Year {year}: something big is coming',
+    start: { title: 'You broke the wall!', text: 'Bad timing: the taxes, the charges and the troubles saw the hole. Defend your house with the bricks which are left. Green labels help you: catch them. Blue ones with a ♥ are friends: do not shoot them, let them come home.', button: 'Defend the house' },
+    paused: { title: 'Meeting adjourned', text: 'The invaders are having a coffee.', button: 'Go on' },
+    over: { title: 'The wall fell', text: '{amount} saved, and {years} years closed. In real life, pay them all the same.', button: 'Rebuild and try again' },
+    invaders: {
+      property_tax: 'Property tax', cfe: 'CFE', csg: 'CSG', vat: 'VAT', form: 'Form 2044, page 4', stamp: 'Registration duties',
+      call: 'Call for funds', fees: 'File fees', copy: 'Photocopy at €3', postage: 'Postage', elevator: 'Lift contract', cleaning: 'Cleaning of the stairs', water: 'Water of the common parts', insurance: 'Insurance +12%',
+      leak: 'Leak on the 3rd floor', boiler: 'Boiler on strike', intercom: 'Silent intercom', gate: 'Gate stuck open', item27: 'Item 27 of the agenda', pigeons: 'Pigeons', rats: 'Rats', late: 'Late payment', fire: 'Fire',
+      housing_aid: 'Housing benefit (APL)', tenant: 'Tenant', bank: 'Bank',
+      roof: 'ROOF TO REDO', facade: 'NEW FACADE', audit: 'TAX AUDIT', standards: 'LIFT UP TO STANDARDS'
+    },
+    bonuses: { subsidy: 'Subsidy', volunteer: 'Volunteer with a trowel', unanimity: 'Unanimous vote' }
+  },
   home: {
     entities: 'Condominiums, SCI and rentals',
     no_notification: 'No notification.',
@@ -114,6 +130,22 @@ export const en = {
 
 export const fr = {
   menu: { open: 'Ouvrir le menu', logout: 'Se déconnecter' },
+  game: {
+    saved: '{amount} économisés', best: 'Record : {amount}', lives: 'Vies restantes',
+    keys: 'Souris ou doigt : visez, et appuyez pour lancer des briques. Clavier : flèches et barre d\'espace, P pour une pause.',
+    year: 'Exercice {year}', year_boss: 'Exercice {year} : du lourd arrive',
+    start: { title: 'Vous avez cassé le mur !', text: 'Mauvais moment : les taxes, les charges et les tuiles ont vu le trou. Défendez votre maison avec les briques qui restent. Les étiquettes vertes vous aident : attrapez-les. Les bleues avec un ♥ sont des amis : ne tirez pas dessus, laissez-les rentrer.', button: 'Défendre la maison' },
+    paused: { title: 'Séance suspendue', text: 'Les envahisseurs prennent un café.', button: 'Reprendre' },
+    over: { title: 'Le mur est tombé', text: '{amount} économisés, et {years} exercices clôturés. Dans la vraie vie, payez-les quand même.', button: 'Reconstruire et recommencer' },
+    invaders: {
+      property_tax: 'Taxe foncière', cfe: 'CFE', csg: 'CSG', vat: 'TVA', form: 'Formulaire 2044, page 4', stamp: 'Droits d\'enregistrement',
+      call: 'Appel de fonds', fees: 'Frais de dossier', copy: 'Photocopie à 3 €', postage: 'Affranchissement', elevator: 'Contrat d\'ascenseur', cleaning: 'Ménage de l\'escalier', water: 'Eau des parties communes', insurance: 'Assurance +12 %',
+      leak: 'Fuite au 3e', boiler: 'Chaudière en grève', intercom: 'Interphone muet', gate: 'Portail bloqué ouvert', item27: 'Point 27 de l\'ordre du jour', pigeons: 'Pigeons', rats: 'Rats', late: 'Retard de paiement', fire: 'Incendie',
+      housing_aid: 'APL', tenant: 'Locataire', bank: 'Banque',
+      roof: 'TOITURE À REFAIRE', facade: 'RAVALEMENT', audit: 'CONTRÔLE FISCAL', standards: 'ASCENSEUR AUX NORMES'
+    },
+    bonuses: { subsidy: 'Subvention', volunteer: 'Bénévole avec une truelle', unanimity: 'Vote à l\'unanimité' }
+  },
   home: {
     entities: 'Copropriétés, SCI et locations',
     no_notification: 'Aucune notification.',
