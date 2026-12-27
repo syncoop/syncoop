@@ -24,13 +24,18 @@ export default class GuideService {
     this.logger = container.get('logger');
   }
 
+  /** The optional ones are only ideas: the first steps are over without them. */
   async getFirstSteps(condo) {
     const steps = condo.type === 'sci' ? await this.getCompanySteps(condo) : await this.getCondominiumSteps(condo);
     const accounts = await this.container.get('bank').getAccounts(condo);
     return [
       ...steps, { key: 'bank', done: accounts.some(({ iban }) => iban), link: 'bank' },
-      { key: 'contracts', done: await contracts.count(condo._id) + await suppliers.count(condo._id) > 0, link: 'suppliers' }
+      { key: 'contracts', done: await contracts.count(condo._id) + await suppliers.count(condo._id) > 0, link: 'suppliers', optional: true }
     ];
+  }
+
+  async isReady(condo) {
+    return (await this.getFirstSteps(condo)).every(({ done, optional }) => done || optional);
   }
 
   async getCondominiumSteps(condo) {
@@ -51,7 +56,8 @@ export default class GuideService {
     return [
       { key: 'associates', done: (await this.container.get('sci').getAssociates(condo._id)).length > 0, link: 'details?tab=associates' },
       { key: 'properties', done: await sci.properties.count(condo._id) > 0, link: 'details?tab=properties' },
-      { key: 'leases', done: await sci.leases.count(condo._id) > 0, link: 'rentals' }
+      // A company can have only tourist rentals
+      { key: 'leases', done: await sci.leases.count(condo._id) + await sci.seasons.count(condo._id) > 0, link: 'rentals' }
     ];
   }
 

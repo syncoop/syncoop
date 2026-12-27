@@ -1,5 +1,8 @@
 <template>
   <div>
+    <div v-if="condoStore.hasWritePermission && assembly.state === 'published'" class="d-flex justify-end mt-2">
+      <v-btn size="small" variant="tonal" prepend-icon="mdi-message-text" :disabled="sending" @click="askSms">{{ $t('sms.assembly') }}</v-btn>
+    </div>
     <v-data-table :headers="headers" :items="rows" :sort-by="[{ key: 'fullname' }]">
       <template v-slot:item.attendance="{ item }">
         {{ item.attendance }}
@@ -46,7 +49,7 @@
       </v-card>
     </v-dialog>
     <FormDialog ref="dialog" />
-    <v-snackbar v-model="showSent">{{ $t('meeting.assembly.link_sent') }}</v-snackbar>
+    <v-snackbar v-model="showSent">{{ sentText }}</v-snackbar>
   </div>
 </template>
 <script>
@@ -75,6 +78,7 @@ export default {
     received: undefined,
     participant: undefined,
     showSent: false,
+    sentText: '',
     sending: false
   }),
   computed: {
@@ -138,11 +142,33 @@ export default {
         representative?.link && representative.contact?.email &&
         (this.condoStore.hasWritePermission || participant.owner === this.authStore.user._id)
     },
+    showDone (text) {
+      this.sentText = text
+      this.showSent = true
+    },
+    async askSms () {
+      const call = method => ConnectorService.call(this.assembly.condo, method, '/meeting/assembly/' + this.assembly._id + '/sms')
+      this.sending = true
+      try {
+        const { provider, people } = await call('get')
+        if (!provider || people.length === 0) {
+          return this.showDone(this.$t(provider ? 'sms.nobody' : 'sms.connect'))
+        }
+        this.$refs.dialog.open({
+          title: this.$t('sms.assembly'), text: this.$t('sms.assembly_help', { name: provider, names: people.map(({ name, mobile }) => name + ' (' + mobile + ')').join(', ') }), confirm: true,
+          save: () => call('post'), saved: ({ sent }) => this.showDone(this.$t('sms.assembly_done', { count: sent }))
+        })
+      } catch (error) {
+        UIService.showRestError(error)
+      } finally {
+        this.sending = false
+      }
+    },
     async sendLink ({ code }) {
       this.sending = true
       try {
         await CondominiumService.sendAssemblyLink(this.$route.params.condoid, this.$route.params.assemblyid, code)
-        this.showSent = true
+        this.showDone(this.$t('meeting.assembly.link_sent'))
       } catch (error) {
         UIService.showRestError(error)
       } finally {

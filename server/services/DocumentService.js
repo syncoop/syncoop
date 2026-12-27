@@ -234,7 +234,7 @@ export default class DocumentService {
   }
 
   /** The selector is the one of an element which only exists once the page is complete. */
-  async generatePDF(condoid, urlkey, parameters, user, selector = undefined) {
+  async printPage(urlkey, parameters, user, selector = undefined) {
     const url = this.getPDFUrl(urlkey, parameters);
     this.logger.info('Generating PDF from url `' + url + '`');
     const context = await openBrowser();
@@ -254,15 +254,24 @@ export default class DocumentService {
       if (selector) {
         await page.waitForSelector(selector);
       }
-      const doc = newDocument();
-      const pdfpath = path.join(getUploadDirectory(condoid), doc._id.toString() + '.pdf')
-      await page.pdf({
-        path: pdfpath, format: 'A4', margin: { top: '10mm', bottom: '16mm', left: '10mm', right: '10mm' }, printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+      return Buffer.from(await page.pdf({
+        format: 'A4', margin: { top: '10mm', bottom: '16mm', left: '10mm', right: '10mm' }, printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
         footerTemplate: '<div style="width: 100%; padding: 0 10mm; display: flex; justify-content: space-between; font: 8px Arial, sans-serif; color: #777;"><span>Syncoop - www.syncoop.org</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>'
-      });
-      return doc;
+      }));
     } finally {
       await closeBrowser(context);
     }
+  }
+
+  /** The file is kept, and still has to be added to the documents. */
+  async generatePDF(condoid, urlkey, parameters, user, selector = undefined) {
+    return { _id: await this.writeFile(condoid, await this.printPage(urlkey, parameters, user, selector)), filetype: 'pdf' };
+  }
+
+  /** Print a page of the application, whose element has the name of the page, for everybody. */
+  async generateDocument(condoid, urlkey, parameters, user, { name, category }) {
+    const { _id, filetype } = await this.generatePDF(condoid, urlkey, parameters, user, '#' + urlkey);
+    await this.create(condoid, _id, { name, filetype, category });
+    return { document: _id };
   }
 }

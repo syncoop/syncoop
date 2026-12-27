@@ -33,6 +33,7 @@
 </template>
 
 <script>
+import { useUIStore } from '@/store/ui'
 import HOAService from '@/services/HOAService'
 import UIService from '@/services/UIService'
 import { formatAmount } from '@/plugins/format'
@@ -51,6 +52,7 @@ export default {
   mounted: function () {
     HOAService.getOverview(this.hoaid).then((entities) => {
       this.entities = entities
+      useUIStore().showWork({ suggestions: entities.flatMap(({ tasks }) => tasks), waiting: entities.some(({ waiting }) => waiting) })
     }, error => UIService.showRestError(error, this.$t('error.dataloading')))
   },
   methods: {

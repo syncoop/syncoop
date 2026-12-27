@@ -34,7 +34,7 @@
             </v-table>
             <h4 v-if="item.history.length > 0" class="text-title-medium mt-4">{{ $t('late.history') }}</h4>
             <div v-for="reminder in item.history" :key="reminder._id">
-              {{ formatDay(reminder.date) }}: {{ $t('late.kinds.' + reminder.kind) }}, {{ formatAmount(reminder.amount) }} €
+              {{ formatDay(reminder.date) }}: {{ $t('late.kinds.' + reminder.kind) }}, {{ formatAmount(reminder.amount) }} €<template v-if="reminder.channels?.length"> ({{ reminder.channels.map(channel => $t('sms.' + channel)).join(', ') }})</template>
               <v-btn v-if="reminder.document" size="small" variant="text" @click="$router.push(link + 'document/' + reminder.document)">{{ $t('late.open') }}</v-btn>
             </div>
             <template v-if="item.fees.length > 0">
@@ -85,6 +85,7 @@ export default {
   },
   data: () => ({
     items: [],
+    mobiles: { targets: {} },
     all: false,
     loaded: false,
     showDone: false,
@@ -103,7 +104,8 @@ export default {
     formatAmount,
     async refresh () {
       try {
-        this.items = (await this.call('get', '/late')).sort((a, b) => b.late - a.late)
+        const [items, mobiles] = await Promise.all([this.call('get', '/late'), this.canWrite ? this.call('get', '/late/mobiles') : this.mobiles])
+        Object.assign(this, { items: items.sort((a, b) => b.late - a.late), mobiles })
         this.loaded = true
       } catch (error) {
         this.showError(error)
@@ -115,10 +117,23 @@ export default {
     getLabel ({ type, label }) {
       return this.condoStore.isSCI && type !== 'fee' ? (type === 'settlement' ? this.$t('sci.settlement', { year: label }) : this.$t('sci.rent') + ' ' + label) : label
     },
+    /** A formal notice is a letter: it never leaves by text message. */
+    getSmsText (kind, items) {
+      const { provider, targets } = this.mobiles
+      const numbers = items.flatMap(({ target }) => targets[target] || [])
+      if (kind === 'formal') {
+        return ''
+      }
+      return provider && numbers.length === 0 ? this.$t('sms.nobody') : this.$t(provider ? 'sms.help' : 'sms.connect', { name: provider, count: items.filter(({ target }) => targets[target]).length, total: items.length, numbers: numbers.join(', ') })
+    },
     ask (kind, items) {
+      const { provider, targets } = this.mobiles
+      const hasSms = kind !== 'formal' && !!provider && items.some(({ target }) => targets[target])
+      const ways = { email: ['email'], sms: ['sms'], both: ['email', 'sms'] }
       this.openForm({
-        title: this.$t('late.kinds.' + kind), text: this.$t('late.confirm.' + kind, { names: items.map(({ label }) => label).join(', ') }), confirm: true,
-        save: () => this.call('post', '/late', { kind, targets: items.map(({ target }) => target) }), saved: result => this.show(kind, result)
+        title: this.$t('late.kinds.' + kind), text: [this.$t('late.confirm.' + kind, { names: items.map(({ label }) => label).join(', ') }), this.getSmsText(kind, items)].filter(Boolean).join('\n\n'), confirm: true,
+        fields: hasSms ? [{ key: 'way', label: this.$t('sms.way'), type: 'select', required: true, items: Object.keys(ways).map(value => ({ value, label: this.$t('sms.' + value) })) }] : [], values: { way: 'email' },
+        save: ({ way }) => this.call('post', '/late', { kind, targets: items.map(({ target }) => target), channels: ways[way] }), saved: result => this.show(kind, result)
       })
     },
     /** The dates and the rates first, then the calculation to check. */

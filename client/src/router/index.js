@@ -148,6 +148,11 @@ const routes = [
         name: 'License',
         meta: { breadCrumb: 'menu.license' },
         component: () => import('../views/License.vue')
+      },
+      {
+        path: ':path(.*)*',
+        name: 'Not Found',
+        component: () => import('../views/NotFound.vue')
       }
     ]
   },

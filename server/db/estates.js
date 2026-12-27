@@ -17,6 +17,8 @@ const schema = Joi.object().keys({
     toDate: Joi.date(),
     guest: Joi.objectId().mongoid(),
     user: Joi.objectId().mongoid(),
+    joint: Joi.array().items(Joi.object().keys({ guest: Joi.objectId().mongoid(), user: Joi.objectId().mongoid() }).xor('guest', 'user')), // The other ones of a joint ownership
+    mandated: Joi.boolean(), // This owner was designated as their common representative
     separated: Joi.boolean(), // The accounts were separated with the sale
     account: Joi.objectId().mongoid() // Own account of the seller
   }).xor('guest', 'user'))
@@ -31,6 +33,7 @@ const sharesschema = Joi.object().keys({
 const estates = db.get('estates');
 estates.createIndex({ condo: 1, estateset: 1 });
 estates.createIndex({ 'owners.user': 1 });
+estates.createIndex({ 'owners.joint.user': 1 });
 
 /** Throw an error if the values are invalid. */
 function validateShares(shares) {
@@ -85,7 +88,7 @@ function getCurrentlyOwnedEstates(userid, condoid) {
   const now = new Date();
   // The conditions must be on the same owner: the estate keeps its past ones
   const criterias = {
-    owners: { $elemMatch: { user: userid, fromDate: { $lte: now }, $or: [{ toDate: null }, { toDate: { $gte: now } }] } }
+    owners: { $elemMatch: { $and: [{ $or: [{ user: userid }, { 'joint.user': userid }] }, { $or: [{ toDate: null }, { toDate: { $gte: now } }] }], fromDate: { $lte: now } } }
   };
   if (condoid) {
     criterias.condo = condoid;
@@ -99,7 +102,7 @@ function setOwners(condoid, estateid, owners) {
 
 /** Current and past owners are both known by the condominium. */
 function hasOwner(condoid, ownertype, ownerid) {
-  return estates.findOne({ condo: condoid, ['owners.' + ownertype]: ownerid }).then((estate) => estate !== null);
+  return estates.findOne({ condo: condoid, $or: [{ ['owners.' + ownertype]: ownerid }, { ['owners.joint.' + ownertype]: ownerid }] }).then((estate) => estate !== null);
 }
 
 /** The previous owners leave the day the new one comes. */

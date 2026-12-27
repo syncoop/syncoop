@@ -7,18 +7,20 @@
       <v-table density="compact">
         <tbody>
           <tr v-if="lease.kind"><th>{{ $t('sci.kind.title') }}</th><td>{{ $t('sci.kind.' + lease.kind) }}</td></tr>
-          <tr v-if="lease.current"><th>{{ $t('sci.rent') }}</th><td><MoneyValue :value="lease.current.rent" nomark /></td></tr>
-          <tr v-if="lease.current"><th>{{ $t(lease.flatcharges ? 'sci.kind.flat' : 'sci.charges') }}</th><td><MoneyValue :value="lease.current.charges" nomark /></td></tr>
+          <tr v-if="lease.current"><th>{{ $t(isFarm ? 'sci.rural.rent' : 'sci.rent') }}</th><td><MoneyValue :value="lease.current.rent" nomark /><template v-if="isFarm"> ({{ $t('sci.rural.paid', { months: months }) }})</template></td></tr>
+          <tr v-if="lease.current"><th>{{ $t(lease.flatcharges ? 'sci.kind.flat' : (isFarm ? 'sci.rural.charges' : 'sci.charges')) }}</th><td><MoneyValue :value="lease.current.charges" nomark /></td></tr>
           <tr v-if="lease.vat"><th>{{ $t('sci.vat.rate') }}</th><td>{{ lease.vat }} %</td></tr>
           <tr><th>{{ $t('sci.deposit') }}</th><td><MoneyValue :value="lease.deposit" nomark /> ({{ $t('sci.deposit_paid') }}: <MoneyValue :value="lease.depositpaid" nomark />)</td></tr>
           <tr><th>{{ $t('sci.late') }}</th><td><span :class="{ 'text-red': lease.late > 0 }"><MoneyValue :value="lease.late" nomark /></span></td></tr>
           <tr v-if="lease.advance > 0"><th>{{ $t('sci.advance') }}</th><td><MoneyValue :value="lease.advance" nomark /></td></tr>
           <tr v-if="lease.index"><th>{{ $t('sci.index') }}</th><td>{{ lease.index.type }} {{ lease.index.quarter }}: {{ lease.index.value }}<template v-if="lease.nextrevision"> - {{ $t('sci.nextrevision', { date: formatDay(lease.nextrevision) }) }}</template></td></tr>
-          <tr v-for="tenant in lease.tenants.filter(({ email }) => email)" :key="tenant.email"><th>{{ tenant.firstname }} {{ tenant.lastname }}</th><td>{{ tenant.email }}</td></tr>
+          <tr v-if="lease.renewal"><th>{{ $t('sci.rural.renewal') }}</th><td>{{ $t('sci.rural.renewal_text', { end: formatDay(lease.renewal.enddate), notice: formatDay(lease.renewal.notice) }) }}</td></tr>
+          <tr v-for="tenant in lease.tenants.filter(({ email, phone }) => email || phone)" :key="tenant.email + tenant.phone"><th>{{ tenant.firstname }} {{ tenant.lastname }}</th><td>{{ [tenant.email, tenant.phone].filter(Boolean).join(' - ') }}</td></tr>
           <tr v-if="lease.note"><th>{{ $t('sci.note') }}</th><td class="text-pre-line">{{ lease.note }}</td></tr>
         </tbody>
       </v-table>
       <v-card-actions v-if="canWrite" class="flex-wrap">
+        <v-btn v-if="!isFarm" color="primary" variant="tonal" prepend-icon="mdi-file-sign" @click="$refs.documents.create('lease')">{{ $t('sci.letters.lease_create') }}</v-btn>
         <v-btn color="primary" variant="text" @click="pay">{{ $t('sci.pay') }}</v-btn>
         <v-btn variant="text" v-if="lease.late > 0" @click="$router.push({ path: '/condominium/' + condoid + '/late', query: { target: leaseid } })">{{ $t('late.title') }}</v-btn>
         <v-btn v-if="!lease.flatcharges" variant="text" @click="settle">{{ $t('sci.settle') }}</v-btn>
@@ -73,7 +75,7 @@ import MoneyValue from '@/components/MoneyValue.vue'
 import ConnectorService from '@/services/ConnectorService'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
-import { getLeaseFields, getLeaseValues } from '@/utils/lease'
+import { getIndexFields, getLeaseFields, getLeaseValues, getMonths, isRural } from '@/utils/lease'
 import sci, { getToday } from '@/utils/sci'
 
 export default {
@@ -92,6 +94,12 @@ export default {
   computed: {
     leaseid () {
       return this.$route.params.leaseid
+    },
+    isFarm () {
+      return isRural(this.lease)
+    },
+    months () {
+      return getMonths().filter(({ value }) => this.lease.paymentmonths.includes(value)).map(({ label }) => this.lease.paymentday + ' ' + label).join(', ')
     },
     calls () {
       return [...this.lease.calls].reverse()
@@ -132,7 +140,6 @@ export default {
     },
     pay () {
       const categories = ['rent', 'rent_refund', 'deposit_in', 'deposit_out'].map(value => ({ value, label: this.$t('sci.category.' + value) }))
-      const { rent = 0, charges = 0 } = this.lease.current || {}
       this.openForm({
         title: this.$t('sci.pay'),
         fields: [
@@ -140,7 +147,7 @@ export default {
           { key: 'date', label: this.$t('sci.date'), type: 'date', required: true },
           { key: 'amount', label: this.$t('sci.amount'), type: 'money', required: true }
         ],
-        values: { category: 'rent', date: getToday(), amount: this.lease.late || Math.round((rent + charges) * (100 + (this.lease.vat || 0))) / 100 },
+        values: { category: 'rent', date: getToday(), amount: this.lease.late || this.lease.usual },
         save: values => SCIService.post(this.condoid, '/operation', { ...values, lease: this.leaseid, label: this.$t('sci.category.' + values.category) + ' - ' + this.getTenantName(this.lease) })
       })
     },
@@ -197,10 +204,9 @@ export default {
         text: this.$t('sci.revise_help', this.lease.index),
         fields: [
           { key: 'date', label: this.$t('sci.revise_date'), type: 'date', required: true },
-          { key: 'quarter', label: this.$t('sci.index_quarter'), required: true },
-          { key: 'value', label: this.$t('sci.index_value'), type: 'number', required: true, hint: this.$t('sci.index_value_help') }
+          ...getIndexFields(this.$t, this.lease.index.type)
         ],
-        values: { date: [getToday(), this.lease.nextrevision?.slice(0, 10) || ''].sort().at(-1), quarter: (Number(year) + 1) + '-' + quarter },
+        values: { date: [getToday(), this.lease.nextrevision?.slice(0, 10) || ''].sort().at(-1), quarter: [Number(year) + 1, quarter].filter(Boolean).join('-') },
         save: values => this.put('/revision', values)
       })
     },
@@ -213,8 +219,8 @@ export default {
         text: this.getHelp('sci.terms_help'),
         fields: [
           { key: 'date', label: this.$t('sci.terms_date'), type: 'date', required: true },
-          { key: 'rent', label: this.$t('sci.rent'), type: 'money', required: true },
-          { key: 'charges', label: this.$t('sci.charges'), type: 'money', required: true }
+          { key: 'rent', label: this.$t(this.isFarm ? 'sci.rural.rent' : 'sci.rent'), type: 'money', required: true },
+          { key: 'charges', label: this.$t(this.isFarm ? 'sci.rural.charges' : 'sci.charges'), type: 'money', required: true }
         ],
         values: { date: getToday(), rent: this.lease.current?.rent, charges: this.lease.current?.charges },
         save: values => this.put('/terms', values)
@@ -233,7 +239,7 @@ export default {
       const { tenants, business, paymentday, deposit, renewaldate, index, note, emails, einvoice, kind, furnished, flatcharges } = this.lease
       this.openForm({
         title: this.$t('sci.lease'),
-        fields: values => getLeaseFields(this.$t, values, { type: this.lease.refs.property?.type, regime: this.regime, invoiced: !!this.lease.vat }),
+        fields: values => getLeaseFields(this.$t, values, { type: this.lease.refs.property?.type, regime: this.regime, invoiced: !!this.lease.vat, created: true }),
         values: { kind, furnished, flatcharges, tenants, businessname: business?.name, businesssiren: business?.siren, paymentday, deposit, renewaldate, note, einvoice, ...emails, indextype: index?.type, indexquarter: index?.quarter, indexvalue: index?.value },
         save: values => this.put('', getLeaseValues(values))
       })

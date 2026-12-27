@@ -69,7 +69,7 @@ const en = {
       help: 'Usual dates, for the next twelve months. The administration can move them every year: check them on its website.',
       property_tax: 'Property tax', occupation: 'Declare the changes of occupants to the tax administration', return_2072: 'Return 2072 of the company, year {label}', return_2044: 'Income tax return of the associates (2044), year {label}',
       return_2065: 'Returns 2065 and 2033, year {label}', tax_balance: 'Balance of the corporate tax, year {label}', tax_instalment: 'Corporate tax instalment', assembly: 'Assembly on the accounts of {label}', vat_return: 'VAT return of {label}',
-      lease_end: 'End of the lease of {label}', insurance: 'Insurance certificate of {label}'
+      lease_end: 'End of the lease of {label}', insurance: 'Insurance certificate of {label}', rural_notice: 'Last day to refuse the renewal of the rural lease of {label}'
     },
     opening: {
       title: 'Opening balances',
@@ -96,7 +96,10 @@ const en = {
       inspection: 'Inspection',
       housing_single: 'Single house', housing_collective: 'Building with several dwellings', energy_private: 'Individual', energy_collective: 'Collective',
       field_years: 'Duration in years',
-      field_years_commercial: 'At least nine years.',
+      lease_create: 'Create the contract', lease_missing: 'The contract of this lease is not written yet. Syncoop fills in the parties, the property and the amounts.',
+      field_years_commercial: 'At least nine years.', field_years_professional: 'At least six years.',
+      field_trade: 'Shop, craft or industry (not only offices or storage)', field_trade_help: 'The deposit is then limited to three months of rent, and given back within three months.',
+      field_use: 'Use of the property', field_use_help: 'For example: second home, housing of an employee, storage.', field_months: 'Duration in months', field_months_help: 'Then renewed for the same time.', field_notice: 'Notice, in months',
       field_taxid: 'Tax identifier of the dwelling', field_taxid_help: 'In the professional account of the tax website, with the properties.',
       field_housing: 'Type of housing', field_built: 'Period of construction', field_rooms: 'Number of main rooms', field_heating: 'Heating', field_water: 'Hot water',
       field_energycost: 'Estimated yearly cost of the energy', field_energycost_help: 'As written in the energy diagnosis, with the year of its prices.',
@@ -196,7 +199,7 @@ const fr = {
       help: 'Dates habituelles, pour les douze prochains mois. L\'administration peut les déplacer chaque année : vérifiez-les sur son site.',
       property_tax: 'Taxe foncière', occupation: 'Déclarer les changements d\'occupants au service des impôts', return_2072: 'Déclaration 2072 de la société, année {label}', return_2044: 'Déclaration de revenus des associés (2044), année {label}',
       return_2065: 'Déclarations 2065 et 2033, exercice {label}', tax_balance: 'Solde de l\'impôt sur les sociétés, exercice {label}', tax_instalment: 'Acompte d\'impôt sur les sociétés', assembly: 'Assemblée sur les comptes de {label}', vat_return: 'Déclaration de TVA de {label}',
-      lease_end: 'Fin du bail de {label}', insurance: 'Attestation d\'assurance de {label}'
+      lease_end: 'Fin du bail de {label}', insurance: 'Attestation d\'assurance de {label}', rural_notice: 'Dernier jour pour refuser le renouvellement du bail rural de {label}'
     },
     opening: {
       title: 'Soldes de reprise',
@@ -223,7 +226,10 @@ const fr = {
       inspection: 'État des lieux',
       housing_single: 'Maison individuelle', housing_collective: 'Immeuble collectif', energy_private: 'Individuel', energy_collective: 'Collectif',
       field_years: 'Durée en années',
-      field_years_commercial: 'Au moins neuf ans.',
+      lease_create: 'Générer le bail', lease_missing: 'Le contrat de ce bail n\'est pas encore rédigé. Syncoop y reprend les parties, le bien et les montants.',
+      field_years_commercial: 'Au moins neuf ans.', field_years_professional: 'Au moins six ans.',
+      field_trade: 'Commerce, artisanat ou industrie (pas seulement des bureaux ou un entrepôt)', field_trade_help: 'Le dépôt de garantie est alors limité à trois mois de loyer, et rendu dans les trois mois.',
+      field_use: 'Usage du bien', field_use_help: 'Par exemple : résidence secondaire, logement d\'un salarié, stockage.', field_months: 'Durée en mois', field_months_help: 'Puis reconduit pour la même durée.', field_notice: 'Préavis, en mois',
       field_taxid: 'Identifiant fiscal du logement', field_taxid_help: 'Dans l\'espace professionnel du site des impôts, avec les biens immobiliers.',
       field_housing: 'Type d\'habitat', field_built: 'Période de construction', field_rooms: 'Nombre de pièces principales', field_heating: 'Chauffage', field_water: 'Eau chaude',
       field_energycost: 'Dépenses annuelles d\'énergie estimées', field_energycost_help: 'Comme indiqué dans le DPE, avec l\'année des prix utilisés.',

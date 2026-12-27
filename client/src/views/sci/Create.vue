@@ -23,7 +23,7 @@
         <v-text-field v-model="form.company.siren" :label="$t('sci.siren')" :hint="isOwner ? $t('sci.owner.siren_help') : undefined" :persistent-hint="isOwner" :class="{ 'mb-4': isOwner }" :disabled="sending" maxlength="9"></v-text-field>
 
         <PeopleFields v-model="form.associates" :label="$t(isOwner ? 'sci.owner.owners' : 'sci.associates')" :disabled="sending" :columns="columns" />
-        <p class="text-medium-emphasis mb-4">{{ $t(isOwner ? 'sci.owner.owners_help' : 'sci.associates_help') }}</p>
+        <p class="text-medium-emphasis mb-4">{{ $t(isOwner ? 'sci.owner.owners_help' : 'sci.associates_help') }}<template v-if="isOwner"> {{ $t('sci.joint.group') }}</template></p>
         <v-text-field v-if="isOwner" v-model="form.company.manager" :label="$t('sci.owner.manager')" :hint="$t('sci.owner.manager_help')" persistent-hint class="mb-4" :disabled="sending"></v-text-field>
 
         <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-2">

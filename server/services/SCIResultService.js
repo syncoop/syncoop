@@ -18,6 +18,16 @@ const UNASSIGNED = 'none';
 const FLAT_EXPENSE = 20;
 const RESULT_CODES = ['6', '7'];
 
+/** Balances with other amounts of the same accounts. */
+function addAmounts(balances, amounts) {
+  const lines = new Map(balances.map((line) => [line.code, line]));
+  for (const { code, amount } of amounts) {
+    const line = lines.get(code) || { code, amount: 0 };
+    lines.set(code, { ...line, amount: roundAmount(line.amount + amount) });
+  }
+  return [...lines.values()];
+}
+
 /** The yearly results of an SCI: the property income of its associates, or its accounts and corporate tax. */
 export default class SCIResultService {
   constructor(container) {
@@ -143,25 +153,24 @@ export default class SCIResultService {
     };
 
     for (const operation of await sci.operations.getAll(condo._id, { state: 'confirmed', date: { $gte: from, $lte: to } })) {
-      const { category, recoverable = 0, interest = 0, insurance = 0, property, key } = operation;
+      const { category, recoverable = 0, interest = 0, insurance = 0 } = operation;
       const amount = roundAmount(operation.amount - (operation.vat || 0));
       const { line, code } = CATEGORIES[category];
       if (category === 'loan_payment') {
-        const part = split.get(property);
-        addCommercial('6', (interest + insurance) * part);
-        add(property ?? UNASSIGNED, '17', (interest + insurance) * (1 - part));
+        split.divide(operation, roundAmount(interest + insurance)).forEach(({ item, amount: cost }) => {
+          const part = split.get(item);
+          addCommercial('6', cost * part);
+          add(item ?? UNASSIGNED, '17', cost * (1 - part));
+        });
       } else {
-        const shares = key ? split.keys.get(String(key)) || [] : [{ item: property ?? UNASSIGNED, value: 1 }];
-        const weights = shares.map(({ value }) => value);
-        const amounts = divideAmount(amount, weights);
-        const recoverables = divideAmount(recoverable, weights);
-        shares.forEach(({ item }, index) => {
+        const recoverables = split.divide(operation, recoverable);
+        split.divide(operation, amount).forEach(({ item, amount: own }, index) => {
           const part = split.getOperation({ category, property: item });
-          addCommercial(code, amounts[index] * part);
+          addCommercial(code, own * part);
           if (line && part < 1) {
-            add(item, line, (line === '13' ? amounts[index] : amounts[index] - recoverables[index]) * (1 - part));
+            add(item ?? UNASSIGNED, line, (line === '13' ? own : own - recoverables[index].amount) * (1 - part));
             const bucket = buckets.get(String(item)) || buckets.get(UNASSIGNED);
-            bucket.recoverable = roundAmount(bucket.recoverable + recoverables[index] * (1 - part));
+            bucket.recoverable = roundAmount(bucket.recoverable + recoverables[index].amount * (1 - part));
           }
         });
       }
@@ -202,12 +211,8 @@ export default class SCIResultService {
   async generateIncomeDocument(condo, value) {
     const { year } = await this.getIncome(condo, value);
     return runAlone('income' + condo._id, async () => {
-      const documents = this.container.get('document');
-      const hoa = await this.container.get('hoa').getById(condo.hoa);
-      const user = await this.container.get('user').getById(hoa.owner);
-      const doc = await documents.generatePDF(condo._id, 'taxsummary', { condoid: condo._id, year }, user, '#taxsummary');
-      await documents.create(condo._id, doc._id, { name: getTexts(user).taxsummary + ' ' + year, filetype: doc.filetype, category: 'taxes' });
-      return { document: doc._id };
+      const user = await this.container.get('fundraising').getManagerUser(condo);
+      return this.container.get('document').generateDocument(condo._id, 'taxsummary', { condoid: condo._id, year }, user, { name: getTexts(user).taxsummary + ' ' + year, category: 'taxes' });
     });
   }
 
@@ -258,7 +263,16 @@ export default class SCIResultService {
     });
   }
 
-  async saveAsset(condo, values, assetid = undefined) {
+  /** Of a property, or divided between the ones of a key: one for each, as they can be sold apart. */
+  async saveAsset(condo, { key, ...values }, assetid = undefined) {
+    if (key && !assetid) {
+      const divider = await this.container.get('sharekey').getDivider(condo._id);
+      const created = [];
+      for (const { item, amount } of divider.divide({ key: await this.checkKey(condo, key), date: values.startdate || new Date() }, roundAmount(Number(values.value) || 0))) {
+        created.push(await this.saveAsset(condo, { ...values, property: item, value: amount }));
+      }
+      return created[0];
+    }
     const asset = sci.assets.validate({ ...values, condo: condo._id });
     if (asset.component === 'land' && asset.years > 0) {
       throw new RuleError('asset_land', 'The land is not depreciated.');
@@ -276,10 +290,27 @@ export default class SCIResultService {
     });
   }
 
-  /** Suggested components of a property: the values have to be checked with the actual state of the building. */
-  async createComponents(condo, { property, land, building, startdate }) {
+  async checkKey(condo, key) {
+    if (!await this.container.get('sharekey').getById(condo._id, sci.toId(key))) {
+      throw new InvalidRequestError('Unknown share key.');
+    }
+    return key;
+  }
+
+  /** Suggested components of a property, or of the ones of a key: the values have to be checked with the actual state of the building. */
+  async createComponents(condo, { property, key, land, building, startdate }) {
     if (!(Number(building) > 0) || !(Number(land || 0) >= 0)) {
       throw new InvalidRequestError('The value of the building is required.');
+    }
+    if (key) {
+      const { divide } = await this.container.get('sharekey').getDivider(condo._id);
+      const operation = { key: await this.checkKey(condo, key), date: startdate || new Date() };
+      const lands = divide(operation, roundAmount(Number(land || 0)));
+      const created = [];
+      for (const [index, { item, amount }] of divide(operation, roundAmount(Number(building))).entries()) {
+        created.push(...await this.createComponents(condo, { property: item, land: lands[index].amount, building: amount, startdate }));
+      }
+      return created;
     }
     const parts = divideAmount(building, COMPONENTS.map(({ part }) => part));
     const values = [
@@ -303,13 +334,13 @@ export default class SCIResultService {
 
   /* ---- Accounts ---- */
 
-  /** Confirmed balance of each account of the year: positive for a credit. */
-  async getBalances(condo, exercise) {
+  /** Balance of each account of the year, from its confirmed entries or from its drafts: positive for a credit. */
+  async getBalances(condo, exercise, wanted = 'confirmed') {
     const accounting = this.container.get('accounting');
     const numbers = await accounting.getAllAccountingNumbers(SCI_REGION, undefined, undefined, null);
     const children = await accounting.getAllAccountingNumbers(SCI_REGION, undefined, undefined, condo._id);
     const known = new Map([...numbers, ...children].map((number) => [number._id.toString(), number]));
-    const sums = (await accountingentries.getSums(condo._id, exercise._id)).filter(({ state }) => state === 'confirmed');
+    const sums = (await accountingentries.getSums(condo._id, exercise._id)).filter(({ state }) => state === wanted);
     return sums.map(({ number, debit, credit }) => {
       const { code, label } = known.get(number.toString()) || { code: '???', label: '' };
       return { number, code, label, amount: roundAmount(credit - debit) };
@@ -318,13 +349,13 @@ export default class SCIResultService {
 
   /**
    * Entries of the end of the year which are not written yet, with the corporate tax or the tax result of an owner. With the flat rate, only
-   * what is sold leaves the books.
+   * what is sold leaves the books. `expected` are other amounts to count, for a forecast.
    */
-  async prepareClosing(condo, exercise, adjustments = 0, micro = !!condo.company.micro) {
+  async prepareClosing(condo, exercise, adjustments = 0, micro = !!condo.company.micro, expected = []) {
     const { regime } = condo.company;
     const isOwner = regime === 'bic';
     const isFlat = isOwner && micro;
-    const balances = await this.getBalances(condo, exercise);
+    const balances = addAmounts(await this.getBalances(condo, exercise), expected);
     const lines = [];
     const depreciated = new Set();
     const depreciations = [];
@@ -417,6 +448,25 @@ export default class SCIResultService {
     return closing ? closing.losses : condo.company.previouslosses || 0;
   }
 
+  /** Balance sheet and income statement, with the entries of the closing. */
+  async divide({ balances, lines }) {
+    const chart = await this.container.get('accounting').getAllAccountingNumbers(SCI_REGION, undefined, undefined, null);
+    const amounts = addAmounts(balances, lines.flatMap(({ splits }) => splits).map(({ code, debit = 0, credit = 0 }) => ({ code, amount: credit - debit })));
+    const divided = divideStatements(amounts.map(({ code, label, amount }) => ({ code, label: label ?? chart.find((number) => number.code === code)?.label, amount })));
+    return { ...divided, totals: Object.fromEntries(['assets', 'liabilities', 'expenses', 'income'].map((side) => [side, sum(divided[side].map(({ amount }) => amount))])) };
+  }
+
+  /** Income statement expected at the end of the current year, with the tax it would give. */
+  async getForecast(condo, exercise) {
+    const expected = await this.container.get('sciforecast').getExpected(condo, exercise);
+    if (!expected) {
+      return undefined;
+    }
+    const prepared = await this.prepareClosing(condo, exercise, 0, undefined, expected);
+    const { expenses, income, result, totals } = await this.divide(prepared);
+    return { expenses, income, result, totals: { expenses: totals.expenses, income: totals.income }, tax: { ...prepared.tax, taxable: prepared.taxable } };
+  }
+
   /** Balance sheet and income statement of a year. Before its end, they include the estimated entries of the closing. */
   async getStatements(condo, exerciseid, adjustments = 0) {
     const exercise = await this.container.get('accounting').getExercise(condo._id, exerciseid);
@@ -426,13 +476,7 @@ export default class SCIResultService {
     const closing = await sci.closings.collection.findOne({ exercise: exercise._id });
     const closed = exercise.state === 'closed' && !!closing;
     const prepared = closed ? { balances: await this.getBalances(condo, exercise), lines: [] } : await this.prepareClosing(condo, exercise, Number(adjustments) || 0);
-    const amounts = new Map(prepared.balances.map(({ code, label, amount }) => [code, { code, label, amount }]));
-    const chart = await this.container.get('accounting').getAllAccountingNumbers(SCI_REGION, undefined, undefined, null);
-    prepared.lines.flatMap(({ splits }) => splits).forEach(({ code, debit = 0, credit = 0 }) => {
-      const line = amounts.get(code) || { code, label: chart.find((number) => number.code === code)?.label, amount: 0 };
-      amounts.set(code, { ...line, amount: roundAmount(line.amount + credit - debit) });
-    });
-    const { all, expenses, income, result, assets, liabilities } = divideStatements([...amounts.values()]);
+    const { all, expenses, income, result, assets, liabilities, totals } = await this.divide(prepared);
     const booked = -sum(all.filter(({ code }) => ASSET_CODES.includes(code)).map(({ amount }) => amount));
     const micro = closed ? !!closing.micro : !!condo.company.micro;
     const known = condo.company.regime !== 'ir' && !micro
@@ -440,7 +484,7 @@ export default class SCIResultService {
       : booked;
     return {
       exercise, closed, closing, expenses, income, result, assets, liabilities,
-      totals: { assets: sum(assets.map(({ amount }) => amount)), liabilities: sum(liabilities.map(({ amount }) => amount)), expenses: sum(expenses.map(({ amount }) => amount)), income: sum(income.map(({ amount }) => amount)) },
+      totals,
       ...(condo.company.regime === 'bic' && { fiscal: closed ? closing.fiscal : prepared.fiscal, micro }),
       tax: closed ? { tax: closing.tax, losses: closing.losses, taxable: closing.taxable } : { ...prepared.tax, taxable: prepared.taxable },
       assetgap: roundAmount(booked - known)

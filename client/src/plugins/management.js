@@ -313,6 +313,7 @@ const en = {
     title: 'First steps',
     hide: 'Hide',
     progress: '{done} of {total} done',
+    optional: 'Optional',
     steps: {
       estates: 'Add the estates', shares: 'Fill in their shares', owners: 'Set their owners', exercise: 'Open the accounting year', budget: 'Write the budget', fundraising: 'Publish the first call for funds', bank: 'Fill in the IBAN of the account',
       contracts: 'Add the suppliers and the contracts', associates: 'Add the associates', properties: 'Add the properties', leases: 'Add the leases'
@@ -373,6 +374,7 @@ const en = {
     late_legal: 'Late payments after a formal notice ({count})',
     matters: 'Answer to the reported problems ({count})',
     contract: 'Decide on this contract: {label}',
+    sale_opposition: 'Have the opposition to the price of estate {label} notified',
     supplier_insurance: 'Ask for the new insurance certificate of {label}',
     log_expired: 'Renew: {label}',
     log_planned: 'Prepare the planned works: {label}',
@@ -751,6 +753,7 @@ const fr = {
     title: 'Premiers pas',
     hide: 'Masquer',
     progress: '{done} sur {total} faits',
+    optional: 'Facultatif',
     steps: {
       estates: 'Ajouter les lots', shares: 'Compléter leurs tantièmes', owners: 'Définir leurs propriétaires', exercise: 'Ouvrir l\'exercice comptable', budget: 'Écrire le budget', fundraising: 'Publier le premier appel de fonds', bank: 'Renseigner l\'IBAN du compte',
       contracts: 'Ajouter les fournisseurs et les contrats', associates: 'Ajouter les associés', properties: 'Ajouter les biens', leases: 'Ajouter les baux'
@@ -811,6 +814,7 @@ const fr = {
     late_legal: 'Impayés après une mise en demeure ({count})',
     matters: 'Répondre aux problèmes signalés ({count})',
     contract: 'Décider pour ce contrat : {label}',
+    sale_opposition: 'Faire signifier l\'opposition au prix de vente du lot {label}',
     supplier_insurance: 'Demander la nouvelle attestation d\'assurance de {label}',
     log_expired: 'Renouveler : {label}',
     log_planned: 'Préparer les travaux programmés : {label}',

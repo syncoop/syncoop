@@ -16,7 +16,7 @@
     </v-tabs>
     <v-tabs-window v-model="tab">
       <v-tabs-window-item value="summary">
-        <EstateSummary :estate="estate" :readOnly="!condoStore.hasWritePermission" />
+        <EstateSummary :estate="estate" :readOnly="!condoStore.hasWritePermission" @change="refresh" />
       </v-tabs-window-item>
       <v-tabs-window-item value="history">
         <EstateHistory :estate="estate" />
@@ -60,12 +60,18 @@ export default {
     ...mapStores(useCondoStore)
   },
   mounted: function () {
-    CondominiumService.getEstate(this.$route.params.condoid, this.$route.params.estateid, true).then(
-      (estate) => {
-        this.estate = estate
-      },
-      UIService.showRestError
-    )
+    this.tab = this.$route.query.tab || 'summary'
+    this.refresh()
+  },
+  methods: {
+    refresh () {
+      CondominiumService.getEstate(this.$route.params.condoid, this.$route.params.estateid, true).then(
+        (estate) => {
+          this.estate = estate
+        },
+        UIService.showRestError
+      )
+    }
   }
 }
 </script>

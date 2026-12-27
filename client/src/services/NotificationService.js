@@ -26,6 +26,13 @@ class NotificationService extends BaseService {
       .then(this.returnResponse)
   }
 
+  /** Only the ones of a condominium when it is given. */
+  markAllAsRead (condo = undefined) {
+    return this.api
+      .put(API_URL + 'read', { condo })
+      .then(this.returnResponse)
+  }
+
   remove (notifid) {
     return this.api
       .delete(API_URL + notifid)

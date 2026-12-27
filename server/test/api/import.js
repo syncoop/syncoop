@@ -116,7 +116,7 @@ describe('Opening balances of an SCI', () => {
     const retained = Math.round((5000 + 100000 - proposal.depreciation - 48000 - 500 - 1000 - 50000) * 100) / 100;
     expect(data).to.deep.equal({ retained });
     const [exercise] = (await api('GET', s.base + '/accounting/exercises', { token: s.admin.token })).data;
-    const { data: statements } = await s.f('GET', '/statements/' + exercise._id);
+    const { data: statements } = await s.getStatements(exercise._id);
     const find = (list, code) => list.find((line) => line.code === code)?.amount;
     expect(statements.assetgap).to.equal(0);
     expect([find(statements.assets, '512-01'), find(statements.assets, '211'), find(statements.assets, '213')]).to.deep.equal([5000, 20000, 80000]);
@@ -128,7 +128,7 @@ describe('Opening balances of an SCI', () => {
     expect((await s.f('DELETE', '/opening')).status).to.equal(200);
     const lost = await s.f('POST', '/opening', { ...body, bank: 0, properties: [] });
     expect(lost.data.retained).to.be.below(0);
-    const { data: negative } = await s.f('GET', '/statements/' + exercise._id);
+    const { data: negative } = await s.getStatements(exercise._id);
     expect(find(negative.liabilities, '110')).to.equal(undefined);
     expect(find(negative.liabilities, '119')).to.equal(lost.data.retained);
   });

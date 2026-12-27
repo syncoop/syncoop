@@ -2,6 +2,7 @@ import db, { id } from '../db/connection.js';
 import * as users from '../db/users.js';
 import config from '../config.js';
 import { RuleError } from './errors.js';
+import { getPeople } from './owners.js';
 
 const ObjectId = id().constructor;
 const isSame = (a, b) => String(a) === String(b);
@@ -42,8 +43,8 @@ export default class PrivacyService {
       exported: new Date(),
       profile: { _id, ...profile },
       organisations: await find('hoas', { $or: [{ owner: user }, { users: user }, { accountants: user }] }, { name: 1 }),
-      estates: (await find('estates', { 'owners.user': user }, {})).map(({ condo, num, type, area, fraction, owners }) => ({
-        condominium: condo, num, type, area, fraction, periods: owners.filter((owner) => isSame(owner.user, user)).map(({ fromDate, toDate }) => ({ fromDate, toDate }))
+      estates: (await find('estates', { $or: [{ 'owners.user': user }, { 'owners.joint.user': user }] }, {})).map(({ condo, num, type, area, fraction, owners }) => ({
+        condominium: condo, num, type, area, fraction, periods: owners.filter((owner) => getPeople(owner).some((person) => isSame(person.user, user))).map(({ fromDate, toDate }) => ({ fromDate, toDate }))
       })),
       associates: await find('sciassociates', { user }, {}),
       assemblies: assemblies.map(({ label, date, condo, participants }) => ({
@@ -89,7 +90,7 @@ export default class PrivacyService {
     this.logger.info('Deleting the account #' + user._id);
     return db.transaction(async () => {
       const filters = {
-        estates: { 'owners.user': user._id }, sciassociates: { user: user._id }, assemblies: { $or: [{ 'participants.owner': user._id }, { 'participants.procuration': user._id }] },
+        estates: { $or: [{ 'owners.user': user._id }, { 'owners.joint.user': user._id }] }, sciassociates: { user: user._id }, assemblies: { $or: [{ 'participants.owner': user._id }, { 'participants.procuration': user._id }] },
         estatesales: { 'sellers.user': user._id }
       };
       const records = new Map();
@@ -100,7 +101,8 @@ export default class PrivacyService {
         const { firstname, lastname } = user.contact;
         const { _id: guest } = await this.container.get('guest').create({ contact: { firstname, lastname } });
         for (const { _id, owners } of records.get('estates')) {
-          await db.get('estates').update({ _id }, { $set: { owners: owners.map(({ user: owner, ...values }) => (isSame(owner, user._id) ? { ...values, guest } : { ...values, ...(owner && { user: owner }) })) } });
+          const replace = ({ user: owner, joint, ...values }) => ({ ...values, ...(isSame(owner, user._id) ? { guest } : owner && { user: owner }), ...(joint && { joint: joint.map(replace) }) });
+          await db.get('estates').update({ _id }, { $set: { owners: owners.map(replace) } });
         }
         for (const name of ['onlinepayments', 'reminders', 'latefees']) {
           await db.get(name).updateAll({ payer: 'user:' + user._id }, { $set: { payer: 'guest:' + guest } });

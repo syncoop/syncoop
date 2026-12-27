@@ -2,7 +2,7 @@
   <div>
     <h3 class="text-headline-large mb-5">{{ $t('condo.notifications') }}</h3>
 
-    <Notifications v-if="notifications" :notifications="notifications" />
+    <Notifications v-if="notifications" :notifications="notifications" :condoid="$route.params.condoid" />
   </div>
 </template>
 <script>

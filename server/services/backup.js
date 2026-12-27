@@ -1,17 +1,36 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { BSON, MongoClient } from 'mongodb';
 
 const NAME = /^syncoop-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/;
 
+/** Folder of a new backup, while it is written. Two of them can start in the same second: the next one takes the name of the following second. */
+async function reserveFolder(folder) {
+  await mkdir(folder, { recursive: true });
+  for (let time = Date.now(); ; time += 1000) {
+    const target = path.resolve(folder, 'syncoop-' + new Date(time).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-'));
+    const partial = target + '.partial';
+    const isReserved = await mkdir(partial).then(() => true, (error) => {
+      if (error.code !== 'EEXIST') {
+        throw error;
+      }
+      return false;
+    });
+    if (isReserved && !await stat(target).catch(() => undefined)) {
+      return { target, partial };
+    }
+    if (isReserved) {
+      await rmdir(partial);
+    }
+  }
+}
+
 /** Save the database and the uploaded files in a new folder, while the server is running. Returns its path. */
 export async function createBackup(folder, { uri = process.env.MONGODB_URI || 'mongodb://localhost/syncoop', uploads = process.env.UPLOAD_DIRECTORY || 'uploads/' } = {}) {
   const files = path.resolve(uploads);
-  const name = 'syncoop-' + new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-  const target = path.resolve(folder, name);
-  const partial = target + '.partial';
+  const { target, partial } = await reserveFolder(folder);
   await mkdir(path.join(partial, 'data'), { recursive: true });
 
   const client = new MongoClient(uri);

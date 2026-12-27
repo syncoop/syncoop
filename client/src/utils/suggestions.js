@@ -8,6 +8,7 @@ const TYPES = {
   attendance: { icon: 'mdi-account-check', link: VOTE },
   estate_shares: { icon: 'mdi-chart-pie', link: () => 'details' },
   estate_owner: { icon: 'mdi-account-question', link: () => 'details' },
+  estate_mandate: { icon: 'mdi-account-multiple', link: () => 'details' },
   exercise_open: { icon: 'mdi-calendar-plus', link: () => 'accounting' },
   exercise_close: { icon: 'mdi-calendar-check', link: () => 'accounting' },
   payment: { icon: 'mdi-cash-clock', link: () => 'accounting' },
@@ -26,6 +27,7 @@ const TYPES = {
   matters: { icon: 'mdi-alert-circle-outline', link: () => 'matters' },
   contract: { icon: 'mdi-file-sign', link: () => 'suppliers' },
   supplier_insurance: { icon: 'mdi-shield-check', link: () => 'suppliers' },
+  sale_opposition: { icon: 'mdi-gavel', link: ({ target }) => 'estate/' + target + '?tab=sale' },
   log_expired: { icon: 'mdi-clipboard-alert', link: () => 'logbook' },
   log_planned: { icon: 'mdi-hammer-wrench', link: () => 'worksplan' },
   poll: { icon: 'mdi-poll', link: () => 'poll' },
@@ -54,5 +56,9 @@ const TYPES = {
   rent_deposit: { icon: 'mdi-cash-refund', link: LEASE }
 }
 
+// Good to do, but nothing goes wrong without them
+const SECONDARY = ['attendance', 'estate_mandate', 'log_planned', 'poll']
+
+export const isImportant = ({ type }) => !SECONDARY.includes(type)
 export const getSuggestionIcon = ({ type }) => TYPES[type]?.icon || 'mdi-alert-circle-outline'
 export const getSuggestionLink = (suggestion) => TYPES[suggestion.type]?.link(suggestion) || 'task'

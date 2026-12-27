@@ -18,9 +18,11 @@ export default function (app, container) {
   app.get('/condominium/:condoid/tasks', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), async (req, res) => {
     try {
       const permissions = await condominiums.getCondoPermissionsForUser(req.condo, req.user._id);
+      const canWrite = permissions.includes('write');
       res.json({
         tasks: await tasks.getAll(req.params.condoid),
-        suggestions: await tasks.getSuggestions(req.condo, req.user._id, permissions.includes('write'))
+        suggestions: await tasks.getSuggestions(req.condo, req.user._id, canWrite),
+        ...(canWrite && { waiting: await tasks.isWaiting(req.condo) })
       });
     } catch (error) {
       sendError(res, error);

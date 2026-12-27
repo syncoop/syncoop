@@ -53,7 +53,7 @@ export default class LeaseLetterService {
       }
       return call;
     };
-    const pick = ({ type, period, label, fromdate, todate, duedate, rent, charges, vat, number, total, remaining }) => ({ type, period, label, fromdate, todate, duedate, rent, charges, vat, number, total, remaining });
+    const pick = ({ type, period, label, fromdate, todate, covers, duedate, rent, charges, vat, number, total, remaining }) => ({ type, period, label, fromdate, todate, duedate, rent, charges, vat, number, total, remaining, ...covers });
     if (kind === 'notice') {
       const call = find('rent');
       return { call: call._id, figures: { ...pick(call), vatrate: lease.vat, late: lease.late, advance: lease.advance } };
@@ -86,6 +86,16 @@ export default class LeaseLetterService {
     return { figures: { ...(current || getLeaseTerms(lease, new Date())), deposit: lease.deposit } };
   }
 
+  /** The lessors in joint ownership: all of them are in the contract, and sign it. */
+  async getOwners(condo) {
+    if (condo.company.regime !== 'bic') {
+      return [];
+    }
+    const associates = await this.container.get('sci').getAssociates(condo._id);
+    const isPlain = associates.every(({ usufruct, bare }) => usufruct === bare);
+    return associates.filter(({ usufruct }) => usufruct > 0).map(({ _id, name, usufruct, total }) => ({ associate: _id, name, ...(isPlain && { quota: usufruct / total }) }));
+  }
+
   async create(condo, leaseid, { kind, values, call, inspection }) {
     const lease = await this.container.get('rental').getById(condo._id, sci.toId(leaseid));
     if (!lease) {
@@ -93,6 +103,10 @@ export default class LeaseLetterService {
     }
     if (!(kind in NAMES)) {
       throw new InvalidRequestError('Unknown document.');
+    }
+    // Its rules depend on the department, and most of them cannot be changed by the contract
+    if (kind === 'lease' && lease.kind === 'rural') {
+      throw new RuleError('letter_rural', 'The contract of a rural lease is not written here.');
     }
     let visit;
     if (kind === 'inspection') {
@@ -102,8 +116,9 @@ export default class LeaseLetterService {
       }
     }
     const { figures, call: callid } = await this.getFigures(condo, lease, { kind, call });
+    const owners = await this.getOwners(condo);
     const letter = await sci.letters.create({
-      condo: condo._id, lease: lease._id, kind, date: getToday(), values: { ...this.cleanValues(values), figures }, ...(callid && { call: callid }), ...(visit && { inspection: visit._id })
+      condo: condo._id, lease: lease._id, kind, date: getToday(), values: { ...this.cleanValues(values), figures, ...(owners.length > 1 && { owners }) }, ...(callid && { call: callid }), ...(visit && { inspection: visit._id })
     });
     try {
       const documents = this.container.get('document');

@@ -70,24 +70,24 @@ export default class RentalKindService {
         ? values.reduce((result, value) => result + value, 0) / values.length
         : sum(own.filter(({ furnished }) => furnished).map(({ amount }) => amount)) / total;
     }
-    const keys = new Map((await this.container.get('sharekey').getAll(condo._id)).map(({ _id, shares }) => [String(_id), shares]));
+    const { getShares, divide } = await this.container.get('sharekey').getDivider(condo._id);
     const get = (property) => parts.get(String(property)) ?? common;
-    const getOperation = ({ category, property, key }) => {
-      if (ALWAYS_FURNISHED.includes(category)) {
+    const getOperation = (operation) => {
+      if (ALWAYS_FURNISHED.includes(operation.category)) {
         return 1;
       }
-      const shares = key && keys.get(String(key));
-      const total = shares ? shares.reduce((result, { value }) => result + Number(value), 0) : 0;
-      return total > 0 ? shares.reduce((result, { item, value }) => result + Number(value) * get(item), 0) / total : get(property);
+      const shares = getShares(operation);
+      return shares.reduce((result, { item, value }) => result + Number(value) * get(item), 0) / shares.reduce((result, { value }) => result + Number(value), 0);
     };
-    return { year, get, getOperation, keys, bare, common, hasFurnished, furnished: values.length === 0 ? isOwner : values.some((value) => value > 0), unfurnished: values.some((value) => value < 1) };
+    return { year, get, getOperation, divide, bare, common, hasFurnished, furnished: values.length === 0 ? isOwner : values.some((value) => value > 0), unfurnished: values.some((value) => value < 1) };
   }
 
   /** Price and works of a property, as they are in the accounts. */
   async getCosts(condoid, property, to = undefined) {
-    const operations = await sci.operations.getAll(condoid, { state: 'confirmed', property, category: { $in: ['purchase', 'works'] }, ...(to && { date: { $lte: toDay(to) } }) });
-    const land = sum(operations.map((operation) => operation.land || 0));
-    return { land, total: sum(operations.map(({ amount, vat = 0 }) => amount - vat)) };
+    const { getPart } = await this.container.get('sharekey').getDivider(condoid);
+    const operations = await sci.operations.getAll(condoid, { state: 'confirmed', category: { $in: ['purchase', 'works'] }, ...(to && { date: { $lte: toDay(to) } }) });
+    const add = (get) => sum(operations.map((operation) => getPart(operation, property, get(operation)) || 0));
+    return { land: add(({ land = 0 }) => land), total: add(({ amount, vat = 0 }) => roundAmount(amount - vat)) };
   }
 
   /**
@@ -116,8 +116,9 @@ export default class RentalKindService {
           if (toDay(operation.date) >= from) {
             add(current, code, (credit - debit) * part);
           }
-        } else if (part === 1 && operation.property && !BANK_CODES.includes(code) && !code.startsWith('44') && !(code.startsWith('21') && isSold(operation.property))) {
-          add(sheet, code, credit - debit);
+        } else if (!BANK_CODES.includes(code) && !code.startsWith('44')) {
+          // Some properties of a building can be furnished, and not the other ones
+          split.divide(operation, roundAmount(credit - debit)).filter(({ item }) => item && split.get(item) === 0 && !(code.startsWith('21') && isSold(item))).forEach(({ amount }) => add(sheet, code, amount));
         }
       }
     }

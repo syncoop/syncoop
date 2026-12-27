@@ -28,6 +28,9 @@ describe('Guides', () => {
     expect(await get(c.base, c.admin.token)).to.include({ estates: true, shares: true, owners: true, budget: false, bank: false });
     const s = await createSCI();
     expect(await get(s.base, s.admin.token)).to.include({ associates: true, properties: true, leases: false });
+    const steps = (await api('GET', s.base + '/guide', { token: s.admin.token })).data;
+    expect(steps.filter(({ optional }) => optional).map(({ key }) => key)).to.deep.equal(['contracts']);
+    expect((await api('GET', s.base + '/tasks', { token: s.admin.token })).data.waiting).to.equal(true);
   });
 
   it('Should give the dates of the French law', async () => {

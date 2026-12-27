@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { getBackups, getKept, removeOldBackups } from '../../services/backup.js';
+import { createBackup, getBackups, getKept, removeOldBackups } from '../../services/backup.js';
 
 const RULES = { days: 7, weeks: 5, months: 12 };
 const DAY = 24 * 3600 * 1000;
@@ -37,4 +37,11 @@ describe('Backups kept', () => {
     expect(await removeOldBackups(folder, { days: 1, weeks: 0, months: 0 })).to.have.members(names.slice(0, 2));
     expect((await readdir(folder)).sort()).to.deep.equal(names.slice(2).sort());
   });
+
+  it('Should keep the backups which start in the same second', async () => {
+    const options = { uri: process.env.MONGODB_URI, uploads: path.join(folder, 'none') };
+    const created = [...await Promise.all([createBackup(folder, options), createBackup(folder, options)]), await createBackup(folder, options)];
+    expect(new Set(created).size).to.equal(3);
+    expect(await getBackups(folder)).to.have.length(3);
+  }).timeout(20000);
 });

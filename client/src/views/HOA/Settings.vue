@@ -23,6 +23,8 @@
         <ConnectorAccounts :hoaid="$route.params.hoaid" kind="mail" />
         <h4 class="text-title-large mt-6">{{ $t('sign.providers.title') }}</h4>
         <ConnectorAccounts :hoaid="$route.params.hoaid" kind="sign" />
+        <h4 class="text-title-large mt-6">{{ $t('sms.title') }}</h4>
+        <ConnectorAccounts :hoaid="$route.params.hoaid" kind="sms" />
         <h4 class="text-title-large mt-6">{{ $t('drive.title') }}</h4>
         <ConnectorAccounts :hoaid="$route.params.hoaid" kind="drive" />
       </v-tabs-window-item>

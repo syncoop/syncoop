@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { isImportant } from '@/utils/suggestions'
 
 function getMessage (error) {
   if (error && typeof error === 'object') {
@@ -22,6 +23,7 @@ export const useUIStore = defineStore('ui', {
     pending: 0, // Requests without answer
     opening: false, // A page which is not complete yet
     loading: false, // The same or any request, once it is long enough to be shown
+    calm: false, // Nothing important is left to do on this page: the halo of the logo shines
     error: {
       show: false,
       title: null,
@@ -30,9 +32,18 @@ export const useUIStore = defineStore('ui', {
   }),
   actions: {
     openPage () {
+      this.calm = false
       this.navigating = true
       this.opening = true
       this.refreshLoading()
+    },
+    /**
+     * What a page found for somebody who manages: their own tasks, what the application suggests, and `waiting` when an important first step
+     * or a payment is missing. What is secondary, or a task which is not due yet, does not count.
+     */
+    showWork ({ tasks = [], suggestions = [], waiting = false }) {
+      const today = new Date().toISOString().slice(0, 10)
+      this.calm = !waiting && !suggestions.some(isImportant) && !tasks.some(({ done, duedate }) => !done && duedate && duedate.slice(0, 10) <= today)
     },
     /** Its code is there: it now asks for its data. */
     pageOpened () {

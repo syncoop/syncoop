@@ -1,4 +1,4 @@
-import { roundAmount } from './AccountingService.js';
+import { divideAmount, roundAmount } from './AccountingService.js';
 import { useDeficits } from './ownerrules.js';
 import { addDays, addMonths, countDays, toDay } from './scirules.js';
 
@@ -16,7 +16,11 @@ export const LEASE_KINDS = {
   student: { dwelling: true, furnished: true, deposit: 2, maxmonths: 9 },
   mobility: { dwelling: true, furnished: true, deposit: 0, minmonths: 1, maxmonths: 10, flat: true },
   commercial: { dwelling: false },
-  other: {} // Second home, housing for a company, parking...
+  professional: { dwelling: false }, // Liberal professions: article 57 A of the law of December 23rd, 1986
+  shortterm: { dwelling: false, maxmonths: 36 }, // Article L. 145-5 of the code de commerce
+  parking: { dwelling: false },
+  rural: { dwelling: false }, // Farmland and farm buildings: the contract is not written here, only its rents are followed
+  other: {} // Second home, housing for a company...
 };
 
 /** The owners in their own name mostly have furnished dwellings, but not only. */
@@ -24,10 +28,11 @@ export const getDefaultKind = ({ type }, regime) => {
   if (type === 'dwelling') {
     return regime === 'bic' ? 'furnished' : 'empty';
   }
-  return type === 'commercial' ? 'commercial' : 'other';
+  return ['commercial', 'parking'].includes(type) ? type : 'other';
 };
 export const getLeaseRules = (lease, property) => LEASE_KINDS[lease.kind || getDefaultKind(property)];
-export const isFurnished = ({ kind, furnished }) => !!LEASE_KINDS[kind]?.furnished || (kind === 'other' && !!furnished);
+/** A parking space can be rented with a furnished dwelling. */
+export const isFurnished = ({ kind, furnished }) => !!LEASE_KINDS[kind]?.furnished || (['other', 'parking'].includes(kind) && !!furnished);
 
 /** Code of the rule which is not respected, or undefined. */
 export function checkLeaseRules(lease, property, isNew = true) {
@@ -35,6 +40,14 @@ export function checkLeaseRules(lease, property, isNew = true) {
   const { startdate, enddate, tenants = [], index, flatcharges } = lease;
   if (rules.dwelling !== undefined && rules.dwelling !== (property.type === 'dwelling')) {
     return 'lease_kind';
+  }
+  // The rent of a farm is for a year, and paid after the months it is for. It follows its own index, or the one of the dwellings for a house
+  const isRural = lease.kind === 'rural';
+  if (isRural !== (lease.paymentmonths?.length > 0)) {
+    return 'lease_paymentmonths';
+  }
+  if (index && ((index.type === 'INF') !== /^\d{4}$/.test(index.quarter) || (isRural ? !['INF', 'IRL'].includes(index.type) : index.type === 'INF'))) {
+    return 'lease_index';
   }
   if (rules.maxmonths) {
     const end = enddate && toDay(enddate);
@@ -116,14 +129,36 @@ export function getFurnishedResult({ rents, charges, others = 0, depreciation, d
   const available = roundAmount(depreciation + deferred);
   const deducted = roundAmount(Math.min(limit, available));
   const profit = roundAmount(rents - charges + others - deducted);
+  return {
+    depreciation: roundAmount(depreciation), previousdeferred: roundAmount(deferred), limit, deducted, deferred: roundAmount(available - deducted), profit,
+    ...useLosses({ profit, deficits, year, professional })
+  };
+}
+
+/** What is left of a profit after the deficits of the previous years, and the deficits for the next ones. */
+function useLosses({ profit, deficits, year, professional }) {
   const { rest, used: usedlosses } = useDeficits(deficits, professional ? 0 : profit, year);
   if (profit < 0 && !professional) {
     rest.push({ year, amount: -profit });
   }
-  return {
-    depreciation: roundAmount(depreciation), previousdeferred: roundAmount(deferred), limit, deducted, deferred: roundAmount(available - deducted), profit, usedlosses,
-    taxable: roundAmount(profit - usedlosses), deficits: rest, losses: roundAmount(rest.reduce((sum, { amount }) => sum + amount, 0))
-  };
+  return { usedlosses, taxable: roundAmount(profit - usedlosses), deficits: rest, losses: sum(rest) };
+}
+
+const sum = (list) => roundAmount(list.reduce((total, { amount }) => total + amount, 0));
+
+/**
+ * The same result for each owner, in joint ownership: their part of the profit, less their own deficits, unless they are professional.
+ * With the flat rate the deficits only wait.
+ */
+export function divideFurnishedResult({ micro, profit, taxable, year }, people) {
+  const parts = divideAmount(micro ? taxable : profit, people.map(({ quota }) => quota));
+  const owners = people.map(({ deficits = [], professional = false, ...person }, index) => ({
+    ...person, professional, profit: parts[index],
+    ...(micro ? { usedlosses: 0, taxable: parts[index], deficits, losses: sum(deficits) } : useLosses({ profit: parts[index], deficits, year, professional }))
+  }));
+  const years = Map.groupBy(owners.flatMap(({ deficits }) => deficits), (item) => item.year);
+  const add = (key) => roundAmount(owners.reduce((total, owner) => total + owner[key], 0));
+  return { owners, usedlosses: add('usedlosses'), taxable: add('taxable'), losses: add('losses'), deficits: [...years].sort(([a], [b]) => a - b).map(([key, list]) => ({ year: key, amount: sum(list) })) };
 }
 
 /* ---- Tourist rentals ---- */

@@ -389,6 +389,9 @@ export default class SCIReportService {
     }
     for (const lease of await this.container.get('rental').getAll(condo._id)) {
       const values = { label: this.container.get('rental').getTenantName(lease), target: lease._id };
+      if (lease.renewal && lease.active) {
+        add('rural_notice', lease.renewal.notice, values);
+      }
       if (lease.enddate) {
         add('lease_end', lease.enddate, values);
       } else if (lease.active) {
@@ -418,6 +421,7 @@ export default class SCIReportService {
     const leases = await sci.leases.getAll(condo._id);
     const operations = await sci.operations.getAll(condo._id, { state: 'confirmed' });
     const loans = await sci.loans.getAll(condo._id);
+    const divider = await this.container.get('sharekey').getDivider(condo._id);
     const seasons = (await sci.seasons.getAll(condo._id)).filter(({ todate }) => isIn(todate));
     const list = [];
     for (const { _id, label, purchasedate, saledate } of properties) {
@@ -443,10 +447,8 @@ export default class SCIReportService {
       let expenses = sum(stays.map(getSeasonCommission));
       let invested = 0;
       for (const operation of operations) {
-        const part = await this.container.get('rental').getPropertyPart(operation, _id);
-        if (part) {
-          const ratio = operation.amount > 0 ? part.amount / operation.amount : 0;
-          const amount = roundAmount(part.amount - (operation.vat || 0) * ratio);
+        const amount = divider.getPart(operation, _id, roundAmount(operation.amount - (operation.vat || 0)));
+        if (amount !== undefined) {
           if (EXPENSES.includes(operation.category) && isIn(operation.date)) {
             expenses += amount;
           } else if (['purchase', 'works', 'furniture', 'acquisition_fees'].includes(operation.category) && toDay(operation.date) <= to) {
@@ -454,9 +456,12 @@ export default class SCIReportService {
           }
         }
       }
-      const loanids = loans.filter(({ property }) => isSame(property, _id)).map((loan) => loan._id.toString());
-      const payments = operations.filter(({ category, loan, date }) => category === 'loan_payment' && loanids.includes(String(loan)) && isIn(date));
-      const interests = sum(payments.map(({ interest = 0, insurance = 0 }) => interest + insurance));
+      const payments = operations.filter(({ category, date }) => category === 'loan_payment' && isIn(date)).map((operation) => {
+        const { key, property } = loans.find((loan) => isSame(loan._id, operation.loan)) || {};
+        const get = (amount) => (key || property ? divider.getPart({ key, property, date: operation.date }, _id, amount) : 0) || 0;
+        return { amount: get(operation.amount), interests: get(roundAmount((operation.interest || 0) + (operation.insurance || 0))) };
+      });
+      const interests = sum(payments.map((payment) => payment.interests));
       const first = new Date(Math.max(from, purchasedate ? toDay(purchasedate) : from));
       const last = new Date(Math.min(to, saledate ? toDay(saledate) : to, getToday()));
       const days = first <= last ? countDays(first, last) : 0;

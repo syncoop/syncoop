@@ -27,6 +27,7 @@
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import SCIService from '@/services/SCIService'
+import { getPlace, getPlaceItems, readPlace } from '@/utils/place'
 import sci, { getToday } from '@/utils/sci'
 
 export default {
@@ -38,11 +39,12 @@ export default {
   },
   data: () => ({
     assets: [],
+    keys: [],
     properties: []
   }),
   computed: {
     propertyItems () {
-      return this.properties.map(({ _id, label }) => ({ value: _id, label }))
+      return getPlaceItems(this.$t, this.properties, this.keys)
     }
   },
   mounted: function () {
@@ -51,8 +53,8 @@ export default {
   methods: {
     async refresh () {
       try {
-        const [assets, properties] = await Promise.all([this.get('/assets'), this.get('/properties')])
-        Object.assign(this, { assets, properties })
+        const [assets, properties, keys] = await Promise.all([this.get('/assets'), this.get('/properties'), SCIService.getShareKeys(this.condoid)])
+        Object.assign(this, { assets, properties, keys })
       } catch (error) {
         this.showError(error)
       }
@@ -62,13 +64,13 @@ export default {
         title: this.$t('sci.assets.suggest'),
         text: this.$t('sci.assets.suggest_help'),
         fields: [
-          { key: 'property', label: this.$t('sci.property'), type: 'select', items: this.propertyItems, required: true },
+          { key: 'place', label: this.$t('sci.building.place'), type: 'select', items: this.propertyItems, required: true },
           { key: 'startdate', label: this.$t('sci.assets.startdate'), type: 'date', required: true },
           { key: 'land', label: this.$t('sci.land'), type: 'money', required: true },
           { key: 'building', label: this.$t('sci.assets.building'), type: 'money', required: true }
         ],
         values: { startdate: getToday() },
-        save: values => SCIService.post(this.condoid, '/components', values)
+        save: ({ place, ...values }) => SCIService.post(this.condoid, '/components', { ...values, ...readPlace(place) })
       })
     },
     edit (asset = undefined) {
@@ -76,16 +78,16 @@ export default {
         title: this.$t('sci.assets.title'),
         fields: ({ component }) => [
           { key: 'label', label: this.$t('sci.label'), required: true },
-          { key: 'property', label: this.$t('sci.property'), type: 'select', items: this.propertyItems },
+          { key: 'place', label: this.$t('sci.building.place'), type: 'select', items: getPlaceItems(this.$t, this.properties, asset ? [] : this.keys) },
           { key: 'component', label: this.$t('sci.assets.component'), type: 'select', required: true, items: ['land', 'structure', 'facade', 'installations', 'fittings', 'furniture', 'other'].map(value => ({ value, label: this.$t('sci.assets.component_' + value) })) },
           { key: 'startdate', label: this.$t('sci.assets.startdate'), type: 'date', required: true },
           { key: 'value', label: this.$t('sci.assets.value'), type: 'money', required: true },
           ...(component === 'land' ? [] : [{ key: 'years', label: this.$t('sci.assets.years'), type: 'number', step: 1, required: true }]),
           { key: 'disposaldate', label: this.$t('sci.assets.disposaldate'), type: 'date' }
         ],
-        values: asset || { component: 'structure', startdate: getToday() },
-        save: values => {
-          const body = { ...values, years: values.component === 'land' ? 0 : values.years }
+        values: { component: 'structure', startdate: getToday(), ...asset, place: getPlace(asset) },
+        save: ({ place, property, ...values }) => {
+          const body = { ...values, ...readPlace(place), years: values.component === 'land' ? 0 : values.years }
           return asset ? SCIService.put(this.condoid, '/asset/' + asset._id, body) : SCIService.post(this.condoid, '/asset', body)
         }
       })

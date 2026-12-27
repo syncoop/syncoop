@@ -54,15 +54,16 @@ export default class GainService {
   /** The values come from the accounts, unless the managers changed them. The ones of a sale which is recorded are certain. */
   async getAll(condo) {
     this.check(condo);
-    const { regime, professional } = condo.company;
+    const { regime } = condo.company;
     const properties = await sci.properties.getAll(condo._id, {}, { label: 1 });
     const operations = await sci.operations.getAll(condo._id, { state: 'confirmed', category: { $in: ['purchase', 'acquisition_fees', 'works', 'sale'] } }, { date: 1 });
     const known = await sci.gains.getAll(condo._id);
     const deducted = await this.getDeducted(condo, properties);
+    const { getPart } = await this.container.get('sharekey').getDivider(condo._id);
     const result = [];
     for (const { _id, label, purchasedate, saledate } of properties) {
-      const own = operations.filter(({ property }) => isSame(property, _id));
-      const get = (category) => sum(own.filter((operation) => operation.category === category).map(({ amount, vat = 0 }) => amount - vat));
+      const own = operations.map((operation) => ({ ...operation, part: getPart(operation, _id, roundAmount(operation.amount - (operation.vat || 0))) })).filter(({ part }) => part !== undefined);
+      const get = (category) => sum(own.filter((operation) => operation.category === category).map(({ part }) => part));
       const proposal = {
         price: undefined, salecosts: 0, purchase: get('purchase'), purchasecosts: get('acquisition_fees'), works: get('works'), depreciation: deducted.get(String(_id)) || 0, saledate: getToday()
       };
@@ -71,8 +72,8 @@ export default class GainService {
       const bought = purchasedate || own.find(({ category, opening }) => category === 'purchase' && !opening)?.date;
       const missing = [!bought && 'purchasedate', !(values.purchase > 0) && 'purchase', !(values.price > 0) && 'price'].filter(Boolean);
       result.push({
-        property: _id, label, sold: !!saledate, purchasedate: bought, professional: !!professional, proposal, changes, values, missing,
-        ...(missing.length === 0 && !(regime === 'bic' && professional) && await this.calculate(condo, { ...values, depreciation: values.residence ? 0 : values.depreciation }, bought))
+        property: _id, label, sold: !!saledate, purchasedate: bought, proposal, changes, values, missing,
+        ...(missing.length === 0 && await this.calculate(condo, { ...values, depreciation: values.residence ? 0 : values.depreciation }, bought))
       });
     }
     return result;
@@ -89,16 +90,24 @@ export default class GainService {
     if (owners.length === 0) {
       return { result };
     }
+    // The gain of a professional has other rules
+    if (owners.every(({ professional }) => professional)) {
+      return { professional: true };
+    }
     const weights = owners.map(({ bare }) => bare);
     const parts = Object.fromEntries(AMOUNTS.map((key) => [key, divideAmount(values[key], weights)]));
-    const list = owners.map(({ _id, name }, index) => {
+    const list = owners.map(({ _id, name, professional }, index) => {
+      if (professional) {
+        return { associate: _id, name, professional };
+      }
       const own = getCapitalGain({ ...Object.fromEntries(AMOUNTS.map((key) => [key, parts[key][index]])), years });
       return { associate: _id, name, gain: own.gain, exempt: own.exempt, taxable: own.taxable, socialbase: own.socialbase, taxes: own.taxes, total: own.total };
     });
-    const add = (get) => sum(list.map(get));
+    const estimated = list.filter(({ professional }) => !professional);
+    const add = (get) => sum(estimated.map(get));
     return {
       result: {
-        ...result, exempt: list.every(({ exempt }) => exempt), taxable: add(({ taxable }) => taxable), socialbase: add(({ socialbase }) => socialbase),
+        ...result, exempt: estimated.every(({ exempt }) => exempt), taxable: add(({ taxable }) => taxable), socialbase: add(({ socialbase }) => socialbase),
         taxes: Object.fromEntries(['income', 'social', 'surtax'].map((key) => [key, add(({ taxes }) => taxes[key])])), total: add(({ total }) => total)
       },
       owners: list

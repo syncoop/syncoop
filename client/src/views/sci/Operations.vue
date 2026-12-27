@@ -15,7 +15,7 @@
       <v-data-table v-if="operations.length > 0" density="compact" :headers="headers" :items="shown" item-value="_id" :items-per-page="25" :no-data-text="$t('form.nodata')">
         <template v-slot:item.date="{ item }">{{ formatDay(item.date) }}</template>
         <template v-slot:item.label="{ item }">
-          {{ item.label }}<div class="text-medium-emphasis">{{ $t('sci.category.' + item.category) }}<template v-if="item.vat"> - {{ $t('sci.vat.included') }}: <MoneyValue :value="item.vat" nomark /></template><template v-if="item.recoverable"> - {{ $t('sci.recoverable') }}: <MoneyValue :value="item.recoverable" nomark /></template></div>
+          {{ item.label }}<div class="text-medium-emphasis">{{ $t('sci.category.' + item.category) }}<template v-if="item.vat"> - {{ $t('sci.vat.included') }}: <MoneyValue :value="item.vat" nomark /></template><template v-if="item.recoverable"> - {{ $t('sci.recoverable') }}: <MoneyValue :value="item.recoverable" nomark /></template><template v-if="item.paidby"> - {{ $t('sci.paidby') }} {{ getPerson(item.paidby) }}</template><template v-else-if="item.associate"> - {{ getPerson(item.associate) }}</template></div>
         </template>
         <template v-slot:item.target="{ item }">{{ getTarget(item) }}</template>
         <template v-slot:item.amount="{ item }"><span class="text-no-wrap"><MoneyValue :value="item.amount * getSign(item)" colored /></span></template>
@@ -74,7 +74,7 @@ export default {
   computed: {
     lists () {
       const { categories, properties, associates, leases, loans, keys, documents } = this
-      return { categories, properties, associates, leases, loans, keys, documents, vat: isVatLiable(this.condoStore.properties.company) }
+      return { categories, properties, associates, leases, loans, keys, documents, personal: true, vat: isVatLiable(this.condoStore.properties.company) }
     },
     years () {
       const year = new Date().getFullYear()
@@ -131,6 +131,9 @@ export default {
     },
     getSign ({ category }) {
       return this.categories.find(({ key }) => key === category)?.sign || 1
+    },
+    getPerson (person) {
+      return this.associates.find(({ _id }) => _id === person)?.name
     },
     getTarget ({ property, key }) {
       return this.properties.find(({ _id }) => _id === property)?.label || this.keys.find(({ _id }) => _id === key)?.label

@@ -8,6 +8,7 @@ const Joi = BaseJoi.extend(joiObjectId);
 const schema = Joi.object().keys({
   condo: Joi.objectId().mongoid().required(),
   label: Joi.string().trim().max(200).required(),
+  building: Joi.objectId().mongoid(), // Building of an SCI: the key follows its properties by itself
   shares: Joi.array().items(Joi.object().keys({
     item: Joi.objectId().mongoid().required(),
     value: Joi.number().greater(0).required()

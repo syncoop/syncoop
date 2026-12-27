@@ -14,6 +14,7 @@ export default function (app, container) {
 
   const late = createRouter(app, container, 'late', 'reminder');
   late('get', '', (condo) => get('late').getAll(condo));
+  late('get', '/mobiles', (condo) => get('late').getMobiles(condo));
   late('get', '/:target', async (condo, { target }) => (await get('late').getAll(condo, target))[0]);
   late('post', '', (condo, { body, user }) => get('late').remind(condo, body, user), { action: 'sent' });
 

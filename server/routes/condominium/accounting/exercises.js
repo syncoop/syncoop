@@ -45,18 +45,20 @@ export default function (app, container) {
   });
 
   const closing = container.get('closing');
+  const statements = container.get('statements');
   const onlyCondominium = (req, res, next) => (req.condo.type === 'sci' ? res.sendStatus(404) : next());
 
-  app.get('/condominium/:condoid/accounting/exercise/:exerciseid/statements', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), onlyCondominium, (req, res) => {
-    closing.getStatements(req.condo, req.params.exerciseid).then(async (statements) => {
-      if (!statements) return res.sendStatus(404);
-      const reader = await privacy.getReader(req);
-      res.json(reader ? { ...statements, situation: reader.getSituation(statements.situation, statements.exercise) } : statements);
-    }).catch((error) => sendError(res, error));
+  app.get('/condominium/:condoid/accounting/exercise/:exerciseid/statements', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    privacy.getReader(req).then((reader) => statements.getStatements(req.condo, req.params.exerciseid, reader))
+      .then((found) => (found ? res.json(found) : res.sendStatus(404))).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/accounting/exercise/:exerciseid/statements', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), onlyCondominium, (req, res) => {
-    closing.generateDocument(req.condo, req.params.exerciseid).then((created) => (created ? res.json(created) : res.sendStatus(404))).catch((error) => sendError(res, error));
+  app.get('/condominium/:condoid/accounting/exercise/:exerciseid/statements/file', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
+    statements.print(req.condo, req.params.exerciseid, req.user._id).then((content) => (content ? res.type('pdf').send(content) : res.sendStatus(404))).catch((error) => sendError(res, error));
+  });
+
+  app.post('/condominium/:condoid/accounting/exercise/:exerciseid/statements', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    statements.generateDocument(req.condo, req.params.exerciseid).then((created) => (created ? res.json(created) : res.sendStatus(404))).catch((error) => sendError(res, error));
   });
 
   app.put('/condominium/:condoid/accounting/exercise/:exerciseid/approval', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), onlyCondominium, (req, res) => {

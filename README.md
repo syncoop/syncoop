@@ -2,7 +2,7 @@
 
 Management of French condominiums, property companies (SCI) and rentals in one's own name, with the French rules built in.
 
-- **Condominiums**: accounting and its five statements, budgets, calls for funds, works fund and plan, assemblies with votes in the room, by correspondence or by a representative, sales of estates, national register
+- **Condominiums**: accounting and its five statements, budgets, calls for funds, works fund and plan, assemblies with votes in the room, by correspondence or by a representative, sales of estates (figures before the promise, statement for the notary, opposition to the price), national register
 - **SCI**, with income tax (IR) or corporate tax (IS): leases, rents, receipts, revisions, associates, figures of the declarations 2072, 2065 and 2033, VAT
 - **Rentals in one's own name**, furnished (LMNP, LMP) or not: the same leases and accounts, flat rate and real expenses compared, depreciation and its limit, deficits, figures of the declarations 2031, 2033 and 2044
 - **Sales of properties**, for an SCI with income tax or an owner: estimate of the taxes on the capital gain
@@ -76,6 +76,8 @@ DocuSign needs an application of its "Apps and Keys" page: its integration key, 
 
 > These are **simple** electronic signatures (article 1367 of the French civil code): valid, but who relies on one may have to prove who signed. Only a qualified provider gives more. The deed of a guarantor stays on paper, as they write a mention themselves.
 
+**Text messages**: optional. An organisation connects its account of a provider in its settings, and pays it directly: [Brevo](https://www.brevo.com) or [OVHcloud](https://www.ovhcloud.com/fr/sms/), both French. They are only used by a manager, one time after the other: for a late payment (before the date, or a friendly reminder, never the formal notice), and for the participants who did not answer to an assembly. Only the mobile phones are used. The number of a co-owner is only visible when they share it, the one of a tenant is in the lease.
+
 **Copies on a drive**: optional. An organisation connects its own drive in its settings, and gets the documents of everything it manages. A user connects theirs in their account, and only gets what they can read as a co-owner or an associate: the shared documents, the ones for them, or both. The new documents are copied every hour, in a folder for each condominium or SCI and each year. Nothing is read from the drive, and nothing is removed from it.
 
 - The first module is WebDAV: [Nextcloud](https://nextcloud.com), [kDrive](https://www.infomaniak.com/kdrive) with an offer which includes it, and others. Use an application password.
@@ -123,6 +125,8 @@ The server asks the providers for the result of a payment: there is no webhook t
 - Another service is another module, see below.
 
 > Before using an external service, check your contract with it, and add it to your processors (`VITE_LEGAL_STORAGE`): it can process the documents outside the European Union.
+
+**Joint ownership**: the owners of a rental in one's own name have shares, with a date for each change. What each one paid or received personally is compared to their part, and the page of the owners tells who owes what. The contracts name all of them. The deficits, the limit of 23,000 € and the professional status are followed by owner. The shares are the same for all the properties of an activity: create another one for other shares. A lot of a condominium can also have several owners: all of them can read, and their common representative is called to the assemblies and votes. Without a designated one, the convening letter goes to each owner.
 
 **Pictures of the buildings**: off by default. With `PICTURES=panoramax,ign`, the picture of a building or of a property is searched from its address: the free pictures of the streets of [Panoramax](https://panoramax.fr), then the aerial photos of the IGN. `streetview` uses your own Google key, which is charged at each view, with a limit for each month: its pictures are never stored. French addresses only. A manager can ask for another one, give their own, or remove it, and can always add one without any service.
 

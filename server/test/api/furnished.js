@@ -16,7 +16,9 @@ describe('Furnished leases', () => {
   it('Should apply the rules of each kind of lease', async () => {
     expectCode(await lease({ kind: 'empty', deposit: 501 }), 'deposit_limit');
     expectCode(await lease({ kind: 'furnished', deposit: 1001 }), 'deposit_limit');
-    expectCode(await lease({ kind: 'commercial' }), 'lease_kind');
+    for (const kind of ['commercial', 'professional', 'shortterm', 'parking']) {
+      expectCode(await lease({ kind }), 'lease_kind');
+    }
     expectCode(await lease({ kind: 'student' }), 'lease_duration');
     expectCode(await lease({ kind: 'student', enddate: YEAR + '-10-01' }), 'lease_duration');
     const mobility = { kind: 'mobility', flatcharges: true, enddate: YEAR + '-10-31' };
@@ -122,12 +124,13 @@ describe('Owner of furnished rentals in their own name', () => {
   it('Should limit the depreciation, and keep the rest for later', async () => {
     await clearDrafts();
     await addAssets();
-    const { micro, real, ismicro, owners, over } = await getFurnished();
-    expect({ ismicro, over }).to.deep.equal({ ismicro: false, over: false });
+    const { micro, real, ismicro, owners } = await getFurnished();
+    expect(ismicro).to.equal(false);
+    expect(owners.map(({ over }) => over)).to.deep.equal([false, false]);
     expect(micro).to.include({ allowed: true, allowance: 6000, taxable: 6000 });
     // 11,000 € of depreciation for 9,000 € of rents less charges: the fees of the accountant make a deficit
     expect(real).to.include({ rents: 12000, charges: 3000, others: -500, depreciation: 11000, limit: 9000, deducted: 9000, deferred: 2000, profit: -500, taxable: -500, losses: 500 });
-    expect(owners.map(({ amount }) => amount)).to.deep.equal([-300, -200]);
+    expect(owners.map(({ taxable }) => taxable)).to.deep.equal([-300, -200]);
     const exercise = await getExercise();
     const { data: forms } = await s.f('GET', '/statements/' + exercise._id + '/forms');
     expect(forms.a).to.include({ '028': 157000, '030': 11000, 120: 200000 });
@@ -140,7 +143,7 @@ describe('Owner of furnished rentals in their own name', () => {
     expect((await getFurnished()).real).to.include({ deferred: 2000, taxable: -500 });
     // The result goes to the account of the owner, without any decision
     const next = await getExercise(NEXT);
-    const { data: opening } = await s.f('GET', '/statements/' + next._id);
+    const { data: opening } = await s.getStatements(next._id);
     expect(opening.liabilities.find(({ code }) => code === '108').amount).to.equal(197500);
     expect(opening.liabilities.some(({ code }) => ['120', '129'].includes(code))).to.equal(false);
     expect(opening.fiscal).to.include({ previousdeferred: 2000 });
@@ -161,7 +164,7 @@ describe('Owner of furnished rentals in their own name', () => {
     expect(changed.status, JSON.stringify(changed.data)).to.equal(200);
     // The depreciation of the first year is considered as deducted
     await addAssets();
-    const { data: next } = await s.f('GET', '/statements/' + (await getExercise(NEXT))._id);
+    const { data: next } = await s.getStatements((await getExercise(NEXT))._id);
     const find = (list, code) => list.find((line) => line.code === code)?.amount;
     expect(next.assetgap).to.equal(0);
     expect(find(next.assets, '2813')).to.equal(-20000);
@@ -176,7 +179,7 @@ describe('Owner of furnished rentals in their own name', () => {
     await clearDrafts();
     await addAssets();
     await s.operate('sale', 180000, { property: s.property._id, date: YEAR + '-12-31' });
-    const { data } = await s.f('GET', '/statements/' + (await getExercise())._id);
+    const { data } = await s.getStatements((await getExercise())._id);
     expect(data.fiscal).to.include({ profit: -500, depreciation: 11000 });
     expect(data.income.find(({ code }) => code === '757').amount).to.equal(180000);
     expect(data.assets.some(({ code }) => ['211', '213', '2184', '28184'].includes(code))).to.equal(false);
@@ -194,7 +197,7 @@ describe('Owner of furnished rentals in their own name', () => {
     expect(proposal.currents).to.deep.equal([]);
     const applied = await s.f('POST', '/opening', { bank: 1000, properties: [{ target: s.property._id, label: 'Flat', amount: 100000, land: 0 }] });
     expect(applied.status, JSON.stringify(applied.data)).to.equal(200);
-    const { data } = await s.f('GET', '/statements/' + (await getExercise())._id);
+    const { data } = await s.getStatements((await getExercise())._id);
     expect(data.liabilities.map(({ code, amount }) => [code, amount])).to.deep.equal([['108', 100000], ['12', -3000]]);
     expect(data.assetgap).to.equal(0);
     expect(data.fiscal).to.include({ previousdeferred: 1000, deferred: 4000, losses: 3000 });
@@ -242,7 +245,7 @@ describe('Tourist rentals', () => {
     await s.operate('tourist_tax', 40, { date: YEAR + '-12-01' });
     expect((await getYear()).taxdue).to.equal(0);
     const [exercise] = (await api('GET', s.base + '/accounting/exercises', { token: s.admin.token })).data;
-    const { data: statements } = await s.f('GET', '/statements/' + exercise._id);
+    const { data: statements } = await s.getStatements(exercise._id);
     expect(statements.income.map(({ code, amount }) => [code, amount])).to.deep.equal([['7061', 2300]]);
     expect(statements.expenses.map(({ code, amount }) => [code, amount])).to.deep.equal([['6222', 330]]);
     expect(statements.totals.assets).to.equal(statements.totals.liabilities);

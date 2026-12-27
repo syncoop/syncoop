@@ -209,15 +209,15 @@ export default class LateFeeService {
     }));
   }
 
-  /** In the account of the owner, or among the calls of the lease. */
-  async write(condo, account, { label, amount, date }) {
+  /** In the account of the owner, or in the one of `payer` after a sale, or among the calls of the lease. */
+  async write(condo, account, { label, amount, date }, payer = undefined) {
     if (condo.type === 'sci') {
       const { _id } = await this.container.get('rental').createFee(await sci.leases.getById(condo._id, account.target), { label, amount, date });
       return { call: _id };
     }
     const accounting = this.container.get('accounting');
     const exercise = await this.container.get('funding').findExercise(condo._id, date);
-    const owner = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, account.target);
+    const owner = payer || await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, account.target);
     // The account of the interest due by the co-owners
     const income = await accounting.findAccountingNumber(condo.region, 'income', '714');
     const entry = await accounting.createEntry(condo._id, exercise._id, { label, date, linked: true, splits: [{ accountnumber: owner._id, debit: amount }, { accountnumber: income._id, credit: amount }] });

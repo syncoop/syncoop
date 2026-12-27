@@ -10,7 +10,7 @@
           <tr v-for="lease in leases" :key="lease._id">
             <td><router-link :to="'/condominium/' + condoid + '/lease/' + lease._id">{{ getTenantName(lease) }}</router-link></td>
             <td>{{ getProperty(lease)?.label }}<div v-if="lease.kind" class="text-medium-emphasis">{{ $t('sci.kind.' + lease.kind) }}</div></td>
-            <td class="text-right"><MoneyValue :value="lease.current?.rent" nomark /></td>
+            <td class="text-right"><MoneyValue :value="lease.current?.rent" nomark /><div v-if="isRural(lease)" class="text-medium-emphasis">{{ $t('sci.rural.yearly') }}</div></td>
             <td class="text-right"><MoneyValue :value="lease.current?.charges" nomark /></td>
             <td class="text-right"><span v-if="lease.late > 0" class="text-red"><MoneyValue :value="lease.late" nomark /></span></td>
             <td><v-chip v-if="!lease.active" size="small">{{ $t(isFuture(lease) ? 'sci.lease_future' : 'sci.lease_ended') }}</v-chip></td>
@@ -32,7 +32,7 @@ import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import SCIService from '@/services/SCIService'
 import sci, { getToday, isVatLiable } from '@/utils/sci'
-import { getLeaseFields, getLeaseKinds, getLeaseValues, getVatField, isLimited } from '@/utils/lease'
+import { getLeaseFields, getLeaseKinds, getLeaseValues, getVatField, isLimited, isRural } from '@/utils/lease'
 
 export default {
   name: 'SCIRentals',
@@ -50,6 +50,7 @@ export default {
     this.refresh()
   },
   methods: {
+    isRural,
     async refresh () {
       try {
         const [leases, properties] = await Promise.all([this.get('/leases'), this.get('/properties')])
@@ -75,15 +76,17 @@ export default {
           { key: 'startdate', label: this.$t('sci.startdate'), type: 'date', required: true },
           ...(isLimited(values) ? [{ key: 'enddate', label: this.$t('sci.enddate'), type: 'date', required: true }] : []),
           { key: 'callsfrom', label: this.$t('sci.callsfrom'), type: 'date' },
-          { key: 'rent', label: this.$t('sci.rent'), type: 'money', required: true },
-          { key: 'charges', label: this.$t('sci.charges'), type: 'money' },
+          { key: 'rent', label: this.$t(isRural(values) ? 'sci.rural.rent' : 'sci.rent'), type: 'money', required: true, hint: isRural(values) ? this.$t('sci.rural.rent_help') : undefined },
+          { key: 'charges', label: this.$t(isRural(values) ? 'sci.rural.charges' : 'sci.charges'), type: 'money', hint: isRural(values) ? this.$t('sci.rural.charges_help') : undefined },
           ...(isVatLiable(this.condoStore.properties.company) && getType(values) !== 'dwelling' ? [getVatField(this.$t)] : []),
           ...getLeaseFields(this.$t, values, { type: getType(values), regime: this.regime })
         ],
         values: { tenants: [{}], paymentday: 1, startdate: getToday(), property: only?._id, kind: only && getLeaseKinds(only.type, this.regime)[0] },
         save: ({ vat, enddate, ...values }) => {
           return SCIService.post(this.condoid, '/lease', { ...getLeaseValues(values), ...(isLimited(values) && { enddate }), ...(vat && getType(values) !== 'dwelling' && { vat }) })
-        }
+        },
+        // Its page writes the contract
+        saved: ({ _id }) => this.$router.push('/condominium/' + this.condoid + '/lease/' + _id)
       })
     }
   }

@@ -3,7 +3,7 @@ import i18n from './i18n'
 /**
  * The language of the application, with the regional format of the browser when it uses the same one (such as en-GB).
  */
-function getLocale () {
+export function getLocale () {
   const language = i18n.global.locale.value
   return (navigator.languages || []).find(locale => locale.split('-')[0] === language) || language
 }

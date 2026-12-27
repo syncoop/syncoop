@@ -4,7 +4,8 @@
     <StatementTable v-for="part in situation" :key="part.title" :title="part.title" :columns="yearColumns" :sections="part.sections" />
 
     <h2 class="text-title-large mb-2">2. {{ $t('books.management') }}</h2>
-    <StatementTable v-for="part in management" :key="part.title" :title="part.title" :columns="budgetColumns" :sections="part.sections" />
+    <StatementTable v-for="part in management" :key="part.title" :title="part.title" :columns="managementColumns" :sections="part.sections" />
+    <p v-if="hasForecast" class="mb-6 text-medium-emphasis">{{ $t('books.forecast_help') }}</p>
 
     <h2 class="text-title-large mb-2">3. {{ $t('books.keysplit') }}</h2>
     <StatementTable :title="$t('books.account')" :columns="budgetColumns" :sections="keysplit" />
@@ -47,6 +48,13 @@ export default {
         { key: 'next', label: this.$t('books.voted', { year: year + 1 }) },
         { key: 'future', label: this.$t('books.tovote', { year: year + 2 }) }
       ]
+    },
+    /** Only during the year. */
+    hasForecast () {
+      return this.statements.management.current.balance.forecast !== undefined
+    },
+    managementColumns () {
+      return this.hasForecast ? this.budgetColumns.toSpliced(3, 0, { key: 'forecast', label: this.$t('books.forecast') }) : this.budgetColumns
     },
     workColumns () {
       return [

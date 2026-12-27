@@ -79,6 +79,20 @@ describe('Condominium API', () => {
     expect(notifs[0]).to.include({ label: 'Hello', read: false });
     await api('PUT', '/notification/' + notifs[0]._id + '/read', { token: owner.token });
     expect((await api('GET', '/notification/user?limit=10', { token: owner.token })).data).to.have.length(0);
+    // All at once: only their own ones, and only the ones of a condominium when it is given
+    const count = async (user) => (await api('GET', '/notification/user?limit=10', { token: user.token })).data.length;
+    const other = await createUser();
+    await api('POST', c.base + '/estate/' + c.estates[0]._id + '/owner', { token, body: { type: 'user', user: { email: other.email } } });
+    await waitFor(async () => (await api('GET', c.base + '/properties', { token: other.token })).status === 200);
+    for (const subject of ['One', 'Two']) {
+      await api('POST', c.base + '/message', { token, body: { subject, text: 'World' } });
+    }
+    await waitFor(async () => await count(owner) === 2 && await count(other) === 2);
+    expect((await api('PUT', '/notification/read', { token: owner.token, body: { condo: c.estates[0]._id } })).data.modified).to.equal(0);
+    expect((await api('PUT', '/notification/read', { token: owner.token, body: { condo: c.condo._id } })).data.modified).to.equal(2);
+    expect([await count(owner), await count(other)]).to.deep.equal([0, 2]);
+    expect((await api('PUT', '/notification/read', { token: other.token })).data.modified).to.equal(2);
+    expect((await api('PUT', '/notification/read')).status).to.equal(401);
   });
 
   it('Should create the estates with the condominium', async () => {

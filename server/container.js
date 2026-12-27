@@ -41,8 +41,11 @@ import PrivacyService from './services/PrivacyService.js'
 import HealthService from './services/HealthService.js'
 import CondominiumImportService from './services/CondominiumImportService.js'
 import SCIOpeningService from './services/SCIOpeningService.js'
+import OwnerAccountService from './services/OwnerAccountService.js'
 import LeaseLetterService from './services/LeaseLetterService.js'
+import SCIForecastService from './services/SCIForecastService.js'
 import SCIReportService from './services/SCIReportService.js'
+import StatementsService from './services/StatementsService.js'
 import BankService from './services/BankService.js'
 import SepaService from './services/SepaService.js'
 import PasskeyService from './services/PasskeyService.js';
@@ -54,6 +57,7 @@ import InvoiceService from './services/InvoiceService.js'
 import RegisterService from './services/RegisterService.js'
 import DeliveryService from './services/DeliveryService.js'
 import SignatureService from './services/SignatureService.js'
+import SmsService from './services/SmsService.js'
 import AttendanceSheetService from './services/AttendanceSheetService.js'
 import MailService from './services/MailService.js'
 import LegalRateService from './services/LegalRateService.js'
@@ -104,6 +108,8 @@ Container.set('sharekey', new ShareKeyService(Container));
 Container.set('sci', new SCIService(Container));
 Container.set('scioperation', new SCIOperationService(Container));
 Container.set('sciresult', new SCIResultService(Container));
+Container.set('sciforecast', new SCIForecastService(Container));
+Container.set('statements', new StatementsService(Container));
 Container.set('furnished', new FurnishedService(Container));
 Container.set('rentalkind', new RentalKindService(Container));
 Container.set('gain', new GainService(Container));
@@ -113,6 +119,7 @@ Container.set('privacy', new PrivacyService(Container));
 Container.set('health', new HealthService(Container));
 Container.set('condominiumimport', new CondominiumImportService(Container));
 Container.set('sciopening', new SCIOpeningService(Container));
+Container.set('owneraccount', new OwnerAccountService(Container));
 Container.set('leaseletter', new LeaseLetterService(Container));
 Container.set('scireport', new SCIReportService(Container));
 Container.set('bank', new BankService(Container));
@@ -126,6 +133,7 @@ Container.set('register', new RegisterService(Container));
 Container.set('delivery', new DeliveryService(Container));
 Container.set('mail', new MailService(Container));
 Container.set('signature', new SignatureService(Container));
+Container.set('sms', new SmsService(Container));
 Container.set('attendancesheet', new AttendanceSheetService(Container));
 Container.set('late', new LateService(Container));
 Container.set('legalrate', new LegalRateService(Container));

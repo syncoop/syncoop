@@ -1,6 +1,15 @@
 <template>
   <v-card>
     <v-card-title>{{ $t('sci.letters.title') }}</v-card-title>
+    <v-alert v-if="isFarm" class="mx-4" type="info" variant="tonal">
+      {{ $t('sci.rural.contract') }}
+      <a href="https://entreprendre.service-public.gouv.fr/vosdroits/F32147" target="_blank" rel="noopener noreferrer">{{ $t('sci.rural.contract_link') }}</a>
+    </v-alert>
+    <v-alert v-else-if="loaded && !hasContract" class="mx-4" type="info" variant="tonal">
+      {{ $t('sci.letters.lease_missing') }}
+      <template v-slot:append><v-btn color="primary" :disabled="sending" @click="create('lease')">{{ $t('sci.letters.lease_create') }}</v-btn></template>
+    </v-alert>
+    <v-alert v-if="loaded && jointRule && !hasContract" class="mx-4 mt-2" type="info" variant="tonal" density="compact">{{ $t('sci.joint.rule_' + jointRule) }}</v-alert>
     <v-table v-if="letters.length > 0" density="compact">
       <tbody>
         <tr v-for="letter in letters" :key="letter._id">
@@ -46,7 +55,7 @@
 import FormDialog from '@/components/FormDialog.vue'
 import InspectionDialog from '@/components/sci/InspectionDialog.vue'
 import SCIService from '@/services/SCIService'
-import { isFurnished } from '@/utils/lease'
+import { getJointRule, isFurnished, isRural } from '@/utils/lease'
 import { getFurniture, getInspectionRooms, getLetterFields, getLetterValues } from '@/utils/letters'
 import sci, { getToday } from '@/utils/sci'
 
@@ -62,15 +71,23 @@ export default {
     lease: { type: Object, required: true }
   },
   data: () => ({
+    loaded: false,
+    jointRule: undefined, // Agreement needed between several owners
     letters: [],
     inspections: []
   }),
   computed: {
+    isFarm () {
+      return isRural(this.lease)
+    },
     hasEmail () {
       return this.lease.tenants.some(({ email }) => email)
     },
+    hasContract () {
+      return this.letters.some(({ kind }) => kind === 'lease')
+    },
     kinds () {
-      return [...(this.lease.kind === 'other' ? [] : ['lease']), 'guarantee', 'insurance', ...(this.lease.index ? ['revision'] : []), ...(this.lease.late > 0 ? ['formalnotice'] : [])]
+      return [...(this.isFarm ? [] : ['lease']), 'guarantee', 'insurance', ...(this.lease.index ? ['revision'] : []), ...(this.lease.late > 0 ? ['formalnotice'] : [])]
     }
   },
   mounted: function () {
@@ -80,7 +97,10 @@ export default {
     async refresh () {
       try {
         const [letters, inspections] = await Promise.all(['letters', 'inspections'].map(name => this.get('/lease/' + this.lease._id + '/' + name)))
-        Object.assign(this, { letters, inspections })
+        if (this.isOwner && (await this.get('/associates')).filter(({ usufruct }) => usufruct > 0).length > 1) {
+          this.jointRule = getJointRule(this.lease, this.lease.refs.property)
+        }
+        Object.assign(this, { letters, inspections, loaded: true })
       } catch (error) {
         this.showError(error)
       }
@@ -103,8 +123,10 @@ export default {
       // What was written for the previous one
       const previous = this.letters.find(letter => letter.kind === kind)?.values
       this.openForm({
-        title: this.$t('sci.letters.' + kind), text: this.$t('sci.letters.' + kind + '_help'), fields, width: 900, values: { ...getLetterValues(kind, options), ...previous },
-        save: ({ figures, ...values }) => SCIService.post(this.condoid, '/lease/' + this.lease._id + '/letter', { kind, values: Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null && value !== undefined && value !== '')) })
+        title: this.$t('sci.letters.' + kind), text: this.$t('sci.letters.' + kind + '_help') + (kind === 'lease' && this.lease.kind === 'other' && options.property?.type !== 'dwelling' ? '\n\n' + this.$t('sci.rural.warning') : '') + (kind === 'lease' && this.jointRule ? '\n\n' + this.$t('sci.joint.rule_' + this.jointRule) : ''), fields, width: 900, values: { ...getLetterValues(kind, options), ...previous },
+        save: ({ figures, ...values }) => SCIService.post(this.condoid, '/lease/' + this.lease._id + '/letter', { kind, values: Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null && value !== undefined && value !== '')) }),
+        // To read and print it
+        saved: letter => kind === 'lease' && letter?.document ? this.open(letter.document) : this.refresh()
       })
     },
     send ({ _id, kind }) {

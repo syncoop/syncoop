@@ -40,9 +40,9 @@ export default {
   },
   props: {
     condoid: { type: String, default: undefined },
-    hoaid: { type: String, default: undefined }, // Instead of `condoid`, for the letters, the signatures and the drive
+    hoaid: { type: String, default: undefined }, // Instead of `condoid`, for the letters, the signatures, the text messages and the drive
     own: { type: Boolean, default: false }, // The ones of the user
-    kind: { type: String, required: true } // Texts: `mail`, `sign`, `online`, `einvoice`, `register` or `drive`
+    kind: { type: String, required: true } // Texts: `mail`, `sign`, `online`, `einvoice`, `register`, `drive` or `sms`
   },
   emits: ['change'],
   data: () => ({
@@ -54,7 +54,7 @@ export default {
       return this.$i18n.locale
     },
     path () {
-      return { mail: '/mail', sign: '/signature', online: '/payments/accounts', einvoice: '/einvoices/accounts', register: '/register/accounts', drive: '/drive' }[this.kind]
+      return { mail: '/mail', sign: '/signature', online: '/payments/accounts', einvoice: '/einvoices/accounts', register: '/register/accounts', drive: '/drive', sms: '/sms' }[this.kind]
     }
   },
   mounted: function () {

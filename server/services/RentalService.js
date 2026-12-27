@@ -1,10 +1,10 @@
 import * as sci from '../db/sci.js';
-import { divideAmount, roundAmount } from './AccountingService.js';
+import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { checkLeaseRules, getDefaultKind, getLeaseRules } from './furnishedrules.js';
 import { isVatLiable } from './ownerrules.js';
 import { change, runAlone } from './lock.js';
-import { addDays, addMonths, allocatePayments, countDays, getLeaseTerms, getMonth, getMonthlyCall, getMonthStart, getToday, isSettlement, reviseRent, toDay } from './scirules.js';
+import { addDays, addMonths, allocatePayments, countDays, getLeaseTerms, getMonth, getMonthlyCall, getMonthStart, getToday, getUsualCall, isSettlement, reviseRent, toDay } from './scirules.js';
 
 // The next rent is called some days before the month
 const CALL_DAYS = 10;
@@ -13,6 +13,9 @@ const SETTLEMENT_DAYS = 30;
 const RECEIPT_DAYS = 45; // An older receipt is not sent by itself
 // The rent of the dwellings with a low energy class cannot increase, for the leases signed or renewed since this day
 const ENERGY_DATE = new Date('2022-08-24T00:00:00.000Z');
+
+// A rural lease lasts nine years, and is renewed for nine others without a notice of eighteen months
+const RURAL = { months: 9 * 12, notice: 18 };
 
 const isSame = (a, b) => String(a) === String(b);
 const sumOf = (calls, key) => roundAmount(calls.reduce((sum, call) => sum + (call[key] || 0), 0));
@@ -56,6 +59,26 @@ export default class RentalService {
     };
   }
 
+  /** Terms of today, with the usual payment. */
+  getCurrent(lease) {
+    const current = getLeaseTerms(lease, new Date());
+    return { current, usual: roundAmount(getUsualCall(lease, current) * (1 + (lease.vat || 0) / 100)) };
+  }
+
+  /** Next end of a rural lease, and the last day of the notice to refuse its renewal. */
+  getRenewal({ kind, startdate, renewaldate, enddate }) {
+    if (kind !== 'rural' || enddate) {
+      return undefined;
+    }
+    const start = toDay(renewaldate || startdate);
+    let count = 1;
+    while (addMonths(start, count * RURAL.months - RURAL.notice) < getToday()) {
+      ++count;
+    }
+    const next = addMonths(start, count * RURAL.months);
+    return { enddate: addDays(next, -1), notice: addDays(addMonths(next, -RURAL.notice), -1) };
+  }
+
   isActive({ startdate, enddate }, date = new Date()) {
     return toDay(startdate) <= toDay(date) && (!enddate || toDay(enddate) >= toDay(date));
   }
@@ -64,7 +87,7 @@ export default class RentalService {
     const result = [];
     for (const lease of await sci.leases.getAll(condoid, {}, { num: 1 })) {
       const { late, remaining, advance, depositpaid } = await this.getAccount(lease);
-      result.push({ ...lease, current: getLeaseTerms(lease, new Date()), active: this.isActive(lease), late, remaining, advance, depositpaid });
+      result.push({ ...lease, ...this.getCurrent(lease), renewal: this.getRenewal(lease), active: this.isActive(lease), late, remaining, advance, depositpaid });
     }
     return result;
   }
@@ -75,7 +98,7 @@ export default class RentalService {
       return null;
     }
     const property = await sci.properties.getById(condoid, lease.property);
-    return { ...lease, current: getLeaseTerms(lease, new Date()), active: this.isActive(lease), nextrevision: this.getNextRevision(lease, property), refs: { property }, ...await this.getAccount(lease) };
+    return { ...lease, ...this.getCurrent(lease), renewal: this.getRenewal(lease), active: this.isActive(lease), nextrevision: this.getNextRevision(lease, property), refs: { property }, ...await this.getAccount(lease) };
   }
 
   async getFirstDay(condoid) {
@@ -157,7 +180,11 @@ export default class RentalService {
       return null;
     }
     const { tenants, business, paymentday, deposit, renewaldate, index, note, emails, einvoice, kind = lease.kind, furnished = lease.furnished, flatcharges = lease.flatcharges } = values;
-    const changed = { ...lease, tenants, business, paymentday, deposit: deposit || 0, renewaldate, index, note, emails, einvoice, kind, furnished, flatcharges };
+    // Its rent is for a year, and not for a month
+    if ((kind === 'rural') !== (lease.kind === 'rural')) {
+      throw new RuleError('lease_rural', 'A lease cannot become a rural lease, nor the opposite.');
+    }
+    const changed = { ...lease, tenants, business, paymentday: lease.paymentmonths ? lease.paymentday : paymentday, deposit: deposit || 0, renewaldate, index, note, emails, einvoice, kind, furnished, flatcharges };
     await this.checkRules(sci.leases.validate(changed), await this.prepareProperty(condoid, lease), false);
     this.checkInvoicing({ einvoice, vat: lease.vat, business });
     this.logger.info('Updating lease #' + leaseid);
@@ -238,16 +265,26 @@ export default class RentalService {
     return max(fromdate, addDays(getMonthStart(period), lease.paymentday - 1));
   }
 
+  /** The months of the lease which are not called yet, until a day. */
+  async getMissingCalls(lease, until) {
+    // The last instalment of a rural lease can be after its end
+    const last = getMonth(lease.paymentmonths ? until : min(until, lease.enddate || until));
+    const known = new Set((await sci.rentcalls.getAll(lease.condo, { lease: lease._id, type: 'rent' })).map(({ period }) => period));
+    const calls = [];
+    for (let month = getMonth(lease.callsfrom); month <= last; month = getMonth(addMonths(getMonthStart(month), 1))) {
+      const call = known.has(month) ? undefined : getMonthlyCall(lease, month);
+      if (call && call.rent + call.charges > 0) {
+        calls.push(call);
+      }
+    }
+    return calls;
+  }
+
   /** Create the missing calls of the lease, until the next month when it is close. */
   createCalls(lease) {
     return runAlone('calls' + lease._id, async () => {
-      const last = getMonth(min(addDays(new Date(), CALL_DAYS), lease.enddate || addDays(new Date(), CALL_DAYS)));
-      const known = new Set((await sci.rentcalls.getAll(lease.condo, { lease: lease._id, type: 'rent' })).map(({ period }) => period));
-      for (let month = getMonth(lease.callsfrom); month <= last; month = getMonth(addMonths(getMonthStart(month), 1))) {
-        const call = known.has(month) ? undefined : getMonthlyCall(lease, month);
-        if (call && call.rent + call.charges > 0) {
-          await this.createCall(lease, { ...call, type: 'rent', duedate: this.getDueDate(lease, call) }, this.getCallLabel(lease, month));
-        }
+      for (const call of await this.getMissingCalls(lease, addDays(new Date(), CALL_DAYS))) {
+        await this.createCall(lease, { ...call, type: 'rent', duedate: this.getDueDate(lease, call) }, this.getCallLabel(lease, call.period));
       }
     });
   }
@@ -283,7 +320,7 @@ export default class RentalService {
       const part = index === parts.length - 1 ? vat : roundAmount((rent + charges) * lease.vat / 100);
       vat = roundAmount(vat - part);
       await this.createCall(lease, {
-        type: 'correction', period: first.period, rank: ++rank, corrects: first._id, fromdate: first.fromdate, todate: max(first.todate, target.todate || first.todate),
+        type: 'correction', period: first.period, rank: ++rank, corrects: first._id, ...(first.covers && { covers: first.covers }), fromdate: first.fromdate, todate: max(first.todate, target.todate || first.todate),
         duedate: isCredit ? today : max(first.duedate, addDays(today, SETTLEMENT_DAYS)), rent, charges, vat: part
       }, (isCredit ? 'Avoir ' : 'Facture complémentaire ') + first.period + ' - ' + this.getTenantName(lease), day);
     }
@@ -441,7 +478,7 @@ export default class RentalService {
       throw new RuleError('revision_early', 'The rent can be revised once a year, and not for the past.');
     }
     const index = Number(value);
-    if (!/^\d{4}-T[1-4]$/.test(quarter) || !(index > 0) || quarter.slice(-1) !== lease.index.quarter.slice(-1) || quarter <= lease.index.quarter) {
+    if (!/^\d{4}(-T[1-4])?$/.test(quarter) || !(index > 0) || quarter.slice(4) !== lease.index.quarter.slice(4) || quarter <= lease.index.quarter) {
       throw new RuleError('revision_quarter', 'The new index must be the one of the same quarter, of a later year.');
     }
     const current = getLeaseTerms(lease, day);
@@ -453,18 +490,6 @@ export default class RentalService {
   }
 
   /* ---- Charges ---- */
-
-  /** Part of the operation for a property. */
-  async getPropertyPart(operation, propertyid) {
-    const { amount, recoverable = 0 } = operation;
-    if (!operation.key) {
-      return isSame(operation.property, propertyid) ? { amount, recoverable } : undefined;
-    }
-    const { shares } = await this.container.get('sharekey').getById(operation.condo, operation.key) || { shares: [] };
-    const index = shares.findIndex(({ item }) => isSame(item, propertyid));
-    const weights = shares.map(({ value }) => value);
-    return index === -1 ? undefined : { amount: divideAmount(amount, weights)[index], recoverable: divideAmount(recoverable, weights)[index] };
-  }
 
   /** What the tenant paid in advance for the charges of a year, and what they cost while the tenant was there. */
   async getChargeStatement(condoid, leaseid, year) {
@@ -480,10 +505,11 @@ export default class RentalService {
     const total = countDays(start, end);
     const calls = (await sci.rentcalls.getAll(condoid, { lease: leaseid, type: { $in: ['rent', 'correction'] }, fromdate: { $gte: start, $lte: end } })).filter((call) => !isSettlement(call));
     const items = [];
+    const { getPart } = await this.container.get('sharekey').getDivider(condoid);
     for (const operation of await sci.operations.getAll(condoid, { state: 'confirmed', recoverable: { $gt: 0 }, date: { $gte: start, $lte: end } }, { date: 1 })) {
-      const part = await this.getPropertyPart(operation, lease.property);
-      if (part?.recoverable > 0) {
-        items.push({ operation: operation._id, date: operation.date, label: operation.label, amount: part.recoverable, part: roundAmount(part.recoverable * days / total) });
+      const recoverable = getPart(operation, lease.property, operation.recoverable);
+      if (recoverable > 0) {
+        items.push({ operation: operation._id, date: operation.date, label: operation.label, amount: recoverable, part: roundAmount(recoverable * days / total) });
       }
     }
     const sum = (values) => roundAmount(values.reduce((result, value) => result + value, 0));
@@ -547,7 +573,7 @@ export default class RentalService {
     const { credited, ...found } = lease?.calls.find(({ _id }) => isSame(_id, callid)) || {};
     // Without what a credit note removed from it
     const reduced = credited && Object.fromEntries(Object.entries(credited).map(([key, amount]) => [key, roundAmount((found[key] || 0) - amount)]));
-    return lease && { ...found, ...(reduced && { ...reduced, total: sumOf([reduced], 'rent') + sumOf([reduced], 'charges') + sumOf([reduced], 'vat') }), lease: { _id: lease._id, tenants: lease.tenants, business: lease.business }, property: lease.refs.property };
+    return lease && { ...found, ...found.covers, ...(reduced && { ...reduced, total: sumOf([reduced], 'rent') + sumOf([reduced], 'charges') + sumOf([reduced], 'vat') }), lease: { _id: lease._id, tenants: lease.tenants, business: lease.business }, property: lease.refs.property };
   }
 
   /** Only for a rent entirely paid: the law forbids a receipt otherwise. Only the managers see the document. */

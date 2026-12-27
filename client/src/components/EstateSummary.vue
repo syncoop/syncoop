@@ -25,6 +25,8 @@
         <v-btn color="primary" @click="$router.push('/condominium/' + estate.condo + '/estate/' + estate._id + '/owner')">{{ $t('estate.changeowner') }}</v-btn>
       </div>
 
+      <JointOwners v-if="!condoStore.isSCI" :estate="estate" :readOnly="readOnly" @change="$emit('change')" />
+
       <v-list-subheader v-if="estate.refs.account" inset>{{ $t('menu.accounting') }}</v-list-subheader>
 
       <v-list-item v-if="estate.refs.account">
@@ -39,7 +41,10 @@
   </div>
 </template>
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import ContactSheet from './ContactSheet.vue'
+import JointOwners from './JointOwners.vue'
 import MoneyValue from './MoneyValue.vue'
 
 export default {
@@ -47,7 +52,12 @@ export default {
   props: ['estate', 'readOnly'],
   components: {
     ContactSheet,
+    JointOwners,
     MoneyValue
+  },
+  emits: ['change'],
+  computed: {
+    ...mapStores(useCondoStore)
   }
 }
 </script>

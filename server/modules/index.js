@@ -1,6 +1,7 @@
 import anah from './anah/index.js';
 import ar24 from './ar24/index.js';
 import b2brouter from './b2brouter/index.js';
+import brevo from './brevo/index.js';
 import claude from './claude/index.js';
 import consoapi from './consoapi/index.js';
 import config from '../config.js';
@@ -15,6 +16,7 @@ import maileva from './maileva/index.js';
 import mcp from './mcp/index.js';
 import mollie from './mollie/index.js';
 import mysendingbox from './mysendingbox/index.js';
+import ovhsms from './ovhsms/index.js';
 import panoramax from './panoramax/index.js';
 import paypal from './paypal/index.js';
 import { loadPrivate } from './private.js';
@@ -36,7 +38,7 @@ import yousign from './yousign/index.js';
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
-  ar24, mysendingbox, maileva, yousign, docage, docusign, webdav, grdf, consoapi, mollie, stripe, paypal, superpdp, b2brouter, claude, enablebanking, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, timestamp, smtp, mcp
+  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, webdav, grdf, consoapi, mollie, stripe, paypal, superpdp, b2brouter, claude, enablebanking, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, timestamp, smtp, mcp
 ].map(checkModule);
 
 for (const module of modules) {

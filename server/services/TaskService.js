@@ -49,6 +49,11 @@ export default class TaskService {
     return [...suggestions, ...await this.getManagerSuggestions(condo, assemblies), ...shared];
   }
 
+  /** Something important is left, even without any suggestion: a first step, or a late payment which was already reminded. */
+  async isWaiting(condo) {
+    return !await this.container.get('guide').isReady(condo) || this.container.get('late').hasLate(condo);
+  }
+
   getVoteSuggestions(assemblies, userid) {
     const assembly = this.container.get('assembly');
     return assemblies.flatMap((item) => item.participants
@@ -83,6 +88,8 @@ export default class TaskService {
     addCount('estate_shares', estates.filter((estate) => !(Number(estate.fraction) > 0)).length);
     addCount('estate_owner', estates.filter((estate) => !(estate.owners || []).some((owner) => isCurrentOwner(owner, now))).length);
 
+    addCount('estate_mandate', estates.filter((estate) => (estate.owners || []).some((owner) => isCurrentOwner(owner, now) && owner.joint && !owner.mandated)).length);
+
     const accounting = this.container.get('accounting');
     const exercise = await accounting.getCurrentExercise(condo._id);
     if (!exercise) {
@@ -109,7 +116,7 @@ export default class TaskService {
       suggestions.push({ type: 'fundraising_publish', label, target: _id });
     });
 
-    return [...suggestions, ...this.getAssemblySuggestions(assemblies)];
+    return [...suggestions, ...await this.container.get('estatesale').getSuggestions(condo), ...this.getAssemblySuggestions(assemblies)];
   }
 
   getAssemblySuggestions(assemblies) {

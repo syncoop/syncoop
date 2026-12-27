@@ -5,10 +5,10 @@ import * as estates from '../db/estates.js';
 import * as sci from '../db/sci.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { isCurrentOwner } from './owners.js';
+import { getPeople, isCurrentOwner } from './owners.js';
 import { change, runAlone } from './lock.js';
 import { SCI_NUMBERS } from './scichart.js';
-import { addDays, addMonths, getHoldings, getLoanSchedule, getShareTotal, getToday, SCI_REGION, toDay } from './scirules.js';
+import { addDays, addMonths, getBuildingShares, getHoldings, getLoanSchedule, getShareTotal, getToday, SCI_REGION, toDay } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
 
@@ -108,17 +108,18 @@ export default class SCIService {
   /* ---- Associates ---- */
 
   /** With the address of an account the associate can connect, otherwise only their contact is kept. */
-  async preparePerson({ firstname, lastname, email }) {
+  async preparePerson({ firstname, lastname, email, professional }) {
     const mail = String(email ?? '').trim().toLowerCase();
+    const status = professional === undefined ? {} : { professional: professional === true };
     const user = await this.container.get('user').getByEmail(mail);
     if (user && user.state === 'active' && isSame(user.contact.email.toLowerCase(), mail)) {
-      return { user: user._id, name: user.contact.firstname + ' ' + user.contact.lastname, email: mail };
+      return { user: user._id, name: user.contact.firstname + ' ' + user.contact.lastname, email: mail, ...status };
     }
     if (!String(firstname ?? '').trim() || !String(lastname ?? '').trim()) {
       throw new RuleError('associate_unknown', 'No active user has this address: the name is required.');
     }
     const contact = { firstname: firstname.trim(), lastname: lastname.trim(), ...(mail && { email: mail }) };
-    return { contact, name: contact.firstname + ' ' + contact.lastname, email: mail };
+    return { contact, name: contact.firstname + ' ' + contact.lastname, email: mail, ...status };
   }
 
   async addAssociate(condoid, { contact, ...person }) {
@@ -150,7 +151,7 @@ export default class SCIService {
   }
 
   async removeAssociate(condoid, associateid) {
-    if (await sci.moves.count(condoid, { $or: [{ from: associateid }, { to: associateid }] }) > 0 || await sci.operations.count(condoid, { associate: associateid }) > 0) {
+    if (await sci.moves.count(condoid, { $or: [{ from: associateid }, { to: associateid }] }) > 0 || await sci.operations.count(condoid, { $or: [{ associate: associateid }, { paidby: associateid }] }) > 0) {
       throw new RuleError('associate_used', 'The associate has shares or operations.');
     }
     return sci.associates.remove(condoid, { _id: associateid });
@@ -254,6 +255,15 @@ export default class SCIService {
 
   async prepareProperty(condoid, values, userid, previous = undefined) {
     const property = sci.properties.validate({ ...values, condo: condoid });
+    if (property.building) {
+      const building = await sci.buildings.getById(condoid, property.building);
+      if (!building) {
+        throw new InvalidRequestError('Unknown building.');
+      }
+      property.address = building.address || property.address;
+    } else {
+      delete property.share;
+    }
     const link = property.link;
     if (link && !(previous?.link && isSame(previous.link.estate, link.estate))) {
       if (!(await this.getLinkableEstates(userid)).some(({ estate, condo }) => isSame(estate, link.estate) && isSame(condo, link.condo))) {
@@ -265,12 +275,93 @@ export default class SCIService {
 
   async createProperty(condoid, values, userid) {
     this.logger.info('Creating new property for SCI #' + condoid);
-    return sci.properties.create(await this.prepareProperty(condoid, values, userid));
+    const property = await sci.properties.create(await this.prepareProperty(condoid, values, userid));
+    await this.saveBuildingKey(condoid, property.building);
+    return property;
   }
 
   async updateProperty(condoid, propertyid, values, userid) {
     const previous = await sci.properties.getById(condoid, propertyid);
-    return previous && sci.properties.update(condoid, propertyid, await this.prepareProperty(condoid, values, userid, previous));
+    if (!previous) {
+      return null;
+    }
+    const property = await this.prepareProperty(condoid, values, userid, previous);
+    if (!isSame(previous.building, property.building)) {
+      await this.checkLeaving(condoid, previous);
+    }
+    const result = await sci.properties.update(condoid, propertyid, property);
+    for (const building of new Set([previous.building, property.building].filter(Boolean).map(String))) {
+      await this.saveBuildingKey(condoid, id(building));
+    }
+    return result;
+  }
+
+  /* ---- Buildings ---- */
+
+  getBuildings(condoid) {
+    return sci.buildings.getAll(condoid, {}, { label: 1 });
+  }
+
+  /** The share key of a building always has the shares of its properties. */
+  async saveBuildingKey(condoid, buildingid) {
+    const building = buildingid && await sci.buildings.getById(condoid, buildingid);
+    if (building) {
+      const key = await this.container.get('sharekey').saveBuilding(condoid, building, getBuildingShares(await sci.properties.getAll(condoid, { building: buildingid })));
+      await (key ? sci.buildings.set(condoid, buildingid, { key }) : sci.buildings.unset(condoid, buildingid, 'key'));
+    }
+  }
+
+  /** What was already shared in the building would change. */
+  async checkLeaving(condoid, { building: buildingid }) {
+    const building = buildingid && await sci.buildings.getById(condoid, buildingid);
+    if (building?.key && await this.container.get('sharekey').isUsed(condoid, building.key)) {
+      throw new RuleError('building_shared', 'The building already has shared operations or loans.');
+    }
+  }
+
+  /** With its properties: [{ label, type, area, share }]. */
+  async createBuilding(condoid, { lots, ...values }, userid) {
+    const building = sci.buildings.validate({ ...values, key: undefined, condo: condoid });
+    if (!Array.isArray(lots) || lots.length === 0 || lots.length > 200) {
+      throw new InvalidRequestError('A building needs its properties.');
+    }
+    const { address, purchasedate } = building;
+    const properties = lots.map(({ label, type, area, share }) => ({ label, type, area, share, address, purchasedate }));
+    properties.forEach((property) => sci.properties.validate({ ...property, condo: condoid }));
+    this.logger.info('Creating new building for SCI #' + condoid);
+    const created = await sci.buildings.create(building);
+    for (const property of properties) {
+      await sci.properties.create(await this.prepareProperty(condoid, { ...property, building: created._id }, userid));
+    }
+    await this.saveBuildingKey(condoid, created._id);
+    return created;
+  }
+
+  /** Its address is the one of its properties. They can have been bought on other days. */
+  async updateBuilding(condoid, buildingid, values) {
+    const previous = await sci.buildings.getById(condoid, buildingid);
+    if (!previous) {
+      return null;
+    }
+    const building = sci.buildings.validate({ ...values, key: previous.key, condo: condoid });
+    const result = await sci.buildings.update(condoid, buildingid, building);
+    const getTime = (date) => date && toDay(date).getTime();
+    for (const { _id, purchasedate } of await sci.properties.getAll(condoid, { building: buildingid })) {
+      const isShared = !purchasedate || getTime(purchasedate) === getTime(previous.purchasedate);
+      const changes = { ...(building.address && { address: building.address }), ...(isShared && building.purchasedate && { purchasedate: building.purchasedate }) };
+      if (Object.keys(changes).length > 0) {
+        await sci.properties.set(condoid, _id, changes);
+      }
+    }
+    await this.saveBuildingKey(condoid, buildingid);
+    return result;
+  }
+
+  async removeBuilding(condoid, buildingid) {
+    if (await sci.properties.count(condoid, { building: buildingid }) > 0) {
+      throw new RuleError('building_used', 'The building still has properties.');
+    }
+    return sci.buildings.remove(condoid, { _id: buildingid });
   }
 
   async removeProperty(condoid, propertyid) {
@@ -279,12 +370,16 @@ export default class SCIService {
         throw new RuleError('property_used', 'The property has leases, operations, loans or fixed assets.');
       }
     }
-    if ((await this.container.get('sharekey').getAll(condoid)).some(({ shares }) => shares.some(({ item }) => isSame(item, propertyid)))) {
+    const property = await sci.properties.getById(condoid, propertyid);
+    await this.checkLeaving(condoid, property || {});
+    if ((await this.container.get('sharekey').getAll(condoid)).some(({ building, shares }) => !building && shares.some(({ item }) => isSame(item, propertyid)))) {
       throw new RuleError('property_used', 'The property is in a share key.');
     }
     await sci.gains.remove(condoid, { property: propertyid });
     await this.container.get('picture').forget(condoid, propertyid);
-    return sci.properties.remove(condoid, { _id: propertyid });
+    const result = await sci.properties.remove(condoid, { _id: propertyid });
+    await this.saveBuildingKey(condoid, property?.building);
+    return result;
   }
 
   /**
@@ -294,7 +389,7 @@ export default class SCIService {
   async recordCondominiumCall(estate, { entry, label, date, amount }) {
     const condominium = this.container.get('condominium');
     const origin = await condominium.getById(estate.condo);
-    const allowed = [...await condominium.getManagers(origin), ...(estate.owners || []).filter((owner) => owner.user && isCurrentOwner(owner)).map(({ user }) => user.toString())];
+    const allowed = [...await condominium.getManagers(origin), ...(estate.owners || []).filter((owner) => isCurrentOwner(owner)).flatMap(getPeople).filter(({ user }) => user).map(({ user }) => user.toString())];
     for (const property of await sci.properties.collection.find({ 'link.estate': estate._id })) {
       const condo = await condominiums.getById(property.condo);
       if (!(amount > 0) || !condo || condo.archived || !(await condominium.getManagers(condo)).some((manager) => allowed.includes(manager))) {
@@ -327,6 +422,12 @@ export default class SCIService {
     if (loan.property && !await sci.properties.getById(condoid, loan.property)) {
       throw new InvalidRequestError('Unknown property.');
     }
+    if (loan.key) {
+      if (!await this.container.get('sharekey').getById(condoid, loan.key)) {
+        throw new InvalidRequestError('Unknown share key.');
+      }
+      delete loan.property;
+    }
     this.logger.info('Saving loan of SCI #' + condoid);
     const result = loanid ? await sci.loans.update(condoid, loanid, loan) : await sci.loans.create(loan);
     if (loanid && result.matched) {
@@ -355,7 +456,7 @@ export default class SCIService {
     const today = getToday();
     for (const { n, date, interest, insurance, total } of getLoanSchedule(loan).filter(({ date }) => date >= from && date <= today)) {
       await this.container.get('scioperation').createDraft({
-        condo: loan.condo, date, category: 'loan_payment', label: loan.label + ' ' + n + '/' + loan.months, amount: total, interest, insurance, loan: loan._id, property: loan.property,
+        condo: loan.condo, date, category: 'loan_payment', label: loan.label + ' ' + n + '/' + loan.months, amount: total, interest, insurance, loan: loan._id, property: loan.property, key: loan.key,
         source: 'loan:' + loan._id + ':' + n
       });
     }

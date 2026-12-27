@@ -8,6 +8,7 @@ import { findIncomplete, getAgenda, getTemplates } from './assemblytemplates.js'
 import { SCI_REGION } from './scirules.js';
 import { getTexts } from './texts.js';
 import { isCurrentOwner } from './owners.js';
+import { getMobile, maskMobile } from './phones.js';
 
 const TRANSITIONS = {
   draft: ['published', 'canceled'],
@@ -534,6 +535,56 @@ export default class AssemblyService {
       throw new RuleError('link_unsent', 'The link cannot be sent.');
     }
     return { sent: true };
+  }
+
+  /** The participants who did not say yet whether they come, and whose mobile phone is known. */
+  async getSmsPeople(assembly) {
+    const people = [];
+    for (const { owner, attend, procuration, correspondence } of assembly.state === 'published' ? assembly.participants : []) {
+      const contact = typeof attend !== 'boolean' && !procuration && !correspondence && (await this.findPerson(assembly.condo, owner))?.contact;
+      const mobile = contact && getMobile(contact.mobile, contact.address);
+      if (mobile) {
+        people.push({ name: [contact.firstname, contact.lastname].filter(Boolean).join(' '), mobile });
+      }
+    }
+    return people;
+  }
+
+  /** Without `provider`, the organisation did not connect one. */
+  async getSmsReminder(condo, assemblyid) {
+    const assembly = await this.getById(condo._id, assemblyid);
+    const account = await this.container.get('sms').getAccount(condo);
+    return assembly && { provider: account?.name, last: assembly.smsdate, people: (await this.getSmsPeople(assembly)).map(({ name, mobile }) => ({ name, mobile: maskMobile(mobile) })) };
+  }
+
+  /** It never replaces the convening letter. */
+  async remindBySms(condo, assemblyid) {
+    const assembly = await this.getById(condo._id, assemblyid);
+    if (!assembly) {
+      return null;
+    }
+    const people = await this.getSmsPeople(assembly);
+    const now = new Date();
+    const sms = this.container.get('sms');
+    if (people.length === 0) {
+      throw new RuleError('sms_mobile', 'Nobody to remind has a mobile phone number.');
+    }
+    if (!await sms.getAccount(condo)) {
+      throw new RuleError('sms_channel', 'No provider of text messages is connected.');
+    }
+    if (!(await assemblies.setSmsDate(condo._id, assembly._id, now, new Date(now - 86400000))).matched) {
+      throw new RuleError('reminder_recent', 'The same reminder was already made in the last days.');
+    }
+    const language = condo.region === 'fr' || condo.type === 'sci' ? 'fr' : 'en';
+    const time = assembly.date.toLocaleTimeString(language === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: config.timeZone, hour: '2-digit', minute: '2-digit' });
+    const text = sms.getText(condo, 'sms_assembly', language, { date: getDay(assembly.date), time });
+    try {
+      return await sms.send(condo, people.map(({ mobile }) => mobile), text);
+    } catch (error) {
+      // Nothing left: it can be tried again
+      await assemblies.setSmsDate(condo._id, assembly._id, assembly.smsdate || new Date(0), new Date(now.getTime() + 1));
+      throw error;
+    }
   }
 
   async findPerson(condoid, personid) {

@@ -49,6 +49,26 @@ class FundingService extends BaseService {
     return this.call('get', condoid + '/sale/' + saleid)
   }
 
+  getSaleClaims (condoid, estateid) {
+    return this.call('get', condoid + '/estate/' + estateid + '/sale/claims')
+  }
+
+  setSaleSent (condoid, saleid, date) {
+    return this.call('put', condoid + '/sale/' + saleid + '/sent', { date })
+  }
+
+  chargeSale (condoid, saleid, amount) {
+    return this.call('post', condoid + '/sale/' + saleid + '/fee', { amount })
+  }
+
+  removeSaleFee (condoid, saleid) {
+    return this.call('delete', condoid + '/sale/' + saleid + '/fee')
+  }
+
+  removeSale (condoid, saleid) {
+    return this.call('delete', condoid + '/sale/' + saleid)
+  }
+
   generateSale (condoid, saleid) {
     return this.call('post', condoid + '/sale/' + saleid + '/document')
   }

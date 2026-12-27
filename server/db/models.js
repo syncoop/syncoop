@@ -17,7 +17,7 @@ const contact = Joi.object().keys({
   lastname: Joi.string().required(),
   address: address,
   email: Joi.string().email(),
-  mobile: Joi.string().empty('').phoneNumber()
+  mobile: Joi.string().empty('').phoneNumber({ defaultCountry: 'FR' }) // Other countries: with their prefix
 });
 
 const division = Joi.object().keys({

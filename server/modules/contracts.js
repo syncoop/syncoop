@@ -1,7 +1,7 @@
 const TYPES = ['text', 'textarea', 'number', 'checkbox', 'url'];
 
 /** What the services can be told, for the administrators and the privacy policy. */
-export const DATA = ['identity', 'email', 'address', 'letter', 'document', 'message', 'payment', 'invoice', 'bank', 'condominium', 'place', 'position', 'hash', 'meter'];
+export const DATA = ['identity', 'email', 'phone', 'address', 'letter', 'document', 'message', 'payment', 'invoice', 'bank', 'condominium', 'place', 'position', 'hash', 'meter'];
 
 /**
  * What a module of each kind gives. With `account`, a customer connects its own account: the module also describes the `fields` of this account
@@ -47,6 +47,8 @@ export const CONTRACTS = {
    * `interval` is the least number of minutes between two calls of `getStatus` for the same request.
    */
   signature: { account: true, functions: ['send', 'getStatus', 'getFile', 'cancel'] },
+  /** Text messages: `send(credentials, { mobile, text })`, with a number such as +33612345678, which returns { reference }. It only accepts the message, nobody knows whether it was read. */
+  sms: { account: true, functions: ['send'] },
   /**
    * Drive of an organisation or of a user: `open(credentials)` returns { put(folders, name, content, type) }, which creates the folders and replaces a file with the same
    * name. Its errors have `whole` when the next files would fail too.

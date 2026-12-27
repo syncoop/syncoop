@@ -111,9 +111,10 @@ export default class SignatureService {
       throw new RuleError('signature_guarantee', 'The guarantor has to write a mention: this document is signed on paper.');
     }
     if (['lease', 'inspection'].includes(letter?.kind)) {
+      const owners = letter.kind === 'lease' ? (letter.values.owners || []).map(({ name }) => find(name)).filter(Boolean) : [];
       const lessor = (condo.company?.manager && find(condo.company.manager)) || people.find(({ group }) => group === 'manager');
       return [
-        ...(lessor ? [{ role: 'lessor', firstname: lessor.firstname, lastname: lessor.lastname, email: lessor.email }] : []),
+        ...(owners.length > 0 ? owners : [lessor].filter(Boolean)).map(({ firstname, lastname, email }) => ({ role: 'lessor', firstname, lastname, email })),
         ...people.filter(({ lease }) => isSame(lease, letter.lease)).map(({ firstname, lastname, email }) => ({ role: 'tenant', firstname, lastname, email }))
       ];
     }

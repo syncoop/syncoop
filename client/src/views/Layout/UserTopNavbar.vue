@@ -9,7 +9,7 @@
     </v-btn>
 
     <v-btn @click="$router.push('/user/notifications')" :title="$t('menu.notifications')" icon variant="text">
-      <v-badge :content="notifscount" :model-value="notifscount > 0">
+      <v-badge :content="notificationStore.unread" :model-value="notificationStore.unread > 0">
         <v-icon>mdi-bell</v-icon>
       </v-badge>
     </v-btn>
@@ -29,16 +29,13 @@
 <script>
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
+import { useNotificationStore } from '@/store/notification'
 import LocalChanger from '@/components/LocalChanger.vue'
-import NotificationService from '@/services/NotificationService'
 import UIService from '@/services/UIService'
 
 export default {
-  data: () => ({
-    notifscount: 0
-  }),
   computed: {
-    ...mapStores(useAuthStore),
+    ...mapStores(useAuthStore, useNotificationStore),
     currentUser () {
       return this.authStore.user
     },
@@ -47,10 +44,7 @@ export default {
     }
   },
   mounted: function () {
-    NotificationService.getNotifications().then((notifs) => {
-      this.notifscount = notifs.length
-    },
-    UIService.showRestError)
+    this.notificationStore.refresh().catch(UIService.showRestError)
   },
   methods: {
     logOut () {

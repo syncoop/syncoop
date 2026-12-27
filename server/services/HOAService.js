@@ -277,13 +277,14 @@ export default class HOAService {
     for (const condo of await this.getAllCondominiums(hoaid)) {
       const { _id, name, type = 'condominium' } = condo;
       const tasks = (await this.container.get('task').getSuggestions(condo, hoaid, true)).map(({ type, count, label, date, target }) => ({ type, count, label, date, target }));
+      const waiting = await this.container.get('task').isWaiting(condo);
       if (type === 'sci') {
-        result.push({ _id, name, type, regime: condo.company.regime, ...await this.container.get('sci').getOverview(condo), tasks });
+        result.push({ _id, name, type, regime: condo.company.regime, ...await this.container.get('sci').getOverview(condo), tasks, waiting });
       } else {
         const exercise = await accounting.getCurrentExercise(_id);
         const number = exercise && await accounting.findAccountingNumber(condo.region, 'financial', '512-01', _id);
         const account = number && await accounting.getAccountByAccountingNumber(_id, exercise._id, number._id);
-        result.push({ _id, name, type, balance: account?.balance.current ?? 0, exercise: exercise && { label: exercise.label, todate: exercise.todate }, tasks });
+        result.push({ _id, name, type, balance: account?.balance.current ?? 0, exercise: exercise && { label: exercise.label, todate: exercise.todate }, tasks, waiting });
       }
     }
     return result;

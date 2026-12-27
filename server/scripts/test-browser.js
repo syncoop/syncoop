@@ -234,6 +234,17 @@ async function keepDocument(condoid, name, action) {
   throw new Error('The document ' + name + ' was not created');
 }
 
+/** The file which is only downloaded, then the same one in the documents. */
+async function printStatements(user, condoid, name, button) {
+  const answer = user.page.waitForResponse((response) => response.request().method() === 'GET' && response.url().endsWith('/statements/file'), { timeout: 30000 });
+  await user.press('Télécharger le PDF');
+  const { status, type } = await answer.then((response) => ({ status: response.status(), type: response.headers()['content-type'] }));
+  if (status !== 200 || !type.startsWith('application/pdf')) {
+    throw new Error('The statements are not downloaded: ' + status + ' ' + type);
+  }
+  await keepDocument(condoid, name, () => user.press(button));
+}
+
 async function step(name, action) {
   const time = Date.now();
   let state = 'ok';
@@ -893,9 +904,67 @@ async function useCondominium(user, call, hoa) {
     await proxy.page.close();
   });
 
-  await step('pages of a condominium', async () => {
+  await step('balance sheet of a condominium', async () => {
+    await user.go(base + '/accounting');
+    await user.press('Bilan et compte de résultat');
+    await user.expect('Prévisionnel à la clôture');
+    await user.shot('statements-condominium');
+    await printStatements(user, condo._id, 'statements-condominium', 'Partager avec les copropriétaires');
+  });
+
+  await step('sale of an estate', async () => {
     const [{ _id: estate }] = await call('GET', base + '/estates');
+    const page = base + '/estate/' + estate;
+    const now = new Date().toISOString();
+    await call('POST', page + '/sale', { date: now });
+    await call('POST', page + '/sale', { kind: 'opposition', received: now, claims: { recent: 850, previous: 120 }, reason: 'Appels de fonds de janvier et avril, impayés.', domicile: '1 rue du Test, 75001 Paris' });
+    await user.go(page + '?tab=sale');
+    await user.press('Créer un pré-état daté');
+    await user.press('Enregistrer');
+    await user.expect('Pré-état daté - ');
+    await user.expect('Opposition au prix de vente - ');
+    await user.press("S'opposer au versement du prix");
+    await user.expect('Avis du notaire reçu le');
+    await user.shot('sale-opposition-form');
+    await user.press('Annuler');
+    await wait(400);
+    await user.shot('sale-tab');
+    for (const { _id, kind } of await call('GET', page + '/sales')) {
+      // Each document has its own tab
+      await user.go(page + '?tab=sale');
+      await user.go('/pdf/condominium/' + condo._id + '/sale/' + _id);
+      await user.expect({ before: 'Fiche synthétique', statement: '3. Sommes', opposition: 'Élection de domicile' }[kind]);
+      await user.shot('sale-' + kind);
+    }
+  });
+
+  await step('notifications', async () => {
+    const { owner } = await db.collection('hoas').findOne({ _id: new ObjectId(hoa._id) });
+    await db.collection('notifications').insertOne({ user: owner, condo: new ObjectId(condo._id), title: 'notif.signature_ended', description: 'notif.signature_ended_descr', created: new Date(), read: false, icon: 'draw', category: 'document', label: 'Bail' });
+    await user.go('/user/notifications');
+    await user.expect('Document non signé');
+    await user.shot('notifications');
+    await user.press('Tout marquer comme lu');
+    await wait(500);
+    if (await db.collection('notifications').countDocuments({ user: owner, title: 'notif.signature_ended', read: false }) > 0 || await user.page.evaluate(() => document.body.innerText.includes('Tout marquer comme lu'))) {
+      throw new Error('Some notifications are still unread');
+    }
+  });
+
+  await step('pages of a condominium', async () => {
+    const [{ _id: estate }, { _id: second }] = await call('GET', base + '/estates');
     const { _id: exercise } = await call('GET', base + '/accounting/exercise/current');
+    await user.go(base + '/estate/' + second);
+    await user.press('Ajouter des indivisaires');
+    await user.shot('joint-estate-form');
+    const row = (await user.page.$$('.v-dialog .v-row')).at(-1);
+    for (const [index, value] of ['Alix', 'Indivis'].entries()) {
+      await (await row.$$('input'))[index].type(value);
+    }
+    await user.press('Enregistrer');
+    await user.expect("Aucun mandataire commun n'a été désigné");
+    await user.expect('Alix Indivis');
+    await user.shot('joint-estate');
     const pages = ['dashboard', 'details', 'task', 'expenses', 'expense/create', 'budget/create', 'fundraisings', 'fundraising/create', 'accounting', 'accounting/cashbook', 'accounting/exercise/' + exercise + '/statements', 'accounting/exercise/' + exercise + '/entry/create', 'meeting', 'meeting/create/ordinary', 'document', 'message', 'notification', 'estate/' + estate, 'estate/' + estate + '/owner'];
     for (const page of pages) {
       await user.go(base + '/' + page);
@@ -1114,7 +1183,7 @@ async function useCompany(user, call, hoa) {
     company = created._id;
     sci = '/condominium/' + company;
     await user.go(sci + '/details?tab=properties');
-    await user.press('Ajouter');
+    await user.press('Ajouter un bien');
     await user.fill('Libellé', 'Appartement rue du Test');
     await user.fill('Surface', 45);
     await user.fill('Rue', '2 rue du Test');
@@ -1171,6 +1240,7 @@ async function useCompany(user, call, hoa) {
     }
     await user.shot('lease-form');
     await keepDocument(company, 'lease', () => user.press('Enregistrer'));
+    await user.go(sci + '/lease/' + lease._id);
     await user.press('Acte de cautionnement');
     await user.fill('Prénom et nom de la caution', 'Lou Caution');
     await user.fill('Adresse de la caution', '3 rue du Test, 67000 Strasbourg');
@@ -1185,6 +1255,119 @@ async function useCompany(user, call, hoa) {
       await keepDocument(company, name, () => user.press('Créer le document'));
     }
     await user.shot('lease');
+  });
+
+  await step('building with several properties, and their contracts', async () => {
+    await user.go(sci + '/details?tab=properties');
+    await user.press('Ajouter un immeuble');
+    await user.expect('Tantièmes');
+    await user.shot('building-form');
+    await user.press('Annuler');
+    const lots = [
+      { label: 'Immeuble - cabinet', type: 'commercial', area: 60, share: 400 }, { label: 'Immeuble - boutique', type: 'commercial', area: 60, share: 400 },
+      { label: 'Immeuble - parking', type: 'parking', share: 50 }, { label: 'Immeuble - studio', type: 'dwelling', area: 25, share: 150 }
+    ];
+    await call('POST', sci + '/sci/building', { label: 'Immeuble rue du Test', address, purchasedate: YEAR + '-01-01', lots });
+    await user.go(sci + '/dashboard');
+    await user.go(sci + '/details?tab=properties');
+    await user.expect("40 % de l'immeuble");
+    await user.shot('building');
+    await user.go(sci + '/details?tab=loans');
+    await user.press('Ajouter');
+    await user.pick('Bien ou immeuble', "Immeuble rue du Test (tout l'immeuble)");
+    await user.shot('building-loan');
+    await user.press('Annuler');
+    await user.go(sci + '/operations');
+    await user.press('Ajouter');
+    await user.pick('Catégorie', 'Achat');
+    await user.pick('Clé de répartition', "Immeuble rue du Test (tout l'immeuble)");
+    await user.shot('building-purchase');
+    await user.press('Annuler');
+    const properties = await call('GET', sci + '/sci/properties');
+    const tenants = [{ firstname: 'Tom', lastname: 'Locataire', email: 'tom@example.com', phone: '06 12 34 56 78' }];
+    const contracts = [
+      ['professional', 0, { 'Activité autorisée dans les locaux': 'Cabinet d\'architecte' }], ['commercial', 1, { 'Activité autorisée dans les locaux': 'Librairie' }], ['shortterm', 1, { 'Activité autorisée dans les locaux': 'Vente éphémère' }, (YEAR + 3) + '-12-31'],
+      ['parking', 2, {}], ['other', 3, { 'Usage du bien': 'Résidence secondaire' }]
+    ];
+    for (const [kind, index, values, enddate] of contracts) {
+      const property = properties.find(({ label }) => label === lots[index].label)._id;
+      const { _id } = await call('POST', sci + '/sci/lease', { property, kind, tenants, startdate: (YEAR + 1) + '-01-01', ...(enddate && { enddate }), rent: 300, charges: 20, deposit: 300, index: { type: 'ILC', quarter: (YEAR - 1) + '-T3', value: 135 } });
+      await user.go(sci + '/lease/' + _id);
+      await user.expect("Le contrat de ce bail n'est pas encore rédigé");
+      if (kind === 'commercial') {
+        await user.expect('06 12 34 56 78');
+        await user.shot('lease-new');
+      }
+      await user.press('Générer le bail');
+      for (const [label, value] of Object.entries(values)) {
+        await user.fill(label, value);
+      }
+      await user.shot('lease-form-' + kind);
+      await keepDocument(company, 'lease-' + kind, () => user.press('Enregistrer'));
+      await call('DELETE', sci + '/sci/lease/' + _id);
+    }
+  });
+
+  await step('rural lease', async () => {
+    await call('POST', sci + '/sci/property', { label: 'Terres du Test', type: 'other', address });
+    await user.go(sci + '/rentals');
+    await user.press('Ajouter un bail');
+    await user.pick('Bien', 'Terres du Test');
+    await user.pick('Type de bail', 'Bail rural');
+    await user.expect('Mois de paiement');
+    await user.pick('Mois de paiement', 'novembre');
+    await user.page.keyboard.press('Escape');
+    await user.fill('Loyer annuel (fermage)', 3000);
+    await user.fill('Prénom', 'Ferdinand');
+    await user.fill('Nom', 'Fermier');
+    await user.pick('Indice de révision', 'Indice national des fermages');
+    await user.fill("Année de l'indice", YEAR);
+    await user.fill("Valeur de l'indice", 127.04);
+    await user.shot('rural-form');
+    await user.press('Enregistrer');
+    await user.expect('Syncoop ne rédige pas les baux ruraux');
+    await user.expect('Fin des neuf ans');
+    await user.shot('rural-lease');
+    const { _id } = (await call('GET', sci + '/sci/leases')).find(({ kind }) => kind === 'rural');
+    await call('DELETE', sci + '/sci/lease/' + _id);
+  });
+
+  await step('nothing left to do, and unknown pages', async () => {
+    const { hoa: owner } = await db.collection('condominiums').findOne({ _id: new ObjectId(company) });
+    const isShining = () => user.page.$('.top-logo-halo').then(Boolean);
+    await user.go(sci + '/dashboard');
+    if (await isShining()) {
+      throw new Error('The halo shines, and something is left to do');
+    }
+    // Only the answer changes: nothing is waiting anymore
+    const answer = (request) => request.method() === 'GET' && request.url().endsWith('/tasks')
+      ? request.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ tasks: [], suggestions: [] }) }) : request.continue();
+    await user.page.setRequestInterception(true);
+    user.page.on('request', answer);
+    try {
+      await user.go('/hoa/' + owner + '/settings');
+      await user.go(sci + '/dashboard');
+      await user.page.waitForSelector('.top-logo-link[title="Tout va bien, respirez."] .top-logo-halo');
+      await wait(1600);
+      await user.shot('halo');
+    } finally {
+      user.page.off('request', answer);
+      await user.page.setRequestInterception(false);
+    }
+    await user.go('/nowhere/at/all');
+    await user.expect('Petite syncope');
+    await user.shot('notfound');
+    await user.go(sci + '/dashboard');
+    await user.go('/help');
+    await user.fill("Rechercher dans l'aide", 'indice fermages');
+    await user.expect('Louer des terres à un agriculteur');
+    await user.page.click('.v-expansion-panel-title');
+    await wait(500);
+    await user.expect('Ouvrir la page');
+    await user.shot('help-search');
+    await user.go('/about');
+    await user.expect('Pourquoi « Syncoop » ?');
+    await user.shot('about');
   });
 
   await step('long list of operations', async () => {
@@ -1218,6 +1401,38 @@ async function useCompany(user, call, hoa) {
   });
 
   await useManagement(user, call, sci, company, { prefix: 'company', place: { label: 'Bien', name: 'Appartement rue du Test', reading: 'Appartement rue du Test', person: 'Locataire', late: lease._id } });
+
+  await step('reminder by text message', async () => {
+    const { hoa: owner } = await db.collection('condominiums').findOne({ _id: new ObjectId(company) });
+    // No message leaves: the account is only written in the database
+    const script = "import('./services/mail/secrets.js').then(({ encrypt }) => { console.log(encrypt({ key: 'x', sender: 'Test' })); process.exit(); })";
+    const credentials = execFileSync(process.execPath, ['-e', script], { env, cwd: path.resolve(import.meta.dirname, '..'), encoding: 'utf8' }).trim().split('\n').pop();
+    await db.collection('connectors').insertOne({ condo: owner, kind: 'sms', provider: 'brevo', credentials, test: false, updated: new Date() });
+    await db.collection('scileases').updateMany({ condo: new ObjectId(company) }, { $set: { 'tenants.0.phone': '06 12 34 56 78' } });
+    await user.go(sci + '/dashboard');
+    await user.go(sci + '/late?target=' + lease._id);
+    await (await user.page.$('.v-expansion-panel-title')).click();
+    await wait(400);
+    await user.press('Relance amiable');
+    await user.expect('+33 ••• 78');
+    await user.pick('Envoyer par', 'E-mail et SMS');
+    await user.shot('sms-late');
+    await user.press('Non');
+    await user.go('/hoa/' + owner + '/settings');
+    await user.press('Courriers');
+    await user.expect('Brevo');
+    await user.shot('sms-settings');
+  });
+
+  await step('balance sheet of an SCI', async () => {
+    await user.go(sci + '/accounting');
+    await user.expect('Bilan et compte de résultat');
+    await user.press('Bilan et compte de résultat');
+    await user.pick('Exercice comptable', String(YEAR));
+    await user.expect('Prévisionnel à la clôture');
+    await user.shot('statements-sci');
+    await printStatements(user, company, 'statements-sci', 'Partager avec les associés');
+  });
 
   await step('opening balances of an SCI', async () => {
     await user.go(sci + '/result?tab=accounts');
@@ -1289,6 +1504,7 @@ async function useOwner(user, call) {
       await user.fill(label, value);
     }
     await keepDocument(owner, 'owner-lease', () => user.press('Enregistrer'));
+    await user.go(base + '/lease/' + lease._id);
     await user.press("État des lieux d'entrée");
     await user.expect('Inventaire du mobilier');
     await user.shot('owner-inspection');
@@ -1347,6 +1563,38 @@ async function useOwner(user, call) {
       await user.shot('owner-' + page.replace(/\W+/g, '-'));
     }
   });
+
+  await step('owner: joint ownership', async () => {
+    const sci = base + '/sci';
+    const [first] = await call('GET', sci + '/associates');
+    const second = await call('POST', sci + '/associate', { firstname: 'Alix', lastname: 'Test', email: '' });
+    await call('POST', sci + '/move', { date: YEAR + '-01-01', from: first._id, to: second._id, count: Math.round(first.total * 0.4), right: 'full' });
+    await user.go(base + '/operations');
+    await user.press('Ajouter');
+    await user.pick('Catégorie', '− Taxe foncière');
+    await user.fill('Libellé', 'Taxe foncière');
+    await user.fill('Montant', 1000);
+    await user.pick('Payé ou encaissé personnellement par', 'Alix Test');
+    await user.shot('joint-operation');
+    await user.press('Enregistrer');
+    await user.expect('personnellement par Alix Test');
+    await user.go(base + '/details?tab=associates');
+    await user.expect('Camille Test doit 600,00 € à Alix Test.');
+    await user.shot('joint-accounts');
+    await user.press('Enregistrer le paiement');
+    await user.press('Enregistrer');
+    await user.expect('Les propriétaires sont à jour entre eux.');
+    await user.go(base + '/result?tab=furnished');
+    await user.pick('Année', String(YEAR));
+    await user.expect('Alix Test (40');
+    await user.shot('joint-taxes');
+    const { _id: property } = await call('POST', sci + '/property', { label: 'Boutique en indivision', type: 'commercial', address });
+    const shop = await call('POST', sci + '/lease', { property, kind: 'commercial', tenants: [{ firstname: 'Tom', lastname: 'Locataire' }], startdate: YEAR + '-01-01', rent: 800, charges: 0, deposit: 0 });
+    await user.go(base + '/lease/' + shop._id);
+    await user.expect("l'accord de tous les propriétaires");
+    await user.shot('joint-lease');
+    await keepDocument(owner, 'joint-lease', () => call('POST', sci + '/lease/' + shop._id + '/letter', { kind: 'lease', values: { use: 'Librairie', place: 'Strasbourg' } }));
+  });
 }
 
 try {
@@ -1382,7 +1630,7 @@ try {
   const mongo = await new MongoClient(env.MONGODB_URI).connect();
   db = mongo.db();
   const { terms, processing } = Object.fromEntries([...readFileSync(path.join(server, 'config.js'), 'utf8').matchAll(/(terms|processing): '([\d-]+)'/g)].map(([, key, value]) => [key, value]));
-  browser = await puppeteer.launch({ headless: true, args: (process.env.BROWSER_ARGUMENTS || '').split(' ').filter(Boolean) });
+  browser = await puppeteer.launch({ headless: true, browser: process.env.BROWSER_NAME || 'chrome', ...(process.env.BROWSER_PATH && { executablePath: process.env.BROWSER_PATH }), args: (process.env.BROWSER_ARGUMENTS || '').split(' ').filter(Boolean) });
   const user = await openPage();
   let secret;
   let call;

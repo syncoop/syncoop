@@ -91,7 +91,7 @@ export default class EInvoiceService {
     return {
       call, lease, date: getToday(),
       invoice: {
-        number: call.number, date: getToday(), duedate: call.duedate, from: call.fromdate, to: call.todate, rate: lease.vat, vat: call.vat || 0, iban: account?.iban, preceding,
+        number: call.number, date: getToday(), duedate: call.duedate, from: call.covers?.fromdate || call.fromdate, to: call.covers?.todate || call.todate, rate: lease.vat, vat: call.vat || 0, iban: account?.iban, preceding,
         seller: { name: condo.name, siren, address }, buyer: { name: lease.business.name, siren: lease.business.siren, address: property?.address },
         lines: [{ label: 'Loyer ' + period + where, amount: call.rent }, { label: (!isSettlement(call) ? 'Charges ' : 'Régularisation des charges ') + period + where, amount: call.charges }]
       }

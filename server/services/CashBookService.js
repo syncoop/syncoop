@@ -109,10 +109,7 @@ export default class CashBookService {
     if (!exercise) {
       return null;
     }
-    const documents = this.container.get('document');
     const user = await this.container.get('fundraising').getManagerUser(condo);
-    const doc = await documents.generatePDF(condo._id, 'cashbook', { condoid: condo._id, exerciseid: exercise._id }, user, '#cashbook');
-    await documents.create(condo._id, doc._id, { name: getTexts(user).cashbook + ' ' + exercise.label, filetype: doc.filetype, category: 'general_assemblies' });
-    return { document: doc._id };
+    return this.container.get('document').generateDocument(condo._id, 'cashbook', { condoid: condo._id, exerciseid: exercise._id }, user, { name: getTexts(user).cashbook + ' ' + exercise.label, category: 'general_assemblies' });
   }
 }

@@ -21,7 +21,9 @@ export const useCondoStore = defineStore('condo', {
     // The managers and the members, unlike the accountants
     canParticipate: state => !!state.properties.refs?.permissions?.includes('participate'),
     // The managers and the accountants
-    canAudit: state => !!state.properties.refs?.permissions?.some(permission => ['write', 'audit'].includes(permission))
+    canAudit: state => !!state.properties.refs?.permissions?.some(permission => ['write', 'audit'].includes(permission)),
+    /** Page with the balance sheet and the result of a year. */
+    getStatementsLink: state => exerciseid => '/condominium/' + state.id + (state.properties.type === 'sci' ? '/result?tab=accounts&exercise=' + exerciseid : '/accounting/exercise/' + exerciseid + '/statements')
   },
   actions: {
     changeCondo (condo) {

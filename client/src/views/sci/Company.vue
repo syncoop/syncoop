@@ -53,30 +53,38 @@
             </tbody>
           </v-table>
         </v-card>
+        <OwnerAccounts v-if="isOwner" :key="accounts" />
       </v-tabs-window-item>
 
       <v-tabs-window-item value="properties">
+        <v-card v-for="building in buildings" :key="building._id" class="mb-6" variant="outlined">
+          <v-card-title>{{ building.label }}</v-card-title>
+          <v-card-subtitle v-if="building.address">{{ building.address.street }}, {{ building.address.postalcode }} {{ building.address.city }}</v-card-subtitle>
+          <v-card-text>
+            <p v-if="building.note" class="mb-4 text-pre-line">{{ building.note }}</p>
+            <v-row>
+              <v-col cols="12" sm="6" v-for="property in getLots(building)" :key="property._id">
+                <PropertyCard :condoid="condoid" :property="property" :part="getPart(building, property)" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" />
+              </v-col>
+            </v-row>
+            <p v-if="getLots(building).length === 0">{{ $t('sci.building.empty') }}</p>
+          </v-card-text>
+          <v-card-actions v-if="canWrite">
+            <v-btn color="primary" variant="text" @click="editProperty(undefined, building)">{{ $t('sci.property_add') }}</v-btn>
+            <v-btn variant="text" @click="editBuilding(building)">{{ $t('sci.building.edit') }}</v-btn>
+            <v-btn v-if="getLots(building).length === 0" variant="text" @click="askRemoval(building.label, '/building/' + building._id)">{{ $t('form.remove') }}</v-btn>
+          </v-card-actions>
+        </v-card>
+        <h4 v-if="buildings.length > 0 && getLots().length > 0" class="text-title-large mb-4">{{ $t('sci.building.others') }}</h4>
         <v-row>
-          <v-col cols="12" sm="6" v-for="property in properties" :key="property._id">
-            <v-card height="100%">
-              <BuildingPicture :condoid="condoid" :target="property._id" :picture="pictures[property._id]" :search="searchPictures && !!property.address" :canWrite="canWrite" @change="loadPictures" />
-              <v-card-title>{{ property.label }}</v-card-title>
-              <v-card-subtitle>{{ $t('sci.type_' + property.type) }}<template v-if="property.area"> - {{ property.area }} m²</template></v-card-subtitle>
-              <v-card-text>
-                <div v-if="property.address">{{ property.address.street }}, {{ property.address.postalcode }} {{ property.address.city }}</div>
-                <div v-if="property.energyclass">{{ $t('sci.energyclass') }}: {{ property.energyclass }}</div>
-                <div v-if="property.tourism">{{ $t('sci.seasonal.tourist') }}<template v-if="property.tourism.number"> - {{ property.tourism.number }}</template></div>
-                <div v-if="property.link">{{ $t('sci.linked') }}</div>
-                <div v-if="property.saledate">{{ $t('sci.sold', { date: formatDay(property.saledate) }) }}</div>
-              </v-card-text>
-              <v-card-actions v-if="canWrite">
-                <v-btn variant="text" @click="editProperty(property)">{{ $t('form.edit') }}</v-btn>
-                <v-btn variant="text" @click="askRemoval(property.label, '/property/' + property._id)">{{ $t('form.remove') }}</v-btn>
-              </v-card-actions>
-            </v-card>
+          <v-col cols="12" sm="6" v-for="property in getLots()" :key="property._id">
+            <PropertyCard :condoid="condoid" :property="property" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" />
           </v-col>
         </v-row>
-        <v-btn v-if="canWrite" class="mt-4" color="primary" @click="editProperty()">{{ $t('form.add') }}</v-btn>
+        <template v-if="canWrite">
+          <v-btn class="mt-4 mr-2" color="primary" @click="editProperty()">{{ $t('sci.property_add') }}</v-btn>
+          <v-btn class="mt-4" color="primary" variant="tonal" prepend-icon="mdi-office-building" @click="editBuilding()">{{ $t('sci.building.add') }}</v-btn>
+        </template>
       </v-tabs-window-item>
 
       <v-tabs-window-item value="loans">
@@ -112,7 +120,7 @@
       </v-tabs-window-item>
 
       <v-tabs-window-item value="keys">
-        <ShareKeys :condoid="condoid" :items="properties" :readOnly="!canWrite" />
+        <ShareKeys ref="keys" :condoid="condoid" :items="properties" :readOnly="!canWrite" />
       </v-tabs-window-item>
     </v-tabs-window>
 
@@ -138,32 +146,38 @@
 </template>
 
 <script>
-import BuildingPicture from '@/components/BuildingPicture.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
+import PropertyCard from '@/components/sci/PropertyCard.vue'
 import AssociatesTable from '@/components/sci/AssociatesTable.vue'
+import OwnerAccounts from '@/components/sci/OwnerAccounts.vue'
 import ShareKeys from '@/components/ShareKeys.vue'
 import CondominiumService from '@/services/CondominiumService'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
 import pictures from '@/utils/pictures'
+import { getPlace, getPlaceItems, readPlace } from '@/utils/place'
 import sci, { getToday } from '@/utils/sci'
 
 export default {
   name: 'SCICompany',
   mixins: [sci, pictures],
   components: {
-    BuildingPicture,
+    PropertyCard,
     FormDialog,
     MoneyValue,
     AssociatesTable,
+    OwnerAccounts,
     ShareKeys
   },
   data: () => ({
     tab: 'company',
+    accounts: 0, // To read them again
     associates: [],
     moves: [],
     properties: [],
+    buildings: [],
+    keys: [],
     loans: [],
     schedule: [],
     scheduleShown: false,
@@ -174,7 +188,7 @@ export default {
       return this.condoStore.properties.company || {}
     },
     details () {
-      const { siren, regime, capital, manager, address, majorities, reducedrate, vat, vatscope, micro, professional, previouslosses, previousdeferred, previousproperty } = this.company
+      const { siren, regime, capital, manager, address, majorities, reducedrate, vat, vatscope, micro, previouslosses, previousdeferred, previousproperty } = this.company
       const majority = key => majorities && this.$t('meeting.assembly.majority_' + majorities[key])
       const money = value => value ? formatAmount(value) + ' €' : undefined
       const vatlabel = this.$t('sci.vat.' + (vat || 'none')) + (vat && vatscope === 'commissions' ? ' - ' + this.$t('sci.vat.scope_commissions') : '')
@@ -185,7 +199,6 @@ export default {
           [this.$t('sci.manager'), manager],
           [this.$t('sci.siren'), siren],
           [this.$t('sci.regime'), this.$t(micro ? 'sci.owner.micro' : 'sci.owner.real')],
-          [this.$t('sci.owner.professional'), this.$t(professional ? 'form.yes' : 'form.no')],
           [this.$t('sci.owner.previouslosses'), money(previouslosses)],
           [this.$t('sci.owner.previousdeferred'), money(previousdeferred)],
           [this.$t('sci.owner.previousproperty'), money(previousproperty)],
@@ -223,8 +236,10 @@ export default {
   methods: {
     async refresh () {
       try {
-        const [associates, moves, properties, loans] = await Promise.all(['/associates', '/moves', '/properties', '/loans'].map(path => this.get(path)))
-        Object.assign(this, { associates, moves, properties, loans })
+        const [associates, moves, properties, buildings, loans, keys] = await Promise.all([...['/associates', '/moves', '/properties', '/buildings', '/loans'].map(path => this.get(path)), SCIService.getShareKeys(this.condoid)])
+        ++this.accounts
+        Object.assign(this, { associates, moves, properties, buildings, loans, keys })
+        this.$refs.keys?.refresh()
       } catch (error) {
         this.showError(error)
       }
@@ -243,8 +258,7 @@ export default {
           ...(this.isOwner ? [] : [{ key: 'capital', label: this.$t('sci.capital'), type: 'money' }]),
           { key: 'manager', label: this.$t('sci.manager') },
           ...(this.isOwner ? [
-            { key: 'micro', label: this.$t('sci.owner.micro'), hint: this.$t('sci.owner.micro_help'), type: 'checkbox' },
-            { key: 'professional', label: this.$t('sci.owner.professional'), hint: this.$t('sci.owner.professional_help'), type: 'checkbox' }
+            { key: 'micro', label: this.$t('sci.owner.micro'), hint: this.$t('sci.owner.micro_help'), type: 'checkbox' }
           ] : []),
           ...(this.regime === 'ir' ? [] : [{ key: 'previouslosses', label: this.$t('sci.owner.previouslosses'), hint: this.$t('sci.owner.previous_help'), type: 'money' }]),
           ...(this.isOwner ? [{ key: 'previousdeferred', label: this.$t('sci.owner.previousdeferred'), hint: this.$t('sci.owner.previous_help'), type: 'money' }, { key: 'previousproperty', label: this.$t('sci.owner.previousproperty'), hint: this.$t('sci.owner.previousproperty_help'), type: 'money' }] : []),
@@ -282,9 +296,10 @@ export default {
         fields: [
           { key: 'firstname', label: this.$t('sci.firstname') },
           { key: 'lastname', label: this.$t('sci.lastname') },
-          { key: 'email', label: this.$t('user.email') }
+          { key: 'email', label: this.$t('user.email') },
+          ...(this.isOwner ? [{ key: 'professional', label: this.$t('sci.owner.professional'), hint: this.$t('sci.owner.professional_help'), type: 'checkbox' }] : [])
         ],
-        values: { firstname, lastname: lastname.join(' '), email: associate?.email },
+        values: { firstname, lastname: lastname.join(' '), email: associate?.email, ...(this.isOwner && { professional: !!associate?.professional }) },
         save: values => associate ? SCIService.put(this.condoid, path, values) : SCIService.post(this.condoid, path, values)
       })
     },
@@ -305,7 +320,38 @@ export default {
         save: values => SCIService.post(this.condoid, '/move', { ...values, right: values.from && values.to ? values.right : 'full' })
       })
     },
-    async editProperty (property = undefined) {
+    /** Properties of a building, or the ones without building. */
+    getLots (building = undefined) {
+      return this.properties.filter(property => building ? property.building === building._id : !this.buildings.some(({ _id }) => _id === property.building))
+    },
+    /** Percent of the building. */
+    getPart ({ key }, { _id }) {
+      const shares = this.keys.find(item => item._id === key)?.shares || []
+      const value = shares.find(({ item }) => item === _id)?.value
+      return value ? Math.round(value / shares.reduce((total, share) => total + share.value, 0) * 1000) / 10 : undefined
+    },
+    editBuilding (building = undefined) {
+      const types = ['dwelling', 'commercial', 'parking', 'other'].map(value => ({ value, label: this.$t('sci.type_' + value) }))
+      this.openForm({
+        title: this.$t(building ? 'sci.building.edit' : 'sci.building.add'), width: 900, text: this.$t('sci.building.help') + (building ? '' : '\n\n' + this.$t('sci.building.share') + ' : ' + this.$t('sci.building.share_help')),
+        fields: [
+          { key: 'label', label: this.$t('sci.label'), required: true },
+          { key: 'address', label: this.$t('sci.address_property'), type: 'address' },
+          { key: 'purchasedate', label: this.$t('sci.purchasedate'), type: 'date' },
+          ...(building ? [] : [{
+            key: 'lots', label: this.$t('sci.building.lots'), type: 'people',
+            columns: [
+              { key: 'label', label: this.$t('sci.label'), required: true }, { key: 'type', label: this.$t('sci.type'), items: types, required: true },
+              { key: 'area', label: this.$t('sci.area') + ' (m²)', type: 'number', step: 0.01 }, { key: 'share', label: this.$t('sci.building.share'), type: 'number', step: 0.01 }
+            ]
+          }]),
+          { key: 'note', label: this.$t('sci.note'), type: 'textarea' }
+        ],
+        values: { lots: [{}, {}], ...building, address: building?.address || { country: 'FR' } },
+        save: values => building ? SCIService.put(this.condoid, '/building/' + building._id, values) : SCIService.post(this.condoid, '/building', values)
+      })
+    },
+    async editProperty (property = undefined, parent = undefined) {
       let linkable = []
       try {
         linkable = await this.get('/linkable')
@@ -318,8 +364,10 @@ export default {
       }
       this.openForm({
         title: this.$t('sci.property'),
-        fields: ({ type, tourist, mainhome }) => [
+        fields: ({ type, tourist, mainhome, building }) => [
           { key: 'label', label: this.$t('sci.label'), required: true },
+          ...(this.buildings.length > 0 ? [{ key: 'building', label: this.$t('sci.building.title'), type: 'select', items: this.buildings.map(({ _id, label }) => ({ value: _id, label })) }] : []),
+          ...(building ? [{ key: 'share', label: this.$t('sci.building.share'), type: 'number', hint: this.$t('sci.building.share_help') }] : []),
           { key: 'type', label: this.$t('sci.type'), type: 'select', required: true, items: ['dwelling', 'commercial', 'parking', 'other'].map(value => ({ value, label: this.$t('sci.type_' + value) })) },
           { key: 'area', label: this.$t('sci.area'), type: 'number', suffix: 'm²' },
           ...(type === 'dwelling' ? [{ key: 'energyclass', label: this.$t('sci.energyclass'), type: 'select', items: [...'ABCDEFG'].map(value => ({ value, label: value })), hint: this.$t('sci.energyclass_help') }] : []),
@@ -333,9 +381,9 @@ export default {
             ...(mainhome ? [{ key: 'limit', label: this.$t('sci.seasonal.limit'), hint: this.$t('sci.seasonal.limit_help'), type: 'number', step: 1, min: 1, max: 366 }] : [])
           ] : []),
           ...(linkable.length > 0 ? [{ key: 'estate', label: this.$t('sci.link'), type: 'select', items: linkable.map(({ estate, label }) => ({ value: estate, label })), hint: this.$t('sci.link_help') }] : []),
-          { key: 'address', label: this.$t('sci.address_property'), type: 'address' }
+          ...(building ? [] : [{ key: 'address', label: this.$t('sci.address_property'), type: 'address' }])
         ],
-        values: { type: 'dwelling', limit: 120, ...property, ...property?.tourism, tourist: !!property?.tourism, estate: current?.estate, address: property?.address || { country: 'FR' } },
+        values: { type: 'dwelling', limit: 120, building: parent?._id, purchasedate: parent?.purchasedate, ...property, ...property?.tourism, tourist: !!property?.tourism, estate: current?.estate, address: property?.address || { country: 'FR' } },
         save: ({ estate, link, tourist, tourism, number, classifieduntil, services, mainhome, limit, ...values }) => {
           const target = linkable.find(item => item.estate === estate) || (estate && link)
           const isTourist = tourist && values.type === 'dwelling'
@@ -350,15 +398,18 @@ export default {
         text: this.$t('sci.loans_help'),
         fields: [
           { key: 'label', label: this.$t('sci.label'), required: true },
-          { key: 'property', label: this.$t('sci.property'), type: 'select', items: this.properties.map(({ _id, label }) => ({ value: _id, label })) },
+          { key: 'place', label: this.$t('sci.building.place'), type: 'select', items: getPlaceItems(this.$t, this.properties, this.keys) },
           { key: 'amount', label: this.$t('sci.amount'), type: 'money', required: true },
           { key: 'rate', label: this.$t('sci.rate'), type: 'number', suffix: '%', required: true },
           { key: 'months', label: this.$t('sci.months'), type: 'number', step: 1, min: 1, required: true },
           { key: 'firstdate', label: this.$t('sci.firstdate'), type: 'date', required: true },
           { key: 'insurance', label: this.$t('sci.insurance'), type: 'money' }
         ],
-        values: loan || {},
-        save: values => loan ? SCIService.put(this.condoid, '/loan/' + loan._id, values) : SCIService.post(this.condoid, '/loan', values)
+        values: { ...loan, place: getPlace(loan) },
+        save: ({ place, property, key, ...values }) => {
+          const body = { ...values, ...readPlace(place) }
+          return loan ? SCIService.put(this.condoid, '/loan/' + loan._id, body) : SCIService.post(this.condoid, '/loan', body)
+        }
       })
     },
     async showSchedule ({ _id }) {

@@ -9,9 +9,11 @@ import * as assemblies from '../db/assemblies.js';
 import { getResults } from './AssemblyService.js';
 import { Connectors } from './connectors.js';
 import { InvalidRequestError, RuleError } from './errors.js';
+import { isCurrentOwner } from './owners.js';
 import { getName } from './mail/address.js';
 import { decrypt, encrypt } from './mail/secrets.js';
 import { getToday, toDay } from './scirules.js';
+import { getMobile } from './phones.js';
 
 const HOUR = 3600000;
 const CHECK_HOURS = 6;
@@ -99,9 +101,11 @@ export default class MailService {
     for (const { owner } of participants) {
       const { type, contact } = await this.getPerson(condo._id, owner) || {};
       if (contact) {
-        const { firstname, lastname, email, address } = contact;
-        people.push({ key: type + ':' + owner, group: condo.type === 'sci' ? 'associate' : 'owner', owner, firstname, lastname, email, address: hasAddress(address) ? address : undefined });
+        people.push(this.describe({ type, contact }, owner, condo.type === 'sci' ? 'associate' : 'owner'));
       }
+    }
+    if (condo.type !== 'sci') {
+      await this.addJoint(condo, people);
     }
     if (condo.type === 'sci' && !assembly) {
       const now = new Date();
@@ -110,10 +114,10 @@ export default class MailService {
         const address = hasAddress(property?.address) ? property.address : undefined;
         const shared = { group: 'tenant', lease: lease._id, address, ended: !!lease.enddate && lease.enddate < now };
         if (lease.business) {
-          people.push({ ...shared, key: 'tenant:' + lease._id + ':business', company: lease.business.name, firstname: lease.tenants[0].firstname, lastname: lease.tenants[0].lastname, email: lease.tenants[0].email });
+          people.push({ ...shared, key: 'tenant:' + lease._id + ':business', company: lease.business.name, firstname: lease.tenants[0].firstname, lastname: lease.tenants[0].lastname, email: lease.tenants[0].email, mobile: getMobile(lease.tenants[0].phone, address) });
         } else {
-          for (const { firstname, lastname, email } of lease.tenants) {
-            people.push({ ...shared, key: 'tenant:' + lease._id + ':' + hash((firstname + ' ' + lastname).toLowerCase()).slice(0, 12), firstname, lastname, email: email || undefined });
+          for (const { firstname, lastname, email, phone } of lease.tenants) {
+            people.push({ ...shared, key: 'tenant:' + lease._id + ':' + hash((firstname + ' ' + lastname).toLowerCase()).slice(0, 12), firstname, lastname, email: email || undefined, mobile: getMobile(phone, address) });
           }
         }
       }
@@ -123,6 +127,34 @@ export default class MailService {
       const { paper = false, consent = false, date, note } = known.get(person.key) || {};
       return { ...person, name: getName(person), paper, consent, choicedate: date, note };
     });
+  }
+
+  describe({ type, contact }, owner, group) {
+    const { firstname, lastname, email, address } = contact;
+    return { key: type + ':' + owner, group, owner, firstname, lastname, email, mobile: getMobile(contact.mobile, address), address: hasAddress(address) ? address : undefined };
+  }
+
+  /** The other owners of a joint ownership. Without common representative, each of them has to be called to the assembly: `with` is the first one. */
+  async addJoint(condo, people) {
+    for (const { owners } of await this.container.get('condominium').getAllEstates(condo._id)) {
+      const owner = (owners || []).findLast((item) => isCurrentOwner(item));
+      const first = String(owner?.user || owner?.guest);
+      for (const { user, guest } of people.some((person) => isSame(person.owner, first)) ? owner.joint || [] : []) {
+        const other = user || guest;
+        let person = people.find((item) => isSame(item.owner, other));
+        if (!person) {
+          const found = await this.getPerson(condo._id, other);
+          person = found?.contact && this.describe(found, other, 'owner');
+          if (!person) {
+            continue;
+          }
+          people.push(person);
+        }
+        if (!owner.mandated) {
+          person.with = [...(person.with || []), first];
+        }
+      }
+    }
   }
 
   async saveChoice(condo, { key, paper, consent, date, note }) {
@@ -158,7 +190,7 @@ export default class MailService {
       const kind = isSame(assembly.convocation, document._id) ? 'convocation' : 'minutes';
       const people = await this.getPeople(condo, assembly);
       const targets = kind === 'convocation' ? assembly.participants.map(({ owner }) => owner) : this.getOpponents(assembly);
-      return { document, kind, fixed: true, assembly, people, selected: people.filter(({ owner }) => targets.some((target) => isSame(target, owner))).map(({ key }) => key) };
+      return { document, kind, fixed: true, assembly, people, selected: people.filter(({ owner, with: others = [] }) => targets.some((target) => [owner, ...others].some((item) => isSame(target, item)))).map(({ key }) => key) };
     }
     const written = await this.container.get('letter').getByDocument(condo._id, document._id);
     if (written) {

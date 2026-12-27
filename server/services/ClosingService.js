@@ -10,8 +10,7 @@ import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { getReceived, getRemaining } from './FundingService.js';
 import { change } from './lock.js';
-import { addDays, addMonths, getToday, toDay } from './scirules.js';
-import { getTexts } from './texts.js';
+import { addDays, addMonths, getToday, isRunning, toDay } from './scirules.js';
 import { isCurrentOwner } from './owners.js';
 
 const isSame = (a, b) => String(a) === String(b);
@@ -423,7 +422,7 @@ export default class ClosingService {
       voted: Object.fromEntries([0, 1, 2].map((count) => [year + count, voted.get(year + count) || []])),
       called: this.getCalled(data, exercise),
       situation: this.getSituation(data, exercise, previous),
-      management: this.getManagement(data, exercise, previous, year, voted),
+      management: this.getManagement(data, exercise, previous, year, voted, isRunning(exercise) ? drafts : undefined),
       keysplit: this.getKeySplit(data, exercise, previous, year, voted, keys),
       works: this.getWorks(data, exercise, true),
       openworks: this.getWorks(data, exercise, false)
@@ -488,11 +487,15 @@ export default class ClosingService {
     return !!funding || WORKS_CODES.test(data.number(number).code) || data.budgets.some(({ _id, type }) => type === 'exceptional' && isSame(_id, expense?.budget));
   }
 
-  /** Annex 2: the income and the expenses by nature, compared with what was voted. */
-  getManagement(data, exercise, previous, year, voted) {
-    const columns = [this.getMovements(data, previous), this.getMovements(data, exercise)];
+  /**
+   * Annex 2: the income and the expenses by nature, compared with what was voted. During the year, the drafts and the rest of the voted budget
+   * give what is expected at its end.
+   */
+  getManagement(data, exercise, previous, year, voted, drafts = undefined) {
+    const fields = ['previous', 'voted', 'actual', ...(drafts ? ['forecast'] : []), 'next', 'future'];
+    const columns = [this.getMovements(data, previous), this.getMovements(data, exercise), drafts ? this.getMovements({ ...data, entries: drafts }, exercise) : []];
     const build = (nclass, works) => {
-      const [before, actual] = columns.map((movements) => {
+      const [before, actual, waiting] = columns.map((movements) => {
         const totals = new Totals();
         movements.filter((item) => item.nclass === nclass && this.isWorks(data, item) === works).forEach(({ number, amount }) => totals.add(number, amount));
         return totals;
@@ -510,15 +513,15 @@ export default class ClosingService {
         }
         return totals;
       });
-      const lines = [...new Set([...before.keys(), ...actual.keys(), ...votes.flatMap((totals) => [...totals.keys()])])].map((number) => {
+      const lines = [...new Set([...before.keys(), ...actual.keys(), ...waiting.keys(), ...votes.flatMap((totals) => [...totals.keys()])])].map((number) => {
         const { code, label } = data.number(number);
-        return { number, code, label, previous: before.of(number), voted: votes[0].of(number), actual: actual.of(number), next: votes[1].of(number), future: votes[2].of(number) };
-      }).filter((line) => ['previous', 'voted', 'actual', 'next', 'future'].some((field) => line[field] !== 0)).sort((a, b) => a.code.localeCompare(b.code));
-      return { lines, total: Object.fromEntries(['previous', 'voted', 'actual', 'next', 'future'].map((field) => [field, sum(lines.map((line) => line[field]))])) };
+        return { number, code, label, previous: before.of(number), voted: votes[0].of(number), actual: actual.of(number), next: votes[1].of(number), future: votes[2].of(number), ...(drafts && { forecast: Math.max(votes[0].of(number), roundAmount(actual.of(number) + waiting.of(number))) }) };
+      }).filter((line) => fields.some((field) => line[field] !== 0)).sort((a, b) => a.code.localeCompare(b.code));
+      return { lines, total: Object.fromEntries(fields.map((field) => [field, sum(lines.map((line) => line[field]))])) };
     };
     const part = (works) => {
       const [expenses, income] = [build('expense', works), build('income', works)];
-      return { expenses, income, balance: { previous: roundAmount(income.total.previous - expenses.total.previous), actual: roundAmount(income.total.actual - expenses.total.actual) } };
+      return { expenses, income, balance: Object.fromEntries(fields.filter((field) => ['previous', 'actual', 'forecast'].includes(field)).map((field) => [field, roundAmount(income.total[field] - expenses.total[field])])) };
     };
     return { current: part(false), works: part(true) };
   }
@@ -624,22 +627,6 @@ export default class ClosingService {
     return this.getCalls({ ...data, fundraisings: data.fundraisings.map((item) => ({
       ...item, splits: item.splits.map((split) => ({ ...split, entries: split.entries.map((entry) => ({ ...entry, accountingentries: entry.accountingentries.slice(0, 1) })) }))
     })) });
-  }
-
-  /** Statements for the assembly, shared with the owners. */
-  async generateDocument(condo, exerciseid) {
-    const exercise = await this.container.get('accounting').getExercise(condo._id, exerciseid);
-    if (!exercise) {
-      return null;
-    }
-    if (!await this.getStatements(condo, exerciseid)) {
-      throw new InvalidRequestError('There is nothing to show.');
-    }
-    const documents = this.container.get('document');
-    const user = await this.container.get('fundraising').getManagerUser(condo);
-    const doc = await documents.generatePDF(condo._id, 'statements', { condoid: condo._id, exerciseid: exercise._id }, user, '#statements');
-    await documents.create(condo._id, doc._id, { name: getTexts(user).statements + ' ' + exercise.label, filetype: doc.filetype, category: 'general_assemblies' });
-    return { document: doc._id };
   }
 
   /** The year of a day after the given one. */

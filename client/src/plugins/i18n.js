@@ -7,6 +7,10 @@ import legal from './legal'
 import mail from './mail'
 import assembly from './assembly'
 import assistant from './assistant'
+import building from './building'
+import joint from './joint'
+import rural from './rural'
+import help from './help'
 import connect from './connect'
 import drive from './drive'
 import invoice from './invoice'
@@ -17,6 +21,7 @@ import furnished from './furnished'
 import sci from './sci'
 import signature from './signature'
 import signin from './signin'
+import sms from './sms'
 const messages = {
   en: {
     validation: {
@@ -1534,6 +1539,11 @@ for (const language of ['en', 'fr']) {
   merge(messages[language], signin[language])
   merge(messages[language], home[language])
   merge(messages[language], signature[language])
+  merge(messages[language], sms[language])
+  merge(messages[language], building[language])
+  merge(messages[language], joint[language])
+  merge(messages[language], rural[language])
+  merge(messages[language], help[language])
 }
 
 const i18n = createI18n({

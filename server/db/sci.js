@@ -97,7 +97,6 @@ export const company = Joi.object().keys({
   capital: amount(),
   regime: Joi.string().valid('ir', 'is', 'bic').required(), // `bic` is an owner in their own name, with furnished or unfurnished rentals
   micro: Joi.boolean(), // Flat rate instead of the real expenses
-  professional: Joi.boolean(), // Professional owner of furnished rentals
   previouslosses: amount(), // Before the first year managed here
   previousdeferred: amount(), // The same for the depreciation which was not deducted
   previousproperty: amount(), // The same for the deficits of the unfurnished rentals
@@ -116,7 +115,8 @@ export const associates = new Store('sciassociates', {
   user: oid(),
   guest: oid(),
   name: text().required(),
-  email: Joi.string().trim().email().allow('')
+  email: Joi.string().trim().email().allow(''),
+  professional: Joi.boolean() // Professional owner of furnished rentals: it depends on the income of their household
 });
 
 export const moves = new Store('scisharemoves', {
@@ -128,8 +128,19 @@ export const moves = new Store('scisharemoves', {
   note: text(1000)
 });
 
+/** Building with several properties, which are rented apart. What concerns all of them is divided with its key. */
+export const buildings = new Store('scibuildings', {
+  label: text().required(),
+  address: models.address,
+  purchasedate: Joi.date(),
+  key: oid(),
+  note: text(2000)
+});
+
 export const properties = new Store('sciproperties', {
   label: text().required(),
+  building: oid(),
+  share: amount(), // Of the building
   type: Joi.string().valid('dwelling', 'commercial', 'parking', 'other').required(),
   address: models.address,
   area: amount(),
@@ -148,6 +159,7 @@ export const properties = new Store('sciproperties', {
 export const loans = new Store('sciloans', {
   label: text().required(),
   property: oid(),
+  key: oid(), // Shared between several properties
   amount: Joi.number().greater(0).required(),
   rate: Joi.number().min(0).max(30).required(), // By year, in percents
   months: Joi.number().integer().min(1).max(480).required(),
@@ -164,19 +176,20 @@ export const leases = new Store('scileases', {
   // Professional tenant, represented by these people
   business: Joi.object().keys({ name: text().required(), siren: Joi.string().trim().pattern(/^\d{9}$/).allow('') }),
   kind: Joi.string().valid(...Object.keys(LEASE_KINDS)),
-  furnished: Joi.boolean(), // For the kind `other`
+  furnished: Joi.boolean(), // For the kinds `other` and `parking`
   flatcharges: Joi.boolean(), // Fixed amount, without settlement
   startdate: Joi.date().required(),
   enddate: Joi.date().min(Joi.ref('startdate')),
   callsfrom: Joi.date().required(), // The rents before it are not managed here
   paymentday: Joi.number().integer().min(1).max(28).required(),
+  paymentmonths: Joi.array().items(Joi.number().integer().min(1).max(12)).unique().min(1).max(4), // Rural lease: its rent and charges are for a year
   deposit: amount().required(),
   vat: Joi.number().valid(5.5, 10, 20), // In addition to the rent and the charges
   emails: Joi.object().keys({ notices: Joi.boolean(), receipts: Joi.boolean() }), // Sent by themselves. A receipt needs the agreement of the tenant
   einvoice: Joi.boolean(), // The invoices are sent by themselves to the platform
   renewaldate: Joi.date(), // Last renewal, even tacit
   index: Joi.object().keys({
-    type: Joi.string().valid('IRL', 'ILC', 'ILAT').required(), quarter: Joi.string().pattern(/^\d{4}-T[1-4]$/).required(), value: Joi.number().greater(0).required()
+    type: Joi.string().valid('IRL', 'ILC', 'ILAT', 'INF').required(), quarter: Joi.string().pattern(/^\d{4}(-T[1-4])?$/).required(), value: Joi.number().greater(0).required()
   }),
   terms: Joi.array().items(Joi.object().keys({
     date: Joi.date().required(), rent: amount().required(), charges: amount().required(),
@@ -192,6 +205,7 @@ export const rentcalls = new Store('scirentcalls', {
   fromdate: Joi.date().required(),
   todate: Joi.date().required(),
   duedate: Joi.date().required(),
+  covers: Joi.object().keys({ fromdate: Joi.date().required(), todate: Joi.date().required() }), // What an instalment pays, when it is not its month
   rent: Joi.number().required(),
   fees: Joi.number(), // Interest or recovery costs of a late payment, without VAT
   label: text(300), // Of these fees
@@ -220,6 +234,7 @@ export const operations = new Store('scioperations', {
   key: oid(), // Shared between several properties
   lease: oid(),
   associate: oid(),
+  paidby: oid(), // An associate or an owner paid it, or received it, on their own account
   loan: oid(),
   recoverable: amount(), // Part paid by the tenants with their charges
   interest: amount(), // Parts of a loan payment

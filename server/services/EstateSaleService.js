@@ -7,7 +7,7 @@ import { InvalidRequestError, RuleError } from './errors.js';
 import { isCurrentOwner } from './owners.js';
 import { getRemaining, getSchedule } from './FundingService.js';
 import { change } from './lock.js';
-import { toDay } from './scirules.js';
+import { addDays, getToday, toDay } from './scirules.js';
 import { getTexts } from './texts.js';
 
 const isSame = (a, b) => String(a) === String(b);
@@ -16,6 +16,14 @@ const sum = (values) => roundAmount(values.reduce((total, value) => total + valu
 const KINDS = ['regular', 'works', 'worksfund', 'loan', 'advance', 'previous', 'other'];
 const BUDGET_KINDS = { regular: 'regular', exceptional: 'works', worksfund: 'worksfund' };
 
+
+// Decree of February 21st, 2020, with the VAT and for each sale
+const MAX_FEE = 380;
+// Law of July 10th, 1965, article 20: from the reception of the notice of the transfer
+const OPPOSITION_DAYS = 15;
+// The notice comes in the two weeks after the sale: later, the last owner is not the seller of a new sale
+const RECENT_DAYS = 90;
+const DOCUMENTS = { before: 'estatesale_before', statement: 'estatesale', opposition: 'estatesale_opposition' };
 
 const getKey = ({ user, guest }) => (user ? 'user:' + user : 'guest:' + guest);
 
@@ -134,7 +142,7 @@ export default class EstateSaleService {
             if (kind && toDay(entry.date) > day) {
               future[kind] = roundAmount(future[kind] + amount);
             } else if (kind === 'worksfund' && !entry.reversedby) {
-              fund.push(amount);
+              fund.push({ date: entry.date, amount });
             }
           });
         }
@@ -155,21 +163,148 @@ export default class EstateSaleService {
       const called = closing.getAllCalls(data).filter((call) => isSame(call.exercise, exercise._id) && isSame(call.estate, estate._id) && data.budgets.find(({ _id }) => isSame(_id, call.budget))?.type === 'regular');
       return { label: exercise.label, budget: sum(called.map(({ amount }) => amount)), current: total((expense) => !isWorks(expense)), works: total(isWorks) };
     });
-    return { due, overpaid, advances: Math.max(0, this.getAdvances(data, estate)), future, loans, worksfund: sum(fund), years };
+    const last = fund.sort((a, b) => a.date - b.date).at(-1);
+    return { due, overpaid, advances: Math.max(0, this.getAdvances(data, estate)), future, loans, worksfund: sum(fund.map(({ amount }) => amount)), lastfund: last?.amount || 0, years };
   }
 
-  async getSellers(estate) {
-    return Promise.all((estate.owners || []).filter(isCurrentOwner).map(async ({ user, guest }) => {
+  /** What the whole condominium misses and owes, with the last closed accounts: article L721-2 of the code of construction. */
+  async getSituation(condo, date) {
+    const accounting = this.container.get('accounting');
+    const closed = (await accounting.getAllExercises(condo._id, ['closed'])).filter(({ todate }) => toDay(todate) <= toDay(date)).sort((a, b) => a.todate - b.todate);
+    const exercise = closed.findLast(({ approval }) => approval?.state === 'approved') || closed.at(-1) || await accounting.getCurrentExercise(condo._id);
+    const { situation } = await this.container.get('closing').getStatements(condo, exercise._id);
+    const total = (lines, code) => sum(lines.filter((line) => line.code.startsWith(code)).map(({ amount }) => amount));
+    return { label: exercise.label, date: exercise.todate, closed: exercise.state === 'closed', unpaid: total(situation.claims, '45'), suppliers: total(situation.debts, '40') };
+  }
+
+  /** The notary sends the notice after the transfer: the estate can already have its new owner, and the seller their own account. */
+  async getClaims(condo, estateid) {
+    const estate = await this.getEstate(condo, estateid);
+    const limit = addDays(getToday(), -RECENT_DAYS);
+    const left = (estate.owners || []).filter(({ toDate }) => toDate && toDay(toDate) >= limit).sort((a, b) => a.toDate - b.toDate);
+    const last = left.filter(({ toDate }) => toDay(toDate).getTime() === toDay(left.at(-1).toDate).getTime());
+    const date = last.length > 0 ? toDay(last[0].toDate) : getToday();
+    const sellers = await this.getSellers(estate, last.length > 0 ? last : undefined);
+    if (last.some(({ separated }) => separated)) {
+      const account = last.find((owner) => owner.account)?.account;
+      return { date, sellers, separated: true, amount: account ? await this.getBalance(condo, account) : 0, previous: 0 };
+    }
+    const { due, overpaid } = await this.getFigures(condo, estate, date);
+    return { date, sellers, amount: Math.max(0, roundAmount(sum(Object.values(due)) - overpaid)), previous: due.previous };
+  }
+
+  /** What is still due on the own account of a seller. */
+  async getBalance(condo, account) {
+    const data = await this.container.get('closing').load(condo);
+    const open = data.exercises.filter(({ state }) => state !== 'closed').map(({ _id }) => _id.toString());
+    return Math.max(0, sum(data.entries.filter(({ exercise }) => open.includes(exercise.toString())).flatMap(({ splits }) => splits)
+      .filter(({ accountnumber }) => isSame(accountnumber, account)).map(({ debit = 0, credit = 0 }) => debit - credit)));
+  }
+
+  async getSellers(estate, owners = (estate.owners || []).filter((owner) => isCurrentOwner(owner))) {
+    return Promise.all(owners.map(async ({ user, guest }) => {
       const person = await this.container.get(user ? 'user' : 'guest').getById(user || guest);
       return { ...(user ? { user } : { guest }), name: person ? person.contact.firstname + ' ' + person.contact.lastname : '' };
     }));
   }
 
-  async create(condo, estateid, { date, deferred, guarantee, accelerated, litigation }) {
+  async create(condo, estateid, { kind = 'statement', date, deferred, guarantee, accelerated, litigation, ...opposition }) {
     const estate = await this.getEstate(condo, estateid);
-    const values = sales.validate({ condo: condo._id, estate: estate._id, date, deferred, guarantee, accelerated, litigation, sellers: await this.getSellers(estate), figures: {} });
+    if (kind === 'opposition') {
+      return this.createOpposition(condo, estate, opposition);
+    }
+    const values = sales.validate({ condo: condo._id, estate: estate._id, kind, date, deferred, guarantee, accelerated, litigation, sellers: await this.getSellers(estate), figures: {} });
     this.logger.info('Creating the statement of the sale of estate #' + estateid);
-    return sales.create({ ...values, figures: await this.getFigures(condo, estate, values.date) });
+    const figures = await this.getFigures(condo, estate, values.date);
+    return sales.create({ ...values, figures: { ...figures, ...(kind === 'before' && { condominium: await this.getSituation(condo, values.date) }) } });
+  }
+
+  /** The amounts are checked by the manager, as only they know the seniority and the mortgages. */
+  async createOpposition(condo, estate, { received, claims, reason, domicile }) {
+    const { date, sellers } = await this.getClaims(condo, estate._id);
+    const values = sales.validate({ condo: condo._id, estate: estate._id, kind: 'opposition', date, sellers, received, claims: claims || {}, reason, domicile, figures: {} });
+    if (!values.received || toDay(values.received) > getToday()) {
+      throw new RuleError('date_future', 'The date of the notice is required, and cannot be in the future.');
+    }
+    const amount = sum(Object.values(values.claims).map((value) => value || 0));
+    if (!(amount > 0) || !values.reason) {
+      throw new RuleError('opposition_empty', 'The amount and the causes of the claim are required.');
+    }
+    this.logger.info('Preparing the opposition to the price of estate #' + estate._id);
+    return sales.create({ ...values, figures: { amount, deadline: addDays(toDay(values.received), OPPOSITION_DAYS) } });
+  }
+
+  /** Once it was given to the seller's notary by a commissaire de justice. */
+  async setSent(condo, saleid, date) {
+    const sale = await this.getById(condo, saleid);
+    if (sale?.kind !== 'opposition') {
+      return null;
+    }
+    const day = date ? toDay(date) : getToday();
+    if (!(day <= getToday())) {
+      throw new RuleError('date_future', 'The date cannot be in the future.');
+    }
+    await sales.set(condo._id, sale._id, { sent: day });
+    return this.getById(condo, saleid);
+  }
+
+  async getSuggestions(condo) {
+    const waiting = await sales.getAll(condo._id, { kind: 'opposition', sent: { $exists: false }, 'figures.deadline': { $gte: getToday() } });
+    return Promise.all(waiting.map(async ({ estate, figures }) => ({ type: 'sale_opposition', label: (await this.getEstate(condo, estate)).num, date: figures.deadline, target: estate })));
+  }
+
+  /** The cost of the statement is only for the seller: article 10-1 of the law. */
+  charge(condo, saleid, value) {
+    return change(condo._id, async () => {
+      const sale = await this.getById(condo, saleid);
+      if (!sale || sale.kind !== 'statement') {
+        return null;
+      }
+      const amount = roundAmount(Number(value));
+      if (!(amount > 0 && amount <= MAX_FEE)) {
+        throw new RuleError('sale_fee_amount', 'The fee must be at most ' + MAX_FEE + '.');
+      }
+      if (sale.fee) {
+        throw new RuleError('sale_fee_twice', 'The fee was already charged for this statement.');
+      }
+      if (sale.sellers.length === 0) {
+        throw new RuleError('sale_fee_seller', 'The estate had no owner.');
+      }
+      const account = await this.getPayerNumber(condo, sale.estate, getKey(sale.sellers[0]));
+      const date = getToday();
+      const { entry } = await this.container.get('latefee').write(condo, { target: sale.estate }, { label: 'Honoraires de l\'état daté', amount, date }, { _id: account });
+      await sales.set(condo._id, sale._id, { fee: { amount, date, entry, account } });
+      return this.getById(condo, saleid);
+    });
+  }
+
+  removeFee(condo, saleid) {
+    return change(condo._id, async () => {
+      const sale = await this.getById(condo, saleid);
+      if (!sale?.fee) {
+        return null;
+      }
+      // Moved to the account of the seller since then
+      if (!isSame(await this.getPayerNumber(condo, sale.estate, getKey(sale.sellers[0])), sale.fee.account)) {
+        throw new RuleError('fee_separated', 'The estate was sold, and the account of the seller was separated.');
+      }
+      await this.container.get('accounting').removeEntries(condo._id, [sale.fee.entry]);
+      await sales.unset(condo._id, sale._id, 'fee');
+      return this.getById(condo, saleid);
+    });
+  }
+
+  /** Created by mistake. The documents which were generated stay. */
+  async remove(condo, saleid) {
+    const sale = await this.getById(condo, saleid);
+    if (!sale) {
+      return null;
+    }
+    if (sale.fee) {
+      throw new RuleError('sale_fee_remove', 'Cancel the fee first.');
+    }
+    await sales.remove(condo._id, { _id: sale._id });
+    return sale;
   }
 
   getAll(condo, estateid) {
@@ -191,7 +326,8 @@ export default class EstateSaleService {
     const documents = this.container.get('document');
     const doc = await documents.generatePDF(condo._id, 'estatesale', { condoid: condo._id, saleid: sale._id }, user, '#estatesale');
     await documents.create(condo._id, doc._id, {
-      name: getTexts(user).estatesale + ' - ' + getTexts(user).estate + ' ' + estate.num, filetype: doc.filetype, category: 'fundraisings', forusers: sale.sellers.filter((seller) => seller.user).map((seller) => seller.user)
+      name: getTexts(user)[DOCUMENTS[sale.kind]] + ' - ' + getTexts(user).estate + ' ' + estate.num, filetype: doc.filetype, category: 'fundraisings', // The seller hears of the opposition from the commissaire de justice
+      forusers: sale.kind === 'opposition' ? [] : sale.sellers.filter((seller) => seller.user).map((seller) => seller.user)
     });
     return { document: doc._id };
   }

@@ -193,6 +193,10 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
+  const sms = createRouter(app, container, 'meeting/assembly/:itemid/sms', 'assembly');
+  sms('get', '', (condo, { itemid }) => assemblies.getSmsReminder(condo, itemid));
+  sms('post', '', (condo, { itemid }) => assemblies.remindBySms(condo, itemid), { action: 'reminded' });
+
   app.post('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code/movement', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), checkParticipant('vote'), (req, res) => {
     assemblies.addMovement(req.assembly, req.participant, req.body ?? {}).then((result) => {
       res.json(result);

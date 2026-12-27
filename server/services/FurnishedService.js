@@ -1,7 +1,7 @@
 import * as sci from '../db/sci.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 import { RuleError } from './errors.js';
-import { getCommercialShare, getFurnishedResult, getMicroResult, isFurnished, PROFESSIONAL_LIMIT } from './furnishedrules.js';
+import { divideFurnishedResult, getCommercialShare, getFurnishedResult, getMicroResult, isFurnished, PROFESSIONAL_LIMIT } from './furnishedrules.js';
 import { getSocialLevies } from './ownerrules.js';
 import { toDay } from './scirules.js';
 import { getSeasonCommission, getSeasonReceipts } from './SeasonalService.js';
@@ -79,8 +79,8 @@ export default class FurnishedService {
     const exercises = (await this.container.get('accounting').getAllExercises(condo._id, ['closed'])).filter(({ fromdate }) => fromdate < exercise.fromdate).sort((a, b) => b.fromdate - a.fromdate);
     const closing = exercises[0] && await sci.closings.collection.findOne({ exercise: exercises[0]._id });
     if (closing?.fiscal) {
-      const { deferred, deficits, parts = [] } = closing.fiscal;
-      return { deferred, deficits, parts };
+      const { deferred, deficits, parts = [], owners } = closing.fiscal;
+      return { deferred, deficits, parts, owners };
     }
     const { previouslosses = 0, previousdeferred = 0 } = condo.company;
     return { deferred: previousdeferred, parts: [], deficits: previouslosses > 0 ? [{ year: toDay(exercise.fromdate).getUTCFullYear() - 1, amount: previouslosses }] : [] };
@@ -100,13 +100,14 @@ export default class FurnishedService {
    */
   async getResult(condo, exercise, { balances: all, depreciations, adjustments = 0, micro }) {
     const year = toDay(exercise.todate).getUTCFullYear();
-    const { parts: kept, ...previous } = await this.getPrevious(condo, exercise);
+    const { parts: kept, deficits, owners: known, deferred: before } = await this.getPrevious(condo, exercise);
+    const people = await this.getOwners(condo, exercise, deficits, known);
     const split = await this.container.get('rentalkind').getSplit(condo, year);
     const balances = await this.getBalances(condo, exercise, all, split);
     const receipts = await this.getExerciseReceipts(condo, exercise, balances);
     if (micro) {
-      const { deferred, deficits } = previous;
-      return { micro: true, year, receipts, ...getMicroResult({ receipts, previous: await this.getPreviousReceipts(condo, exercise), year }), deferred, deficits, losses: sum(deficits.map(({ amount }) => amount)), parts: kept.map((part) => ({ ...part, deducted: 0 })) };
+      const flat = { micro: true, year, receipts, ...getMicroResult({ receipts, previous: await this.getPreviousReceipts(condo, exercise), year }) };
+      return { ...flat, deferred: before, ...divideFurnishedResult(flat, people), parts: kept.map((part) => ({ ...part, deducted: 0 })) };
     }
     const get = (filter) => sum(balances.filter(({ code }) => !['657', '757', '681'].includes(code) && filter(code)).map(({ amount }) => amount));
     const isActivity = (code) => ACTIVITY_CODES.includes(code);
@@ -122,7 +123,8 @@ export default class FurnishedService {
       depreciation = roundAmount(depreciation + part);
       amounts.set(key, roundAmount((amounts.get(key) || 0) + part));
     }
-    const result = getFurnishedResult({ rents, charges, others, depreciation, ...previous, year, professional: !!condo.company.professional });
+    const result = getFurnishedResult({ rents, charges, others, depreciation, deferred: before, year });
+    Object.assign(result, divideFurnishedResult({ ...result, year }, people));
     const total = sum([...amounts.values()]);
     if (result.deducted + result.deferred > total) {
       // Kept before the first year here: its property is not known
@@ -135,20 +137,31 @@ export default class FurnishedService {
 
   /**
    * Social levies of an owner, or contributions to the social security. Above 23,000 euros, they are always due for the tourist rentals, and
-   * for the other ones when the household earns less with its work. Their amount is only known from the calls of the URSSAF.
+   * for the other ones when the household earns less with its work. Their amount is only known from the calls of the URSSAF. In joint
+   * ownership, each owner only counts their part of the receipts: the limit is the one of a household.
    */
-  getSocial({ company }, { receipts, taxable, year }, balances) {
-    const tourist = roundAmount(receipts.classified + receipts.tourism);
-    const total = roundAmount(receipts.long + tourist);
-    const state = company.professional || tourist > PROFESSIONAL_LIMIT ? 'due' : (total > PROFESSIONAL_LIMIT ? 'compare' : 'none');
-    return { state, paid: -sum(balances.filter(({ code }) => code === '646').map(({ amount }) => amount)), ...(state !== 'due' && { levies: getSocialLevies('furnished', taxable, year) }) };
+  addSocial(owners, receipts, year) {
+    const quotas = owners.map(({ quota }) => quota);
+    const [tourist, long] = [receipts.classified + receipts.tourism, receipts.long].map((amount) => divideAmount(roundAmount(amount), quotas));
+    return owners.map((owner, index) => {
+      const total = roundAmount(long[index] + tourist[index]);
+      const state = owner.professional || tourist[index] > PROFESSIONAL_LIMIT ? 'due' : (total > PROFESSIONAL_LIMIT ? 'compare' : 'none');
+      return { ...owner, receipts: total, over: total > PROFESSIONAL_LIMIT, state, ...(state !== 'due' && { levies: getSocialLevies('furnished', owner.taxable, year) }) };
+    });
   }
 
-  /** Part of each owner, according to their shares at the end of the year. */
-  async getOwners(condo, exercise, amount) {
+  /** The owners at the end of the year, with their own deficits. The ones without known owner are divided according to the shares. */
+  async getOwners(condo, exercise, deficits, known) {
     const owners = (await this.container.get('sci').getAssociates(condo._id, exercise.todate)).filter(({ usufruct }) => usufruct > 0);
-    const parts = divideAmount(amount, owners.map(({ usufruct }) => usufruct));
-    return owners.map(({ _id, name, usufruct, total }, index) => ({ associate: _id, name, quota: usufruct / total, amount: parts[index] }));
+    if (owners.length === 0) {
+      return [{ quota: 1, deficits }];
+    }
+    const quotas = owners.map(({ usufruct, total }) => usufruct / total);
+    const parts = known ? [] : deficits.map(({ year, amount }) => ({ year, amounts: divideAmount(amount, quotas) }));
+    return owners.map(({ _id, name, professional }, index) => ({
+      associate: _id, name, quota: quotas[index], professional: !!professional,
+      deficits: known ? known.find(({ associate }) => String(associate) === String(_id))?.deficits || [] : parts.map(({ year, amounts }) => ({ year, amount: amounts[index] })).filter(({ amount }) => amount > 0)
+    }));
   }
 
   /** The part of the furnished rentals in a company, or both tax regimes of an owner to compare them. */
@@ -179,10 +192,12 @@ export default class FurnishedService {
     const chosen = options[isMicro ? 'micro' : 'real'];
     const kinds = await this.container.get('rentalkind').getSplit(condo, year);
     const total = sum(Object.values(chosen.receipts));
+    const owners = this.addSocial(chosen.owners, chosen.receipts, year);
+    const paid = -sum((await results.getBalances(condo, exercise)).filter(({ code }) => code === '646').map(({ amount }) => amount));
     return {
       regime, year, exercise: exercise._id, furnished: kinds.furnished || kinds.hasFurnished, unfurnished: kinds.unfurnished, reform: year >= REFORM_YEAR,
-      social: this.getSocial(condo, { ...chosen, year }, await results.getBalances(condo, exercise)), closed: !!closing, ismicro: isMicro, professional: !!condo.company.professional, receipts: chosen.receipts, total, ...options,
-      limit: PROFESSIONAL_LIMIT, over: total > PROFESSIONAL_LIMIT, assets: await sci.assets.count(condo._id) > 0, owners: await this.getOwners(condo, exercise, chosen.taxable)
+      paid, closed: !!closing, ismicro: isMicro, receipts: chosen.receipts, total, ...options,
+      limit: PROFESSIONAL_LIMIT, assets: await sci.assets.count(condo._id) > 0, owners, joint: owners.length > 1
     };
   }
 }

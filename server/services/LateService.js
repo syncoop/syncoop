@@ -7,6 +7,7 @@ import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { isCurrentOwner } from './owners.js';
 import { runAlone } from './lock.js';
+import { maskMobile } from './phones.js';
 import { addDays, getToday, isSettlement, toDay } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
@@ -15,6 +16,7 @@ const latest = (a, b) => (a > b ? a : b);
 
 /** Days before each step. The law only gives the last one: the other calls for funds of the year can be claimed 30 days after the formal notice. */
 const DELAYS = { before: 10, friendly: 7, formal: 15, legal: 30 };
+const CHANNELS = ['email', 'sms'];
 const EVERY = 5; // The same person is not reminded twice in these days
 
 /** What stays unpaid of each amount: the payments are used for the oldest ones first. */
@@ -179,16 +181,36 @@ export default class LateService {
     return list;
   }
 
-  /** The people who receive the emails and the letter. */
-  async getPeople(condo, { target, payer }) {
-    const people = await this.container.get('mail').getPeople(condo);
+  /** The people who receive the messages and the letter. */
+  async getPeople(condo, item) {
+    return this.pickPeople(await this.container.get('mail').getPeople(condo), item);
+  }
+
+  pickPeople(people, { target, payer }) {
     return people.filter(({ key, lease }) => (payer === 'lease' ? isSame(lease, target) : key === payer));
   }
 
+  /** Who can receive a text message: the end of their numbers, by estate or lease. Without `provider`, the organisation did not connect one. */
+  async getMobiles(condo) {
+    const account = await this.container.get('sms').getAccount(condo);
+    const people = await this.container.get('mail').getPeople(condo);
+    const targets = {};
+    for (const { target, payer } of await this.getAccounts(condo)) {
+      const mobiles = [...new Set(this.pickPeople(people, { target, payer }).map(({ mobile }) => mobile).filter(Boolean))];
+      if (mobiles.length > 0) {
+        targets[target] = mobiles.map(maskMobile);
+      }
+    }
+    return { provider: account?.name, targets };
+  }
+
   /** Only the managers start it, for one person or for several ones. A failure does not stop the other ones. */
-  async remind(condo, { targets, kind }, user) {
+  async remind(condo, { targets, kind, channels = ['email'] }, user) {
     if (!['before', 'friendly', 'formal'].includes(kind) || !Array.isArray(targets) || targets.length === 0 || targets.length > 500) {
       throw new InvalidRequestError('Choose a reminder and its recipients.');
+    }
+    if (!Array.isArray(channels) || channels.length === 0 || channels.some((channel) => !CHANNELS.includes(channel))) {
+      throw new InvalidRequestError('Choose how to send it.');
     }
     return runAlone('late' + condo._id, async () => {
       const known = new Map((await this.getAll(condo)).map((item) => [String(item.target), item]));
@@ -200,7 +222,7 @@ export default class LateService {
           if (!item?.payer) {
             throw new InvalidRequestError('Unknown estate or lease.');
           }
-          done.push(await this.remindOne(condo, item, kind, user));
+          done.push(await this.remindOne(condo, item, kind, user, [...new Set(channels)]));
         } catch (error) {
           if (!error.status) {
             this.logger.error(error);
@@ -216,7 +238,7 @@ export default class LateService {
     });
   }
 
-  async remindOne(condo, item, kind, user) {
+  async remindOne(condo, item, kind, user, channels) {
     const lines = kind === 'before' ? item.upcoming : item.lines.filter(({ duedate }) => duedate < getToday());
     if (lines.length === 0) {
       throw new RuleError('reminder_none', 'Nothing is late.');
@@ -226,11 +248,40 @@ export default class LateService {
     }
     const amount = sum(lines.map(({ remaining }) => remaining));
     const document = kind === 'formal' ? await this.createNotice(condo, item, lines, amount) : undefined;
-    if (!document) {
-      await this.sendEmail(condo, item, { kind, lines, total: amount });
+    const used = document ? undefined : await this.sendMessages(condo, item, { kind, lines, total: amount }, channels);
+    const reminder = await reminders.create({ condo: condo._id, target: item.target, payer: item.payer, kind, date: new Date(), amount, since: lines[0].duedate, ...(document ? { document } : { channels: used }), user: user?._id });
+    return { _id: reminder._id, target: item.target, kind, amount, document, channels: used };
+  }
+
+  /** With several ways, one is enough. Returns the ones which worked. */
+  async sendMessages(condo, item, values, channels) {
+    const used = [];
+    let failure;
+    for (const channel of channels) {
+      try {
+        await (channel === 'sms' ? this.sendSms(condo, item, values) : this.sendEmail(condo, item, values));
+        used.push(channel);
+      } catch (error) {
+        failure ??= error;
+      }
     }
-    const reminder = await reminders.create({ condo: condo._id, target: item.target, payer: item.payer, kind, date: new Date(), amount, since: lines[0].duedate, ...(document && { document }), user: user?._id });
-    return { _id: reminder._id, target: item.target, kind, amount, document };
+    if (used.length === 0) {
+      throw failure;
+    }
+    return used;
+  }
+
+  getLanguage(condo, { payer }) {
+    return payer === 'lease' || condo.region === 'fr' ? 'fr' : 'en';
+  }
+
+  async sendSms(condo, item, { kind, lines, total }) {
+    const sms = this.container.get('sms');
+    const language = this.getLanguage(condo, item);
+    const text = sms.getText(condo, 'sms_' + kind, language, {
+      amount: total.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: 2 }), date: lines[0].duedate, what: sms.getText(condo, item.payer === 'lease' ? 'sms_rent' : 'sms_estate', language, { num: item.num })
+    });
+    await sms.send(condo, (await this.getPeople(condo, item)).map(({ mobile }) => mobile).filter(Boolean), text);
   }
 
   async sendEmail(condo, item, values) {
@@ -241,7 +292,7 @@ export default class LateService {
     }
     const isLease = item.payer === 'lease';
     const link = isLease ? await this.container.get('payment').getLeaseLink(condo, item.target) : undefined;
-    const language = isLease || condo.region === 'fr' ? 'fr' : 'en';
+    const language = this.getLanguage(condo, item);
     const sent = await Promise.all(people.map((person) => contact.sendPaymentReminder(person, { ...values, isLease, condoname: condo.name, num: item.num, link }, language)));
     if (!sent.some(Boolean)) {
       throw new RuleError('reminder_unsent', 'The email cannot be sent.');
@@ -258,6 +309,12 @@ export default class LateService {
       throw new InvalidRequestError('Unknown owner.');
     }
     return (await this.container.get('letter').createNotice(condo, person, { num: item.num, lines, total })).document;
+  }
+
+  /** Even when everything was already done about it. */
+  async hasLate(condo) {
+    const today = getToday();
+    return (await this.getAccounts(condo)).some(({ lines }) => lines.some(({ remaining, duedate }) => remaining > 0 && duedate < today));
   }
 
   async getSuggestions(condo) {

@@ -30,6 +30,7 @@ import AssociatesTable from '@/components/sci/AssociatesTable.vue'
 import ContactSharing from '@/components/ContactSharing.vue'
 import GuideCard from '@/components/GuideCard.vue'
 import Suggestions from '@/components/Suggestions.vue'
+import { useUIStore } from '@/store/ui'
 import CondominiumService from '@/services/CondominiumService'
 import { formatAmount } from '@/plugins/format'
 import sci from '@/utils/sci'
@@ -66,8 +67,11 @@ export default {
   methods: {
     async refresh () {
       try {
-        const [overview, associates, { suggestions }] = await Promise.all([this.get('/overview'), this.get('/associates'), CondominiumService.getTasks(this.condoid)])
+        const [overview, associates, { tasks, suggestions, waiting }] = await Promise.all([this.get('/overview'), this.get('/associates'), CondominiumService.getTasks(this.condoid)])
         Object.assign(this, { overview, associates, suggestions, loaded: true })
+        if (this.canWrite) {
+          useUIStore().showWork({ tasks, suggestions, waiting })
+        }
       } catch (error) {
         this.showError(error)
       }

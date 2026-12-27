@@ -209,6 +209,10 @@ const en = {
   task: { einvoices: 'Check the electronic invoices ({count})' },
   notif: {
     plan_paid_pro_descr: 'Thank you. The invoice is on the page of the plan', plan_refunded_pro_descr: 'It is over. The credit note is on the page of the plan', plan_end_pro_descr: 'Nothing is renewed by itself: order it again if you want to keep it', plan_paid: 'Plan paid', plan_paid_descr: 'Thank you. The invoice is in the documents', plan_refunded: 'Plan refunded', plan_refunded_descr: 'It is over. The credit note is in the documents', plan_end: 'The plan ends soon', plan_end_descr: 'Nothing is renewed by itself: order it again if you want to keep it', plan_error: 'Payment of a plan to check', plan_error_descr: 'Paid twice, or the amount is not the expected one',
+    bankended: 'Connection with the bank ending', bankended_descr: 'The transactions are not read anymore, or soon will not be: connect the bank again',
+    mail: 'A letter needs your attention', mail_descr: 'It was refused, not claimed, or could not be sent',
+    signature_signed: 'Document signed', signature_signed_descr: 'Everybody signed this document.',
+    signature_ended: 'Document not signed', signature_ended_descr: 'The signature of this document was refused, failed, or is late.',
     payment: 'Online payment received', payment_descr: 'It is in the books. The provider will transfer the money', refund: 'Online payment refunded', refund_descr: 'Refunded or contested: the amount is due again', payment_error: 'Online payment to check', payment_error_descr: 'It could not be written in the books',
     einvoice_received: 'Electronic invoice received', einvoice_received_descr: 'Check it, then record it or refuse it', einvoice_refused: 'Electronic invoice refused', einvoice_refused_descr: 'Read the reason, then correct it'
   },
@@ -468,6 +472,10 @@ const fr = {
   task: { einvoices: 'Vérifier les factures électroniques ({count})' },
   notif: {
     plan_paid_pro_descr: 'Merci. La facture est sur la page de l\'offre', plan_refunded_pro_descr: 'Elle est terminée. L\'avoir est sur la page de l\'offre', plan_end_pro_descr: 'Rien n\'est renouvelé automatiquement : commandez-la à nouveau pour la garder', plan_paid: 'Offre payée', plan_paid_descr: 'Merci. La facture est dans les documents', plan_refunded: 'Offre remboursée', plan_refunded_descr: 'Elle est terminée. L\'avoir est dans les documents', plan_end: 'L\'offre se termine bientôt', plan_end_descr: 'Rien n\'est renouvelé automatiquement : commandez-la à nouveau pour la garder', plan_error: 'Paiement d\'une offre à vérifier', plan_error_descr: 'Payée deux fois, ou le montant n\'est pas celui attendu',
+    bankended: 'Connexion à la banque expirée', bankended_descr: 'Les opérations ne sont plus lues, ou bientôt plus : reconnectez la banque',
+    mail: 'Un courrier demande votre attention', mail_descr: 'Il a été refusé, non réclamé, ou n\'a pas pu être envoyé',
+    signature_signed: 'Document signé', signature_signed_descr: 'Tout le monde a signé ce document.',
+    signature_ended: 'Document non signé', signature_ended_descr: 'La signature de ce document a été refusée, a échoué ou est en retard.',
     payment: 'Paiement en ligne reçu', payment_descr: 'Il est dans les comptes. Le prestataire virera l\'argent', refund: 'Paiement en ligne remboursé', refund_descr: 'Remboursé ou contesté : le montant est de nouveau dû', payment_error: 'Paiement en ligne à vérifier', payment_error_descr: 'Il n\'a pas pu être écrit dans les comptes',
     einvoice_received: 'Facture électronique reçue', einvoice_received_descr: 'Vérifiez-la, puis enregistrez-la ou refusez-la', einvoice_refused: 'Facture électronique refusée', einvoice_refused_descr: 'Lisez le motif, puis corrigez-la'
   },

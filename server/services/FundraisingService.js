@@ -6,7 +6,7 @@ import { InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
 import { getOccurrence } from './ExpenseService.js';
 import { getTexts } from './texts.js';
-import { isCurrentOwner } from './owners.js';
+import { getPeople, isCurrentOwner } from './owners.js';
 
 // Time given to the owners to pay a call
 const PAYMENT_DAYS = 14;
@@ -430,7 +430,9 @@ export default class FundraisingService {
     // Only for the current owner of the estate: the guests have no account, so only the managers can see their document
     const estate = await this.container.get('estate').getById(fundraising.condo, entry.estate);
     const forusers = (estate?.owners || [])
-      .filter(owner => owner.user && isCurrentOwner(owner))
+      .filter(owner => isCurrentOwner(owner))
+      .flatMap(getPeople)
+      .filter(({ user }) => user)
       .map(owner => owner.user);
     const created = await documents.create(fundraising.condo, doc._id, {
       name: this.getCallLabel(fundraising, splitindex) + (estate ? ' - ' + getTexts(user).estate + ' ' + estate.num : ''),

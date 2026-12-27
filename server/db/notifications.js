@@ -58,11 +58,17 @@ function markAsRead(userid, notifid) {
   return notifications.update({ user: userid, _id: notifid }, { '$set': { read: true } });
 }
 
+/** All the ones of a user, or only about a condominium. */
+function markAllAsRead(userid, condoid) {
+  return notifications.updateAll({ user: userid, read: false, ...(condoid && { condo: condoid }) }, { $set: { read: true } });
+}
+
 export {
   schema,
   create,
   getById,
   getAll,
   removeById,
-  markAsRead
+  markAsRead,
+  markAllAsRead
 };

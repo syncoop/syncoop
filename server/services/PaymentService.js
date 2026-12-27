@@ -8,7 +8,7 @@ import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { Connectors } from './connectors.js';
 import { RuleError } from './errors.js';
-import { isCurrentOwner } from './owners.js';
+import { getPeople, isCurrentOwner } from './owners.js';
 import { change, runAlone } from './lock.js';
 import { getToday, toDay } from './scirules.js';
 
@@ -104,7 +104,7 @@ export default class PaymentService {
     if (condo.type === 'sci' || !await this.isUsable(condo)) {
       return [];
     }
-    const estates = (await this.container.get('condominium').getAllEstates(condo._id)).filter(({ owners }) => isSame((owners || []).findLast(isCurrentOwner)?.user, userid));
+    const estates = (await this.container.get('condominium').getAllEstates(condo._id)).filter(({ owners }) => getPeople((owners || []).findLast(isCurrentOwner)).some(({ user }) => isSame(user, userid)));
     return (await Promise.all(estates.map(({ _id }) => this.getTargets(condo, _id)))).flat().map(({ target, num, due, token }) => ({ target, num, due, token }));
   }
 

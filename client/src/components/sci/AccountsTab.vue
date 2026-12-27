@@ -4,7 +4,8 @@
       <v-select v-model="exerciseid" :items="exercises" item-title="label" item-value="_id" :label="$t('accounting.exercise.title')" density="compact" hide-details min-width="180" max-width="240" @update:model-value="refresh"></v-select>
       <v-chip v-if="statements" size="small">{{ $t(statements.closed ? 'sci.accounts.closed' : 'sci.accounts.estimated') }}</v-chip>
       <v-spacer></v-spacer>
-      <v-btn variant="text" :disabled="!statements" @click="download">{{ $t('sci.accounts.fec') }}</v-btn>
+      <StatementActions v-if="statements" :condoid="condoid" :exercise="statements.exercise" />
+      <v-btn variant="text" :disabled="!statements" @click="exportEntries">{{ $t('sci.accounts.fec') }}</v-btn>
       <template v-if="canWrite && statements">
         <v-btn v-if="exerciseid === exercises.at(-1)?._id && !statements.closed" variant="text" @click="openBalances">{{ $t('sci.opening.title') }}</v-btn>
         <v-btn v-if="canClose" color="primary" @click="close">{{ $t('sci.accounts.close') }}</v-btn>
@@ -24,9 +25,11 @@
 
 <script>
 import FormDialog from '@/components/FormDialog.vue'
+import StatementActions from '@/components/books/StatementActions.vue'
 import SCIStatements from '@/components/sci/SCIStatements.vue'
 import CondominiumService from '@/services/CondominiumService'
 import SCIService from '@/services/SCIService'
+import { download } from '@/utils/download'
 import { formatAmount } from '@/plugins/format'
 import sci, { formatDay, getToday } from '@/utils/sci'
 
@@ -35,7 +38,8 @@ export default {
   mixins: [sci],
   components: {
     FormDialog,
-    SCIStatements
+    SCIStatements,
+    StatementActions
   },
   data: () => ({
     exercises: [],
@@ -55,8 +59,9 @@ export default {
     try {
       const exercises = await CondominiumService.getAccountingExercises(this.condoid)
       this.exercises = exercises.filter(({ state }) => state !== 'canceled').sort((a, b) => b.fromdate.localeCompare(a.fromdate))
-      // The oldest one to close, or the current one
-      this.exerciseid = (this.exercises.findLast(({ state }) => state === 'opened') || this.exercises[0])?._id
+      // The one of the link, the oldest one to close, or the current one
+      const { exercise } = this.$route.query
+      this.exerciseid = (this.exercises.find(({ _id }) => _id === exercise) || this.exercises.findLast(({ state }) => state === 'opened') || this.exercises[0])?._id
       await this.refresh()
     } catch (error) {
       this.showError(error)
@@ -66,7 +71,7 @@ export default {
     formatAmount,
     async refresh () {
       try {
-        this.statements = this.exerciseid && await this.get('/statements/' + this.exerciseid)
+        this.statements = this.exerciseid && await CondominiumService.getStatements(this.condoid, this.exerciseid)
       } catch (error) {
         this.showError(error)
       }
@@ -137,14 +142,10 @@ export default {
         })
       })
     },
-    async download () {
+    async exportEntries () {
       try {
         const { filename, content } = await this.get('/statements/' + this.exerciseid + '/entries')
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }))
-        link.download = filename
-        link.click()
-        URL.revokeObjectURL(link.href)
+        download(filename, content)
       } catch (error) {
         this.showError(error)
       }

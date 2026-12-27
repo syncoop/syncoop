@@ -60,6 +60,26 @@ export default function (app, container) {
 
   /**
    * @openapi
+   * /notification/read:
+   *   put:
+   *     description: Mark all the notifications of the current user as read, or only the ones of a condominium.
+   *     tags: [Notification]
+   *     responses:
+   *       200:
+   *         description: The number of changed notifications.
+   *       401:
+   *         description: User is not authorized.
+   *       500:
+   *         description: Unexpected error server side.
+   */
+  app.put('/notification/read', authService.authenticateAccessToken, (req, res) => {
+    Promise.resolve().then(() => notifications.markAllAsRead(req.user._id, req.body?.condo)).then((result) => {
+      res.json(result);
+    }).catch((error) => sendError(res, error));
+  });
+
+  /**
+   * @openapi
    * /notification/{notifid}/read:
    *   put:
    *     description: Mark a notification as read.

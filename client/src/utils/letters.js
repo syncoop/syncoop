@@ -1,5 +1,6 @@
-import { isFurnished, isLimited } from '@/utils/lease'
+import { isFree, isFurnished, isLimited } from '@/utils/lease'
 
+const MIN_YEARS = { professional: 6 }
 const YES_NO = ['heating', 'water']
 /** Situations of a tenant which allow a mobility lease. */
 export const REASONS = {
@@ -33,7 +34,13 @@ export function getLetterFields (t, kind, { property, lease }) {
   switch (kind) {
     case 'lease':
       return [
-        ...(isDwelling
+        ...(isFree(lease)
+          ? [
+              ...(lease.kind === 'parking' ? [] : [field('use', { required: true, hint: t('sci.letters.field_use_help') })]),
+              ...(lease.enddate ? [] : [field('months', { type: 'number', step: 1, min: 1, required: true, hint: t('sci.letters.field_months_help') })]),
+              field('notice', { type: 'number', step: 1, min: 0, required: true })
+            ]
+          : isDwelling
           ? [
               ...(lease.kind === 'mobility' ? [field('reason', { type: 'select', required: true, items: Object.keys(REASONS).map(value => ({ value, label: t('sci.letters.reason_' + value) })) })] : []),
               ...(isLimited(lease) ? [] : [field('years', { type: 'number', step: 1, min: 1, required: true, hint: t('sci.letters.field_years_help') })]),
@@ -48,8 +55,9 @@ export function getLetterFields (t, kind, { property, lease }) {
               field('servitude', { type: 'checkbox' })
             ]
           : [
-              field('years', { type: 'number', step: 1, min: 1, required: true, hint: t('sci.letters.field_years_commercial') }),
+              ...(isLimited(lease) ? [] : [field('years', { type: 'number', step: 1, min: MIN_YEARS[lease.kind] || 9, required: true, hint: t('sci.letters.field_years_' + (lease.kind === 'professional' ? 'professional' : 'commercial')) })]),
               field('activity', { required: true }),
+              ...(lease.kind === 'commercial' ? [field('trade', { type: 'checkbox', hint: t('sci.letters.field_trade_help') })] : []),
               field('sharing', { type: 'textarea', hint: t('sci.letters.field_sharing_help') })
             ]),
         field('description', { type: 'textarea' }),
@@ -77,7 +85,7 @@ export function getLetterValues (kind, { lease, property, regime }) {
   const isDwelling = property?.type === 'dwelling'
   const { rent = 0, charges = 0 } = lease.current || {}
   return {
-    lease: { years: isDwelling ? (isFurnished(lease) ? 1 : (regime === 'bic' ? 3 : 6)) : 9, housing: 'collective', heating: 'private', water: 'private' },
+    lease: { years: isDwelling ? (isFurnished(lease) ? 1 : (regime === 'bic' ? 3 : 6)) : MIN_YEARS[lease.kind] || 9, months: 12, notice: lease.kind === 'parking' ? 1 : 3, trade: true, housing: 'collective', heating: 'private', water: 'private' },
     guarantee: { limit: Math.round((rent + charges) * 36) },
     formalnotice: { days: 8 }
   }[kind] || {}

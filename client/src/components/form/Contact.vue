@@ -13,6 +13,10 @@
       <v-text-field autocomplete="email" v-model="contact.email" :disabled="sending" :label="$t('user.email')"
       :rules="$rules('required|email', $t('user.email'))" required></v-text-field>
     </div>
+    <div class="w-100">
+      <v-text-field v-model="contact.mobile" type="tel" autocomplete="tel" :disabled="sending" :label="$t('user.mobile')" :hint="$t('user.mobile_help')" persistent-hint
+      :rules="$rules('phone', $t('user.mobile'))"></v-text-field>
+    </div>
     </div>
 
     <v-list-subheader>{{ $t("address.title") }}</v-list-subheader>

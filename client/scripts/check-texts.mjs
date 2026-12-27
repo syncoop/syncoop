@@ -45,6 +45,12 @@ for (const file of ['services', 'routes'].flatMap(name => walk(path.join(server,
     }
   }
 }
+// The notifications are sent by email with the texts of the server, and shown here with our own ones
+for (const key of Object.keys(JSON.parse(fs.readFileSync(path.join(server, 'locales/en.json'), 'utf8'))).filter(name => name.startsWith('notif.'))) {
+  if (!(key in en)) {
+    problems.push(key + ' is sent by the server and does not exist')
+  }
+}
 console.log(Object.keys(en).length + ' texts in each language')
 if (problems.length > 0) {
   console.error([...new Set(problems)].join('\n'))

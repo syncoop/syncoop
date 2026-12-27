@@ -1,6 +1,9 @@
 <template>
   <div>
-    <h5 class="text-headline-small mb-5">{{ $t('menu.accounting') }} - {{ exercise.label }}</h5>
+    <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-5">
+      <h5 class="text-headline-small">{{ $t('menu.accounting') }} - {{ exercise.label }}</h5>
+      <v-btn v-if="exerciseid !== undefined" color="primary" prepend-icon="mdi-scale-balance" :to="condoStore.getStatementsLink(exerciseid)">{{ $t('books.sheet') }}</v-btn>
+    </div>
     <v-tabs v-model="tab">
       <v-tab value="accounts" v-if="exerciseid !== undefined">
         {{ $t('accounting.accounts') }}
@@ -26,7 +29,7 @@
         <div class="w-100">
           <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/ledger')" variant="text">{{ $t('accounting.ledger') }}</v-btn>
           <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/balance')" variant="text">{{ $t('accounting.trialbalance') }}</v-btn>
-          <v-btn v-if="!condoStore.isSCI" @click="$router.push('/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/statements')" variant="text">{{ $t('books.statements') }}</v-btn>
+          <v-btn :to="condoStore.getStatementsLink(exerciseid)" variant="text">{{ $t('books.sheet') }}</v-btn>
         </div>
       </v-tabs-window-item>
       <v-tabs-window-item value="exercise">

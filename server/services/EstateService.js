@@ -1,6 +1,10 @@
 import { id } from '../db/connection.js';
 import * as estates from '../db/estates.js';
 import { InvalidRequestError, RuleError } from './errors.js';
+import { runAlone } from './lock.js';
+import { getPeople, isCurrentOwner } from './owners.js';
+
+const getKey = ({ user, guest }) => (user ? 'user:' + user : 'guest:' + guest);
 
 export default class EstateService {
   constructor(container) {
@@ -26,7 +30,7 @@ export default class EstateService {
     const [{ condo: condoid }] = list;
     const [condo, exercise] = [await this.container.get('condominium').getById(condoid), await accounting.getCurrentExercise(condoid)];
     const accounts = condo && exercise ? await accounting.getEstateAccounts(condo, exercise, list) : new Map();
-    const owners = list.flatMap((estate) => estate.owners || []);
+    const owners = list.flatMap((estate) => (estate.owners || []).flatMap(getPeople));
     const people = new Map([
       ...(await this.container.get('user').getPeople(owners.map(({ user }) => user).filter(Boolean), condoid)),
       ...(await this.container.get('guest').getByIds(owners.map(({ user, guest }) => !user && guest).filter(Boolean)))
@@ -34,11 +38,14 @@ export default class EstateService {
     for (const estate of list) {
       const account = accounts.get(String(estate._id));
       estate.refs = { ...(account && { account }) };
-      for (const owner of estate.owners || []) {
+      for (const owner of (estate.owners || []).flatMap(getPeople)) {
         // Not shared: the contact details of the past owners are removed later
         const person = structuredClone(people.get(String(owner.user || owner.guest))) ?? null;
         owner.refs = owner.user ? { user: person } : { guest: person };
-        estate.refs.owner = person;
+      }
+      if (estate.owners?.length > 0) {
+        const { refs } = estate.owners.at(-1);
+        estate.refs.owner = refs.user || refs.guest;
       }
     }
     return list;
@@ -141,6 +148,55 @@ export default class EstateService {
         newowner.guest = guest._id;
         return estates.changeOwner(condoid, estateid, newowner);
       });
+    }
+  }
+
+  /**
+   * All the owners of a lot in joint ownership, the common representative first: this one is called to the assemblies and votes (law of July
+   * 10th, 1965, article 23). Those who are already known come with their `key`.
+   */
+  async saveJoint(condoid, estateid, { people, mandated }) {
+    if (!Array.isArray(people) || people.length === 0 || people.length > 50) {
+      throw new InvalidRequestError('The owners are required.');
+    }
+    [condoid, estateid] = [id(condoid.toString()), id(estateid.toString())];
+    return runAlone('joint' + estateid, async () => {
+      const estate = await estates.getById(condoid, estateid);
+      const owner = (estate?.owners || []).findLast((item) => isCurrentOwner(item));
+      if (!owner) {
+        throw new RuleError('joint_owner', 'The estate has no owner yet.');
+      }
+      const known = new Map(getPeople(owner).map((person) => [getKey(person), person]));
+      const prepared = [];
+      for (const person of people) {
+        const same = known.get(person?.key);
+        if (same?.guest) {
+          await this.renameGuest(same.guest, person);
+        }
+        prepared.push(same || await this.container.get('sci').preparePerson(person || {}));
+      }
+      const list = [];
+      for (const { user, guest, contact } of prepared) {
+        list.push(user ? { user } : { guest: guest || (await this.container.get('guest').create({ contact }))._id });
+      }
+      if (new Set(list.map(getKey)).size < list.length) {
+        throw new RuleError('joint_twice', 'The same person is there twice.');
+      }
+      this.logger.info('Changing the joint owners of estate #' + estateid);
+      const [first, ...joint] = list;
+      const { user, guest, joint: before, mandated: previous, ...period } = owner;
+      const changed = { ...period, ...first, ...(joint.length > 0 && { joint, mandated: mandated === true }) };
+      return estates.setOwners(condoid, estateid, estate.owners.map((item) => (item === owner ? changed : item)));
+    });
+  }
+
+  /** An account keeps its own name, unlike a contact. */
+  async renameGuest(guestid, { firstname, lastname, email }) {
+    const guests = this.container.get('guest');
+    const { email: before, ...contact } = (await guests.getById(guestid)).contact;
+    const values = { ...contact, firstname: String(firstname ?? '').trim() || contact.firstname, lastname: String(lastname ?? '').trim() || contact.lastname, ...(String(email ?? '').trim() && { email: email.trim() }) };
+    if (JSON.stringify({ ...contact, email: before }) !== JSON.stringify({ ...values, email: values.email })) {
+      await guests.update(guestid, { contact: values });
     }
   }
 

@@ -30,6 +30,7 @@ import LinkCard from '@/components/LinkCard.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import { useCondoStore } from '@/store/condo'
+import { useUIStore } from '@/store/ui'
 import MoneyValue from '@/components/MoneyValue.vue'
 import GuideCard from '@/components/GuideCard.vue'
 import PayNow from '@/components/PayNow.vue'
@@ -52,7 +53,7 @@ export default {
     sending: false
   }),
   computed: {
-    ...mapStores(useAuthStore, useCondoStore),
+    ...mapStores(useAuthStore, useCondoStore, useUIStore),
     /** The money on the bank account is a debit. */
     money () {
       return -(this.condo.refs?.account?.balance?.current || 0)
@@ -60,6 +61,9 @@ export default {
   },
   mounted: function () {
     this.condo = this.condoStore.getCondo
+    if (this.condoStore.hasWritePermission) {
+      CondominiumService.getTasks(this.$route.params.condoid).then(this.uiStore.showWork, UIService.showRestError)
+    }
 
     CondominiumService.getEstates(this.$route.params.condoid, undefined, true, this.authStore.user._id).then(
       (estates) => {

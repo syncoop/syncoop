@@ -12,7 +12,7 @@
     </thead>
     <tbody>
       <tr v-for="associate in associates" :key="associate._id">
-        <td>{{ associate.name }}<div class="text-medium-emphasis">{{ associate.email }}</div></td>
+        <td>{{ associate.name }}<v-chip v-if="associate.professional" size="small" class="ml-2">LMP</v-chip><div class="text-medium-emphasis">{{ associate.email }}</div></td>
         <td class="text-right">{{ getFull(associate) }}</td>
         <td class="text-right" v-if="split">{{ associate.usufruct - getFull(associate) }}</td>
         <td class="text-right" v-if="split">{{ associate.bare - getFull(associate) }}</td>

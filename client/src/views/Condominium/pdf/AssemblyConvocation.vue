@@ -76,7 +76,6 @@ import Statements from '@/components/books/Statements.vue'
 import SCIStatements from '@/components/sci/SCIStatements.vue'
 import PDFHeader from '@/components/pdf/PDFHeader.vue'
 import CondominiumService from '@/services/CondominiumService'
-import SCIService from '@/services/SCIService'
 import UIService from '@/services/UIService'
 import { getName, getSections } from '@/utils/assembly'
 
@@ -126,7 +125,7 @@ export default {
     }, UIService.showRestError)
     CondominiumService.getAssembly(condoid, assemblyid, true).then(async (assembly) => {
       if (assembly.accounts) {
-        this.statements = await (this.condoStore.isSCI ? SCIService.get(condoid, '/statements/' + assembly.accounts) : CondominiumService.getStatements(condoid, assembly.accounts))
+        this.statements = await CondominiumService.getStatements(condoid, assembly.accounts)
       }
       this.assembly = assembly
     }).catch(UIService.showRestError)

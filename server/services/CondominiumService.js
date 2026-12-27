@@ -9,7 +9,7 @@ import { mailings } from '../db/mail.js';
 import { signatures } from '../db/signatures.js';
 import { associates } from '../db/sci.js';
 import { RuleError } from './errors.js';
-import { isCurrentOwner } from './owners.js';
+import { getPeople, isCurrentOwner } from './owners.js';
 
 // Who did what stays known, and the consents have to be proved
 const KEPT = ['tracks', 'meterlinks'];
@@ -197,7 +197,7 @@ export default class CondominiumService {
   }
 
   hidePastOwners(estate) {
-    for (const { refs } of (estate?.owners || []).filter((owner) => !isCurrentOwner(owner))) {
+    for (const { refs } of (estate?.owners || []).filter((owner) => !isCurrentOwner(owner)).flatMap(getPeople)) {
       for (const key of ['user', 'guest'].filter((type) => refs?.[type])) {
         refs[key] = this.getName(refs[key]);
       }
@@ -214,7 +214,7 @@ export default class CondominiumService {
     // Once, even with several lots
     const owners = new Map();
     for (const estate of await estates.getAllByCondo(id(condoid.toString()))) {
-      for (const { user, guest } of (estate.owners || []).filter((owner) => isCurrentOwner(owner))) {
+      for (const { user, guest } of (estate.owners || []).filter((owner) => isCurrentOwner(owner)).flatMap(getPeople)) {
         const owner = (includeUsers && user) || (includeGuests && guest);
         if (owner && !owners.has(owner.toString())) {
           owners.set(owner.toString(), { estate: estate._id.toString(), owner: owner.toString() });

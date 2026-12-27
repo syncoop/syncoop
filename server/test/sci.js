@@ -23,5 +23,6 @@ export async function createSCI({ regime = 'ir', company = {}, admin, hoa } = {}
   const associates = (await f('GET', '/associates')).data;
   const property = (await f('POST', '/property', { label: 'Flat', type: 'dwelling' })).data;
   const operate = async (category, amount, values = {}) => f('POST', '/operation', { category, amount, label: category, date: YEAR + '-06-15', ...values });
-  return { admin, associate, hoa, condo: created.data, base, f, call, associates, property, operate };
+  const getStatements = (exerciseid) => api('GET', base + '/accounting/exercise/' + exerciseid + '/statements', { token: admin.token });
+  return { getStatements, admin, associate, hoa, condo: created.data, base, f, call, associates, property, operate };
 }

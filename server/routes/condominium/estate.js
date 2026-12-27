@@ -1,3 +1,4 @@
+import { getPeople, isCurrentOwner } from '../../services/owners.js';
 import { sendError } from '../errors.js';
 
 export default function (app, container) {
@@ -24,7 +25,7 @@ export default function (app, container) {
       const reader = await privacy.getReader(req);
       const { owner } = req.query;
       if (owner) {
-        estates = estates.filter(({ owners = [] }) => owners.some(({ user, toDate }) => String(user) === owner && (!toDate || new Date(toDate) > new Date())));
+        estates = estates.filter(({ owners = [] }) => owners.some((item) => isCurrentOwner(item) && getPeople(item).some(({ user }) => String(user) === owner)));
       }
       res.json(seesAll(req) ? estates : estates.map((estate) => condominiums.hidePastOwners(reader ? reader.getEstate(estate) : estate)));
     }).catch((error) => sendError(res, error));
@@ -62,6 +63,13 @@ export default function (app, container) {
   app.post('/condominium/:condoid/estate/:estateid/owner', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     Promise.resolve().then(() => container.get('estatesale').changeOwner(req.condo, req.params.estateid, req.body)).then((estate) => {
       res.json(estate);
+      track(req, req.params.estateid, 'changeowner');
+    }).catch((error) => sendError(res, error));
+  });
+
+  app.put('/condominium/:condoid/estate/:estateid/joint', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    Promise.resolve().then(() => estates.saveJoint(req.params.condoid, req.params.estateid, req.body || {})).then((result) => {
+      res.json(result);
       track(req, req.params.estateid, 'changeowner');
     }).catch((error) => sendError(res, error));
   });

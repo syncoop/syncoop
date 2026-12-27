@@ -21,6 +21,7 @@ export const reminders = new Store('reminders', {
   amount: amount().required(),
   since: day(), // Oldest amount
   document: oid(), // Of the formal notice
+  channels: list(Joi.string().valid('email', 'sms'), 2), // How it was sent
   user: oid()
 });
 reminders.collection.createIndex({ condo: 1, target: 1, date: -1 });

@@ -7,6 +7,7 @@ const validators = {
   required: value => !isEmpty(value) && String(value).trim() !== '',
   email: value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
   min: (value, length) => String(value).length >= Number(length),
+  phone: value => /^\+?[\d\s().-]{6,25}$/.test(value),
   numeric: value => /^[0-9]+$/.test(value),
   alpha: value => /^\p{L}+$/u.test(value)
 }

@@ -46,6 +46,7 @@ export default function (app, container) {
   route('post', '/associate', 'write', (condo, { body }) => company.createAssociate(condo._id, body), 'sciassociate');
   route('put', '/associate/:itemid', 'write', (condo, { body, itemid }) => company.updateAssociate(condo._id, itemid, body), 'sciassociate');
   route('delete', '/associate/:itemid', 'write', (condo, { itemid }) => company.removeAssociate(condo._id, itemid), 'sciassociate');
+  route('get', '/owneraccounts', 'read', (condo) => container.get('owneraccount').getAccounts(condo));
   route('get', '/moves', 'read', (condo) => company.getMoves(condo._id));
   route('post', '/move', 'write', (condo, { body }) => company.createMove(condo._id, body), 'scisharemove');
   route('delete', '/move/:itemid', 'write', (condo, { itemid }) => company.removeMove(condo._id, itemid), 'scisharemove');
@@ -55,6 +56,11 @@ export default function (app, container) {
   route('post', '/property', 'write', (condo, { body, req }) => company.createProperty(condo._id, body, req.user._id), 'sciproperty');
   route('put', '/property/:itemid', 'write', (condo, { body, itemid, req }) => company.updateProperty(condo._id, itemid, body, req.user._id), 'sciproperty');
   route('delete', '/property/:itemid', 'write', (condo, { itemid }) => company.removeProperty(condo._id, itemid), 'sciproperty');
+
+  route('get', '/buildings', 'read', (condo) => company.getBuildings(condo._id));
+  route('post', '/building', 'write', (condo, { body, req }) => company.createBuilding(condo._id, body, req.user._id), 'scibuilding');
+  route('put', '/building/:itemid', 'write', (condo, { body, itemid }) => company.updateBuilding(condo._id, itemid, body), 'scibuilding');
+  route('delete', '/building/:itemid', 'write', (condo, { itemid }) => company.removeBuilding(condo._id, itemid), 'scibuilding');
 
   route('get', '/loans', 'read', (condo) => company.getLoans(condo._id));
   route('get', '/loan/:itemid/schedule', 'read', (condo, { itemid }) => company.getSchedule(condo._id, itemid));
@@ -136,7 +142,6 @@ export default function (app, container) {
   route('put', '/asset/:itemid', 'write', (condo, { body, itemid }) => results.saveAsset(condo, body, itemid), 'sciasset');
   route('delete', '/asset/:itemid', 'write', (condo, { itemid }) => results.removeAsset(condo, itemid), 'sciasset');
 
-  route('get', '/statements/:itemid', 'read', (condo, { itemid, query }) => results.getStatements(condo, itemid, query.adjustments));
   route('put', '/statements/:itemid/close', 'write', (condo, { itemid, body }) => results.closeExercise(condo, itemid, body), 'accountingexercise');
   route('put', '/statements/:itemid/allocation', 'write', (condo, { itemid, body }) => results.allocateResult(condo, itemid, body), 'accountingexercise');
 

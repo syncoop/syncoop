@@ -13,7 +13,7 @@
           <td>{{ line.label }}</td>
           <td v-for="column in columns" :key="column.key" class="text-right text-no-wrap">
             <template v-if="column.text">{{ line[column.key] }}</template>
-            <MoneyValue v-else :value="line[column.key]" nomark nozero />
+            <MoneyValue v-else :value="line[column.key]" nomark :nozero="!zeros" />
           </td>
         </tr>
         <tr v-if="section.total" class="font-weight-bold">
@@ -36,12 +36,23 @@ export default {
   components: {
     MoneyValue
   },
-  props: ['title', 'columns', 'sections']
+  props: {
+    title: String,
+    columns: Array,
+    sections: Array,
+    zeros: Boolean // Written, instead of an empty cell
+  }
 }
 </script>
 
 <style scoped>
 .statement tr {
   break-inside: avoid;
+}
+
+/* The widest tables have to fit on a printed page */
+.pdf .statement :is(th, td) {
+  padding: 0 6px;
+  font-size: 0.78rem;
 }
 </style>

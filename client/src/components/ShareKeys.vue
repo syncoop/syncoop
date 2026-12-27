@@ -4,11 +4,13 @@
     <v-table v-if="keys.length > 0" density="compact">
       <tbody>
         <tr v-for="key in keys" :key="key._id">
-          <td><strong>{{ key.label }}</strong></td>
+          <td><strong>{{ key.label }}</strong><div v-if="key.building" class="text-medium-emphasis">{{ $t('sharekey.automatic') }}</div></td>
           <td>{{ describe(key) }}</td>
           <td class="text-right" v-if="!readOnly">
-            <v-btn icon="mdi-pencil" variant="text" size="small" :title="$t('form.edit')" @click="open(key)"></v-btn>
-            <v-btn icon="mdi-delete" variant="text" size="small" :title="$t('form.remove')" @click="askRemoval(key)"></v-btn>
+            <template v-if="!key.building">
+              <v-btn icon="mdi-pencil" variant="text" size="small" :title="$t('form.edit')" @click="open(key)"></v-btn>
+              <v-btn icon="mdi-delete" variant="text" size="small" :title="$t('form.remove')" @click="askRemoval(key)"></v-btn>
+            </template>
           </td>
         </tr>
       </tbody>

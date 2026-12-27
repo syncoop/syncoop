@@ -71,8 +71,9 @@ export const CATEGORIES = {
   seasonal_payout: { sign: 1, code: '4118' },
   seasonal_refund: { sign: -1, code: '4118' },
   other_income: { sign: 1, code: '758', line: '3', vat: '44571' },
-  owner_in: { sign: 1, code: '108', regimes: ['bic'] },
-  owner_out: { sign: -1, code: '108', regimes: ['bic'] },
+  // Of one owner, or of all of them according to their shares
+  owner_in: { sign: 1, code: '108', optional: 'associate', regimes: ['bic'] },
+  owner_out: { sign: -1, code: '108', optional: 'associate', regimes: ['bic'] },
   capital: { sign: 1, code: '101', needs: 'associate', regimes: COMPANIES },
   current_in: { sign: 1, code: '455', needs: 'associate', regimes: COMPANIES },
   current_out: { sign: -1, code: '455', needs: 'associate', regimes: COMPANIES },

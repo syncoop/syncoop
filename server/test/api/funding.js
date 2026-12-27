@@ -186,6 +186,29 @@ describe('Sale of an estate', () => {
     expect((await api('GET', t.c.base + '/sale/' + sale._id, { token: seller.token })).status).to.equal(401);
   });
 
+  it('Should give the figures before the promise of sale', async () => {
+    const { kind, figures } = await t.ok('POST', path + '/sale', { kind: 'before', date: today() });
+    expect(kind).to.equal('before');
+    expect(figures.lastfund).to.equal(60);
+    // No year is closed: the unpaid amounts are the ones of today
+    expect(figures.condominium.closed).to.equal(false);
+    expect(figures.condominium.unpaid).to.be.greaterThan(0);
+    expect(figures.condominium.suppliers).to.be.a('number');
+  });
+
+  it('Should charge the statement to the seller, only once', async () => {
+    const { _id } = await t.ok('POST', path + '/sale', { date: today() });
+    expectCode(await t.books.call('POST', '/sale/' + _id + '/fee', { amount: 381 }), 'sale_fee_amount');
+    const before = (await t.books.getBalances())['450-1'];
+    expect((await t.ok('POST', '/sale/' + _id + '/fee', { amount: 380 })).fee.amount).to.equal(380);
+    expect((await t.books.getBalances())['450-1']).to.equal(before - 380);
+    expectCode(await t.books.call('POST', '/sale/' + _id + '/fee', { amount: 10 }), 'sale_fee_twice');
+    expectCode(await t.books.call('DELETE', '/sale/' + _id), 'sale_fee_remove');
+    expect(await t.ok('DELETE', '/sale/' + _id + '/fee')).to.not.have.property('fee');
+    expect((await t.books.getBalances())['450-1']).to.equal(before);
+    await t.ok('DELETE', '/sale/' + _id);
+  });
+
   it('Should separate the accounts of the seller and of the buyer', async () => {
     const guest = { contact: { firstname: 'New', lastname: 'Owner' } };
     expectCode(await t.books.call('POST', path + '/owner', { type: 'guest', guest, date: inDays(2), settle: true }), 'date_future');
@@ -200,6 +223,19 @@ describe('Sale of an estate', () => {
     // Nothing is due by the new owner, except the advance
     const { figures } = await t.ok('POST', path + '/sale', { date: today() });
     expect(Object.values(figures.due).reduce((sum, value) => sum + value, 0)).to.equal(100);
+    // The notice of the notary comes after the sale: the claim is the one of the seller
+    const claims = await t.ok('GET', path + '/sale/claims');
+    expect(claims).to.include({ amount: 1480, separated: true });
+    expect(claims.sellers).to.deep.equal([{ user: seller._id, name: 'John Doe' }]);
+    const values = { kind: 'opposition', received: today(), claims: { recent: 1480 }, reason: 'Unpaid charges', domicile: 'At the syndic' };
+    expectCode(await t.books.call('POST', path + '/sale', { ...values, received: inDays(2) }), 'date_future');
+    expectCode(await t.books.call('POST', path + '/sale', { ...values, claims: {} }), 'opposition_empty');
+    const opposition = await t.ok('POST', path + '/sale', values);
+    expect(opposition.figures).to.include({ amount: 1480, deadline: inDays(15).slice(0, 10) + 'T00:00:00.000Z' });
+    const isSuggested = async () => (await t.ok('GET', '/tasks')).suggestions.some(({ type }) => type === 'sale_opposition');
+    expect(await isSuggested()).to.equal(true);
+    expect((await t.ok('PUT', '/sale/' + opposition._id + '/sent', {})).sent).to.include(today().slice(0, 10));
+    expect(await isSuggested()).to.equal(false);
     // What is called afterwards is for the buyer, and the seller pays their own account
     await t.call(await t.createBudget('More', 'regular', 100));
     expect((await t.books.write('512-01', '450-1-A1', 1480)).status).to.equal(200);

@@ -22,17 +22,19 @@
         </v-col>
       </v-row>
       <h4 class="text-title-large mt-6 mb-2">{{ $t('sci.owner.owners') }}</h4>
-      <v-table density="compact">
-        <tbody><tr v-for="owner in data.owners" :key="owner.associate"><td>{{ owner.name }}</td><td class="text-right"><MoneyValue :value="owner.amount" nomark /></td></tr></tbody>
+      <p v-if="data.joint" class="text-medium-emphasis mb-2">{{ $t('sci.joint.status', { limit }) }}</p>
+      <div v-for="owner in data.owners" :key="owner.associate" class="mb-4">
+        <v-table density="compact">
+          <tbody>
+            <tr class="font-weight-bold"><td>{{ owner.name }} ({{ formatPercent(owner.quota) }})<v-chip v-if="owner.professional" size="small" class="ml-2">LMP</v-chip></td><td></td></tr>
+            <tr v-for="[label, value] in getLines(owner)" :key="label"><td>{{ label }}</td><td class="text-right"><MoneyValue :value="value" nomark /></td></tr>
+          </tbody>
+        </v-table>
+        <p class="mt-2">{{ $t('sci.furnished.social_' + owner.state, { limit }) }}</p>
+      </div>
+      <v-table v-if="data.paid || data.owners.some(({ state }) => state !== 'none')" density="compact">
+        <tbody><tr><td>{{ $t('sci.furnished.contributions') }}</td><td class="text-right"><MoneyValue :value="data.paid" nomark /></td></tr></tbody>
       </v-table>
-      <h4 class="text-title-large mt-6 mb-2">{{ $t('sci.furnished.social') }}</h4>
-      <v-table density="compact">
-        <tbody>
-          <tr v-if="data.social.levies"><td>{{ $t('sci.furnished.levies', { rate: formatPercent(data.social.levies.rate / 100) }) }}</td><td class="text-right"><MoneyValue :value="data.social.levies.amount" nomark /></td></tr>
-          <tr v-if="data.social.paid || data.social.state !== 'none'"><td>{{ $t('sci.furnished.contributions') }}</td><td class="text-right"><MoneyValue :value="data.social.paid" nomark /></td></tr>
-        </tbody>
-      </v-table>
-      <p class="mt-2">{{ $t('sci.furnished.social_' + data.social.state, { limit: formatAmount(data.limit) + ' €' }) }}</p>
       <p class="text-medium-emphasis mt-4">{{ $t('sci.furnished.notice') }}</p>
     </v-card-text>
   </v-card>
@@ -58,6 +60,9 @@ export default {
     data: undefined
   }),
   computed: {
+    limit () {
+      return formatAmount(this.data.limit) + ' €'
+    },
     years () {
       const year = new Date().getFullYear()
       return Array.from({ length: 5 }, (_, index) => year - index)
@@ -67,15 +72,16 @@ export default {
       return [{ key: 'micro', result: micro, used: ismicro }, { key: 'real', result: real, used: !ismicro }].filter(({ result }) => result)
     },
     alerts () {
-      const { micro, real, ismicro, closed, over, professional, limit, assets, unfurnished, reform } = this.data
+      const { micro, real, ismicro, closed, owners, joint, assets, unfurnished, reform } = this.data
       const money = value => formatAmount(value) + ' €'
       return [
         reform && { key: 'reform', type: 'warning' },
         unfurnished && { key: 'split', type: 'info' },
+        joint && { key: 'joint_micro', type: ismicro ? 'warning' : 'info' },
         micro && !micro.allowed && { key: 'micro_refused', type: ismicro ? 'warning' : 'info' },
         micro?.allowed && micro.over && { key: 'micro_over', type: 'warning', values: { limit: money(micro.limits.limit), tourism: money(micro.limits.tourism) } },
         !closed && real && !assets && { key: 'noassets', type: 'info' },
-        over && !professional && { key: 'professional', type: 'warning', values: { limit: money(limit) } }
+        owners.some(({ over, professional }) => over && !professional) && { key: 'professional', type: 'warning', values: { limit: this.limit } }
       ].filter(Boolean)
     }
   },
@@ -83,8 +89,14 @@ export default {
     this.refresh()
   },
   methods: {
-    formatAmount,
     formatPercent,
+    getLines ({ receipts, taxable, losses, levies }) {
+      return [
+        [this.$t('sci.joint.receipts'), receipts], [this.$t('sci.joint.result'), taxable],
+        ...(losses > 0 ? [[this.$t('sci.joint.losses'), losses]] : []),
+        ...(levies ? [[this.$t('sci.furnished.levies', { rate: formatPercent(levies.rate / 100) }), levies.amount]] : [])
+      ]
+    },
     async refresh () {
       try {
         this.data = await this.get('/furnished/' + this.year)

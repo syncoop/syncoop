@@ -79,6 +79,11 @@ export default class NotificationService {
     return notifications.removeById(id(userid.toString()), id(notifid.toString()));
   }
 
+  markAllAsRead(userid, condoid) {
+    this.logger.info('Marking the notifications of user #' + userid + ' as read.');
+    return notifications.markAllAsRead(id(userid.toString()), condoid ? id(condoid.toString()) : undefined);
+  }
+
   markAsRead(userid, notifid) {
     this.logger.info('Marking notification #' + notifid + ' as read.');
     return notifications.markAsRead(id(userid.toString()), id(notifid.toString()));

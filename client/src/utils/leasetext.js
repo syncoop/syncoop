@@ -1,5 +1,5 @@
 import { formatAmount } from '@/plugins/format'
-import { isFurnished } from '@/utils/lease'
+import { isFree, isFurnished } from '@/utils/lease'
 import { REASONS } from '@/utils/letters'
 import { formatDay, getLessorName } from '@/utils/sci'
 
@@ -8,9 +8,14 @@ const WATER = { private: 'individuelle', collective: 'collective' }
 const HOUSING = { single: 'individuel', collective: 'collectif' }
 const getAddress = address => address ? address.street + ', ' + address.postalcode + ' ' + address.city : ''
 /** A company with its number, or the person who rents in their own name. */
-const getLessor = condo => {
+const getLessor = (condo, owners) => {
   const { company = {} } = condo
   const isOwner = company.regime === 'bic'
+  if (owners) {
+    const isJoint = owners.every(({ quota }) => quota) // Not between a usufructuary and a bare owner
+    const names = owners.map(({ name, quota }) => !isJoint ? name : name + ' (' + (Math.round(quota * 10000) / 100).toLocaleString('fr-FR') + ' %)')
+    return 'Bailleurs' + (isJoint ? ', propriétaires en indivision' : '') + ' : ' + new Intl.ListFormat('fr').format(names) + (company.siren ? ', SIREN ' + company.siren : '') + ', ' + getAddress(company.address) + '.'
+  }
   return 'Bailleur : ' + getLessorName(condo) + (isOwner ? '' : ', société civile immobilière') + (company.siren ? ', SIREN ' + company.siren : '') + ', ' + getAddress(company.address) + (company.manager && !isOwner ? ', représentée par ' + company.manager : '') + '.'
 }
 const money = value => formatAmount(value) + ' €'
@@ -38,14 +43,14 @@ function getDwellingArticles ({ letter: { lease, property, values }, condo, tena
     {
       title: 'Parties',
       lines: [
-        getLessor(condo),
+        getLessor(condo, values.owners),
         ...(values.agent ? ['Mandataire du bailleur : ' + values.agent] : []), 'Locataire : ' + tenant + '.', ...phones
       ]
     },
     {
       title: 'Logement',
       lines: [
-        'Adresse : ' + getAddress(property?.address) + '. Identifiant fiscal du logement : ' + (values.taxid || '____________________') + '.',
+        'Adresse : ' + getAddress(property?.address) + (property?.building ? ' (' + property.label + ')' : '') + '. Identifiant fiscal du logement : ' + (values.taxid || '____________________') + '.',
         'Habitat ' + HOUSING[values.housing] + ', période de construction : ' + values.built + ', ' + values.rooms + ' pièce(s) principale(s), surface habitable : ' + (property?.area || '______') + ' m².',
         'Chauffage ' + (ENERGY[values.heating] || '______') + ', eau chaude ' + (WATER[values.water] || '______') + '.',
         'Classe du diagnostic de performance énergétique : ' + (property?.energyclass || '______') + '. En France métropolitaine, un logement décent a au moins la classe F depuis le 1er janvier 2025, la classe E à compter du 1er janvier 2028 et la classe D à compter du 1er janvier 2034.',
@@ -100,37 +105,94 @@ function getDwellingArticles ({ letter: { lease, property, values }, condo, tena
   ]
 }
 
-function getCommercialArticles ({ letter: { lease, property, values }, condo, tenant }) {
+const getPremises = property => (property?.label || '') + ', ' + getAddress(property?.address) + (property?.area ? ', ' + property.area + ' m²' : '') + '.'
+const getPaymentDay = ({ paymentday }) => (paymentday === 1 ? '1er' : paymentday) + ' de chaque mois'
+const getRent = (lease, { rent, charges }) => 'Loyer mensuel : ' + money(rent) + (lease.vat ? ' hors taxe, augmenté de la TVA au taux de ' + lease.vat + ' %, pour laquelle le bailleur a opté' : '') + ', payable d\'avance le ' + getPaymentDay(lease) + '.'
+  + (charges > 0 ? (lease.flatcharges ? ' Forfait' : ' Provision') + ' mensuel' + (lease.flatcharges ? '' : 'le') + ' pour charges : ' + money(charges) + (lease.vat ? ' hors taxe' : '') + (lease.flatcharges ? ', sans régularisation.' : ', régularisée chaque année.') : '')
+const getIndex = ({ index }) => index ? ['Le loyer est indexé chaque année sur l\'indice ' + index.type + ', trimestre de référence ' + index.quarter + ', valeur ' + index.value + ', à la hausse comme à la baisse.'] : []
+
+/** Contract without special law: second home, housing for a company, parking space, land... */
+function getFreeArticles ({ letter: { lease, property, values }, condo, tenant }) {
   const { figures } = values
+  const isParking = lease.kind === 'parking'
+  const isDwelling = property?.type === 'dwelling'
+  const notice = values.notice > 0 ? ' avec un préavis de ' + values.notice + ' mois' : ' sans préavis'
   return [
+    { title: 'Parties', lines: [getLessor(condo, values.owners), ...(values.agent ? ['Mandataire du bailleur : ' + values.agent] : []), 'Locataire : ' + tenant + '.', ...(values.phones ? ['Téléphones : ' + values.phones] : [])] },
     {
-      title: 'Parties',
-      lines: [getLessor(condo), 'Preneur : ' + tenant + '.', ...(values.phones ? ['Téléphones : ' + values.phones] : [])]
-    },
-    {
-      title: 'Locaux et destination',
-      lines: [(property?.label || '') + ', ' + getAddress(property?.address) + (property?.area ? ', ' + property.area + ' m²' : '') + '.', ...[values.description, values.equipment, values.annexes].filter(Boolean), 'Activité autorisée : ' + values.activity + '.']
+      title: isParking ? 'Emplacement et destination' : 'Bien loué et destination',
+      lines: [
+        getPremises(property), ...[values.description, values.equipment, values.annexes].filter(Boolean),
+        isParking ? 'L\'emplacement sert seulement au stationnement de véhicules. Le locataire n\'y exerce aucune activité et n\'y entrepose aucun produit dangereux.' : 'Usage : ' + values.use + '.',
+        ...(isParking && !isFurnished(lease) ? ['L\'emplacement n\'est pas l\'accessoire d\'un logement loué par le même bailleur au même locataire.'] : []),
+        ...(isDwelling ? ['Le logement n\'est pas loué comme résidence principale au sens de la loi n° 89-462 du 6 juillet 1989. Le locataire le reconnaît, et ne peut pas en faire sa résidence principale sans un nouveau contrat.'] : []),
+        ...(isDwelling && isFurnished(lease) ? ['Il est loué avec le mobilier décrit dans l\'inventaire annexé.'] : [])
+      ]
     },
     {
       title: 'Durée',
-      lines: ['Le bail est conclu pour ' + values.years + ' ans à compter du ' + formatDay(lease.startdate) + '. Le preneur peut donner congé à l\'expiration de chaque période de trois ans, avec un préavis de six mois, par lettre recommandée avec demande d\'avis de réception ou par acte de commissaire de justice.']
+      lines: lease.enddate
+        ? ['Le contrat prend effet le ' + formatDay(lease.startdate) + ' et se termine le ' + formatDay(lease.enddate) + ', sans congé ni reconduction tacite.', 'Avant ce terme, le locataire peut y mettre fin' + notice + '.']
+        : ['Le contrat prend effet le ' + formatDay(lease.startdate) + ' pour une durée de ' + values.months + ' mois. Il est ensuite reconduit tacitement pour la même durée.', 'Le locataire peut y mettre fin à tout moment, et le bailleur à la fin de chaque période,' + notice + ', par lettre recommandée avec demande d\'avis de réception.']
+    },
+    { title: 'Loyer et garantie', lines: [getRent(lease, figures), ...getIndex(lease), figures.deposit > 0 ? 'Dépôt de garantie : ' + money(figures.deposit) + ', rendu dans les deux mois qui suivent la remise des clés ou des moyens d\'accès, après déduction des sommes dues et justifiées.' : 'Aucun dépôt de garantie n\'est demandé.'] },
+    {
+      title: 'Obligations du locataire',
+      lines: ['Le locataire paie le loyer aux termes convenus, use des lieux raisonnablement et selon leur destination, les entretient et répond des dégradations. Il s\'assure contre les risques dont il répond' + (isParking ? ' et assure ses véhicules' : ' et en justifie chaque année') + '. Il ne peut ni sous-louer ni céder le contrat sans l\'accord écrit du bailleur.']
+    },
+    { title: 'Clause résolutoire', lines: ['À défaut de paiement d\'une échéance ou d\'exécution d\'une obligation du contrat, il est résilié de plein droit un mois après une mise en demeure restée sans effet, qui mentionne ce délai.'] },
+    ...(values.works ? [{ title: 'Travaux', lines: [values.works] }] : []),
+    ...(values.clauses ? [{ title: 'Conditions particulières', lines: [values.clauses] }] : []),
+    { title: 'Droit applicable et annexes', lines: ['Le contrat est soumis aux articles 1708 et suivants du code civil. ' + (isParking ? 'Annexe : liste des clés, badges et télécommandes remis.' : 'Annexes, selon le bien : état des lieux d\'entrée, inventaire, diagnostics techniques et état des risques.')] }
+  ]
+}
+
+const getDuration = ({ kind, startdate, enddate }, { years }) => ({
+  professional: [
+    'Le bail professionnel est conclu pour ' + years + ' ans à compter du ' + formatDay(startdate) + '. À son terme, il est reconduit tacitement pour la même durée.',
+    'Le locataire peut y mettre fin à tout moment, avec un préavis de six mois. Chaque partie peut notifier à l\'autre son intention de ne pas le renouveler à son terme, avec le même préavis. Ces notifications sont faites par lettre recommandée avec demande d\'avis de réception ou par acte de commissaire de justice.'
+  ],
+  shortterm: [
+    'Le bail est conclu du ' + formatDay(startdate) + ' au ' + formatDay(enddate) + '. Les parties dérogent au statut des baux commerciaux, comme l\'article L. 145-5 du code de commerce le permet : le preneur n\'a ni droit au renouvellement, ni indemnité d\'éviction.',
+    'La durée totale des baux dérogatoires successifs pour le même fonds dans les mêmes locaux ne dépasse pas trois ans. Si le preneur reste dans les lieux et y est laissé en possession plus d\'un mois après le terme, un bail soumis au statut des baux commerciaux prend effet.'
+  ]
+}[kind] || ['Le bail est conclu pour ' + years + ' ans à compter du ' + formatDay(startdate) + '. Le preneur peut donner congé à l\'expiration de chaque période de trois ans, avec un préavis de six mois, par lettre recommandée avec demande d\'avis de réception ou par acte de commissaire de justice.'])
+
+/** Commercial, professional and derogatory leases. */
+function getCommercialArticles ({ letter: { lease, property, values }, condo, tenant }) {
+  const { figures } = values
+  const isProfessional = lease.kind === 'professional'
+  const isCommercial = !isProfessional && lease.kind !== 'shortterm'
+  const isTrade = isCommercial && !!values.trade
+  return [
+    {
+      title: 'Parties',
+      lines: [getLessor(condo, values.owners), 'Preneur : ' + tenant + '.', ...(values.phones ? ['Téléphones : ' + values.phones] : [])]
+    },
+    {
+      title: 'Locaux et destination',
+      lines: [getPremises(property), ...[values.description, values.equipment, values.annexes].filter(Boolean), 'Activité autorisée : ' + values.activity + '.']
+    },
+    {
+      title: 'Durée',
+      lines: getDuration(lease, values)
     },
     {
       title: 'Loyer et charges',
       lines: [
-        'Loyer mensuel : ' + money(figures.rent) + (lease.vat ? ' hors taxe, augmenté de la TVA au taux de ' + lease.vat + ' %, pour laquelle le bailleur a opté' : '') + ', payable d\'avance le ' + (lease.paymentday === 1 ? '1er' : lease.paymentday) + ' de chaque mois. Provision mensuelle pour charges : ' + money(figures.charges) + (lease.vat ? ' hors taxe' : '') + ', régularisée chaque année.',
-        lease.index ? 'Le loyer est indexé chaque année sur l\'indice ' + lease.index.type + ', trimestre de référence ' + lease.index.quarter + ', valeur ' + lease.index.value + ', à la hausse comme à la baisse.' : 'Le loyer est révisé dans les conditions légales.',
-        'Répartition des charges, impôts, taxes et redevances (article L. 145-40-2 du code de commerce) : ' + (values.sharing || '______________________________') + ' Les grosses réparations de l\'article 606 du code civil et les honoraires de gestion des loyers restent à la charge du bailleur.',
-        'Dépôt de garantie : ' + money(figures.deposit) + '.'
+        getRent(lease, figures),
+        ...(lease.index ? getIndex(lease) : [isCommercial ? 'Le loyer est révisé dans les conditions légales.' : 'Le loyer n\'est pas révisé.']),
+        'Répartition des charges, impôts, taxes et redevances' + (isCommercial ? ' (article L. 145-40-2 du code de commerce)' : '') + ' : ' + (values.sharing || '______________________________') + ' Les grosses réparations de l\'article 606 du code civil et les honoraires de gestion des loyers restent à la charge du bailleur.',
+        'Dépôt de garantie : ' + money(figures.deposit) + '.' + (isTrade ? ' Il ne dépasse pas un trimestre de loyer, et il est rendu au plus tard trois mois après la remise des clés, après déduction des sommes dues et justifiées.' : '')
       ]
     },
-    { title: 'Travaux', lines: [values.works || 'Le bailleur remet un état récapitulatif des travaux réalisés pendant les trois dernières années, et un état prévisionnel de ceux envisagés pendant les trois prochaines.'] },
-    { title: 'Obligations du preneur', lines: ['Le preneur exploite les locaux conformément à leur destination, les entretient, s\'assure contre les risques locatifs et en justifie chaque année. La sous-location et la cession du seul droit au bail sont soumises à l\'accord écrit du bailleur.'] },
+    { title: 'Travaux', lines: [values.works || (!isCommercial && 'Aucuns travaux ne sont prévus.') || 'Le bailleur remet un état récapitulatif des travaux réalisés pendant les trois dernières années, et un état prévisionnel de ceux envisagés pendant les trois prochaines.'] },
+    { title: 'Obligations du preneur', lines: ['Le preneur exploite les locaux conformément à leur destination, les entretient, s\'assure contre les risques locatifs et en justifie chaque année. ' + (isCommercial ? 'La sous-location et la cession du seul droit au bail sont soumises' : 'La sous-location et la cession du bail sont soumises') + ' à l\'accord écrit du bailleur.'] },
     { title: 'Clause résolutoire', lines: ['À défaut de paiement d\'une échéance ou d\'exécution d\'une obligation du bail, il est résilié de plein droit un mois après un commandement demeuré infructueux, qui mentionne ce délai.'] },
     ...(values.clauses ? [{ title: 'Conditions particulières', lines: [values.clauses] }] : []),
-    { title: 'Annexes', lines: ['État des lieux d\'entrée, diagnostic de performance énergétique, état des risques, dossier amiante, inventaire des charges, états des travaux, et annexe environnementale au-delà de 2 000 m² de bureaux ou de commerces.'] }
+    { title: 'Annexes', lines: ['État des lieux d\'entrée, diagnostic de performance énergétique, état des risques, dossier amiante, ' + (isCommercial ? 'inventaire des charges, états des travaux, et annexe environnementale au-delà de 2 000 m² de bureaux ou de commerces.' : 'et inventaire des charges.')] }
   ]
 }
 
 /** Articles of the contract. They are a model: a lawyer should read it before its first use. */
-export const getLeaseArticles = options => (options.letter.property?.type === 'dwelling' ? getDwellingArticles : getCommercialArticles)(options)
+export const getLeaseArticles = options => (isFree(options.letter.lease) ? getFreeArticles : (options.letter.property?.type === 'dwelling' ? getDwellingArticles : getCommercialArticles))(options)

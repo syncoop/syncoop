@@ -15,7 +15,7 @@
         <v-card-actions class="flex-wrap">
           <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id)" variant="text">{{ $t('form.browse') }}</v-btn>
           <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id + '/edit')" variant="text" v-if="!readOnly && !condoStore.isSCI && exercise.state !== 'closed'">{{ $t('form.edit') }}</v-btn>
-          <v-btn @click="$router.push('/condominium/' + condoid + '/accounting/exercise/' + exercise._id + '/statements')" variant="text" v-if="!condoStore.isSCI && exercise.state !== 'canceled'">{{ $t('books.statements') }}</v-btn>
+          <v-btn :to="condoStore.getStatementsLink(exercise._id)" variant="text" v-if="exercise.state !== 'canceled'">{{ $t('books.sheet') }}</v-btn>
           <v-btn @click="approve(exercise)" variant="text" v-if="!readOnly && !condoStore.isSCI && exercise.state === 'closed'">{{ $t('approval.title') }}</v-btn>
           <AccountingExerciseStateButtons :condoid="condoid" :exercise="exercise" @changed="load" v-if="!readOnly && !condoStore.isSCI" />
         </v-card-actions>

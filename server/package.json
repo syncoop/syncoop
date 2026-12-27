@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env index.js",
-    "dev": "node --watch --env-file-if-exists=.env index.js",
+    "dev": "node scripts/dev-watch.js --env-file-if-exists=.env",
     "backup": "node --env-file-if-exists=.env scripts/backup.js",
     "restore": "node --env-file-if-exists=.env scripts/restore.js",
     "seed": "node --env-file-if-exists=.env scripts/dev-seed.js",
@@ -46,6 +46,7 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "fast-xml-parser": "^5.12.2",
+    "google-libphonenumber": "^3.2.27",
     "helmet": "^9.0.0",
     "joi": "^18.3.2",
     "joi-phone-number": "^5.1.1",

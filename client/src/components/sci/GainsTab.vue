@@ -3,8 +3,9 @@
     <v-card-text v-if="gains">
       <v-alert type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.gains.help') }}</v-alert>
       <p v-if="gains.length === 0">{{ $t('sci.gains.empty') }}</p>
-      <v-alert v-if="gains[0]?.professional" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.gains.professional') }}</v-alert>
-      <template v-else>
+      <v-alert v-if="gains.some(({ owners }) => owners?.length > 1)" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.joint.rule_sale') }}</v-alert>
+      <v-alert v-if="gains.some(isProfessional)" type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.gains.professional') }}</v-alert>
+      <template v-if="!gains.some(({ professional }) => professional)">
         <div v-for="(gain, index) in gains" :key="gain.property" :class="{ 'mt-8': index > 0 }">
           <div class="d-flex flex-wrap ga-4 align-center mb-2">
             <h4 class="text-title-large">{{ gain.label }}</h4>
@@ -25,7 +26,7 @@
               <template v-if="key === 'taxes'">
                 <p v-if="gain.result.exempt" class="mt-2">{{ $t('sci.gains.exempt') }}</p>
                 <p v-else-if="gain.result.gain <= 0" class="mt-2">{{ $t('sci.gains.loss') }}</p>
-                <p v-if="gain.owners?.length > 1" class="text-medium-emphasis mt-2">{{ gain.owners.map(({ name, total }) => name + ' : ' + formatAmount(total) + ' €').join(', ') }}</p>
+                <p v-if="gain.owners?.length > 1" class="text-medium-emphasis mt-2">{{ gain.owners.map(({ name, total, professional }) => name + ' : ' + (professional ? 'LMP' : formatAmount(total) + ' €')).join(', ') }}</p>
               </template>
             </v-col>
           </v-row>
@@ -60,6 +61,9 @@ export default {
     this.refresh()
   },
   methods: {
+    isProfessional ({ professional, owners }) {
+      return professional || owners?.some(owner => owner.professional)
+    },
     formatAmount,
     async refresh () {
       try {

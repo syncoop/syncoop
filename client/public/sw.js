@@ -1,5 +1,5 @@
 // Only shows a page when there is no network: the data of the condominiums and the companies is never kept on the device.
-const CACHE = 'offline-1'
+const CACHE = 'offline-2'
 const PAGE = '/offline.html'
 
 self.addEventListener('install', (event) => {

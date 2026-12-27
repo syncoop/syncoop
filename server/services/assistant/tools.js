@@ -113,13 +113,12 @@ export const tools = [
   },
   {
     name: 'get_statements', title: 'Yearly statements',
-    description: 'Get the yearly statements of an accounting year, the opened one by default: the situation, the management accounts and the budgets of a condominium, or the result of an SCI.',
+    description: 'Get the yearly statements of an accounting year, the opened one by default: the situation, the management accounts and the budgets of a condominium, or the balance sheet and the result of an SCI. During the current year, the forecast is what is expected at its end.',
     input: { entity, exercise: objectid.optional() },
     async run(args, api) {
       const base = '/condominium/' + args.entity;
-      const { type } = await api.get(base + '/properties');
       const { _id } = await getExercise(api, base, args.exercise);
-      const { numbers, ...statements } = await api.get(base + (type === 'sci' ? '/sci/statements/' + _id : '/accounting/exercise/' + _id + '/statements'));
+      const { numbers, ...statements } = await api.get(base + '/accounting/exercise/' + _id + '/statements');
       return clean(statements, ['code']);
     }
   },

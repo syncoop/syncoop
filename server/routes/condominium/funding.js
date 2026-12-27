@@ -42,6 +42,12 @@ export default function (app, container) {
   // The debts of an owner: only for the managers, who give the document
   route('get', '/estate/:estateid/sales', 'write', (condo, { estateid }) => sales.getAll(condo, estateid));
   route('post', '/estate/:estateid/sale', 'write', (condo, { estateid }, body) => sales.create(condo, estateid, body), ['estate', 'sale', ({ estateid }) => estateid]);
+  route('get', '/estate/:estateid/sale/claims', 'write', (condo, { estateid }) => sales.getClaims(condo, estateid));
+  const bySale = ['estate', 'sale', (params, { estate }) => estate];
+  route('put', '/sale/:saleid/sent', 'write', (condo, { saleid }, { date }) => sales.setSent(condo, saleid, date), bySale);
+  route('post', '/sale/:saleid/fee', 'write', (condo, { saleid }, { amount }) => sales.charge(condo, saleid, amount), bySale);
+  route('delete', '/sale/:saleid/fee', 'write', (condo, { saleid }) => sales.removeFee(condo, saleid), bySale);
+  route('delete', '/sale/:saleid', 'write', (condo, { saleid }) => sales.remove(condo, saleid), bySale);
   route('get', '/sale/:saleid', 'write', (condo, { saleid }) => sales.getById(condo, saleid));
   route('post', '/sale/:saleid/document', 'write', (condo, { saleid }) => sales.generateDocument(condo, saleid));
 

@@ -54,6 +54,7 @@ const schema = pubschema.keys({
   region: Joi.string().required(), // Its law gives the voting rules
   accounts: Joi.objectId().mongoid().allow(null), // Closed year whose accounts are in the convening letters
   papers: Joi.array().items(Joi.objectId().mongoid()), // Supporting documents that the participants can read before the assembly
+  smsdate: Joi.date(), // Last reminder by text message
   checklist: Joi.array().items(Joi.string()), // What the manager checked while preparing it
   movements: Joi.array().items(Joi.object().keys({ owner: Joi.objectId().mongoid().required(), type: Joi.string().valid('arrival', 'departure').required(), date: Joi.date().required(), agendaitem: Joi.objectId().mongoid() })),
   totalweight: Joi.number().min(0).required(), // Of all the estates, with the ones without owner
@@ -222,6 +223,11 @@ async function updateAgendaItem(condoid, assid, agendaitemid, agendaitem, isDraf
   );
 }
 
+/** Only one of several calls at the same time changes it. */
+function setSmsDate(condoid, assid, date, before) {
+  return assemblies.update({ condo: condoid, _id: assid, state: 'published', $or: [{ smsdate: { $exists: false } }, { smsdate: { $lt: before } }] }, { $set: { smsdate: date } });
+}
+
 function setCheck(condoid, assid, key, done) {
   return assemblies.update({ condo: condoid, _id: assid }, done ? { $addToSet: { checklist: key } } : { $pull: { checklist: key } });
 }
@@ -266,6 +272,7 @@ export {
   getByLink,
   updateState,
   setCheck,
+  setSmsDate,
   addMovement,
   startSecondVote,
   startDocument,

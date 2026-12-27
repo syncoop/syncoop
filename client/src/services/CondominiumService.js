@@ -112,6 +112,12 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  saveJointOwners (condoid, estateid, values) {
+    return this.api
+      .put(API_URL + condoid + '/estate/' + estateid + '/joint', values)
+      .then(this.returnResponse)
+  }
+
   changeEstateOwner (condoid, estateid, estate) {
     return this.api
       .post(API_URL + condoid + '/estate/' + estateid + '/owner', estate)

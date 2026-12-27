@@ -65,7 +65,7 @@ describe('Unfurnished rentals of an owner in their own name', () => {
     expect(data).to.include({ assetgap: 0, result: 18000 - 600 - 1000 - 300 - 500 - 5000 });
     expect(data.totals.assets).to.equal(data.totals.liabilities);
     expect((await getFurnished()).real).to.include({ taxable: 6200 });
-    expect((await s.f('GET', '/statements/' + (await getExercise(NEXT))._id)).data.assetgap).to.equal(0);
+    expect((await s.getStatements((await getExercise(NEXT))._id)).data.assetgap).to.equal(0);
   });
 
   it('Should keep the deficit of the real expenses for the next years', async () => {
@@ -88,7 +88,7 @@ describe('Unfurnished rentals of an owner in their own name', () => {
     // Only unfurnished rentals: nothing about the other ones
     expect(await getFurnished()).to.include({ furnished: false, unfurnished: true });
     expect((await s.f('GET', '/deadlines')).data.map(({ type }) => type)).to.not.include.members(['return_2031', 'cfe']);
-    expect((await s.f('GET', '/statements/' + (await getExercise())._id)).data).to.include({ assetgap: 0 });
+    expect((await s.getStatements((await getExercise())._id)).data).to.include({ assetgap: 0 });
   });
 
   it('Should divide by days a property rented in both ways', async () => {
@@ -107,14 +107,20 @@ describe('Unfurnished rentals of an owner in their own name', () => {
     s = await createSCI({ regime: 'bic' });
     const furnished = await lease(s.property, 'furnished', { rent: 2000 });
     await s.operate('rent', 24000, { lease: furnished._id });
-    expect((await getFurnished()).social).to.deep.include({ state: 'compare', paid: 0 });
+    // 60% and 40% of it: under the limit for each owner
+    const before = await getFurnished();
+    expect(before.paid).to.equal(0);
+    expect(before.owners.map(({ receipts, state }) => [receipts, state])).to.deep.equal([[14400, 'none'], [9600, 'none']]);
     await s.operate('social_contributions', 1500);
-    const { social, real } = await getFurnished();
-    expect(social.paid).to.equal(1500);
+    const { owners, paid, real } = await getFurnished();
+    expect(paid).to.equal(1500);
     expect(real).to.include({ charges: 0, others: -1500, taxable: 22500 });
-    expect(social.levies.rate).to.equal(YEAR >= 2025 ? 18.6 : 17.2);
-    await s.f('POST', '/season', { property: s.property._id, source: 'Direct', fromdate: YEAR + '-02-01', todate: YEAR + '-02-20', nights: 19, gross: 23001, cleaning: 0, commission: 0, touristtax: 0 });
-    expect((await getFurnished()).social).to.include({ state: 'due' }).and.not.have.property('levies');
+    expect(owners.map(({ taxable }) => taxable)).to.deep.equal([13500, 9000]);
+    expect(owners[0].levies.rate).to.equal(YEAR >= 2025 ? 18.6 : 17.2);
+    await s.f('POST', '/season', { property: s.property._id, source: 'Direct', fromdate: YEAR + '-02-01', todate: YEAR + '-02-20', nights: 19, gross: 50000, cleaning: 0, commission: 0, touristtax: 0 });
+    const after = (await getFurnished()).owners;
+    expect(after.map(({ state }) => state)).to.deep.equal(['due', 'compare']);
+    expect(after[0]).to.not.have.property('levies');
     const other = await createSCI();
     expectCode(await other.operate('social_contributions', 1), 'sci_regime');
   });
@@ -167,7 +173,17 @@ describe('Capital gains', () => {
     expect(owners.map(({ gain }) => gain)).to.deep.equal([33300, 22200]);
     await s.f('PUT', '/gain/' + s.property._id, { price: 160000, saledate: YEAR + '-12-31', residence: true });
     expect((await getGain()).result.gain).to.equal(52500);
-    await s.f('PUT', '/company', { name: 'Owner', company: { ...s.condo.company, professional: true } });
+    const setProfessional = async ({ _id, name }) => {
+      const [firstname, lastname] = name.split(' ');
+      const { status, data } = await s.f('PUT', '/associate/' + _id, { firstname, lastname, email: '', professional: true });
+      expect(status, JSON.stringify(data)).to.equal(200);
+    };
+    const [first, second] = s.associates;
+    await setProfessional(second);
+    const partial = await getGain();
+    expect(partial.owners[1]).to.include({ professional: true }).and.not.have.property('gain');
+    expect(partial.result.total).to.equal(partial.owners[0].total);
+    await setProfessional(first);
     const professional = await getGain();
     expect(professional.professional).to.equal(true);
     expect(professional).to.not.have.property('result');
@@ -185,7 +201,7 @@ describe('VAT of the tourist rentals', () => {
   const getTasks = async () => (await api('GET', s.base + '/tasks', { token: s.admin.token })).data.suggestions.map(({ type }) => type);
   const getStatements = async () => {
     const exercise = (await api('GET', s.base + '/accounting/exercises', { token: s.admin.token })).data.find(({ label }) => label === String(YEAR));
-    return (await s.f('GET', '/statements/' + exercise._id)).data;
+    return (await s.getStatements(exercise._id)).data;
   };
 
   it('Should declare the commissions of the foreign platforms, even for an exempted owner', async () => {

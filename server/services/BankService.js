@@ -7,7 +7,7 @@ import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { cleanIban, isIban, normalize, readStatement } from './bankformats.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { isCurrentOwner } from './owners.js';
+import { getPeople, isCurrentOwner } from './owners.js';
 import { change } from './lock.js';
 import { CATEGORIES } from './scichart.js';
 import { addDays, getToday, toDay } from './scirules.js';
@@ -366,10 +366,10 @@ export default class BankService {
       batches: (await this.container.get('sepa').getBatches(condo)).filter(({ state }) => state === 'created')
     };
     if (condo.type === 'sci') {
-      context.items = (await sci.operations.getAll(condo._id, { state: { $ne: 'dismissed' }, opening: { $exists: false }, online: { $exists: false } })).filter(({ _id }) => !used.has(_id.toString()))
+      context.items = (await sci.operations.getAll(condo._id, { state: { $ne: 'dismissed' }, opening: { $exists: false }, online: { $exists: false }, paidby: null })).filter(({ _id }) => !used.has(_id.toString()))
         .map(({ _id, date, label, amount, category, state }) => ({ _id, date, label, state, amount: amount * CATEGORIES[category].sign }));
       context.people = (await this.container.get('rental').getAll(condo._id)).map((lease) => ({
-        target: lease._id, names: lease.tenants.flatMap(({ firstname, lastname }) => [firstname + ' ' + lastname, lastname]), due: lease.remaining, usual: roundAmount((lease.current.rent + lease.current.charges) * (1 + (lease.vat || 0) / 100)), active: lease.active
+        target: lease._id, names: lease.tenants.flatMap(({ firstname, lastname }) => [firstname + ' ' + lastname, lastname]), due: lease.remaining, usual: lease.usual, active: lease.active
       }));
       return context;
     }
@@ -378,9 +378,14 @@ export default class BankService {
     context.people = [];
     for (const estate of await this.container.get('condominium').getAllEstates(condo._id)) {
       const owner = (estate.owners || []).findLast(isCurrentOwner);
-      const person = owner && (owner.user ? await this.container.get('user').getPerson(owner.user, condo._id) : await this.container.get('guest').getById(owner.guest));
-      const { firstname = '', lastname = '' } = person?.contact || {};
-      context.people.push({ target: estate._id, num: estate.num, owner: String(owner?.user || owner?.guest || estate._id), names: [firstname + ' ' + lastname, lastname], due: dues.get(estate._id.toString())?.due || 0, active: true });
+      // Anybody of a joint ownership can pay
+      const names = [];
+      for (const { user, guest } of getPeople(owner)) {
+        const person = user ? await this.container.get('user').getPerson(user, condo._id) : await this.container.get('guest').getById(guest);
+        const { firstname = '', lastname = '' } = person?.contact || {};
+        names.push(firstname + ' ' + lastname, lastname);
+      }
+      context.people.push({ target: estate._id, num: estate.num, owner: String(owner?.user || owner?.guest || estate._id), names, due: dues.get(estate._id.toString())?.due || 0, active: true });
     }
     return context;
   }

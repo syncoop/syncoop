@@ -66,6 +66,7 @@
 <script>
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
+import { useUIStore } from '@/store/ui'
 import Suggestions from '@/components/Suggestions.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -85,7 +86,7 @@ export default {
     deldiag: false
   }),
   computed: {
-    ...mapStores(useCondoStore),
+    ...mapStores(useCondoStore, useUIStore),
     canWrite () {
       return this.condoStore.hasWritePermission
     },
@@ -104,10 +105,13 @@ export default {
     },
     refresh () {
       return CondominiumService.getTasks(this.$route.params.condoid).then(
-        ({ tasks, suggestions }) => {
+        ({ tasks, suggestions, waiting }) => {
           this.tasks = tasks
           this.suggestions = suggestions
           this.loaded = true
+          if (this.canWrite) {
+            this.uiStore.showWork({ tasks, suggestions, waiting })
+          }
         },
         error => UIService.showRestError(error, this.$t('error.dataloading'))
       )

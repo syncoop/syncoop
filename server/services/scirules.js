@@ -15,7 +15,16 @@ export const toDay = (date) => {
 /** The current day where the users are: between midnight and two o'clock in France, it is not the one of UTC. */
 export const getToday = (now = new Date()) => new Date(new Date(now).toLocaleDateString('en-CA', { timeZone: config.timeZone }) + 'T00:00:00.000Z');
 export const formatDay = (day, language) => new Date(day).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' });
+/** Parts of the properties of a building: the given ones, or else their areas when all of them are known, or else the same for each one. */
+export function getBuildingShares(properties) {
+  const get = (read) => properties.map((property) => ({ item: property._id, value: Number(read(property)) || 0 })).filter(({ value }) => value > 0);
+  const given = get(({ share }) => share);
+  const areas = get(({ area }) => area);
+  return given.length > 0 ? given : (areas.length === properties.length ? areas : get(() => 1));
+}
 export const addDays = (date, count) => new Date(toDay(date).getTime() + count * DAY);
+/** The accounting year of today, as long as it can still change. */
+export const isRunning = ({ state, fromdate, todate }, today = getToday()) => state !== 'closed' && toDay(fromdate) <= today && toDay(todate) >= today;
 export const countDays = (from, to) => Math.max(0, Math.round((toDay(to) - toDay(from)) / DAY) + 1);
 export const getMonth = (date) => new Date(date).toISOString().slice(0, 7);
 export const getMonthStart = (month) => new Date(month + '-01T00:00:00.000Z');
@@ -109,8 +118,42 @@ export function getLeaseTerms(lease, date) {
   return [...lease.terms].sort((a, b) => new Date(a.date) - new Date(b.date)).findLast((term) => toDay(term.date) <= toDay(date)) || lease.terms[0];
 }
 
+/**
+ * Part of a yearly rent paid after the months it is for, such as a farm: undefined when nothing is due this month. The first and the last ones
+ * are reduced when the lease starts or ends in between.
+ */
+function getInstalment(lease, month) {
+  const months = [...lease.paymentmonths].sort((a, b) => a - b);
+  const position = months.indexOf(Number(month.slice(5)));
+  if (position < 0) {
+    return undefined;
+  }
+  const duedate = addDays(getMonthStart(month), lease.paymentday - 1);
+  const start = addMonths(duedate, position > 0 ? months[position - 1] - months[position] : months.at(-1) - months[position] - 12);
+  const end = addDays(duedate, -1);
+  const from = new Date(Math.max(start, toDay(lease.startdate)));
+  const to = new Date(Math.min(end, lease.enddate ? toDay(lease.enddate) : end));
+  if (from > to) {
+    return undefined;
+  }
+  const terms = getLeaseTerms(lease, duedate);
+  const ratio = countDays(from, to) / countDays(start, end);
+  // The last one of the year has the cents which are left
+  const getPart = (total) => {
+    const part = roundAmount(total / months.length);
+    return roundAmount((position === months.length - 1 ? total - part * position : part) * ratio);
+  };
+  return { period: month, fromdate: duedate, todate: duedate, covers: { fromdate: from, todate: to }, rent: getPart(terms.rent), charges: getPart(terms.charges) };
+}
+
+/** Usual payment of a tenant, without the VAT. */
+export const getUsualCall = ({ paymentmonths }, { rent, charges }) => roundAmount((rent + charges) / (paymentmonths?.length || 1));
+
 /** Rent and charges of a month, according to the number of days when the lease starts or ends during it. */
 export function getMonthlyCall(lease, month) {
+  if (lease.paymentmonths) {
+    return getInstalment(lease, month);
+  }
   const start = getMonthStart(month);
   const end = getMonthEnd(month);
   const from = new Date(Math.max(start, toDay(lease.startdate)));

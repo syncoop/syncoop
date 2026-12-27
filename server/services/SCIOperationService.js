@@ -8,6 +8,7 @@ import { CATEGORIES, SCI_NUMBERS } from './scichart.js';
 import { SCI_REGION, addDays, addMonths, toDay } from './scirules.js';
 
 const STORES = { property: sci.properties, lease: sci.leases, associate: sci.associates, loan: sci.loans };
+const isSame = (a, b) => String(a) === String(b);
 const isBetween = (date, { fromdate, todate }) => date >= toDay(fromdate) && date <= toDay(todate);
 
 /** What goes in and out of the bank account of an SCI. The accounting entries are written from it. */
@@ -90,7 +91,7 @@ export default class SCIOperationService {
   /* ---- Operations ---- */
 
   getCategories(regime) {
-    return Object.entries(CATEGORIES).filter(([, { hidden, regimes }]) => !hidden && (!regimes || regimes.includes(regime))).map(([key, { sign, needs, recoverable, vat }]) => ({ key, sign, needs, recoverable: !!recoverable, vat: !!vat }));
+    return Object.entries(CATEGORIES).filter(([, { hidden, regimes }]) => !hidden && (!regimes || regimes.includes(regime))).map(([key, { sign, needs, optional, recoverable, vat }]) => ({ key, sign, needs, optional, recoverable: !!recoverable, vat: !!vat }));
   }
 
   getAll(condoid, { year, state, lease } = {}) {
@@ -114,11 +115,15 @@ export default class SCIOperationService {
     }
     operation.date = toDay(operation.date);
     operation.amount = roundAmount(operation.amount);
-    if (category.needs && !operation[category.needs]) {
+    // The whole building can be bought, renovated or sold at once
+    if (category.needs && !operation[category.needs] && !(category.needs === 'property' && operation.key)) {
       throw new RuleError('operation_' + category.needs, 'The operation needs its ' + category.needs + '.');
     }
     // What the category does not use would change the accounts of somebody else
-    ['lease', 'associate', 'loan'].filter((key) => key !== category.needs).forEach((key) => delete operation[key]);
+    ['lease', 'associate', 'loan'].filter((key) => key !== category.needs && key !== category.optional).forEach((key) => delete operation[key]);
+    if (category.needs === 'loan') {
+      delete operation.key;
+    }
     for (const [key, store] of Object.entries(STORES)) {
       if (operation[key]) {
         const target = await store.getById(condoid, operation[key]);
@@ -128,6 +133,14 @@ export default class SCIOperationService {
         if (target.property) {
           operation.property = target.property;
         }
+        if (target.key) {
+          operation.key = target.key;
+        }
+      }
+    }
+    if (operation.paidby) {
+      if (operation.opening || operation.online || isSame(operation.paidby, operation.associate) || !await sci.associates.getById(condoid, operation.paidby)) {
+        throw new InvalidRequestError('This person cannot pay this operation.');
       }
     }
     if (operation.key) {
@@ -166,9 +179,14 @@ export default class SCIOperationService {
 
   async getLines(operation) {
     const { category, amount, interest = 0, insurance = 0, land = 0, vat = 0 } = operation;
-    const { sign, code, needs, vat: vatcode } = CATEGORIES[category];
+    const { sign, code, needs, optional, vat: vatcode } = CATEGORIES[category];
     // What existed before the first year: its money is already in the opening balance of the bank
     const bank = { code: operation.opening ? '110' : (operation.online ? '467' : '512'), [sign > 0 ? 'debit' : 'credit']: amount };
+    if (operation.paidby) {
+      const { company } = await this.container.get('condominium').getById(operation.condo);
+      const { num, name } = await sci.associates.getById(operation.condo, operation.paidby);
+      Object.assign(bank, { code: company.regime === 'bic' ? '108' : '455', owner: { num, name } });
+    }
     if (category === 'loan_payment') {
       return [{ code: '164', debit: amount - interest - insurance }, { code: '661', debit: interest }, { code: '616', debit: insurance }, bank];
     }
@@ -176,8 +194,9 @@ export default class SCIOperationService {
       return [{ code: '211', debit: land }, { code: '213', debit: amount - land - vat }, { code: vatcode, debit: vat }, bank];
     }
     let owner;
-    if (['411', '455', '457'].includes(code)) {
-      const target = await STORES[needs].getById(operation.condo, operation[needs]);
+    const kind = needs || optional;
+    if (['108', '411', '455', '457'].includes(code) && operation[kind]) {
+      const target = await STORES[kind].getById(operation.condo, operation[kind]);
       owner = { num: target.num, name: target.name || this.container.get('rental').getTenantName(target) };
     }
     const side = sign > 0 ? 'credit' : 'debit';
@@ -218,18 +237,24 @@ export default class SCIOperationService {
     await this.container.get('sepa').checkOperation(condo, _id);
   }
 
-  /** The property and its fixed assets leave the company with the sale. */
-  async recordSale({ condo, category, state, property, date }, previous = {}) {
+  /** The property, or all the ones of the key, and their fixed assets leave the company with the sale. */
+  async recordSale(operation, previous = {}) {
+    const { condo, category, state, date } = operation;
+    const getProperties = async (sale) => (await this.container.get('sharekey').getDivider(condo)).getShares(sale).map(({ item }) => item);
     if (previous.category === 'sale' && previous.state === 'confirmed') {
-      await sci.properties.unset(condo, previous.property, 'saledate');
-      for (const { _id } of await sci.assets.getAll(condo, { property: previous.property, disposaldate: previous.date })) {
-        await sci.assets.unset(condo, _id, 'disposaldate');
+      for (const property of await getProperties(previous)) {
+        await sci.properties.unset(condo, property, 'saledate');
+        for (const { _id } of await sci.assets.getAll(condo, { property, disposaldate: previous.date })) {
+          await sci.assets.unset(condo, _id, 'disposaldate');
+        }
       }
     }
     if (category === 'sale' && state === 'confirmed') {
-      await sci.properties.set(condo, property, { saledate: date });
-      for (const { _id } of await sci.assets.getAll(condo, { property, disposaldate: { $exists: false } })) {
-        await sci.assets.set(condo, _id, { disposaldate: date });
+      for (const property of await getProperties(operation)) {
+        await sci.properties.set(condo, property, { saledate: date });
+        for (const { _id } of await sci.assets.getAll(condo, { property, disposaldate: { $exists: false } })) {
+          await sci.assets.set(condo, _id, { disposaldate: date });
+        }
       }
     }
   }

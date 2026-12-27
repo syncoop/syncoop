@@ -99,10 +99,10 @@ describe('Results of an SCI', () => {
     };
 
     it('Should give the balance sheet and the income statement, before and after the closing', async () => {
-      expect((await c.f('GET', '/statements/' + exercise._id)).data.assetgap).to.equal(190000);
+      expect((await c.getStatements(exercise._id)).data.assetgap).to.equal(190000);
       expectCode(await c.f('PUT', '/statements/' + exercise._id + '/close', {}), 'close_assets');
       await addAssets();
-      const { data: before } = await c.f('GET', '/statements/' + exercise._id);
+      const { data: before } = await c.getStatements(exercise._id);
       // 24,000 € of rents - 4,000 € - 3,000 € of depreciation, taxed at 15%
       expect(before.tax).to.include({ tax: 2550, taxable: 17000, losses: 0 });
       expect(before.result).to.equal(14450);
@@ -121,7 +121,7 @@ describe('Results of an SCI', () => {
       // The next year starts with the same balances
       const next = await getExercise(NEXT);
       expect(next.state).to.equal('opened');
-      const { data: opening } = await c.f('GET', '/statements/' + next._id);
+      const { data: opening } = await c.getStatements(next._id);
       expect(pick(opening.assets, '512-01')).to.equal(28000);
       expect(pick(opening.liabilities, '120')).to.equal(14450);
       expect(opening.totals.assets).to.equal(opening.totals.liabilities);
@@ -139,7 +139,7 @@ describe('Results of an SCI', () => {
       expect(data.carried).to.equal(3450);
       expectCode(await allocate({ dividends: 1 }), 'allocation_done');
       const next = await getExercise(NEXT);
-      const { data: { liabilities, totals } } = await c.f('GET', '/statements/' + next._id);
+      const { data: { liabilities, totals } } = await c.getStatements(next._id);
       expect(['110', '1068', '457-1', '457-2'].map((code) => pick(liabilities, code))).to.deep.equal([3450, 1000, 6000, 4000]);
       expect(totals.assets).to.equal(totals.liabilities);
       const drafts = (await c.f('GET', '/operations?state=draft')).data;
@@ -156,7 +156,7 @@ describe('Results of an SCI', () => {
       expectCode(await allocate({ dividends: 1 }), 'allocation_limit');
       expect((await allocate({})).status).to.equal(200);
       const next = await getExercise(NEXT);
-      const { data: opening } = await c.f('GET', '/statements/' + next._id);
+      const { data: opening } = await c.getStatements(next._id);
       expect(opening.totals.assets).to.equal(opening.totals.liabilities);
       expect(opening.tax.losses).to.be.at.least(12000);
     });
@@ -205,7 +205,7 @@ describe('Results of an SCI', () => {
     it('Should suggest components for the property', async () => {
       const { data } = await c.f('POST', '/components', { property: c.property._id, land: 40000, building: 150000, startdate: YEAR + '-01-01' });
       expect(data.reduce((sum, { value }) => sum + value, 0)).to.equal(190000);
-      expect((await c.f('GET', '/statements/' + exercise._id)).data.assetgap).to.equal(0);
+      expect((await c.getStatements(exercise._id)).data.assetgap).to.equal(0);
       expect((await c.f('GET', '/income/' + YEAR)).data.code).to.equal('sci_regime');
     });
   });

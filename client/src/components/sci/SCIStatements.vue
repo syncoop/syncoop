@@ -1,48 +1,71 @@
 <template>
   <div>
     <v-row>
-      <v-col cols="12" md="6" v-for="key in ['income', 'expenses', 'assets', 'liabilities']" :key="key" class="table">
-        <h4 class="text-title-large mb-2">{{ $t('sci.accounts.' + key) }}</h4>
-        <v-table density="compact">
-          <tbody>
-            <tr v-for="line in statements[key]" :key="line.code">
-              <td>{{ line.result ? '' : line.code }}</td><td>{{ line.result ? $t('sci.accounts.result') : line.label }}</td>
-              <td class="text-right text-no-wrap"><MoneyValue :value="line.amount" nomark colored /></td>
-            </tr>
-            <tr><td></td><td><strong>{{ $t('sci.total') }}</strong></td><td class="text-right text-no-wrap"><strong><MoneyValue :value="statements.totals[key]" nomark /></strong></td></tr>
-          </tbody>
-        </v-table>
+      <v-col cols="12" md="6" v-for="{ key, columns, lines, total } in tables" :key="key" class="table">
+        <StatementTable :title="$t('sci.accounts.' + key)" :columns="columns" :sections="[{ lines, total }]" />
       </v-col>
     </v-row>
-    <FurnishedResult v-if="statements.fiscal && (statements.fiscal.micro || statements.fiscal.rents || statements.fiscal.taxable || statements.fiscal.deferred)" class="mt-6" :result="statements.fiscal" />
-    <v-table v-if="condoStore.properties.company?.regime === 'is'" density="compact" class="mt-6">
-      <tbody>
-        <tr><th>{{ $t('sci.accounts.taxable') }}</th><td class="text-right"><MoneyValue :value="statements.tax.taxable" nomark colored /></td></tr>
-        <tr><th>{{ $t('sci.accounts.tax') }}</th><td class="text-right"><MoneyValue :value="statements.tax.tax" nomark /></td></tr>
-        <tr v-if="statements.tax.losses > 0"><th>{{ $t('sci.accounts.losses') }}</th><td class="text-right"><MoneyValue :value="statements.tax.losses" nomark /></td></tr>
-      </tbody>
-    </v-table>
+    <p v-if="statements.forecast" class="mb-6 text-medium-emphasis">{{ $t('sci.accounts.forecast_help') }}</p>
+    <FurnishedResult v-if="statements.fiscal && (statements.fiscal.micro || statements.fiscal.rents || statements.fiscal.taxable || statements.fiscal.deferred)" class="mb-6" :result="statements.fiscal" />
+    <StatementTable :title="$t('sci.result')" :columns="resultColumns" :sections="[{ lines: results }]" />
   </div>
 </template>
 
 <script>
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
-import MoneyValue from '@/components/MoneyValue.vue'
+import StatementTable from '@/components/books/StatementTable.vue'
 import FurnishedResult from '@/components/sci/FurnishedResult.vue'
 
-/** Result and balance sheet of an SCI. */
+/** Balance sheet and result of an SCI, with what is expected at the end of the current year. */
 export default {
   name: 'SCIStatements',
   components: {
     FurnishedResult,
-    MoneyValue
+    StatementTable
   },
   props: {
     statements: { type: Object, required: true }
   },
   computed: {
-    ...mapStores(useCondoStore)
+    ...mapStores(useCondoStore),
+    amountColumn () {
+      return { key: 'amount', label: this.$t('books.amount') }
+    },
+    resultColumns () {
+      return this.statements.forecast ? [{ key: 'amount', label: this.$t('books.today') }, { key: 'forecast', label: this.$t('books.forecast') }] : [this.amountColumn]
+    },
+    tables () {
+      const { forecast, totals } = this.statements
+      return ['assets', 'liabilities', 'expenses', 'income'].map(key => {
+        const expected = forecast?.[key]
+        const lines = this.statements[key].map(line => ({ ...line, label: line.result ? this.$t('sci.accounts.result') : line.code + ' ' + line.label }))
+        return {
+          key,
+          columns: expected ? this.resultColumns : [this.amountColumn],
+          lines: expected ? this.merge(lines, expected) : lines,
+          total: { label: this.$t('sci.total'), amount: totals[key], ...(expected && { forecast: forecast.totals[key] }) }
+        }
+      })
+    },
+    results () {
+      const { forecast, result, tax } = this.statements
+      const getLine = (label, amount, expected) => ({ label: this.$t('sci.accounts.' + label), amount, forecast: expected })
+      return [
+        getLine('result', result, forecast?.result),
+        ...(this.condoStore.properties.company?.regime === 'is' ? ['taxable', 'tax', 'losses'].map(key => getLine(key, tax[key], forecast?.tax[key])) : [])
+      ]
+    }
+  },
+  methods: {
+    /** Some accounts are only expected. */
+    merge (lines, expected) {
+      const known = new Set(lines.map(({ code }) => code))
+      return [
+        ...lines.map(line => ({ ...line, forecast: expected.find(({ code }) => code === line.code)?.amount })),
+        ...expected.filter(({ code }) => !known.has(code)).map(({ code, label, amount }) => ({ code, label: code + ' ' + label, forecast: amount }))
+      ].sort((a, b) => a.code.localeCompare(b.code))
+    }
   }
 }
 </script>
