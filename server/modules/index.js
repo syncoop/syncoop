@@ -1,0 +1,44 @@
+import anah from './anah/index.js';
+import ar24 from './ar24/index.js';
+import b2brouter from './b2brouter/index.js';
+import claude from './claude/index.js';
+import consoapi from './consoapi/index.js';
+import config from '../config.js';
+import { checkModule } from './contracts.js';
+import enablebanking from './enablebanking/index.js';
+import geoplateforme from './geoplateforme/index.js';
+import grdf from './grdf/index.js';
+import ign from './ign/index.js';
+import maileva from './maileva/index.js';
+import mollie from './mollie/index.js';
+import mysendingbox from './mysendingbox/index.js';
+import panoramax from './panoramax/index.js';
+import paypal from './paypal/index.js';
+import { loadPrivate } from './private.js';
+import registersearch from './registersearch/index.js';
+import servicepublic from './servicepublic/index.js';
+import { known } from './settings.js';
+import smtp from './smtp/index.js';
+import streetview from './streetview/index.js';
+import stripe from './stripe/index.js';
+import superpdp from './superpdp/index.js';
+import timestamp from './timestamp/index.js';
+import webdav from './webdav/index.js';
+import yousign from './yousign/index.js';
+
+/**
+ * Everything which talks to an outside service, in the order shown to the users: the private ones of this server first, as
+ * only the first active one of some kinds is used. Each one is a folder with its description: see README.md. The rest
+ * of the application asks the service `module` for the ones of a kind, and never names them.
+ */
+export const modules = [
+  ...await loadPrivate(config.modules.directory),
+  ar24, mysendingbox, maileva, yousign, webdav, grdf, consoapi, mollie, stripe, paypal, superpdp, b2brouter, claude, enablebanking, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, timestamp, smtp
+].map(checkModule);
+
+for (const module of modules) {
+  if (known.has(module.id)) {
+    throw new Error('Two modules have the same identifier: ' + module.id);
+  }
+  known.set(module.id, module);
+}

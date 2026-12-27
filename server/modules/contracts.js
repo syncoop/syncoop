@@ -1,0 +1,105 @@
+const TYPES = ['text', 'textarea', 'number', 'checkbox', 'url'];
+
+/** What the services can be told, for the administrators and the privacy policy. */
+export const DATA = ['identity', 'email', 'address', 'letter', 'document', 'message', 'payment', 'invoice', 'bank', 'condominium', 'place', 'position', 'hash', 'meter'];
+
+/**
+ * What a module of each kind gives. With `account`, a customer connects its own account: the module also describes the `fields` of this account
+ * ({ key, secret, optional, live, max }), and has `check(credentials, reference)`, which fails when they are wrong.
+
+ *
+ * With `settings`, the administrators configure the module on the website: { key, type, secret, optional, value, max, pattern, boundTo, label, help }. A
+ * secret is asked again when the field `boundTo` changes, and removed when the field `only` is empty. `fromServer(config)` gives the values of the server, `checkSettings(values)` fails when the
+ * service refuses them, and `isDefault(config)` tells if the module is on before any choice of an administrator. The module reads them with `getSettings(id)`.
+ * Only the first active module of a `single` kind is used, and the ones of a kind `usedBy` another one are off without it.
+ */
+export const CONTRACTS = {
+  /**
+   * `methods` (electronic, registered or simple), `send(credentials, letter)` which returns { reference, number, price, events, proofs, waiting },
+   * `getStatus(credentials, reference)` which returns the same without reference, and `getProof(credentials, proof, reference)` which returns a PDF.
+   */
+  letters: { account: true, functions: ['send', 'getStatus', 'getProof'] },
+  /**
+   * `create(credentials, payment)` which returns { reference, url } of the page of the service, and `getStatus(credentials, reference, id)` which returns
+   * { state, id, amount, currency, date, method, fee, refunded, reason }. No card number ever goes through this server.
+   */
+  payment: {
+    account: true, functions: ['create', 'getStatus'],
+    // The card payment of the charges and of the rents, besides the plan of the operator
+    settings: [{ key: 'charges', type: 'checkbox' }],
+    isDefault: (config, id) => config.chargePayments || !!config.plan?.providers[id],
+    // Without a plan to pay, a provider which is turned on has no other use
+    fromServer: (config, id) => ({ charges: config.chargePayments || !config.plan?.providers[id] })
+  },
+  /**
+   * Registered platforms ("plateformes agréées"): `send(credentials, { id, xml })` which returns { reference }, `getStatus(credentials, reference)` which
+   * returns { state, reason, events }, `getReceived(credentials, known)`, `getPDF`, `refuse` and `collect`. They all receive the file made by `cii.js`.
+   */
+  einvoice: { account: true, functions: ['send', 'getStatus', 'getReceived', 'getPDF', 'refuse', 'collect'] },
+  /** Declaration of a condominium: `download` what is known, make a declaration with it (`toUpdate`), and `update`. */
+  register: { single: true, account: true, functions: ['readCertificate', 'download', 'toUpdate', 'update'] },
+  /**
+   * Electronic signature: `send(credentials, { id, name, file, filename, deadline, language, signers })` which returns { reference }. Each signer has { firstname, lastname, email, place },
+   * where the `place` of the signature is { page, x, y, width, height } from the top left corner. `getStatus(credentials, reference)` returns { state, signers }, with the states waiting,
+   * signed, refused, expired or canceled, and `getFile` the signed PDF. `getProof` is optional: the record of what happened.
+   */
+  signature: { account: true, functions: ['send', 'getStatus', 'getFile', 'cancel'] },
+  /**
+   * Drive of an organisation or of a user: `open(credentials)` returns { put(folders, name, content, type) }, which creates the folders and replaces a file with the same
+   * name. Its errors have `whole` when the next files would fail too.
+   */
+  drive: { account: true, functions: ['open'] },
+  /**
+   * Meters read by the service of their network, with the account of the operator. `types` are the ones of `METERS`, `history` the years which can be read, and `readNumber(text)` returns the number of a
+   * delivery point, or undefined. `request({ number, holder, start, from, until })` returns { reference, state, until }, with the states waiting, active, refused or ended, and `getAccesses()` a list of them
+   * with { number, proof, reason }: a proof `asked` is given with `sendProof(reference, pdf)`. `revoke(reference)` ends an access, and `getReadings(number, from, to)` returns { date, value, reset, estimated }.
+   * An error has `whole` when the next calls would fail too, `uncertain` when nobody knows what was done, and the code `metering_exists` when the access is already there. A setting `company` is who signed the contract.
+   *
+   * A `personal` one has no contract with the operator: the holder of each meter gives their own token. It has `readNumber(text, token)`, `check({ token }, number)`, which fails when it is wrong, and
+   * `getUses({ token }, number, from, to)` which returns { date, value } for each day, without `to`. The error `metering_token` ends the reading.
+   */
+  metering: { functions: ({ personal }) => (personal ? ['readNumber', 'check', 'getUses'] : ['readNumber', 'request', 'getAccesses', 'revoke', 'getReadings', 'sendProof']) },
+  /** Search in public data. */
+  registersearch: { single: true, functions: ['search'] },
+  /** Agreement of the user on the site of the bank (`connect`, then `open`), and reading of the accounts. */
+  bank: { single: true, functions: ['getBanks', 'connect', 'open', 'close', 'getTransactions', 'getBalance'] },
+  /** `read({ content, type }, own, settings)` returns { source, fields }, with the fields of `cleanFields`. The managers are told who (`company`) gets the document. */
+  invoice: {
+    single: true, functions: ['read'], texts: ['company'],
+    // The operator pays: a limit for each condominium or SCI, and one for the whole server, each month
+    settings: [{ key: 'limit', type: 'number' }, { key: 'total', type: 'number' }, { key: 'plan', type: 'checkbox' }],
+    fromServer: ({ invoiceReader: { limit, total, plan } }) => ({ limit, total, plan })
+  },
+  /** `find(address)` returns { longitude, latitude }, or null when the building itself is not known. */
+  geocoder: { single: true, functions: ['find'], usedBy: 'picture' },
+  /**
+   * `find(position, seen)` returns null when there is nothing else than the `seen` links, or { credit, license, link, taken } with the `content` of a JPEG file. When the service forbids to keep it, there
+   * is a `reference` instead, and `show(reference)` returns the content at each view.
+   */
+  picture: { functions: ['find'] }, // With `show`, a setting `limit` is the largest number of views of a month
+  legalrates: { single: true, functions: ['fetchPage'] },
+  timestamp: { single: true, functions: ['stamp'] },
+  email: { functions: [] }
+};
+
+/** Fails when a module does not respect its contract: the server does not start. */
+export function checkModule(module) {
+  const { id, kind, name, data, domains, fields, settings = [], isDefault, fromServer, checkSettings } = module;
+  const contract = CONTRACTS[kind];
+  const errors = [
+    [/^[a-z][a-z0-9]*$/.test(id), 'id'],
+    [!!contract, 'kind'],
+    [!!name, 'name'],
+    [Array.isArray(data) && data.every((item) => DATA.includes(item)), 'data'],
+    [typeof domains === 'function' || (Array.isArray(domains) && domains.length > 0), 'domains'],
+    ...Object.entries({ isDefault, fromServer, checkSettings }).map(([key, value]) => [value === undefined || typeof value === 'function', key]),
+    [Array.isArray(settings) && settings.every(({ key, type = 'text' }) => /^[a-z][a-zA-Z0-9]*$/.test(key) && TYPES.includes(type)), 'settings'],
+    ...((typeof contract?.functions === 'function' ? contract.functions(module) : contract?.functions) || []).map((key) => [typeof module[key] === 'function', key]),
+    ...(contract?.texts || []).map((key) => [typeof module[key] === 'string', key]),
+    ...(contract?.account ? [[Array.isArray(fields) && fields.length > 0 && fields.every(({ key }) => key), 'fields'], [typeof module.check === 'function', 'check']] : [])
+  ].filter(([valid]) => !valid).map(([, key]) => key);
+  if (errors.length > 0) {
+    throw new Error('The module `' + id + '` is not valid: ' + errors.join(', ') + '. See modules/contracts.js.');
+  }
+  return module;
+}

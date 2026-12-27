@@ -1,0 +1,35 @@
+mixin line(label, value)
+  if value
+    tr
+      th= label
+      td= value
+
+doctype html
+html(lang=language)
+  head
+    meta(charset='utf-8')
+    title= t('metering_title')
+    style.
+      body { font-family: "Liberation Sans", Arial, sans-serif; font-size: 11pt; line-height: 1.45; color: #212121; }
+      h1 { font-size: 18pt; margin: 0 0 6mm; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; vertical-align: top; padding: 1.6mm 2mm; border-bottom: 0.2mm solid #ddd; }
+      th { width: 38%; font-weight: normal; color: #555; }
+      .text { margin: 0 0 7mm; border: 0.3mm solid #888; padding: 3mm 4mm; }
+  body
+    h1= t('metering_title')
+    p.text= consent.text
+    table
+      tbody
+        +line(t(holder.company ? 'metering_company' : 'metering_person'), holder.name)
+        +line(t('metering_postalcode'), holder.postalcode)
+        +line(t('metering_email'), holder.email)
+        +line(t('metering_number'), number)
+        +line(t('metering_operator'), operator)
+        +line(t('metering_from'), from)
+        +line(t('metering_until'), until)
+        +line(t('metering_by'), consent.name)
+        +line(t('metering_date'), date)
+        +line(t('metering_ip'), consent.ip)
+        +line(t('metering_ended'), ended)
+        +line(t('metering_reference'), reference)

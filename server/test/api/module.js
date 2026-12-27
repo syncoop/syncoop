@@ -1,0 +1,259 @@
+import { expect } from 'chai';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expectCode } from '../books.js';
+import { api, createCondominium, createUser } from '../helpers.js';
+import { context } from '../setup.js';
+import { useProviders } from '../connectors.js';
+
+describe('Modules', () => {
+  let c, admin, user, config, service, modules;
+  let checkModule, createHttp;
+  const call = (method, path = '', body = undefined, token = admin.token) => api(method, '/modules' + path, { token, body });
+  const find = async (id) => (await call('GET')).data.find((module) => module.id === id);
+  const turn = (id, active) => call('PUT', '/' + id, { active });
+  const configure = (id, values, proof = { password: 'long-secret-1' }) => call('PUT', '/' + id + '/settings', { proof, values });
+
+  before(async () => {
+    c = await createCondominium();
+    admin = c.admin;
+    user = await createUser();
+    ({ default: config } = await import('../../config.js'));
+    ({ modules } = await import('../../modules/index.js'));
+    ({ checkModule } = await import('../../modules/contracts.js'));
+    ({ createHttp } = await import('../../modules/http.js'));
+    service = (await import('../../container.js')).default.get('module');
+  });
+  afterEach(() => context.db.collection('modules').deleteMany({}));
+
+  it('Should have a valid description of every module, in its own folder', () => {
+    const folders = readdirSync(path.resolve(import.meta.dirname, '../../modules'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name);
+    expect(modules.filter((module) => !module.private).map(({ id }) => id).sort()).to.deep.equal(folders.sort());
+    const module = modules.find(({ id }) => id === 'ar24');
+    for (const [values, key] of [[{ id: 'A b' }, 'id'], [{ kind: 'other' }, 'kind'], [{ data: ['secret'] }, 'data'], [{ domains: [] }, 'domains'], [{ send: undefined }, 'send'], [{ fields: [] }, 'fields'], [{ settings: [{ key: 'A b' }] }, 'settings'], [{ isDefault: true }, 'isDefault'], [{ check: undefined }, 'check']]) {
+      expect(() => checkModule({ ...module, ...values }), key).to.throw(key);
+    }
+  });
+
+  it('Should only let an administrator see and change them', async () => {
+    expect((await call('GET', '', undefined, user.token)).status).to.equal(401);
+    expect((await call('PUT', '/ar24', { active: false }, user.token)).status).to.equal(401);
+    expect(await find('ar24')).to.include({ active: true, allowed: true, account: true });
+    expect((await turn('unknown', false)).status).to.equal(400);
+    expect((await call('PUT', '/ar24', {})).status).to.equal(400);
+    expect((await turn('smtp', false)).status).to.equal(400);
+  });
+
+  it('Should only follow the settings of the server when the website is not allowed to change them', async () => {
+    await turn('mollie', true);
+    expect(await find('mollie')).to.include({ active: true, state: 'on', configurable: true });
+    config.modules.web = false;
+    try {
+      expect(await find('mollie')).to.include({ active: false, allowed: false, state: 'forbidden', configurable: false });
+      expectCode(await turn('mollie', true), 'module_forbidden');
+      expectCode(await configure('mollie', { charges: true }), 'module_forbidden');
+    } finally {
+      config.modules.web = true;
+    }
+    await context.db.collection('modules').deleteMany({});
+    expect(await find('mollie')).to.include({ active: false, allowed: true, state: 'off' });
+    config.chargePayments = true;
+    try {
+      expect(await find('mollie')).to.include({ active: true });
+    } finally {
+      config.chargePayments = false;
+    }
+  });
+
+  it('Should tell everybody who can receive which data, and nothing else', async () => {
+    const { data } = await api('GET', '/modules/public');
+    expect(data.find(({ id }) => id === 'ar24')).to.deep.equal({ id: 'ar24', kind: 'letters', name: 'AR24', website: 'https://www.ar24.fr', data: ['identity', 'email', 'letter'], account: true });
+    expect(data.map(({ id }) => id)).to.include('registersearch').and.not.include('mollie').and.not.include('servicepublic');
+    await turn('ar24', false);
+    expect((await api('GET', '/modules/public')).data.map(({ id }) => id)).to.not.include('ar24');
+  });
+
+  it('Should stop what is new with a module which is off, and still give the account to follow the rest', async () => {
+    const url = '/hoa/' + c.hoa._id + '/mail';
+    const { token } = admin;
+    const providers = useProviders(() => ({ body: { data: [] } }));
+    try {
+      expect((await api('PUT', url + '/mysendingbox', { token, body: { key: 'test_1' } })).status).to.equal(200);
+      expect((await api('GET', url, { token })).data.map(({ provider }) => provider)).to.deep.equal(['ar24', 'mysendingbox', 'maileva']);
+      await turn('mysendingbox', false);
+      await turn('maileva', false);
+      const { data } = await api('GET', url, { token });
+      expect(data.map(({ provider, off, connected }) => [provider, !!off, !!connected])).to.deep.equal([['ar24', false, false], ['mysendingbox', true, true]]);
+      expectCode(await api('PUT', url + '/mysendingbox', { token, body: { key: 'test_2' } }), 'module_off');
+      const { default: container } = await import('../../container.js');
+      const mail = container.get('mail');
+      const condo = await container.get('condominium').getById(c.condo._id);
+      expect((await mail.getChannels(condo)).map(({ channel }) => channel)).to.not.include('mysendingbox');
+      expect(await mail.getCredentials(condo, 'mysendingbox')).to.include({ key: 'test_1' });
+      await turn('mysendingbox', true);
+      expect((await mail.getChannels(condo)).map(({ channel }) => channel)).to.include('mysendingbox');
+      expect((await api('DELETE', url + '/mysendingbox', { token })).status).to.equal(200);
+    } finally {
+      providers.stop();
+    }
+  });
+
+  it('Should turn on the payment by card from the website', async () => {
+    const online = async () => (await api('GET', c.base + '/payments/options', { token: admin.token })).data.online;
+    expect(await online()).to.equal(false);
+    await turn('stripe', true);
+    expect(await online()).to.equal(true);
+    // Only for the plan of the operator
+    expect((await configure('stripe', { charges: false })).status).to.equal(200);
+    expect(await online()).to.equal(false);
+  });
+
+  it('Should configure a module, with a proof of who it is, and never show its secrets', async () => {
+    expectCode(await turn('testreader', true), 'module_settings');
+    const values = { url: 'https://reader.test/read', token: 'secret-token', limit: 5, total: 10, plan: false };
+    expect((await call('PUT', '/testreader/settings', { proof: { password: 'long-secret-1' }, values }, user.token)).status).to.equal(401);
+    expectCode(await configure('testreader', values, {}), 'twofactor_code');
+    expectCode(await configure('testreader', values, { password: 'wrong-password' }), 'twofactor_code');
+    for (const wrong of [{ url: 'file:///etc/passwd' }, { url: undefined }, { token: undefined }, { token: { $ne: 1 } }, { limit: -1 }, { limit: 'many' }]) {
+      expectCode(await configure('testreader', { ...values, ...wrong }), 'module_field');
+    }
+    const refused = await configure('testreader', { ...values, token: 'wrong' });
+    expectCode(refused, 'module_refused');
+    expect(refused.data.details.reason).to.contain('unknown token');
+    expect(await context.db.collection('modules').findOne({ _id: 'testreader' })).to.equal(null);
+
+    const { status, data } = await configure('testreader', values);
+    expect(status).to.equal(200);
+    expect(JSON.stringify(data)).to.not.contain('secret-token');
+    expect(JSON.stringify(await context.db.collection('modules').findOne({ _id: 'testreader' }))).to.not.contain('secret-token').and.not.contain('reader.test');
+    const { settings, ...module } = await find('testreader');
+    expect(module).to.include({ private: true, saved: true, active: false, state: 'off' });
+    expect(settings.find(({ key }) => key === 'token')).to.include({ filled: true, secret: true }).and.not.have.property('value');
+    expect(settings.find(({ key }) => key === 'limit').value).to.equal(5);
+
+    // The secret stays the same, but it is never sent to another address
+    expectCode(await configure('testreader', { ...values, token: '', url: 'https://evil.test/' }), 'module_secret');
+    expect((await configure('testreader', { ...values, token: '', limit: 6 })).status).to.equal(200);
+    await turn('testreader', true);
+    const providers = useProviders(() => ({ body: { supplier: 'ACME', number: 'F1', total: 12 } }));
+    try {
+      const { default: container } = await import('../../container.js');
+      const { createInvoicePDF } = await import('../invoicefile.js');
+      const condo = await container.get('condominium').getById(c.condo._id);
+      const result = await container.get('invoice').read(condo, createInvoicePDF({ lines: ['Facture F1'] }));
+      expect(result).to.deep.include({ source: 'external' });
+      expect(result.fields).to.include({ supplier: 'ACME', total: 12 });
+      expect(providers.calls[0].url).to.equal('https://reader.test/read');
+      expect(providers.calls[0].headers.Authorization).to.equal('secret-token');
+      expect((await container.get('invoice').getSettings(condo)).external).to.include({ name: 'Test reader', left: 5 });
+    } finally {
+      providers.stop();
+    }
+    expect((await api('GET', '/modules/public')).data.map(({ id }) => id)).to.include('testreader');
+    expectCode(await call('POST', '/testreader/settings/reset', { proof: {} }), 'twofactor_code');
+    expect((await call('POST', '/testreader/settings/reset', { proof: { password: 'long-secret-1' } })).status).to.equal(200);
+    expect(await find('testreader')).to.include({ active: false, state: 'incomplete', saved: false });
+  });
+
+  it('Should use the server of the emails given on the website, without a restart', async () => {
+    const { default: Service } = await import('../../services/EmailExternalContactService.js');
+    const { default: container } = await import('../../container.js');
+    const { createServer } = await import('node:net');
+    const server = createServer((socket) => {
+      socket.on('error', () => {});
+      socket.write('220 test\r\n');
+      socket.on('data', (data) => socket.write(/^QUIT/i.test(data) ? '221 bye\r\n' : '250 ok\r\n'));
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    const contact = new Service(container);
+    try {
+      expect(contact.smtp).to.equal(undefined);
+      expect(await find('smtp')).to.include({ active: false, state: 'incomplete', fixed: true });
+      expectCode(await configure('smtp', { host: '127.0.0.1', port: 1, from: 'me@test.com' }), 'module_refused');
+      expectCode(await configure('smtp', { host: '127.0.0.1', port, from: 'nobody' }), 'module_field');
+      expect((await configure('smtp', { host: '127.0.0.1', port, from: 'me@test.com' })).status).to.equal(200);
+      expect(await find('smtp')).to.include({ active: true });
+      expect(contact.canSend()).to.equal(true);
+      expect(contact.smtp.options).to.include({ host: '127.0.0.1', port });
+      // Without a user, the password which was saved is removed with it. A password needs an encrypted connection: it is not tried here
+      const { default: smtp } = await import('../../modules/smtp/index.js');
+      const { checkSettings } = smtp;
+      smtp.checkSettings = undefined;
+      const { getSettings } = await import('../../modules/settings.js');
+      expect((await configure('smtp', { host: '127.0.0.1', port, from: 'me@test.com', user: 'me', pass: 'secret' })).status).to.equal(200);
+      expect(getSettings('smtp').pass).to.equal('secret');
+      smtp.checkSettings = checkSettings;
+      expect((await configure('smtp', { host: '127.0.0.1', port, from: 'me@test.com', user: '' })).status).to.equal(200);
+      expect(getSettings('smtp').pass).to.equal(undefined);
+      expect(container.get('user').canEmailCodes()).to.equal(true);
+    } finally {
+      await call('POST', '/smtp/settings/reset', { proof: { password: 'long-secret-1' } });
+      await contact.close();
+      server.close();
+    }
+    expect(container.get('user').canEmailCodes()).to.equal(false);
+  });
+
+  it('Should tell which private module is not valid', async () => {
+    const { loadPrivate } = await import('../../modules/private.js');
+    const folder = mkdtempSync(path.join(tmpdir(), 'syncoop-modules-'));
+    const add = (name, text) => {
+      mkdirSync(path.join(folder, name));
+      writeFileSync(path.join(folder, name, 'index.mjs'), text);
+    };
+    const fails = async (text) => expect((await loadPrivate(folder).catch((error) => error)).message).to.contain(text);
+    try {
+      expect(await loadPrivate(undefined)).to.eql([]);
+      expect(await loadPrivate(folder)).to.eql([]);
+      add('good', "export default () => ({ id: 'good' });");
+      expect(await loadPrivate(folder)).to.eql([{ id: 'good', private: true }]);
+      add('other', "export default { id: 'good' };");
+      await fails('`other`');
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+    expect((await loadPrivate(path.join(folder, 'missing')).catch((error) => error)).message).to.contain('MODULES_PATH');
+  });
+
+  it('Should turn off the search in the register', async () => {
+    const search = () => api('GET', c.base + '/register/search?number=AA1234567', { token: admin.token });
+    await turn('registersearch', false);
+    expect((await api('GET', c.base + '/register', { token: admin.token })).data.search).to.equal(false);
+    expectCode(await search(), 'register_search');
+    expect(await service.getFirst('registersearch')).to.equal(undefined);
+  });
+
+  it('Should only call its own addresses, and tell the administrators when a service does not answer', async () => {
+    const { request } = createHttp({ id: 'ar24', domains: ['ar24.fr'] });
+    let answer = { status: 503 };
+    const providers = useProviders(() => {
+      if (!answer) {
+        throw new Error('No network');
+      }
+      return answer;
+    });
+    const getProblem = async () => (await find('ar24')).problem?.code;
+    try {
+      for (const url of ['https://ar24.fr.evil.com/', 'http://ar24.fr/', 'https://evil.com/?ar24.fr']) {
+        expect((await request(url).catch((error) => error)).code).to.equal('mail_provider');
+      }
+      expect(providers.calls).to.have.length(0);
+      await request('https://api.ar24.fr/');
+      expect(await getProblem()).to.equal('http_503');
+      // A refusal is about the account of the customer, not about the service
+      answer = { status: 401 };
+      await request('https://api.ar24.fr/');
+      expect(await getProblem()).to.equal(undefined);
+      answer = undefined;
+      expect((await request('https://api.ar24.fr/').catch((error) => error)).code).to.equal('mail_unreachable');
+      expect(await getProblem()).to.equal('unreachable');
+      answer = { body: { text: 'x'.repeat(5000) } };
+      const large = await request('https://api.ar24.fr/', { max: 1000 });
+      expect((await large.text().catch((error) => error)).code).to.equal('mail_provider');
+    } finally {
+      providers.stop();
+    }
+  });
+});

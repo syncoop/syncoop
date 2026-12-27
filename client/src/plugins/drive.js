@@ -1,0 +1,199 @@
+/** Texts of the copies on a drive, and of the import of the meter readings. */
+const en = {
+  drive: {
+    title: 'Copies on a drive',
+    description: 'Your documents, also on your own drive',
+    providers: {
+      help: 'The new documents of everything this organisation manages, private ones included, are copied to your drive every hour. The ones already there are copied first.',
+      help_user: 'The documents you can read as a co-owner or an associate are copied to your own drive every hour. What you manage is copied by the drive of its organisation.',
+      help_more: 'Nothing is read from the drive. What you remove or change on one side stays the same on the other one, except that the signed version of a document replaces its first one.',
+      none: 'No drive is available on this site.',
+      remove: 'The copies stop. The files which are already on the drive stay there.',
+      webdav: {
+        help: 'A drive on your own server or in Switzerland: Nextcloud, kDrive (Infomaniak, with an offer which includes WebDAV), or any other one with WebDAV.',
+        account: 'Nextcloud: enter the address of its website, your user name, and an application password (Settings > Security). kDrive: https://NUMBER.connect.kdrive.infomaniak.com, where NUMBER is in the address of your kDrive after /drive/, your email address, and an application password. Everybody who opens this folder on the drive reads its documents.',
+        url: 'Address',
+        username: 'User name',
+        password: 'Application password',
+        folder: 'Folder (Syncoop if it is empty)'
+      }
+    },
+    shared: 'The documents for every co-owner or associate',
+    personal: 'The documents only for me, such as my calls for funds',
+    copied: '{copied} document(s) copied',
+    waiting: '{waiting} waiting',
+    failed: '{failed} which cannot be copied',
+    done: 'Last copy: {date}',
+    now: 'Copy now'
+  },
+  meter: {
+    import: 'Import a file',
+    import_help: 'The CSV or Excel file of the company which reads the meters, with one line by meter. It needs the columns "Number" and "Index". "Date", "Previous index", "Previous date", "Type", "Lot", "Place" and "Estimated" are also read.',
+    import_template: 'Download an example',
+    import_date: 'Day of the readings without date',
+    import_type: 'Type of the new meters without type',
+    import_value: 'Index',
+    import_new: 'new',
+    import_replaced: 'replaces the reading of this day',
+    import_found: '{count} reading(s) to save, {meters} new meter(s).',
+    import_left: 'The lines in red are left out.',
+    import_run: 'Import',
+    import_done: '{saved} reading(s) saved.',
+    link: 'Read automatically',
+    link_help: 'For a meter whose gas contract is in the name of this condominium, of this company, or in your own name. {name} sends an email to the holder: a person confirms within 3 days, a company has nothing to do. The readings then come about once a month, by themselves.',
+    link_token_help: 'For the Linky meter of an individual. On {website}, agree with your Enedis account, then paste here the token it gives. "Enregistrement" and "collecte" of the hourly consumption must be on in the account of Enedis. What is used each day is added to the last reading: write the index of the meter first to follow the real one. To end the consent itself, use the site of Enedis.',
+    link_token: 'Token',
+    link_prm: 'Delivery point (PRM)',
+    link_prm_help: '14 digits. Leave it empty when the token is only for one meter.',
+    link_number: 'Delivery point (PCE)',
+    link_number_help: 'On the gas bill: 14 digits, or GI and 6 digits.',
+    link_company: 'The holder is a condominium or a company',
+    link_name: 'Name of the holder, as on the bill',
+    link_email: 'Email address of the holder',
+    link_postalcode: 'Postal code of the meter',
+    link_from: 'Readings from',
+    link_until: 'Consent until ({years} years at most)',
+    link_agreed: 'I am the holder of this contract, or I have the power to give this consent for them',
+    link_stop: 'Stop the automatic reading',
+    link_stop_text: 'The consent is taken back: nothing more is read. The readings already here stay.',
+    link_consent: 'Consent',
+    link_states: { waiting: 'Waiting for the confirmation', active: 'Read automatically', refused: 'Automatic reading refused', ended: 'Automatic reading ended', failed: 'Automatic reading refused', revoking: 'Automatic reading being stopped' },
+    link_next: 'Next one around {date}',
+    import_errors: {
+      value: 'The index is not a number.', date: 'The date is missing: enter it above.', future: 'The date is in the future.', type: 'This meter is not known: choose its type above to add it.', ambiguous: 'Several meters have this number.',
+      lot: 'This lot or property does not exist.', twice: 'This meter is there twice on the same day.', lower: 'The index is lower than the one before, or higher than the one after. For a replaced meter, write its reading by hand.'
+    }
+  },
+  notif: { meterlink_ended: 'A meter is not read anymore', meterlink_ended_descr: 'The automatic reading ended, was refused, or its consent is over. The page of the meters says why.', drive: 'Your documents are not copied anymore', drive_descr: 'The drive does not accept the copies of the documents. Open its settings to see why.' },
+  module: {
+    kinds: { drive: 'Copies on a drive', metering: 'Automatic reading of the meters' },
+    data: { meter: 'number and postal code of a meter' },
+    setup: { consoapi: 'Free service made by an individual, for the individuals who cannot sign a contract with Enedis. It depends on its author, and blocks the servers which call it too much. For a site open to many people, its author asks for a name which identifies the site.', grdf: 'Free, but the contract is only for a company or an association. GRDF then gives the identifier by email and the secret by text message, with the addresses to use. Those who connect a meter give their consent, which is kept as a proof.', webdav: 'Each organisation and each user enters their own drive. Without the next choice, the addresses of the local network of this server are refused.' },
+    settings: { consoapi: { agent: 'Name of this site, sent with each call' }, grdf: { company: 'Name of the company which signed the contract', client: 'Client ID', secret: 'Client Secret', token: 'Address of the tokens', url: 'Address of the API' }, local: 'Allow the drives on the local network of this server, also without https' }
+  },
+  error: {
+    codes: {
+      address_forbidden: 'This address is not allowed: it is on a private network.',
+      drive_address: 'No drive answers at this address. It must start with https://',
+      drive_refused: 'The drive refused the user name or the password.',
+      drive_full: 'The drive is full.',
+      drive_failed: 'The drive answered with an error.',
+      drive_unreachable: 'The drive does not answer.',
+      metering_number: 'The number of the delivery point is not valid: 14 digits, or GI and 6 digits for the gas.',
+      metering_dates: 'The dates are not valid: the readings start before today (at most 5 years ago for the gas, one year for the electricity), and a consent lasts 3 years at most.',
+      metering_type: 'This service does not read this type of meter, or the meter is not used anymore.',
+      metering_token: 'The token is not valid, or not for this meter: get another one.',
+      metering_nodata: 'Enedis has no data for this meter: turn on the recording and the collection of the hourly consumption in your account of Enedis, then try again in a few days.',
+      metering_blocked: 'The service blocked this server.',
+      metering_agreed: 'Give your consent first.',
+      metering_linked: 'This meter or this delivery point is already connected.',
+      metering_exists: 'There is already an access for this delivery point: it must be ended first.',
+      metering_refused: 'The service refused:',
+      metering_ended: 'The service ended the access, for instance because the holder of the contract changed.',
+      metering_quota: 'Too many requests: try again later.',
+      reading_lower_automatic: 'A reading is lower than the previous one: if the meter was replaced, write this reading by hand.',
+      meter_columns: 'The columns are not recognized: at least "Number" and "Index" are required.',
+      meter_nothing: 'There is no reading to save in this file.'
+    }
+  }
+}
+const fr = {
+  drive: {
+    title: 'Copies sur un drive',
+    description: 'Vos documents, aussi sur votre propre drive',
+    providers: {
+      help: 'Les nouveaux documents de tout ce que gère cette organisation, y compris les documents privés, sont copiés sur votre drive toutes les heures. Ceux qui existent déjà sont copiés d\'abord.',
+      help_user: 'Les documents que vous pouvez lire comme copropriétaire ou associé sont copiés sur votre propre drive toutes les heures. Ce que vous gérez est copié par le drive de son organisation.',
+      help_more: 'Rien n\'est lu sur le drive. Ce que vous supprimez ou modifiez d\'un côté ne change pas de l\'autre, sauf la version signée d\'un document, qui remplace la première.',
+      none: 'Aucun drive n\'est disponible sur ce site.',
+      remove: 'Les copies s\'arrêtent. Les fichiers déjà présents sur le drive y restent.',
+      webdav: {
+        help: 'Un drive sur votre propre serveur ou en Suisse : Nextcloud, kDrive (Infomaniak, avec une offre qui comprend WebDAV), ou tout autre drive avec WebDAV.',
+        account: 'Nextcloud : saisissez l\'adresse de son site, votre identifiant, et un mot de passe d\'application (Paramètres > Sécurité). kDrive : https://NUMERO.connect.kdrive.infomaniak.com, où NUMERO est dans l\'adresse de votre kDrive après /drive/, votre adresse e-mail, et un mot de passe d\'application. Toute personne qui ouvre ce dossier sur le drive lit ses documents.',
+        url: 'Adresse',
+        username: 'Identifiant',
+        password: 'Mot de passe d\'application',
+        folder: 'Dossier (Syncoop s\'il est vide)'
+      }
+    },
+    shared: 'Les documents destinés à tous les copropriétaires ou associés',
+    personal: 'Les documents qui ne sont que pour moi, comme mes appels de fonds',
+    copied: '{copied} document(s) copié(s)',
+    waiting: '{waiting} en attente',
+    failed: '{failed} impossible(s) à copier',
+    done: 'Dernière copie : {date}',
+    now: 'Copier maintenant'
+  },
+  meter: {
+    import: 'Importer un fichier',
+    import_help: 'Le fichier CSV ou Excel de la société qui relève les compteurs, avec une ligne par compteur. Il faut les colonnes « Numéro » et « Index ». « Date », « Ancien index », « Date ancien index », « Type », « Lot », « Emplacement » et « Estimé » sont aussi lues.',
+    import_template: 'Télécharger un exemple',
+    import_date: 'Jour des relevés sans date',
+    import_type: 'Type des nouveaux compteurs sans type',
+    import_value: 'Index',
+    import_new: 'nouveau',
+    import_replaced: 'remplace le relevé de ce jour',
+    import_found: '{count} relevé(s) à enregistrer, {meters} nouveau(x) compteur(s).',
+    import_left: 'Les lignes en rouge sont laissées de côté.',
+    import_run: 'Importer',
+    import_done: '{saved} relevé(s) enregistré(s).',
+    link: 'Relever automatiquement',
+    link_help: 'Pour un compteur dont le contrat de gaz est au nom de cette copropriété, de cette société, ou à votre nom. {name} envoie un e-mail au titulaire : une personne confirme sous 3 jours, une société n\'a rien à faire. Les relevés arrivent ensuite environ une fois par mois, tout seuls.',
+    link_token_help: 'Pour le compteur Linky d\'un particulier. Sur {website}, donnez votre accord avec votre compte Enedis, puis collez ici le token obtenu. L\'enregistrement et la collecte de la consommation horaire doivent être activés dans le compte Enedis. Ce qui est consommé chaque jour s\'ajoute au dernier relevé : saisissez d\'abord l\'index du compteur pour suivre le vrai. Pour retirer l\'accord lui-même, passez par le site d\'Enedis.',
+    link_token: 'Token',
+    link_prm: 'Point de livraison (PRM)',
+    link_prm_help: '14 chiffres. Laissez vide si le token ne concerne qu\'un compteur.',
+    link_number: 'Point de comptage (PCE)',
+    link_number_help: 'Sur la facture de gaz : 14 chiffres, ou GI et 6 chiffres.',
+    link_company: 'Le titulaire est une copropriété ou une société',
+    link_name: 'Nom du titulaire, comme sur la facture',
+    link_email: 'Adresse e-mail du titulaire',
+    link_postalcode: 'Code postal du compteur',
+    link_from: 'Relevés à partir du',
+    link_until: 'Consentement jusqu\'au ({years} ans au plus)',
+    link_agreed: 'Je suis titulaire de ce contrat, ou j\'ai le pouvoir de donner ce consentement pour lui',
+    link_stop: 'Arrêter le relevé automatique',
+    link_stop_text: 'Le consentement est retiré : plus rien n\'est relevé. Les relevés déjà présents restent.',
+    link_consent: 'Consentement',
+    link_states: { waiting: 'En attente de confirmation', active: 'Relevé automatiquement', refused: 'Relevé automatique refusé', ended: 'Relevé automatique terminé', failed: 'Relevé automatique refusé', revoking: 'Relevé automatique en cours d\'arrêt' },
+    link_next: 'Prochain vers le {date}',
+    import_errors: {
+      value: 'L\'index n\'est pas un nombre.', date: 'La date manque : saisissez-la ci-dessus.', future: 'La date est dans le futur.', type: 'Ce compteur n\'est pas connu : choisissez son type ci-dessus pour l\'ajouter.', ambiguous: 'Plusieurs compteurs ont ce numéro.',
+      lot: 'Ce lot ou ce bien n\'existe pas.', twice: 'Ce compteur est présent deux fois le même jour.', lower: 'L\'index est plus petit que le précédent, ou plus grand que le suivant. Pour un compteur remplacé, notez son relevé à la main.'
+    }
+  },
+  notif: { meterlink_ended: 'Un compteur n\'est plus relevé', meterlink_ended_descr: 'Le relevé automatique est terminé, refusé, ou son consentement a expiré. La page des compteurs indique pourquoi.', drive: 'Vos documents ne sont plus copiés', drive_descr: 'Le drive n\'accepte plus les copies des documents. Ouvrez ses réglages pour voir pourquoi.' },
+  module: {
+    kinds: { drive: 'Copies sur un drive', metering: 'Relevé automatique des compteurs' },
+    data: { meter: 'numéro et code postal d\'un compteur' },
+    setup: { consoapi: 'Service gratuit fait par un particulier, pour les particuliers qui ne peuvent pas signer de contrat avec Enedis. Il dépend de son auteur, et bloque les serveurs qui l\'appellent trop. Pour un site ouvert à de nombreuses personnes, son auteur demande un nom qui identifie le site.', grdf: 'Gratuit, mais le contrat est réservé à une société ou une association. GRDF donne ensuite l\'identifiant par e-mail et le secret par SMS, avec les adresses à utiliser. Ceux qui connectent un compteur donnent leur consentement, qui est conservé comme preuve.', webdav: 'Chaque organisation et chaque utilisateur saisit son propre drive. Sans le choix suivant, les adresses du réseau local de ce serveur sont refusées.' },
+    settings: { consoapi: { agent: 'Nom de ce site, envoyé à chaque appel' }, grdf: { company: 'Nom de la société qui a signé le contrat', client: 'Client ID', secret: 'Client Secret', token: 'Adresse des jetons', url: 'Adresse de l\'API' }, local: 'Autoriser les drives du réseau local de ce serveur, même sans https' }
+  },
+  error: {
+    codes: {
+      address_forbidden: 'Cette adresse n\'est pas autorisée : elle est sur un réseau privé.',
+      drive_address: 'Aucun drive ne répond à cette adresse. Elle doit commencer par https://',
+      drive_refused: 'Le drive a refusé l\'identifiant ou le mot de passe.',
+      drive_full: 'Le drive est plein.',
+      drive_failed: 'Le drive a répondu par une erreur.',
+      drive_unreachable: 'Le drive ne répond pas.',
+      metering_number: 'Le numéro du point de comptage n\'est pas valide : 14 chiffres, ou GI et 6 chiffres pour le gaz.',
+      metering_dates: 'Les dates ne sont pas valides : les relevés commencent avant aujourd\'hui (au plus 5 ans en arrière pour le gaz, un an pour l\'électricité), et un consentement dure 3 ans au plus.',
+      metering_type: 'Ce service ne relève pas ce type de compteur, ou le compteur n\'est plus utilisé.',
+      metering_token: 'Le token n\'est pas valide, ou pas pour ce compteur : obtenez-en un autre.',
+      metering_nodata: 'Enedis n\'a pas de données pour ce compteur : activez l\'enregistrement et la collecte de la consommation horaire dans votre compte Enedis, puis réessayez dans quelques jours.',
+      metering_blocked: 'Le service a bloqué ce serveur.',
+      metering_agreed: 'Donnez d\'abord votre consentement.',
+      metering_linked: 'Ce compteur ou ce point de comptage est déjà connecté.',
+      metering_exists: 'Il existe déjà un accès pour ce point de comptage : il faut d\'abord y mettre fin.',
+      metering_refused: 'Le service a refusé :',
+      metering_ended: 'Le service a mis fin à l\'accès, par exemple parce que le titulaire du contrat a changé.',
+      metering_quota: 'Trop de demandes : réessayez plus tard.',
+      reading_lower_automatic: 'Un relevé est inférieur au précédent : si le compteur a été remplacé, saisissez ce relevé à la main.',
+      meter_columns: 'Les colonnes ne sont pas reconnues : il faut au moins « Numéro » et « Index ».',
+      meter_nothing: 'Il n\'y a aucun relevé à enregistrer dans ce fichier.'
+    }
+  }
+}
+
+export default { en, fr }

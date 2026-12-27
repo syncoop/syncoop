@@ -1,0 +1,9 @@
+extends ../layout
+
+block title
+  = t(change)
+
+block content
+  p(style=text)= t(change + '_text')
+  p(style=text)= t('securitychange_warning')
+  +button(t('securitychange_link'))
