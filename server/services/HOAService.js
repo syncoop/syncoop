@@ -2,9 +2,12 @@ import db, { id } from '../db/connection.js';
 import * as hoas from '../db/hoas.js';
 import * as condominiums from '../db/condominiums.js';
 import { connectors } from '../db/connectors.js';
-import { connections } from '../db/mail.js';
 import config from '../config.js';
 import { InvalidRequestError, RuleError } from './errors.js';
+import { getType, prepareImage } from './invoice/image.js';
+
+const LOGO_SIDE = 128;
+const MAX_ESTATES = 2000;
 
 export default class HOAService {
   constructor(container) {
@@ -69,6 +72,17 @@ export default class HOAService {
     return hoas.setTwoFactor(hoa._id, required === true);
   }
 
+  /** Without a new `file`, the logo stays unless `remove` is asked. */
+  async setLook(hoa, { colour, icon, remove }, file = undefined) {
+    if (file && !['jpeg', 'png'].includes(getType(file))) {
+      throw new RuleError('picture_type', 'A JPEG or PNG picture is required.');
+    }
+    const logo = file ? 'data:image/png;base64,' + (await prepareImage(file, 0, LOGO_SIDE, 'image/png')).toString('base64') : (remove !== 'true' && hoa.look?.logo);
+    const look = { ...(colour && { colour }), ...(icon && { icon }), ...(logo && { logo }) };
+    await hoas.setLook(hoa._id, look);
+    return look;
+  }
+
   async acceptProcessing(hoa, userid, version) {
     return hoas.setProcessing(hoa._id, this.getProcessing(userid, version));
   }
@@ -79,8 +93,9 @@ export default class HOAService {
     delete hoa.users;
     delete hoa.accountants;
     delete hoa.twofactor;
+    delete hoa.look;
 
-    this.logger.info('Creating new HOA for user #' + userid, hoa);
+    this.logger.info('Creating new HOA for user #' + userid);
     return hoas.create(id(userid.toString()), hoa);
   }
 
@@ -92,8 +107,9 @@ export default class HOAService {
     delete hoa.accountants;
     delete hoa.processing;
     delete hoa.twofactor;
+    delete hoa.look;
 
-    this.logger.info('Updating HOA #' + hoaid, hoa);
+    this.logger.info('Updating HOA #' + hoaid);
     return hoas.update(id(hoaid.toString()), hoa);
   }
 
@@ -160,14 +176,19 @@ export default class HOAService {
     }
     this.logger.info('Removing HOA #' + hoaid);
     // Its accounts with the register and the letter providers
+    await this.container.get('drive').forget(id(hoaid.toString()));
     await connectors.remove(id(hoaid.toString()), {});
-    await connections.remove({ hoa: id(hoaid.toString()) });
     return hoas.removeById(id(hoaid.toString()));
   }
 
-  createCondominium(hoaid, values) {
-    this.logger.info('Creating new Condominium for HOA #' + hoaid, values);
-    return db.transaction(() => this.writeCondominium(hoaid, structuredClone(values)));
+  async createCondominium(hoaid, values) {
+    this.logger.info('Creating new Condominium for HOA #' + hoaid);
+    // From a form: it can be a text
+    const nbestates = Number(values.nbestates ?? 0);
+    if (!Number.isInteger(nbestates) || nbestates < 0 || nbestates > MAX_ESTATES) {
+      throw new InvalidRequestError('The number of estates is between 0 and ' + MAX_ESTATES + '.');
+    }
+    return db.transaction(() => this.writeCondominium(hoaid, { ...structuredClone(values), nbestates }));
   }
 
   writeCondominium(hoaid, create) {
@@ -189,10 +210,7 @@ export default class HOAService {
       });
 
       if (create.estatesets && create.estatesets.length > 0) {
-        if (create.nbestates === undefined) {
-          create.nbestates = 0;
-        }
-        const nbestates = create.nbestates;
+        const { nbestates } = create;
         const step = Math.floor(nbestates / create.estatesets.length);
         const remainder = nbestates % create.estatesets.length;
         let countestates = 0;

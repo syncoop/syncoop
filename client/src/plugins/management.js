@@ -1,6 +1,5 @@
 /** Texts of the daily management, the same pages for a condominium and an SCI. */
 const en = {
-  menu: { open: 'Open the menu' },
   manage: { title: 'Daily management', estate: 'Estate', property: 'Property', label: 'Name', description: 'Description' },
   legalrate: {
     title: 'Legal interest rate',
@@ -439,7 +438,6 @@ const en = {
 }
 
 const fr = {
-  menu: { open: 'Ouvrir le menu' },
   manage: { title: 'Quotidien', estate: 'Lot', property: 'Bien', label: 'Nom', description: 'Description' },
   legalrate: {
     title: 'Taux d\'intérêt légal',

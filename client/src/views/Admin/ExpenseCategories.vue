@@ -86,7 +86,7 @@ export default {
     createDefaultCategories () {
       return ExpenseService.createDefaultCategories(this.region).then(
         () => {
-          window.location.reload()
+          this.getCategories()
         },
         UIService.showRestError
       )

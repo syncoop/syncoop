@@ -5,18 +5,28 @@
     <div v-if="canWrite" class="d-flex flex-wrap ga-3 mb-6">
       <v-btn color="primary" prepend-icon="mdi-plus" @click="edit()">{{ $t('meter.add') }}</v-btn>
       <v-btn v-if="meters.length > 0" variant="tonal" prepend-icon="mdi-counter" @click="read">{{ $t('meter.read') }}</v-btn>
+      <v-btn variant="tonal" prepend-icon="mdi-file-upload" @click="$refs.import.open()">{{ $t('meter.import') }}</v-btn>
     </div>
     <v-card class="mb-6">
       <v-table v-if="meters.length > 0" density="compact">
         <thead><tr><th>{{ $t('meter.number') }}</th><th>{{ $t('meter.where') }}</th><th class="text-right">{{ $t('meter.last') }}</th><th class="text-right">{{ $t('meter.used') }}</th><th></th></tr></thead>
         <tbody>
           <tr v-for="item in meters" :key="item._id">
-            <td>{{ item.number }}<div class="text-medium-emphasis">{{ $t('meter.types.' + item.type) }}</div></td>
+            <td>{{ item.number }}<div class="text-medium-emphasis">{{ $t('meter.types.' + item.type) }}</div>
+              <template v-if="getLink(item)">
+                <v-chip size="x-small" class="my-1" :color="{ active: 'success', waiting: 'orange-darken-4' }[getLink(item).state]">{{ $t('meter.link_states.' + getLink(item).state) }}</v-chip>
+                <div v-if="getLink(item).state === 'active' && getLink(item).next" class="text-medium-emphasis">{{ $t('meter.link_next', { date: formatDay(getLink(item).next) }) }}</div>
+                <div v-if="getLink(item).error" class="text-error">{{ $te('error.codes.' + getLink(item).error) ? $t('error.codes.' + getLink(item).error) : getLink(item).error }} {{ getLink(item).reason }}</div>
+              </template>
+            </td>
             <td>{{ item.target ? getPlace(item.target) : $t('meter.main') }}<div class="text-medium-emphasis">{{ item.place }}</div></td>
             <td class="text-right"><template v-if="item.readings.length > 0">{{ formatNumber(item.readings.at(-1).value) }} {{ item.unit }}<div class="text-medium-emphasis">{{ formatDay(item.readings.at(-1).date) }}<template v-if="item.readings.at(-1).estimated"> ({{ $t('meter.estimated') }})</template></div></template></td>
             <td class="text-right"><template v-if="item.readings.at(-1)?.used !== undefined">{{ formatNumber(item.readings.at(-1).used) }} {{ item.unit }}</template></td>
             <td class="text-right text-no-wrap">
               <template v-if="canWrite">
+                <v-btn v-if="isLinked(item) && getLink(item).holder" icon="mdi-file-certificate" size="small" variant="text" :title="$t('meter.link_consent')" @click="openConsent(item)"></v-btn>
+                <v-btn v-if="isLinked(item) && getLink(item).state !== 'revoking'" icon="mdi-link-off" size="small" variant="text" :title="$t('meter.link_stop')" @click="disconnect(item)"></v-btn>
+                <v-btn v-else-if="!isLinked(item) && getProvider(item)" icon="mdi-cloud-sync" size="small" variant="text" :title="$t('meter.link')" @click="connect(item)"></v-btn>
                 <v-btn v-if="item.readings.length > 0" icon="mdi-undo" size="small" variant="text" :title="$t('meter.undo')" @click="askDelete($t('meter.reading', { date: formatDay(item.readings.at(-1).date), number: item.number }), '/meters/readings/' + item.readings.at(-1)._id)"></v-btn>
                 <v-btn icon="mdi-pencil" size="small" variant="text" :title="$t('form.edit')" @click="edit(item)"></v-btn>
                 <v-btn icon="mdi-delete" size="small" variant="text" :title="$t('form.remove')" @click="askDelete($t('meter.with_readings', { number: item.number }), '/meters/' + item._id)"></v-btn>
@@ -53,12 +63,16 @@
       </template>
     </v-card>
     <FormDialog ref="dialog" />
+    <MeterImportDialog v-if="canWrite" ref="import" :condoid="condoid" :types="getItems(allTypes, 'meter.types.')" :get-place="getPlace" @saved="imported" />
+    <v-snackbar :model-value="saved !== undefined" timeout="8000" @update:model-value="saved = undefined">{{ $t('meter.import_done', { saved }) }}</v-snackbar>
     <v-snackbar v-model="showKey" timeout="8000">{{ $t('meter.key_done') }}</v-snackbar>
   </div>
 </template>
 
 <script>
+import ConnectorService from '@/services/ConnectorService'
 import FormDialog from '@/components/FormDialog.vue'
+import MeterImportDialog from '@/components/form/MeterImportDialog.vue'
 import i18n from '@/plugins/i18n'
 import management from '@/utils/management'
 import { getToday } from '@/utils/sci'
@@ -69,14 +83,19 @@ export default {
   name: 'Meters',
   mixins: [management],
   components: {
-    FormDialog
+    FormDialog,
+    MeterImportDialog
   },
   data: () => ({
     meters: [],
     keys: [],
+    links: [],
+    providers: [],
     period: { type: undefined, from: undefined, to: getToday(), fixed: 0, base: undefined },
     result: undefined,
     showKey: false,
+    saved: undefined,
+    allTypes: TYPES,
     loaded: false
   }),
   computed: {
@@ -110,9 +129,9 @@ export default {
     },
     async refresh () {
       try {
-        const [meters, keys] = await Promise.all([this.call('get', '/meters'), this.call('get', '/sharekeys'), this.loadPlaces()])
+        const [meters, keys, { links, providers }] = await Promise.all([this.call('get', '/meters'), this.call('get', '/sharekeys'), this.call('get', '/meters/links', undefined, { language: this.$i18n.locale }), this.loadPlaces()])
         this.period.base = this.period.base || (this.condoStore.isSCI ? keys[0]?._id : 'fraction')
-        Object.assign(this, { meters, keys, loaded: true, result: undefined })
+        Object.assign(this, { meters, keys, links, providers, loaded: true, result: undefined })
         this.period.type = this.period.type || this.knownTypes[0]
       } catch (error) {
         this.showError(error)
@@ -127,6 +146,59 @@ export default {
         ],
         values: { type: 'water_cold', factor: 1 }
       })
+    },
+    getLink ({ _id }) {
+      return this.links.find(({ meter }) => meter === _id)
+    },
+    /** A link which ended only says why. */
+    isLinked (item) {
+      return ['waiting', 'active', 'revoking'].includes(this.getLink(item)?.state)
+    },
+    getProvider ({ type, removed }) {
+      return removed ? undefined : this.providers.find(({ types }) => types.includes(type))
+    },
+    /** The consent is shown with what is written in the form, as the server keeps it. */
+    connect (item) {
+      const { id, name: service, text, years, personal, website } = this.getProvider(item)
+      const move = (count) => {
+        const day = new Date(getToday() + 'T00:00:00Z')
+        day.setUTCFullYear(day.getUTCFullYear() + count)
+        return day.toISOString().slice(0, 10)
+      }
+      const save = values => this.call('post', '/meters/' + item._id + '/link', { ...values, provider: id, language: this.$i18n.locale })
+      if (personal) {
+        this.openForm({
+          title: this.$t('meter.link') + ' - ' + service, text: this.$t('meter.link_token_help', { website }), values: { from: move(-1) }, save,
+          fields: [{ key: 'token', type: 'password', label: this.$t('meter.link_token'), required: true }, { key: 'number', label: this.$t('meter.link_prm'), hint: this.$t('meter.link_prm_help') }, { key: 'from', type: 'date', label: this.$t('meter.link_from'), required: true }]
+        })
+        return
+      }
+      const show = value => value ? new Date(value).toLocaleDateString(this.$i18n.locale === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }) : '…'
+      this.openForm({
+        title: this.$t('meter.link'),
+        text: values => this.$t('meter.link_help', { name: service }) + '\n\n' + Object.entries({ holder: values.name, postalcode: values.postalcode, number: values.number, from: show(values.from), until: show(values.until) }).reduce((result, [key, value]) => result.replaceAll('{' + key + '}', () => value || '…'), text),
+        fields: [
+          { key: 'number', label: this.$t('meter.link_number'), hint: this.$t('meter.link_number_help'), required: true }, { key: 'company', type: 'checkbox', label: this.$t('meter.link_company') },
+          { key: 'name', label: this.$t('meter.link_name'), required: true }, { key: 'email', label: this.$t('meter.link_email'), required: true }, { key: 'postalcode', label: this.$t('meter.link_postalcode'), required: true },
+          { key: 'from', type: 'date', label: this.$t('meter.link_from'), required: true }, { key: 'until', type: 'date', label: this.$t('meter.link_until', { years }), required: true }, { key: 'agreed', type: 'checkbox', label: this.$t('meter.link_agreed') }
+        ],
+        values: { company: true, from: move(-1), until: move(years), agreed: false },
+        save
+      })
+    },
+    disconnect (item) {
+      this.askAction(this.$t('meter.link_stop'), this.$t('meter.link_stop_text'), () => this.call('delete', '/meters/' + item._id + '/link'))
+    },
+    async openConsent (item) {
+      try {
+        await ConnectorService.save(this.condoid, '/meters/' + item._id + '/link/consent', this.$t('meter.link_consent') + ' ' + this.getLink(item).number + '.pdf', 'application/pdf')
+      } catch (error) {
+        this.showError(error)
+      }
+    },
+    imported ({ saved }) {
+      this.saved = saved
+      this.refresh()
     },
     /** All the meters on the same day: the ones without value are not read. */
     read () {

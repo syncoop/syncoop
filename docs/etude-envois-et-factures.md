@@ -114,7 +114,7 @@ Le coût suit le même modèle A : le client choisit sa plateforme et donne un a
 
 ## 6. Architecture proposée
 
-Le même principe que la synchronisation bancaire (`server/services/banksync.js`) : le reste de l'application ne connaît pas le prestataire.
+Le même principe que la synchronisation bancaire (`server/modules/enablebanking`) : le reste de l'application ne connaît pas le prestataire.
 
 ```
 Convocation, procès-verbal,          Facture de loyer
@@ -175,6 +175,13 @@ mise en demeure
 | AR24 | Le client, sur son compte | LRE qualifiée |
 | MySendingBox | Le client, sur son compte | Recommandé papier, lettre simple, lettre électronique (qualification à confirmer) |
 | Maileva (La Poste) | Le client, sur son compte | Recommandé papier |
+
+Signature des documents :
+
+| Mode de signature | Qui paie | Valeur |
+|---|---|---|
+| Syncoop : signature dessinée, sur place ou par lien avec un code | Personne | Signature simple, document scellé |
+| [Yousign](https://developers.youtrust.com/docs/create-your-first-signature-request) | Le client, sur son compte | Signature simple, avec le dossier de preuve du prestataire |
 
 **Aucun connecteur n'a été essayé avec un vrai compte.** Restent à vérifier : l'adresse de production d'AR24, qui n'est pas publique (le client la saisit), et l'accès de production de Maileva, déduit de celui de test. La LRE de Maileva et Clearbus n'ont pas de documentation publique : il faut la leur demander.
 

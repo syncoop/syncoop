@@ -1,5 +1,5 @@
 import { formatDay } from './scirules.js';
-import { createHash, createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pug from 'pug';
 import config from '../config.js';
@@ -7,18 +7,16 @@ import { mailings } from '../db/mail.js';
 import { id } from '../db/connection.js';
 import { getDay } from './assemblyrules.js';
 import { RuleError } from './errors.js';
-import { getName } from './mail/http.js';
+import { getName } from './mail/address.js';
+import { checkCode, createCode, isEqual } from './mail/code.js';
 import { getSeal, sealPDF } from './mail/seal.js';
 import { getTexts } from './texts.js';
 
 const DAY = 86400000;
-const CODE_MINUTES = 15;
-const CODE_ATTEMPTS = 5;
 const REMINDER_DAYS = 5; // Before the end
 const PROOFS = { deposited: 'deposit', received: 'reception', refused: 'refusal', unclaimed: 'unclaimed' };
 
 const hash = (content) => createHash('sha256').update(content).digest('hex');
-const isEqual = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const addDays = (day, count) => new Date(Date.parse(day) + count * DAY).toISOString().slice(0, 10);
 const format = (date, language) => new Date(date).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'long', timeStyle: 'long', timeZone: config.timeZone });
 const renderProof = pug.compileFile(fileURLToPath(new URL('../emails/proof.pug', import.meta.url)));
@@ -105,19 +103,15 @@ export default class DeliveryService {
     if (mailing.state !== 'notified' || this.isLate(mailing)) {
       throw new RuleError('delivery_closed', 'It is too late, or already answered.');
     }
-    const code = String(randomInt(1000000)).padStart(6, '0');
-    await mailings.collection.update({ _id: mailing._id, state: 'notified' }, { $set: { code: { hash: hash(mailing._id + code), expires: new Date(Date.now() + CODE_MINUTES * 60000), attempts: 0 } } });
-    if (!await this.container.get('externalcontact').sendDeliveryCode(mailing.recipient, code, mailing.language)) {
+    const code = await createCode(mailings.collection, { _id: mailing._id, state: 'notified' }, 'code');
+    if (!code || !await this.container.get('externalcontact').sendDeliveryCode(mailing.recipient, code, mailing.language)) {
       throw new RuleError('mail_unsent', 'The email cannot be sent.');
     }
     return { sent: true };
   }
 
   async checkIdentity(mailing, code) {
-    const query = { _id: mailing._id, state: 'notified', 'code.expires': { $gt: new Date() }, 'code.attempts': { $lt: CODE_ATTEMPTS } };
-    // Counted before it is compared: the attempts cannot be made together
-    const current = await mailings.collection.increment(query, { 'code.attempts': 1 });
-    if (!current || !isEqual(current.code.hash, hash(mailing._id + String(code ?? '').trim()))) {
+    if (!await checkCode(mailings.collection, { _id: mailing._id, state: 'notified' }, 'code', code)) {
       throw new RuleError('delivery_code', 'The code is not valid, or expired.');
     }
     return 'code';
@@ -167,13 +161,14 @@ export default class DeliveryService {
       const texts = getTexts({ language: mailing.language });
       const title = texts['proof_' + type];
       const seal = await getSeal();
+      const authority = await this.container.get('module').getFirst('timestamp');
       const html = renderProof({
         t: (key) => texts[key], title, language: mailing.language, number: mailing.number, subject: event.state === 'refused' || event.state === 'unclaimed' ? undefined : mailing.subject, date: format(event.date, mailing.language), iso: event.date.toISOString(),
         sender: { name: mailing.sender.name, email: mailing.sender.email }, recipient: { name: getName(mailing.recipient), email: mailing.recipient.email }, event,
         steps: mailing.events.filter(({ date }) => date <= event.date).map(({ state, date }) => ({ label: texts['mailstate_' + state], date: format(date, mailing.language) })),
-        hash: mailing.hash, previous: proofs.at(-1)?.hash, seal, stamped: !!config.seal.timestampUrl, operator: config.seal.name
+        hash: mailing.hash, previous: proofs.at(-1)?.hash, seal, stamped: !!authority, operator: config.seal.name
       });
-      const { content, date } = await sealPDF(await documents.renderPDF(html), title);
+      const { content, date } = await sealPDF(await documents.renderPDF(html), title, authority);
       const file = await documents.writeFile(mailing.condo, content);
       const proof = { type, file, date: date || new Date(), hash: hash(content), stamped: !!date };
       const { matched } = await mailings.collection.update({ _id: mailing._id, proofs: { $size: proofs.length }, 'proofs.type': { $ne: type } }, { $push: { proofs: proof } });
@@ -198,7 +193,10 @@ export default class DeliveryService {
           await this.container.get('mail').notifyManagers(ended);
         }
       } else if (!mailing.reminded && today >= addDays(mailing.deadline, -REMINDER_DAYS)) {
-        await mailings.collection.update({ _id: mailing._id }, { $set: { reminded: new Date() } });
+        const { matched } = await mailings.collection.update({ _id: mailing._id, state: 'notified', reminded: { $exists: false } }, { $set: { reminded: new Date() } });
+        if (!matched) {
+          continue;
+        }
         await this.container.get('externalcontact').sendDelivery(mailing.recipient, { token: this.getToken(mailing._id), number: mailing.number, deadline: formatDay(mailing.deadline, mailing.language), reminder: true }, mailing.language);
       }
     }

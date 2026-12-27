@@ -41,7 +41,7 @@ export default function (app, container) {
   });
 
   // The page `/authorize` of the website: what is asked, then the answer of the user. Both give the address to go to
-  for (const [path, action] of [['/oauth/request', (req) => oauth.describe(req.body?.request ?? {})], ['/oauth/answer', (req) => oauth.answer(req.user._id, req.body ?? {})]]) {
+  for (const [path, action] of [['/oauth/request', (req) => oauth.describe(req.body?.request ?? {})], ['/oauth/answer', (req) => oauth.answer(req.user, req.body ?? {})]]) {
     app.post(path, authService.authenticateAccessToken, limits.page, async (req, res) => {
       try {
         res.json(await action(req));

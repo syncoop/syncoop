@@ -97,7 +97,7 @@ try {
 
   Write-Host 'Starting the server and the client' -ForegroundColor Cyan
   # Only watch the sources: the server would also restart when another program touches node_modules
-  $watched = 'app.js', 'config.js', 'container.js', 'index.js', 'logger.js', 'worker.js', 'db', 'emails', 'jobs', 'locales', 'routes', 'services' | ForEach-Object { "--watch-path=./$_" }
+  $watched = 'app.js', 'config.js', 'container.js', 'index.js', 'logger.js', 'worker.js', 'db', 'emails', 'jobs', 'locales', 'modules', 'routes', 'services' | ForEach-Object { "--watch-path=./$_" }
   $server = Start-Node $serverDir (@('--watch') + $watched + 'index.js')
   $processes += $server
   $client = Start-Node $clientDir @('node_modules/vite/bin/vite.js', '--port', $ClientPort, '--strictPort')

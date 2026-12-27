@@ -13,11 +13,11 @@ class BankService extends BaseService {
     return this.api.request({ method, url: API_URL + condoid + path, data, params }).then(this.returnResponse)
   }
 
-  upload (condoid, path, file, fields = {}) {
+  upload (condoid, path, file, fields = {}, method = 'post') {
     const data = new FormData()
     Object.entries(fields).forEach(([key, value]) => data.append(key, value))
     data.append('file', Array.isArray(file) ? file[0] : file)
-    return this.api.post(API_URL + condoid + path, data, { headers: { 'Content-Type': 'multipart/form-data' } }).then(this.returnResponse)
+    return this.api.request({ method, url: API_URL + condoid + path, data, headers: { 'Content-Type': 'multipart/form-data' } }).then(this.returnResponse)
   }
 }
 

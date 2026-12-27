@@ -8,6 +8,7 @@
         <p class="mb-4">{{ $t('meeting.assembly.link_welcome', { name: getName(ballot.representative) }) }}</p>
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
+        <SheetSignButton v-if="ballot.sheet" :name="getName(ballot.representative)" :save="signSheet" @signed="refresh" />
         <v-expansion-panels v-if="assembly.state === 'opened'" v-model="opened" :mandatory="ballot.participants.length === 1 && 'force'">
           <v-expansion-panel v-for="participant in ballot.participants" :key="participant.code" :value="participant.code">
             <v-expansion-panel-title>
@@ -45,6 +46,8 @@
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import AssemblyBallot from '@/components/AssemblyBallot.vue'
+import SheetSignButton from '@/components/SheetSignButton.vue'
+import SignatureService from '@/services/SignatureService'
 import UIService from '@/services/UIService'
 import VoteService from '@/services/VoteService'
 import { getName, getSections } from '@/utils/assembly'
@@ -53,7 +56,8 @@ import { getName, getSections } from '@/utils/assembly'
 export default {
   name: 'RepresentativeVote',
   components: {
-    AssemblyBallot
+    AssemblyBallot,
+    SheetSignButton
   },
   data: () => ({
     token: undefined,
@@ -92,6 +96,9 @@ export default {
   },
   methods: {
     getName,
+    signSheet (image) {
+      return SignatureService.signSheet(this.token, image)
+    },
     async refresh () {
       try {
         this.ballot = await VoteService.getBallot(this.token)

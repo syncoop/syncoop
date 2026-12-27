@@ -13,12 +13,14 @@
           <ul class="ml-5 mb-2">
             <li v-if="plan.bank">{{ $t('plan.bank') }}</li>
             <li v-if="plan.letters > 0">{{ $t('plan.letters', { count: plan.letters }) }}. {{ $t('plan.letters_long', { pages: plan.mail.pages }) }}</li>
+            <li v-if="plan.signatures > 0">{{ $t('plan.signatures', { count: plan.signatures }) }}. {{ $t('plan.signatures_long', { people: plan.sign.people }) }}</li>
           </ul>
           <p>{{ $t('plan.free') }}</p>
           <p class="mt-2"><strong>{{ $t('plan.price', { total: formatAmount(plan.total), price: formatAmount(plan.price), count: plan.months }) }}</strong></p>
           <p v-if="details.length > 1" class="mb-2 text-medium-emphasis">{{ details.join(' + ') }}</p>
           <p v-if="plan.mail && plan.mail.total > 0" class="my-2"><strong>{{ $t('plan.letters_left', plan.mail) }}</strong></p>
-          <p v-if="plan.mail" class="text-medium-emphasis">{{ $t('plan.letters_end') }}</p>
+          <p v-if="plan.sign && plan.sign.total > 0" class="my-2"><strong>{{ $t('plan.signatures_left', plan.sign) }}</strong></p>
+          <p v-if="plan.mail || plan.sign" class="text-medium-emphasis">{{ $t('plan.letters_end') }}</p>
           <p class="text-medium-emphasis">{{ $t('plan.help') }}</p>
           <p v-if="plan.terms"><a :href="plan.terms" target="_blank" rel="noopener noreferrer">{{ $t('plan.terms') }}</a></p>
         </v-card-text>

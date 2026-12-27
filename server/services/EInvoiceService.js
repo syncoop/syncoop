@@ -6,7 +6,6 @@ import { roundAmount } from './AccountingService.js';
 import { Connectors } from './connectors.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { buildInvoice } from './einvoice/cii.js';
-import { providers } from './einvoice/providers.js';
 import { change, runAlone } from './lock.js';
 import { isVatLiable } from './ownerrules.js';
 import { addDays, getToday, isSettlement, toDay } from './scirules.js';
@@ -33,7 +32,11 @@ export default class EInvoiceService {
   constructor(container) {
     this.container = container;
     this.logger = container.get('logger');
-    this.connectors = new Connectors('einvoice', providers);
+    this.connectors = new Connectors('einvoice', container);
+  }
+
+  getProvider(provider) {
+    return this.container.get('module').find('einvoice', provider);
   }
 
   /* ---- Accounts ---- */
@@ -44,8 +47,7 @@ export default class EInvoiceService {
       throw new RuleError('einvoice_platform', 'Disconnect the other platform first.');
     }
     const siren = condo.type === 'sci' ? condo.company.siren : condo.siren;
-    const target = Object.hasOwn(providers, provider) ? providers[provider] : undefined;
-    return target ? this.connectors.save({ ...condo, siren }, provider, values) : null;
+    return this.connectors.save(condo._id, provider, values, siren);
   }
 
   removeAccount(condo, provider) {
@@ -120,7 +122,7 @@ export default class EInvoiceService {
         partner: { name: lease.business.name, siren: lease.business.siren }, total: Math.abs(roundAmount(amount + (call.vat || 0))), vat: Math.abs(call.vat || 0), call: call._id, lease: lease._id, collected: 0, checked: new Date()
       });
       try {
-        const { reference, state, reason } = await providers[platform.provider].send(await this.connectors.getCredentials(condo._id, platform.provider), { id: created._id.toString(), xml: buildInvoice(invoice) });
+        const { reference, state, reason } = await this.getProvider(platform.provider).send(await this.connectors.getCredentials(condo._id, platform.provider), { id: created._id.toString(), xml: buildInvoice(invoice) });
         await einvoices.set(condo._id, created._id, { reference, ...(state && { state }), ...(reason && { reason: cut(reason, 500) }) });
       } catch (error) {
         if (!error.code) {
@@ -146,7 +148,7 @@ export default class EInvoiceService {
   refresh(condo, { _id }) {
     return runAlone('einvoice' + _id, async () => {
       const invoice = await einvoices.getById(condo._id, _id);
-      const platform = providers[invoice.provider];
+      const platform = this.getProvider(invoice.provider);
       const credentials = await this.connectors.getCredentials(condo._id, invoice.provider);
       const { state, reason, events } = await platform.getStatus(credentials, invoice.reference);
       const known = new Set(invoice.events.map(({ code, date }) => code + date.toISOString()));
@@ -202,7 +204,7 @@ export default class EInvoiceService {
   async receive(condo, { provider, test }) {
     const known = (await einvoices.getAll(condo._id, { direction: 'in', provider, test })).map(({ reference }) => reference);
     let count = 0;
-    for (const { partner, duedate, ...invoice } of await providers[provider].getReceived(await this.connectors.getCredentials(condo._id, provider), known)) {
+    for (const { partner, duedate, ...invoice } of await this.getProvider(provider).getReceived(await this.connectors.getCredentials(condo._id, provider), known)) {
       if (known.includes(invoice.reference)) {
         continue;
       }
@@ -234,7 +236,7 @@ export default class EInvoiceService {
     if (!reference) {
       return null;
     }
-    const content = await providers[provider].getPDF(await this.connectors.getCredentials(condo._id, provider), reference);
+    const content = await this.getProvider(provider).getPDF(await this.connectors.getCredentials(condo._id, provider), reference);
     if (content.subarray(0, 5).toString('latin1') !== '%PDF-') {
       throw new RuleError('file_type', 'The platform did not give a PDF file.');
     }
@@ -297,7 +299,7 @@ export default class EInvoiceService {
       if (!REFUSALS.includes(code) || !reason) {
         throw new InvalidRequestError('The reason is required.');
       }
-      await providers[invoice.provider].refuse(await this.connectors.getCredentials(condo._id, invoice.provider), invoice.reference, { code, text: reason });
+      await this.getProvider(invoice.provider).refuse(await this.connectors.getCredentials(condo._id, invoice.provider), invoice.reference, { code, text: reason });
       return einvoices.set(condo._id, invoice._id, { state: 'refused', reason, events: [...invoice.events, { code: 'refused', date: new Date(), reason }] });
     });
   }

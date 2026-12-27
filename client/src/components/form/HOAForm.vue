@@ -31,6 +31,7 @@
 
       <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
     </v-form>
+    <LookForm v-if="isOwner" :hoa="form" @change="form.look = $event" />
     <GenericDeleteButton v-if="isOwner" @delete="onDelete" />
   </div>
 </template>
@@ -43,6 +44,7 @@ import Address from './Address.vue'
 import LegalAcceptance from '@/components/LegalAcceptance.vue'
 import { versions } from '@/plugins/legal'
 import GenericDeleteButton from './GenericDeleteButton.vue'
+import LookForm from './LookForm.vue'
 import HOAService from '../../services/HOAService'
 import UIService from '@/services/UIService'
 
@@ -51,7 +53,8 @@ export default {
   components: {
     Address,
     GenericDeleteButton,
-    LegalAcceptance
+    LegalAcceptance,
+    LookForm
   },
   props: ['hoaid'],
   data: () => ({

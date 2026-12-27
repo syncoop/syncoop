@@ -1,3 +1,4 @@
 /client/.env
 /.env
 /backups
+/private-modules

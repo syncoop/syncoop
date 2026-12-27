@@ -101,3 +101,13 @@ La durée pour les locataires suit le [référentiel de la CNIL sur la gestion l
 - [ ] **Sinistres** : l'application rappelle les délais habituels de déclaration (5 jours ouvrés, 2 pour un vol), que le contrat peut changer.
 - [ ] **Lien de vote reçu par e-mail** : valeur.
 - [ ] **Annexes comptables** : à joindre à la convocation puis au procès-verbal. L'application les génère, mais ne les joint pas elle-même.
+- [ ] **Photos des immeubles** (désactivées par défaut) : l'adresse est envoyée à la Géoplateforme, sa position à Panoramax, à l'IGN ou à Google selon `PICTURES`. Un logement loué par une personne physique est une donnée personnelle : base légale, information, et mention des auteurs et des licences sous chaque photo (CC BY-SA 4.0, Licence Ouverte 2.0) à confirmer.
+- [ ] **Services extérieurs** : la politique de confidentialité affiche la liste des modules actifs. Vérifier que cette liste, qui change avec les réglages, suffit pour les destinataires, et que le contrat de sous-traitance reste d'accord avec elle.
+- [ ] **Signature électronique** (`server/services/SignatureService.js`, `server/services/AttendanceSheetService.js`) : signature simple au sens de l'article 1367 du code civil, dessinée sur un écran, avec un code envoyé par e-mail ou en présence d'un gestionnaire, puis document scellé. Points à vérifier :
+  - feuille de présence : signée à l'arrivée sur l'appareil d'un gestionnaire, ou sur celui du participant pendant l'assemblée, puis certifiée par le président de séance ([ANIL](https://www.anil.org/aj-reforme-droit-copropriete-mesures-reglementaires/)). Niveau de preuve suffisant ?
+  - la feuille est certifiée après la clôture des votes, alors que l'assemblée peut encore être réunie ;
+  - procès-verbal, bail et état des lieux : l'application propose les signataires, l'utilisateur les confirme ;
+  - acte de caution : signature électronique refusée par l'application, car la caution écrit elle-même une mention. Position à confirmer ;
+  - présidence par le syndic : l'application avertit, sans l'empêcher ;
+  - conservation : adresse réseau et dessin inscrits dans le document, un an pour les demandes sans suite.
+- [ ] **Durée des sessions** : 7 jours sans utilisation, 30 jours au plus. À confirmer au regard des recommandations de la CNIL, puisque l'application contient des IBAN.

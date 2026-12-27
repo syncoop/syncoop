@@ -1,5 +1,6 @@
 import { Container } from 'typedi';
 import AuthenticationService from './services/AuthenticationService.js'
+import ModuleService from './services/ModuleService.js';
 import OAuthService from './services/OAuthService.js';
 import AssistantService from './services/AssistantService.js';
 import UserService from './services/UserService.js';
@@ -32,6 +33,8 @@ import GainService from './services/GainService.js';
 import RentalKindService from './services/RentalKindService.js';
 import FurnishedService from './services/FurnishedService.js'
 import SeasonalService from './services/SeasonalService.js'
+import DriveService from './services/DriveService.js'
+import MeterImportService from './services/MeterImportService.js'
 import SCIResultService from './services/SCIResultService.js'
 import RentalService from './services/RentalService.js'
 import PrivacyService from './services/PrivacyService.js'
@@ -42,12 +45,16 @@ import LeaseLetterService from './services/LeaseLetterService.js'
 import SCIReportService from './services/SCIReportService.js'
 import BankService from './services/BankService.js'
 import SepaService from './services/SepaService.js'
+import PasskeyService from './services/PasskeyService.js';
 import PaymentService from './services/PaymentService.js'
+import PictureService from './services/PictureService.js';
 import PlanService from './services/PlanService.js'
 import EInvoiceService from './services/EInvoiceService.js'
 import InvoiceService from './services/InvoiceService.js'
 import RegisterService from './services/RegisterService.js'
 import DeliveryService from './services/DeliveryService.js'
+import SignatureService from './services/SignatureService.js'
+import AttendanceSheetService from './services/AttendanceSheetService.js'
 import MailService from './services/MailService.js'
 import LegalRateService from './services/LegalRateService.js'
 import LateFeeService from './services/LateFeeService.js';
@@ -58,6 +65,7 @@ import SupplierService from './services/SupplierService.js'
 import MatterService from './services/MatterService.js'
 import LogbookService from './services/LogbookService.js'
 import MeterService from './services/MeterService.js'
+import MeterLinkService from './services/MeterLinkService.js';
 import LifeService from './services/LifeService.js'
 import GuideService from './services/GuideService.js'
 import TrackService from './services/TrackService.js'
@@ -66,6 +74,8 @@ import logger from './logger.js';
 
 
 Container.set('logger', logger);
+Container.set('module', new ModuleService(Container));
+Container.set('passkey', new PasskeyService(Container));
 Container.set('authentication', new AuthenticationService(Container));
 Container.set('oauth', new OAuthService(Container));
 Container.set('assistant', new AssistantService(Container));
@@ -108,12 +118,15 @@ Container.set('scireport', new SCIReportService(Container));
 Container.set('bank', new BankService(Container));
 Container.set('sepa', new SepaService(Container));
 Container.set('payment', new PaymentService(Container));
+Container.set('picture', new PictureService(Container));
 Container.set('plan', new PlanService(Container));
 Container.set('einvoice', new EInvoiceService(Container));
 Container.set('invoice', new InvoiceService(Container));
 Container.set('register', new RegisterService(Container));
 Container.set('delivery', new DeliveryService(Container));
 Container.set('mail', new MailService(Container));
+Container.set('signature', new SignatureService(Container));
+Container.set('attendancesheet', new AttendanceSheetService(Container));
 Container.set('late', new LateService(Container));
 Container.set('legalrate', new LegalRateService(Container));
 Container.set('latefee', new LateFeeService(Container));
@@ -123,6 +136,9 @@ Container.set('supplier', new SupplierService(Container));
 Container.set('matter', new MatterService(Container));
 Container.set('logbook', new LogbookService(Container));
 Container.set('meter', new MeterService(Container));
+Container.set('meterlink', new MeterLinkService(Container));
+Container.set('meterimport', new MeterImportService(Container));
+Container.set('drive', new DriveService(Container));
 Container.set('life', new LifeService(Container));
 Container.set('guide', new GuideService(Container));
 Container.set('track', new TrackService(Container));

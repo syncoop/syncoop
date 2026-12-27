@@ -14,11 +14,11 @@ const flatten = (texts, prefix = '', result = {}) => {
 const walk = directory => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(path.join(directory, entry.name)) : [path.join(directory, entry.name)])
 
 const vite = await createServer({ root: path.dirname(root), server: { middlewareMode: true, watch: null }, appType: 'custom', logLevel: 'error' })
-const { default: i18n } = await vite.ssrLoadModule('/src/plugins/i18n.js')
+const { default: i18n, duplicates } = await vite.ssrLoadModule('/src/plugins/i18n.js')
 const [en, fr] = ['en', 'fr'].map(language => flatten(i18n.global.messages.value[language]))
 await vite.close()
 
-const problems = [...Object.keys(en).filter(key => !(key in fr)).map(key => key + ' has no French text'), ...Object.keys(fr).filter(key => !(key in en)).map(key => key + ' has no English text')]
+const problems = [...duplicates.map(key => key + ' is given twice'), ...Object.keys(en).filter(key => !(key in fr)).map(key => key + ' has no French text'), ...Object.keys(fr).filter(key => !(key in en)).map(key => key + ' has no English text')]
 const getParams = text => [...String(text).matchAll(/\{(\w+)\}/g)].map(([, name]) => name).sort().join()
 problems.push(...Object.keys(en).filter(key => key in fr && getParams(en[key]) !== getParams(fr[key])).map(key => key + ' does not have the same values in both languages'))
 for (const file of walk(root).filter(name => /\.(vue|js)$/.test(name) && !name.includes('plugins'))) {

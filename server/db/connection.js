@@ -70,9 +70,18 @@ function inTransaction() {
   return transactions.getStore()?.state === 'running';
 }
 
-/** The transactions need a replica set, even with a single server. */
 const indexes = [];
+const failures = [];
 
+/** Without them, a value which must be unique could be written twice. */
+async function checkIndexes() {
+  await Promise.all(indexes);
+  if (failures.length > 0) {
+    throw new Error('Some indexes cannot be created: ' + [...new Set(failures)].join(', ') + '.');
+  }
+}
+
+/** The transactions need a replica set, even with a single server. */
 async function checkReplicaSet() {
   await connect();
   const { setName } = await database.command({ hello: 1 });
@@ -161,6 +170,7 @@ class Collection {
   createIndex(fields, options = undefined) {
     const created = connect().then(() => this.collection.createIndex(fields, options)).catch((error) => {
       console.error('Cannot create index on collection `' + this.collection.collectionName + '`', error);
+      failures.push(this.collection.collectionName);
     });
     indexes.push(created);
     return created;
@@ -188,6 +198,7 @@ export default {
   transaction,
   inTransaction,
   checkReplicaSet,
+  checkIndexes,
   // A short job can end before the indexes are created
   close: async () => {
     await Promise.all(indexes);

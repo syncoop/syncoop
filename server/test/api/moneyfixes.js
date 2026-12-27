@@ -77,10 +77,10 @@ describe('What must not go wrong with the money', () => {
       expect((await payments.findOne({ _id: insertedId })).state).to.equal('pending');
       await payments.deleteOne({ _id: insertedId });
 
-      const connections = context.db.collection('mailconnections');
-      await connections.insertOne({ hoa: new ObjectId(hoa._id), provider: 'ar24', credentials: 'x' });
+      const connections = context.db.collection('connectors');
+      await connections.insertOne({ condo: new ObjectId(hoa._id), kind: 'letters', provider: 'ar24', credentials: 'x' });
       expect((await api('DELETE', '/hoa/' + hoa._id, { token: c.admin.token })).status).to.equal(200);
-      expect(await connections.countDocuments({ hoa: new ObjectId(hoa._id) })).to.equal(0);
+      expect(await connections.countDocuments({ condo: new ObjectId(hoa._id) })).to.equal(0);
     });
   });
 

@@ -35,19 +35,22 @@
 
       <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
     </v-form>
+    <ProofDialog ref="proof" />
   </div>
 </template>
 
 <script>
 import config from '@/config'
 import Contact from '../../components/form/Contact.vue'
+import ProofDialog from '@/components/ProofDialog.vue'
 import UserService from '../../services/UserService'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'UserProfile',
   components: {
-    Contact
+    Contact,
+    ProofDialog
   },
   props: ['isAdminMode'],
   data: () => ({
@@ -63,6 +66,7 @@ export default {
     },
     notifs: ['document', 'message', 'other'],
     showSuccess: false,
+    email: undefined, // The current one
     emailpending: undefined,
     sending: false,
     userroles: [],
@@ -82,6 +86,7 @@ export default {
     UserService.getProfile(this.$route.params.userid).then(
       (user) => {
         this.form = user
+        this.email = user.contact.email
         user.contact.address ??= {}
         user.contact.address.country ||= config.VITE_DEFAULT_COUNTRY
       },
@@ -101,21 +106,26 @@ export default {
       }
       this.sending = false
     },
-    onSubmit () {
+    saved ({ emailpending }) {
+      this.showSuccess = true
+      this.emailpending = emailpending
+    },
+    async onSubmit () {
       this.showSuccess = false
       this.sending = true
-
-      UserService.updateProfile(this.form, this.$route.params.userid).then(
-        ({ emailpending }) => {
-          this.showSuccess = true
-          this.emailpending = emailpending
-          this.sending = false
-        },
-        error => {
-          UIService.showRestError(error, this.$t('error.form.update'))
-          this.sending = false
+      try {
+        if (!this.isAdminMode && this.form.contact.email?.trim().toLowerCase() !== this.email) {
+          // The email address opens the account: the user shows who they are
+          this.$refs.proof.open({
+            title: this.$t('user.newemail.title'), text: this.$t('user.newemail.proof', { email: this.form.contact.email }), security: await UserService.call('get', 'security'), save: proof => UserService.updateProfile({ ...this.form, proof }), saved: this.saved
+          })
+        } else {
+          this.saved(await UserService.updateProfile(this.form, this.$route.params.userid))
         }
-      )
+      } catch (error) {
+        UIService.showRestError(error, this.$t('error.form.update'))
+      }
+      this.sending = false
     }
   }
 }

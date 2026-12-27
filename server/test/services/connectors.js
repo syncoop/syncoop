@@ -7,8 +7,8 @@ describe('Payment providers and invoice platforms', () => {
   let calls;
   const realfetch = globalThis.fetch;
   before(async () => {
-    [stripe, mollie, paypal] = await Promise.all(['stripe', 'mollie', 'paypal'].map((name) => import('../../services/payment/' + name + '.js')));
-    [superpdp, b2brouter, cii] = await Promise.all(['superpdp', 'b2brouter', 'cii'].map((name) => import('../../services/einvoice/' + name + '.js')));
+    [stripe, mollie, paypal] = await Promise.all(['stripe', 'mollie', 'paypal'].map((name) => import('../../modules/' + name + '/index.js')));
+    [superpdp, b2brouter, cii] = await Promise.all(['modules/superpdp/index', 'modules/b2brouter/index', 'services/einvoice/cii'].map((name) => import('../../' + name + '.js')));
   });
   afterEach(() => {
     globalThis.fetch = realfetch;

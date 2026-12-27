@@ -30,14 +30,16 @@ docker exec syncoop-mongo mongosh --eval "rs.initiate({ _id: 'rs0', members: [{ 
 Everything runs on one Linux machine with Docker: the database, the server, and the website with its HTTPS certificate.
 
 1. Make the DNS record of your address lead to the machine, and open the ports 80 and 443.
-2. `cp .env.example .env`, then set at least `SITE_ADDRESS`, `ACME_EMAIL`, `TOKEN_SECRET` and the `SMTP_*` settings. The address in the example is a placeholder.
+2. `cp .env.example .env`, then set at least `SITE_ADDRESS`, `ACME_EMAIL`, `TOKEN_SECRET`, `SECRETS_KEY` and the `SMTP_*` settings. The address in the example is a placeholder.
 3. `docker compose up -d --build`
 4. Register on the website, then become administrator: `docker compose exec server node scripts/admin.js <username>`
 5. Sign in again, and create the default accounting numbers and expense categories in Administration.
 
 To update: get the new version, then run `docker compose up -d --build` again.
 
-**Monitoring**: `https://<address>/api/health` answers 200 when the database, the scheduled tasks and the backups are fine. Give it to a monitoring service.
+**Monitoring**: `https://<address>/api/health` answers 200 when the database, the scheduled tasks and the backups are fine. Give it to a monitoring service. A task which fails is `failed` there until it works again. An unexpected error shows a reference to the user: search it in the logs.
+
+One server is the supported setup. With several ones, the scheduled tasks still run once at a time, but the limits of attempts are counted by each server.
 
 **Backups**: every day, in the `backups` volume or in `BACKUP_PATH`. A backup on the same machine is not enough: copy the folder somewhere else every day. To restore on a new installation, before its first user:
 
@@ -54,10 +56,31 @@ docker compose up -d --build
 **Letters**: every letter is followed with its dates and proofs. There are three ways to send one:
 
 - By hand: the user prints it, then writes down the dates and adds the receipt.
-- With a provider ([AR24](https://www.ar24.fr), [MySendingBox](https://www.mysendingbox.fr) or [Maileva](https://www.maileva.com)): each organisation enters its own account in its settings and pays the provider directly. The accounts are encrypted with `SECRETS_KEY`. A provider is one file in `server/services/mail`, see `providers.js` for what it has to give.
+- With a provider ([AR24](https://www.ar24.fr), [MySendingBox](https://www.mysendingbox.fr) or [Maileva](https://www.maileva.com)): each organisation enters its own account in its settings and pays the provider directly. The accounts are encrypted with `SECRETS_KEY`.
 - By digital delivery with proof, made by this server when the emails are configured. `DELIVERY=false` removes it. The proofs are sealed (PDF signature), with a certificate made by the server unless `SEAL_KEY` and `SEAL_CERTIFICATE` give another one, and a time stamp when `SEAL_TIMESTAMP_URL` is set. `GET /delivery/certificates` gives the certificates, to check a seal.
 
 > The digital delivery is **not** a "lettre recommandée électronique". In France this name, or any name which could be confused with it, is only for the providers qualified by the ANSSI, with a fine of up to 375 000 € for a company (articles L. 100 and L. 101 of the code des postes et des communications électroniques). Keep the notices of the application.
+
+**Electronic signatures**: a PDF document is signed on the device of a manager, or with a personal link and a code sent by email. Each person draws their signature. A page with the signatures is added, the document is sealed like the proofs of the letters, and the original is kept. The attendance sheet of an assembly is signed on paper or on a screen, never both. An organisation can also connect its [Yousign](https://yousign.com) account in its settings.
+
+> These are **simple** electronic signatures (article 1367 of the French civil code): valid, but who relies on one may have to prove who signed. Only a qualified provider gives more. The deed of a guarantor stays on paper, as they write a mention themselves.
+
+**Copies on a drive**: optional. An organisation connects its own drive in its settings, and gets the documents of everything it manages. A user connects theirs in their account, and only gets what they can read as a co-owner or an associate: the shared documents, the ones for them, or both. The new documents are copied every hour, in a folder for each condominium or SCI and each year. Nothing is read from the drive, and nothing is removed from it.
+
+- The first module is WebDAV: [Nextcloud](https://nextcloud.com), [kDrive](https://www.infomaniak.com/kdrive) with an offer which includes it, and others. Use an application password.
+- The addresses come from the users: the server refuses the ones of its own network. For a drive in this network, an administrator allows it in "Administration > Modules".
+
+**Readings of the meters**: the CSV or Excel file of the company which reads them is imported in the page "Meters", which shows what will be saved first.
+
+Some meters can also be read by themselves, about once a month. Both modules are off by default ("Administration > Modules"):
+
+| | [GRDF ADICT](https://sites.grdf.fr/web/portail-api-grdf-adict) (gas) | [Conso API](https://conso.boris.sh) (electricity, Linky) |
+|---|---|---|
+| For | An operator which is a company or an association: a free contract with GRDF is required | An individual who hosts the application, without any contract |
+| Agreement | Given in the page "Meters" by the holder of the gas contract, or who represents them. GRDF tells the holder by email. The proof is kept for five years after its end, and given to GRDF when it checks | Given to Enedis on the site of Conso API, which returns a personal token |
+| Readings | Indexes of the meter | What is used each day, added to the last reading |
+
+Conso API belongs to an individual and has no commitment. Its rule is one call a day by meter at most. The company which operates a site open to the public should have its own contract with Enedis, which is not supported yet. There is no common service for the water: import the file of the company which reads the meters. Another service is a module of the kind `metering`, see `server/modules/contracts.js`.
 
 **Payment of the charges**: each co-owner or tenant has a page with the amount due, the IBAN and the reference of the bank transfer. The payment by card is off by default, as the fees of the providers cannot be charged to the payer. With `CHARGE_PAYMENTS=true`, each condominium or SCI can connect its own [Stripe](https://stripe.com), [Mollie](https://www.mollie.com) or [PayPal](https://www.paypal.com) account, and the money goes directly to it.
 
@@ -67,26 +90,30 @@ docker compose up -d --build
 |---|---|---|
 | Ordered by | A condominium or an SCI, on its page "Plan" | The owner of an organisation, for everything it manages |
 | Price | Fixed part + `PLAN_PRICE_PERSON` for each co-owner (or associate and tenant) | The same, + `PLAN_PRO_PRICE_ENTITY` for each condominium or SCI |
-| Adds | Reading of the bank, registered letters | The same, for all of them. The letters are shared |
+| Adds | Reading of the bank, registered letters, signatures with Yousign | The same, for all of them. The letters and the signatures are shared |
 | Invoice | In the documents and the books of the customer | On the page of the plan: an organisation has no books |
 
 The registered letters are sent on paper with **your** account ([MySendingBox](https://www.mysendingbox.fr) or [Maileva](https://www.maileva.com), `PLAN_MAIL_PROVIDER`), and you pay them. Check first that its contract allows you to send for your customers. Each plan includes `PLAN_LETTERS_PERSON` letters for each person (1.5 by default), and `PLAN_LETTER_PRICE` sells more of them. A letter over `PLAN_LETTER_PAGES` pages counts for several ones. Nothing is sent beyond what is paid, a letter which fails before it leaves is given back, and "Administration" compares what the letters of each order cost you. The server refuses to start with included letters but no price for each person: a large condominium would make you lose money.
 
+The electronic signatures work the same way with **your** [Yousign](https://yousign.com) account (`PLAN_SIGN_PROVIDER=yousign`): `PLAN_SIGNATURES` documents for each condominium or SCI. When none is left, the signature made by this server and the own account of an organisation still work.
+
 A plan is paid with a bank transfer (`PLAN_IBAN`), that an administrator confirms in "Administration", or with a provider (`PLAN_STRIPE_KEY`, `PLAN_MOLLIE_KEY` or `PLAN_PAYPAL_CLIENT`). Nothing is renewed by itself. Without a plan, nothing else is limited.
 
-The server asks the providers for the result of a payment: there is no webhook to configure, but `WEBSITE_ROOT` has to be the public address. A provider is one file in `server/services/payment`.
+The server asks the providers for the result of a payment: there is no webhook to configure, but `WEBSITE_ROOT` has to be the public address.
 
 > The invoices of the plan are PDF files. A French company also has to send them through a registered platform once it is concerned (September 2027 for the small ones).
 
-**Electronic invoices**: optional. Each condominium or SCI connects its own account of a French registered platform, [SUPER PDP](https://www.superpdp.tech) or [B2Brouter](https://www.b2brouter.net), in its page "Electronic invoices". The server asks it every hour. Without one, the file of an invoice (CII, EN 16931) can be downloaded. A platform is one file in `server/services/einvoice`.
+**Electronic invoices**: optional. Each condominium or SCI connects its own account of a French registered platform, [SUPER PDP](https://www.superpdp.tech) or [B2Brouter](https://www.b2brouter.net), in its page "Electronic invoices". The server asks it every hour. Without one, the file of an invoice (CII, EN 16931) can be downloaded.
 
 **Reading of the invoices**: a manager gives the PDF or the photo of an invoice, and the expense (or the operation of an SCI) is filled in. They check it before anything is saved. The file stays attached, only for the managers, and an invoice which looks like a known one is reported.
 
 - By default (`INVOICE_READER=local`) it is free, for everybody, and nothing leaves the server: the electronic data of the invoice first (Factur-X, CII or UBL inside the PDF), then the text of the PDF, then the recognition of the characters of a photo or a scan. The French data of the recognition is installed with the server. A photo takes a few seconds of a processor, one at a time.
 - `INVOICE_READER=claude` with `INVOICE_READER_KEY` sends the document to the AI service of Anthropic instead. You pay each document: `INVOICE_READER_LIMIT` and `INVOICE_READER_TOTAL` limit them each month, and `INVOICE_READER_PLAN=true` keeps it for the paid plans. The manager is told where the document goes and can refuse. The electronic data is still read here, and the local reader takes over when the service fails.
-- Another service is one file in `server/services/invoice`, added to `readers.js`.
+- Another service is another module, see below.
 
 > Before using an external service, check your contract with it, and add it to your processors (`VITE_LEGAL_STORAGE`): it can process the documents outside the European Union.
+
+**Pictures of the buildings**: off by default. With `PICTURES=panoramax,ign`, the picture of a building or of a property is searched from its address: the free pictures of the streets of [Panoramax](https://panoramax.fr), then the aerial photos of the IGN. `streetview` uses your own Google key, which is charged at each view, with a limit for each month: its pictures are never stored. French addresses only. A manager can ask for another one, give their own, or remove it, and can always add one without any service.
 
 **Register of the condominiums**: the properties of a French condominium show what the national register says, from the open data. `REGISTER_SEARCH=false` removes this search. The figures of the yearly update are prepared here, to be copied on the site of the register. A syndic can also send them directly, with their number of declarant and a certificate:
 
@@ -103,6 +130,78 @@ To try it without certificate, ask the register for a code of its test environme
 - The email, phone number, postal address and IBAN fields are removed from the answers. The names and the amounts are not, nor what somebody wrote in a label or a note: they go to the provider of the assistant.
 
 > None of these connections was tried with a real account: test each one with a test account first.
+
+## Sign-in
+
+- **Passkeys** replace the password: the user signs in with the fingerprint, the face or the code of their device, then can remove their password. They are made for the host name of `WEBSITE_ROOT`: when it changes, they do not work anymore. The website needs HTTPS (except on `localhost`).
+- **A change of the sign-in** (email address, password, passkeys, second step, removal of the account) asks who it is again, and the user is told by email. The confirmation of a new account asks for its password: anybody could have registered with this address.
+- **Two-step sign-in**, for the ones who keep a password: a code from an application, or by email when `SMTP_HOST` is set. An organisation can require it from its managers: a passkey is enough for it.
+- A **session** renews itself while it is used. It ends after `SESSION_DAYS` days without use (7), and `SESSION_MAX_DAYS` days after the sign-in in any case (30). "Security" can sign out the other devices.
+
+Without email, a user who loses everything needs an administrator. This is why the password can then only be removed with two passkeys.
+
+## Modules
+
+Everything which talks to an outside service is a module: a folder in `server/modules`, with its description. "Administration > Modules" shows them, with what each one receives and its last problem. An administrator turns them on or off and enters their settings there, without a restart. The privacy policy lists the active ones.
+
+The settings of `.env` are the first ones: what is saved on the website replaces them, until "Back to the server settings". The new settings are tried with the service, and the administrator confirms who they are, before anything is saved. They are encrypted with `SECRETS_KEY`. With `MODULES_WEB=false`, only `.env` counts, and an administrator can only turn a module off. The paid plans stay in `.env`.
+
+To add one:
+
+1. Create `server/modules/<id>/index.js`. Its `id` is the name of the folder.
+
+```js
+import { createHttp, refuse } from '../http.js';
+import { getSettings } from '../settings.js';
+
+const service = { id: 'example', domains: ['api.example.com'] };
+const { request } = createHttp(service);
+
+export default {
+  ...service,
+  kind: 'geocoder', // What it does: the list is in contracts.js
+  name: 'Example',
+  website: 'https://example.com',
+  data: ['place'], // What it receives, from the list `DATA` of contracts.js
+  settings: [{ key: 'key', secret: true }], // The form of the administrators. Its texts are in client/src/plugins/module.js
+  isDefault: () => false, // On without any choice of an administrator? Yes when it is missing
+  async find(address) {
+    const response = await request('https://api.example.com/search?' + new URLSearchParams({ q: address.street, key: getSettings('example').key }));
+    if (!response.ok) {
+      throw refuse(response.status);
+    }
+    const { longitude, latitude } = await response.json();
+    return { longitude, latitude };
+  }
+};
+```
+
+2. Add it to the list of `server/modules/index.js`. The order is the one of the choices of the users.
+3. Write a test with `useProviders` of `server/test/connectors.js`, which answers instead of the service.
+
+`server/modules/contracts.js` says which functions each kind has to give. The server refuses to start when one is missing. `createHttp` only reaches the `domains` of the module, with limits of time and size, and tells the administrators about the problems. When the customers connect their own account, the module describes its `fields` and checks them with `check`: the settings page is made from them, and the accounts are encrypted.
+
+**Private modules** stay out of this repository. Put each one in its own folder, `<folder>/<id>/index.js`, and set `MODULES_PATH` to this folder (with Docker, `MODULES_FOLDER`, which is `./private-modules` by default). The file gives a function, which receives the tools instead of importing them, and the texts are in the module:
+
+```js
+export default ({ createHttp, refuse, getSettings, RuleError }) => {
+  const service = { id: 'example', domains: ['api.example.com'] };
+  const { request } = createHttp(service);
+  return {
+    ...service,
+    kind: 'geocoder',
+    name: 'Example',
+    description: { en: 'Our own search', fr: 'Notre propre recherche' },
+    data: ['place'],
+    settings: [{ key: 'key', secret: true, label: { en: 'Key', fr: 'Clé' } }],
+    async find(address) { /* The same as above */ }
+  };
+};
+```
+
+It is off until an administrator turns it on. It comes before the other ones of its kind. The server reads this folder when it starts, and refuses to start when a module is not valid. The libraries of a module go in its own `node_modules`.
+
+A module runs with all the rights of the server: read it before adding it. This is why nothing can be installed from the website. A new kind also needs its contract, its name in `client/src/plugins/module.js`, and the service which uses it.
 
 ## Daily management
 

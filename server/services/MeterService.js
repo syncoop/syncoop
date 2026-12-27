@@ -14,6 +14,25 @@ export function getUse(list, factor = 1) {
   return round(list.slice(1).reduce((total, { value }, index) => total + value - (list[index].reset ?? list[index].value), 0) * factor);
 }
 
+/** New readings of one meter, { date, value, reset }, which are lower than the reading before them, or higher than the one after. */
+export function findLower(saved, entries) {
+  const isNew = (reading) => entries.includes(reading);
+  const kept = [];
+  const wrong = [];
+  for (const reading of [...saved.filter(({ date }) => !entries.some((entry) => isSame(entry.date, date))), ...entries].sort((a, b) => a.date - b.date)) {
+    const isLower = () => kept.length > 0 && reading.value < (kept.at(-1).reset ?? kept.at(-1).value);
+    if (isNew(reading) && isLower()) {
+      wrong.push(reading);
+      continue;
+    }
+    while (isLower() && isNew(kept.at(-1))) {
+      wrong.push(kept.pop());
+    }
+    kept.push(reading);
+  }
+  return wrong;
+}
+
 /** Water, heating and other meters: their readings, and what each estate or property used, which can divide an expense. */
 export default class MeterService {
   constructor(container) {
@@ -37,6 +56,7 @@ export default class MeterService {
 
   async remove(condo, meterid) {
     const meter = sci.toId(meterid);
+    await this.container.get('meterlink').stop(condo, meter);
     await readings.remove(condo._id, { meter });
     return meters.remove(condo._id, { _id: meter });
   }
@@ -56,10 +76,7 @@ export default class MeterService {
           throw new InvalidRequestError('Unknown meter.');
         }
         const reading = readings.validate({ condo: condo._id, meter: meter._id, date: day, value, reset, estimated: estimated === true ? true : undefined });
-        const others = all.filter((other) => isSame(other.meter, meter._id) && !isSame(toDay(other.date), day));
-        const before = others.findLast((other) => other.date < day);
-        const after = others.find((other) => other.date > day);
-        if ((before && reading.value < (before.reset ?? before.value)) || (after && after.value < (reading.reset ?? reading.value))) {
+        if (findLower(all.filter((other) => isSame(other.meter, meter._id)), [reading]).length > 0) {
           throw Object.assign(new RuleError('reading_lower', 'The value of the meter ' + meter.number + ' is lower than a previous one.'), { details: { number: meter.number } });
         }
         return reading;
@@ -67,10 +84,30 @@ export default class MeterService {
       if (new Set(list.map(({ meter }) => String(meter))).size < list.length) {
         throw new InvalidRequestError('A meter is there twice.');
       }
-      for (const { meter, date: when, ...reading } of list) {
-        await readings.collection.update({ condo: condo._id, meter, date: when }, { $set: { value: reading.value, ...(reading.reset !== undefined && { reset: reading.reset }), ...(reading.estimated && { estimated: true }) }, $unset: { ...(reading.reset === undefined && { reset: '' }), ...(!reading.estimated && { estimated: '' }) }, $setOnInsert: { created: new Date() } }, { upsert: true });
-      }
+      await this.write(condo, list);
       return { saved: list.length };
+    });
+  }
+
+  /** Checked readings, one by meter and by day: the previous one of the same day is replaced. */
+  async write(condo, list) {
+    for (const { meter, date: when, ...reading } of list) {
+      await readings.collection.update({ condo: condo._id, meter, date: when }, { $set: { value: reading.value, ...(reading.reset !== undefined && { reset: reading.reset }), ...(reading.estimated && { estimated: true }), ...(reading.automatic && { automatic: true }) }, $unset: { ...(!reading.automatic && { automatic: '' }), ...(reading.reset === undefined && { reset: '' }), ...(!reading.estimated && { estimated: '' }) }, $setOnInsert: { created: new Date() } }, { upsert: true });
+    }
+  }
+
+  /** Readings of the service of the network, { date, value, reset, estimated }. What somebody wrote is not changed. Returns how many are too low to be kept. */
+  addAutomatic({ condo, meter }, list) {
+    return runAlone('meters' + condo, async () => {
+      const saved = await readings.getAll(condo, { meter }, { date: 1 });
+      const entries = list.filter(({ date }, index) => {
+        const known = saved.find((reading) => isSame(reading.date, date));
+        // The first one is the end of a period which is not in the list: it knows less than the saved one
+        return !known || (known.automatic && index > 0);
+      }).map((reading) => readings.validate({ ...reading, condo, meter, automatic: true }));
+      const wrong = findLower(saved, entries);
+      await this.write({ _id: condo }, entries.filter((reading) => !wrong.includes(reading)));
+      return wrong.length;
     });
   }
 
@@ -96,7 +133,10 @@ export default class MeterService {
       const first = Math.max(0, known.findLastIndex(({ date }) => date < addDays(start, 1)));
       const used = known.slice(first);
       if (used.length < 2) {
-        missing.push(meter.number);
+        // The main meter is not needed to divide
+        if (meter.target) {
+          missing.push(meter.number);
+        }
         continue;
       }
       const value = getUse(used, meter.factor);

@@ -1,3 +1,4 @@
+import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import { useLangStore } from '@/store/lang'
 import config from '../config'
 import BaseService from './BaseService'
@@ -37,16 +38,31 @@ class UserService extends BaseService {
       .then(this.returnResponse)
   }
 
-  startTwoFactor () {
-    return this.api.post(API_URL + 'twofactor').then(this.returnResponse)
+  call (method, path, data = undefined) {
+    return this.api.request({ method, url: API_URL + path, data }).then(this.returnResponse)
+  }
+
+  /** The user shows that they are here, before a change of their security. */
+  async confirmPasskey () {
+    return { passkey: await startAuthentication({ optionsJSON: await this.call('post', 'passkey/confirm') }) }
+  }
+
+  async addPasskey (proof, name) {
+    const response = await startRegistration({ optionsJSON: await this.call('post', 'passkey/options', proof) })
+    return this.call('post', 'passkey', { response, name })
+  }
+
+  /** `method` is `app` or `email`. */
+  startTwoFactor (method, proof) {
+    return this.api.post(API_URL + 'twofactor', { method, ...proof }).then(this.returnResponse)
   }
 
   enableTwoFactor (code) {
     return this.api.put(API_URL + 'twofactor', { code }).then(this.returnResponse)
   }
 
-  disableTwoFactor (password, code) {
-    return this.api.post(API_URL + 'twofactor/disable', { password, code }).then(this.returnResponse)
+  disableTwoFactor (proof) {
+    return this.api.post(API_URL + 'twofactor/disable', proof).then(this.returnResponse)
   }
 
   resetTwoFactor (userid) {
@@ -77,9 +93,9 @@ class UserService extends BaseService {
     return this.api.post(config.VITE_API_BASE + '/oauth/answer', { request, accepted, scopes }).then(this.returnResponse)
   }
 
-  erase (password) {
+  erase (proof) {
     return this.api
-      .post(API_URL + 'erase', { password })
+      .post(API_URL + 'erase', proof)
       .then(this.returnResponse)
   }
 

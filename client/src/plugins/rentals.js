@@ -1,7 +1,6 @@
 /** Texts about the VAT, the tax forms, the documents of the leases, the deadlines and the profitability of an SCI. */
 const en = {
   sci: {
-    lease_help: 'The rents are called every month. A property which is not a dwelling can have VAT if the company declares it.',
     category: { vat_payment: 'Payment of the VAT', vat_refund: 'Refund of the VAT' },
     business: 'Tenant company',
     business_help: 'For a professional tenant. The people above represent it.',
@@ -97,7 +96,6 @@ const en = {
       inspection: 'Inspection',
       housing_single: 'Single house', housing_collective: 'Building with several dwellings', energy_private: 'Individual', energy_collective: 'Collective',
       field_years: 'Duration in years',
-      field_years_help: 'Unfurnished: six years for a company, three years for an SCI between relatives up to the fourth degree. Furnished: one year.',
       field_years_commercial: 'At least nine years.',
       field_taxid: 'Tax identifier of the dwelling', field_taxid_help: 'In the professional account of the tax website, with the properties.',
       field_housing: 'Type of housing', field_built: 'Period of construction', field_rooms: 'Number of main rooms', field_heating: 'Heating', field_water: 'Hot water',
@@ -130,7 +128,6 @@ const en = {
 
 const fr = {
   sci: {
-    lease_help: 'Les loyers sont appelés chaque mois. Un bien qui n\'est pas un logement peut être soumis à la TVA si la société la déclare.',
     category: { vat_payment: 'Paiement de la TVA', vat_refund: 'Remboursement de TVA' },
     business: 'Société locataire',
     business_help: 'Pour un locataire professionnel. Les personnes ci-dessus la représentent.',
@@ -226,7 +223,6 @@ const fr = {
       inspection: 'État des lieux',
       housing_single: 'Maison individuelle', housing_collective: 'Immeuble collectif', energy_private: 'Individuel', energy_collective: 'Collectif',
       field_years: 'Durée en années',
-      field_years_help: 'Logement vide : six ans pour une société, trois ans pour une SCI entre parents jusqu\'au quatrième degré. Meublé : un an.',
       field_years_commercial: 'Au moins neuf ans.',
       field_taxid: 'Identifiant fiscal du logement', field_taxid_help: 'Dans l\'espace professionnel du site des impôts, avec les biens immobiliers.',
       field_housing: 'Type d\'habitat', field_built: 'Période de construction', field_rooms: 'Nombre de pièces principales', field_heating: 'Chauffage', field_water: 'Eau chaude',

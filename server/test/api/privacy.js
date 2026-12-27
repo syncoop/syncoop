@@ -34,7 +34,7 @@ describe('Personal data', () => {
   });
 
   it('Should delete an account, and only keep the name of the owner in the records', async () => {
-    expectCode(await erase(owner, 'wrong'), 'erase_password');
+    expectCode(await erase(owner, 'wrong'), 'twofactor_code');
     expectCode(await erase(c.admin, 'long-secret-1'), 'erase_owner');
     expect((await erase(owner, 'long-secret-1')).data).to.deep.equal({ deleted: 1 });
     const user = new ObjectId(owner._id);

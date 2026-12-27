@@ -4,9 +4,13 @@ import { id } from '../db/connection.js';
 import * as users from '../db/users.js';
 
 const ALGORITHM = 'HS256';
-const SESSION = '3600s';
+const HOUR = 3600;
+const DAY = 24 * HOUR;
+const RENEWAL = 600; // Seconds
 const CHALLENGE = '300s';
 const ASSISTANT = '120s';
+/** A session in use is given again with this header, so that it does not end. */
+export const SESSION_HEADER = 'X-Session-Token';
 // Each token has a single use: the one given between the two steps does not open a session
 const PURPOSES = { session: 'session', challenge: 'twofactor' };
 
@@ -39,10 +43,20 @@ export default class AuthenticationService {
     return { user, content };
   }
 
-  /** The internal sessions are the ones of the server itself, to generate the documents on behalf of a manager. */
-  createSession(user, internal = false) {
+  /** Of the server itself, to generate the documents on behalf of a manager. */
+  createInternalSession(user) {
+    return this.getSession(user, HOUR, { internal: true });
+  }
+
+  /** It is `strong` after two steps or with a passkey. It started when the user signed in, in seconds. */
+  createSession(user, { strong = false, start = Math.floor(Date.now() / 1000) } = {}) {
+    const { idle, max } = config.session;
+    return this.getSession(user, Math.floor(Math.min(idle * DAY, start + max * DAY - Date.now() / 1000)), { start, ...(strong && { strong }) });
+  }
+
+  getSession(user, duration, values) {
     return {
-      accessToken: this.sign(user, PURPOSES.session, SESSION, internal ? { internal: true } : {}),
+      accessToken: this.sign(user, PURPOSES.session, duration, values),
       roles: user.roles,
       _id: user._id.toString()
     };
@@ -50,12 +64,12 @@ export default class AuthenticationService {
 
   /** For one call of an assistant, on behalf of the user. It cannot change anything unless `write` is set. */
   createAssistantSession(user, write) {
-    return { accessToken: this.sign(user, PURPOSES.session, ASSISTANT, write ? {} : { readonly: true }) };
+    return { accessToken: this.sign(user, PURPOSES.session, ASSISTANT, { ...(user.strong && { strong: true }), ...(!write && { readonly: true }) }) };
   }
 
   /** After the password, when the second step is needed. */
   createChallenge(user) {
-    return { twofactor: true, challenge: this.sign(user, PURPOSES.challenge, CHALLENGE) };
+    return { twofactor: true, method: user.twofactor.method || 'app', challenge: this.sign(user, PURPOSES.challenge, CHALLENGE) };
   }
 
   async getChallengeUser(challenge) {
@@ -66,13 +80,19 @@ export default class AuthenticationService {
     const [scheme, token] = (req.headers['authorization'] || '').split(' ');
     const session = scheme === 'Bearer' && token ? await this.verify(token, PURPOSES.session) : undefined;
     if (!session) {
-      return res.sendStatus(401);
+      // Not only a right which is missing: the website asks to sign in again
+      return res.set(SESSION_HEADER, 'ended').sendStatus(401);
     }
     if (session.content.readonly && req.method !== 'GET') {
       return res.sendStatus(403);
     }
     const { _id, username, roles, language, twofactor } = session.user;
-    req.user = { _id: _id.toString(), username, roles, language, secured: !!twofactor?.enabled || !!session.content.internal };
+    const { internal, strong, start, iat } = session.content;
+    req.user = { _id: _id.toString(), username, roles, language, secured: !!twofactor?.enabled || !!internal || !!strong, session: { strong: !!strong, start } };
+    // Only the sessions of the website have a start
+    if (start && Date.now() / 1000 - iat > RENEWAL) {
+      res.set(SESSION_HEADER, this.createSession(session.user, { strong, start }).accessToken);
+    }
     next();
   }
 

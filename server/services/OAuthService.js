@@ -141,7 +141,7 @@ export default class OAuthService {
   }
 
   /** The user chooses what is allowed, whatever the application asked. */
-  async answer(userid, { request, accepted, scopes }) {
+  async answer({ _id: userid, secured }, { request, accepted, scopes }) {
     const { location, client, redirect, state, challenge } = await this.readRequest(request ?? {});
     if (location) {
       return { location };
@@ -152,7 +152,7 @@ export default class OAuthService {
     const user = await users.getById(id(userid));
     const code = await this.createToken('code', id(), {
       challenge, redirect, values: {
-        user: user._id, version: user.sessionversion || 0, client: client.client, name: client.name, scopes: SCOPES.filter((scope) => scope === 'read' || (Array.isArray(scopes) && scopes.includes(scope)))
+        user: user._id, version: user.sessionversion || 0, ...(secured && { strong: true }), client: client.client, name: client.name, scopes: SCOPES.filter((scope) => scope === 'read' || (Array.isArray(scopes) && scopes.includes(scope)))
       }
     });
     return { location: this.getLocation(redirect, state, { code }) };
@@ -222,7 +222,7 @@ export default class OAuthService {
   async getActiveUser(grant) {
     const user = await users.getById(grant.user);
     if (user?.state === 'active' && (user.sessionversion || 0) === grant.version) {
-      return user;
+      return { ...user, strong: grant.strong };
     }
     await this.removeGrants({ _id: grant._id });
     return undefined;

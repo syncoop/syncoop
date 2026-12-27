@@ -48,6 +48,8 @@ const schema = pubschema.keys({
   condo: Joi.objectId().mongoid().required(),
   created: Joi.date().required(),
   exercice: Joi.number().required(),
+  electronic: Joi.boolean(), // Minutes without place to sign by hand
+  sheet: Joi.object().keys({ electronic: Joi.boolean().required(), signed: Joi.array().items(Joi.objectId().mongoid()).required() }), // Attendance sheet signed on a screen, see signatures.js
   state: stateschema,
   region: Joi.string().required(), // Its law gives the voting rules
   accounts: Joi.objectId().mongoid().allow(null), // Closed year whose accounts are in the convening letters
@@ -66,6 +68,7 @@ const schema = pubschema.keys({
 });
 
 const assemblies = db.get('assemblies');
+assemblies.createIndex({ condo: 1 });
 
 const notGenerating = () => ({ $or: [{ generating: null }, { generating: { $lt: new Date(Date.now() - 3 * 60000) } }] });
 
@@ -232,6 +235,19 @@ function addMovement(condoid, assid, code, { owner, type, agendaitem }) {
   );
 }
 
+/** Without value, the attendance sheet is on paper. */
+function setSheet(condoid, assid, sheet) {
+  return assemblies.update({ condo: condoid, _id: assid }, sheet ? { $set: { sheet } } : { $unset: { sheet: '' } });
+}
+
+function addSheetPerson(condoid, assid, person) {
+  return assemblies.update({ condo: condoid, _id: assid, sheet: { $exists: true } }, { $addToSet: { 'sheet.signed': person } });
+}
+
+function removeSheetPerson(condoid, assid, person) {
+  return assemblies.update({ condo: condoid, _id: assid, sheet: { $exists: true } }, { $pull: { 'sheet.signed': person } });
+}
+
 function removeById(condoid, assid, states) {
   return assemblies.remove({ condo: condoid, _id: assid, state: { $in: states } });
 }
@@ -256,6 +272,9 @@ export {
   endDocument,
   unsetDocument,
   setPapers,
+  setSheet,
+  addSheetPerson,
+  removeSheetPerson,
   forgetPaper,
   updateParticipantAttendance,
   updateParticipantAgendaItemVote,

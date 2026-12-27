@@ -43,6 +43,21 @@ function getPlanLetters(env) {
   return letters;
 }
 
+/** Electronic signatures sent with the account of the operator: a number of documents for each condominium or SCI. */
+function getPlanSignatures(env) {
+  if (!env.PLAN_SIGN_PROVIDER) {
+    return undefined;
+  }
+  if (env.PLAN_SIGN_PROVIDER !== 'yousign' || !env.PLAN_SIGN_KEY) {
+    throw new Error('PLAN_SIGN_PROVIDER is `yousign`, with its key PLAN_SIGN_KEY, see .env.example.');
+  }
+  const signatures = { provider: env.PLAN_SIGN_PROVIDER, credentials: { key: env.PLAN_SIGN_KEY, test: isOn(env.PLAN_SIGN_TEST) }, count: getNumber(env.PLAN_SIGNATURES, 5), people: getNumber(env.PLAN_SIGNATURE_PEOPLE, 10) };
+  if (![signatures.count, signatures.people].every((value) => Number.isInteger(value) && value > 0)) {
+    throw new Error('PLAN_SIGNATURES and PLAN_SIGNATURE_PEOPLE must be numbers, see .env.example.');
+  }
+  return signatures;
+}
+
 /** Paid plans of the service, optional: nothing exists without a price, neither the one of the organisations without its own price. The operator is the seller, so all its details are required. */
 export function getPlan(env) {
   const price = Number(env.PLAN_PRICE);
@@ -58,6 +73,7 @@ export function getPlan(env) {
   const plan = { name: env.PLAN_NAME || 'Premium', description: env.PLAN_DESCRIPTION, terms: env.PLAN_TERMS_URL, price, vat: Number(env.PLAN_VAT || 20), months: Number(env.PLAN_MONTHS || 12), iban: env.PLAN_IBAN?.replace(/\s/g, ''), seller, providers };
   plan.person = getNumber(env.PLAN_PRICE_PERSON);
   plan.letters = getPlanLetters(env);
+  plan.signatures = getPlanSignatures(env);
   plan.pro = env.PLAN_PRO_PRICE ? { name: env.PLAN_PRO_NAME || 'Pro', price: Number(env.PLAN_PRO_PRICE), entity: getNumber(env.PLAN_PRO_PRICE_ENTITY), person: getNumber(env.PLAN_PRO_PRICE_PERSON, plan.person) } : undefined;
   if (!(plan.person >= 0) || (plan.pro && !(plan.pro.price > 0 && plan.pro.entity >= 0 && plan.pro.person >= 0))) {
     throw new Error('PLAN_PRICE_PERSON, PLAN_PRO_PRICE, PLAN_PRO_PRICE_ENTITY and PLAN_PRO_PRICE_PERSON must be numbers, see .env.example.');
@@ -65,6 +81,10 @@ export function getPlan(env) {
   // The letters cost money for each person: with a fixed price, the operator would lose some with the large condominiums
   if (plan.letters?.person > 0 && !(plan.person > 0 && (!plan.pro || plan.pro.person > 0))) {
     throw new Error('The included letters need a price for each person: set PLAN_PRICE_PERSON, or PLAN_LETTERS_PERSON=0, see .env.example.');
+  }
+  // An organisation gets some for each condominium or SCI
+  if (plan.signatures && plan.pro && !(plan.pro.entity > 0)) {
+    throw new Error('The included signatures need a price for each condominium: set PLAN_PRO_PRICE_ENTITY, see .env.example.');
   }
   if (!(price > 0) || !(plan.vat >= 0) || !(Number.isInteger(plan.months) && plan.months > 0)) {
     throw new Error('PLAN_PRICE, PLAN_VAT and PLAN_MONTHS must be numbers, see .env.example.');
@@ -105,6 +125,28 @@ export function getInvoiceReader(env) {
   return reader;
 }
 
+/** Pictures of the buildings: the sources, in their order. Nothing is sent without this setting. */
+export function getPictures(env) {
+  const sources = String(env.PICTURES || '').split(',').map((source) => source.trim()).filter(Boolean);
+  const limit = getNumber(env.PICTURES_STREETVIEW_LIMIT, 1000);
+  if (!Number.isInteger(limit) || limit < 0) {
+    throw new Error('PICTURES_STREETVIEW_LIMIT must be a number, see .env.example.');
+  }
+  if (sources.includes('streetview') && !env.PICTURES_STREETVIEW_KEY) {
+    throw new Error('PICTURES_STREETVIEW_KEY is missing, see .env.example.');
+  }
+  return { sources, key: env.PICTURES_STREETVIEW_KEY, limit };
+}
+
+/** Days without any use before a new sign-in, and days after the sign-in whatever the use. */
+export function getSession(env) {
+  const session = { idle: getNumber(env.SESSION_DAYS, 7), max: getNumber(env.SESSION_MAX_DAYS, 30) };
+  if (!(session.idle > 0) || !(session.max >= session.idle)) {
+    throw new Error('SESSION_DAYS must be a positive number, and SESSION_MAX_DAYS not be less, see .env.example.');
+  }
+  return session;
+}
+
 const websiteRoot = (process.env.WEBSITE_ROOT || 'http://localhost:8080').replace(/\/+$/, '');
 
 export default {
@@ -118,6 +160,7 @@ export default {
   limitAttempts: process.env.LIMIT_ATTEMPTS !== 'false',
   passwordMin: Number(process.env.PASSWORD_MIN) || 12,
   tokenSecret: tokenSecret,
+  session: getSession(process.env),
   timeZone: process.env.TIME_ZONE || 'Europe/Paris', // Of the dates written in the emails
   email: {
     enabled: true,
@@ -144,7 +187,14 @@ export default {
   legalRatesSearch: process.env.LEGAL_RATES_SEARCH !== 'false',
   // Undefined when the assistants cannot connect
   mcp: getMcp(process.env, websiteRoot),
+  modules: {
+    // The administrators can turn on and configure the modules on the website
+    web: process.env.MODULES_WEB !== 'false',
+    // Folder of the private modules, which are not in this repository
+    directory: process.env.MODULES_PATH
+  },
   invoiceReader: getInvoiceReader(process.env),
+  pictures: getPictures(process.env),
   // Search in the open data of the register of the condominiums, only when a manager asks for it
   registerSearch: process.env.REGISTER_SEARCH !== 'false',
   // Web services of the same register, only used by the organisations which connect their own account
@@ -185,8 +235,8 @@ export default {
   },
   // Version of the texts which are accepted, the same as in client/src/plugins/legal.js: everybody is asked again when it changes
   legal: {
-    terms: '2026-12-25',
-    processing: '2026-12-25'
+    terms: '2026-12-26',
+    processing: '2026-12-27'
   },
   frontend: {
     pdf: {

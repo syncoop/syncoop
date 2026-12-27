@@ -160,7 +160,7 @@ const en = {
   },
   twofactor: {
     title: 'Two-step sign-in',
-    help: 'Besides your password, a code from an application of your phone is asked (Google Authenticator, Microsoft Authenticator, FreeOTP...). A stolen password is then not enough.',
+    help: 'Besides your password, a code is asked, from an application of your phone (Google Authenticator, Microsoft Authenticator, FreeOTP...) or an email. A stolen password is then not enough.',
     on: 'Enabled',
     off: 'Disabled',
     enable: 'Enable',
@@ -174,10 +174,11 @@ const en = {
     saved: 'I kept them',
     reset: 'Reset the two-step sign-in',
     required: 'Two-step sign-in required for the managers',
-    required_help: 'The managers and the accountants without it cannot open the condominiums of this organisation anymore.'
+    required_help: 'The managers and the accountants without it, nor a passkey, cannot open the condominiums of this organisation anymore.'
   },
   user: {
     newemail: {
+      proof: 'A message will be sent to {email}, and to your current address. Your address changes once the new one is confirmed.',
       title: 'New email address',
       pending: 'A message was sent to {email}: the address changes once its link is opened.',
       success: 'Your new email address is confirmed.',
@@ -191,13 +192,13 @@ const en = {
   docs: { categories: { invoices: 'Invoices' } },
   error: {
     codes: {
-      twofactor_required: 'This organisation requires the two-step sign-in: enable it in your security settings.',
+      twofactor_required: 'This organisation requires the two-step sign-in: enable it in your security settings, or sign in with a passkey.',
       twofactor_code: 'The code or the password is not valid.',
       twofactor_enabled: 'The two-step sign-in is already enabled.',
       twofactor_first: 'Enable the two-step sign-in of your own account first.',
       too_many_attempts: 'Too many attempts: wait a few minutes.',
       user_exists: 'This user name or email address is already used.',
-      user_unknown: 'The user does not exist.',
+      user_unknown: 'No active account has this email address.',
       file_too_large: 'The file is too large.',
       duplicate: 'This value is already used.',
       bank_accounts: 'The file contains several bank accounts: export only one.',
@@ -402,7 +403,7 @@ const fr = {
   },
   twofactor: {
     title: 'Connexion en deux étapes',
-    help: 'En plus de votre mot de passe, un code d\'une application de votre téléphone est demandé (Google Authenticator, Microsoft Authenticator, FreeOTP...). Un mot de passe volé ne suffit alors plus.',
+    help: 'En plus de votre mot de passe, un code est demandé, donné par une application de votre téléphone (Google Authenticator, Microsoft Authenticator, FreeOTP...) ou un e-mail. Un mot de passe volé ne suffit alors plus.',
     on: 'Activée',
     off: 'Désactivée',
     enable: 'Activer',
@@ -416,10 +417,11 @@ const fr = {
     saved: 'Je les ai conservés',
     reset: 'Réinitialiser la connexion en deux étapes',
     required: 'Connexion en deux étapes obligatoire pour les gestionnaires',
-    required_help: 'Les gestionnaires et les comptables qui ne l\'ont pas activée ne peuvent plus ouvrir les copropriétés de cette organisation.'
+    required_help: 'Les gestionnaires et les comptables qui ne l\'ont pas activée ne peuvent plus ouvrir les copropriétés de cette organisation, sauf avec une clé d\'accès.'
   },
   user: {
     newemail: {
+      proof: 'Un message sera envoyé à {email}, et à votre adresse actuelle. Votre adresse change dès que la nouvelle est confirmée.',
       title: 'Nouvelle adresse e-mail',
       pending: 'Un message a été envoyé à {email} : l\'adresse change dès que son lien est ouvert.',
       success: 'Votre nouvelle adresse e-mail est confirmée.',
@@ -433,13 +435,13 @@ const fr = {
   docs: { categories: { invoices: 'Factures' } },
   error: {
     codes: {
-      twofactor_required: 'Cette organisation exige la connexion en deux étapes : activez-la dans vos paramètres de sécurité.',
+      twofactor_required: 'Cette organisation exige la connexion en deux étapes : activez-la dans vos paramètres de sécurité, ou connectez-vous avec une clé d\'accès.',
       twofactor_code: 'Le code ou le mot de passe n\'est pas valide.',
       twofactor_enabled: 'La connexion en deux étapes est déjà activée.',
       twofactor_first: 'Activez d\'abord la connexion en deux étapes de votre propre compte.',
       too_many_attempts: 'Trop de tentatives : attendez quelques minutes.',
       user_exists: 'Ce nom d\'utilisateur ou cette adresse e-mail est déjà utilisé.',
-      user_unknown: 'L\'utilisateur n\'existe pas.',
+      user_unknown: 'Aucun compte actif n\'a cette adresse e-mail.',
       file_too_large: 'Le fichier est trop volumineux.',
       duplicate: 'Cette valeur est déjà utilisée.',
       bank_accounts: 'Le fichier contient plusieurs comptes bancaires : n\'en exportez qu\'un.',

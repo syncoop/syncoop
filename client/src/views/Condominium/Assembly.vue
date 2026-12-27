@@ -9,7 +9,7 @@
       </template>
       <v-btn v-if="canWrite && assembly.convocation" class="ma-2" color="primary" size="small" prepend-icon="mdi-email-open" @click="$router.push('/condominium/' + assembly.condo + '/document/' + assembly.convocation)">{{ $t('meeting.assembly.convocation') }}</v-btn>
       <v-btn v-else-if="canWrite && assembly.state === 'published'" class="ma-2" color="primary" size="small" prepend-icon="mdi-email-plus" :loading="sending" @click="openConvocation">{{ $t('meeting.assembly.convocation_generate') }}</v-btn>
-      <v-btn v-if="canWrite && ['published', 'opened', 'closed'].includes(assembly.state)" class="ma-2" color="primary" size="small" prepend-icon="mdi-draw" :loading="sending" @click="sheetdiag = true">{{ $t('meeting.assembly.attendancesheet') }}</v-btn>
+      <v-btn v-if="canWrite && ['published', 'opened', 'closed'].includes(assembly.state)" class="ma-2" color="primary" size="small" prepend-icon="mdi-draw" :loading="sending" @click="openSheet">{{ $t('meeting.assembly.attendancesheet') }}</v-btn>
       <v-btn v-if="assembly.minutes" class="ma-2" color="primary" size="small" prepend-icon="mdi-file-document" @click="$router.push('/condominium/' + assembly.condo + '/document/' + assembly.minutes)">{{ $t('meeting.assembly.minutes') }}</v-btn>
       <v-btn v-else-if="canWrite && assembly.state === 'closed'" class="ma-2" color="primary" size="small" prepend-icon="mdi-file-document-plus" :loading="sending" @click="openMinutes">{{ $t('meeting.assembly.minutes_generate') }}</v-btn>
     </v-card-title>
@@ -21,6 +21,7 @@
           <v-btn v-for="participant in ownParticipants" :key="participant.owner" class="mt-2 mr-2" color="primary" size="small" prepend-icon="mdi-vote" @click="$router.push(getVoteLink(participant))">{{ getName(participant.refs?.owner) }}</v-btn>
         </div>
       </v-alert>
+      <SheetSignButton v-if="canSignSheet" :name="authStore.user?.contact ? authStore.user.contact.firstname + ' ' + authStore.user.contact.lastname : undefined" :save="signSheet" @signed="refresh" />
       <v-tabs v-model="tab">
         <v-tab value="agenda">
           {{ $t('meeting.assembly.agenda') }}
@@ -33,6 +34,9 @@
         </v-tab>
         <v-tab value="papers" v-if="hasPapers">
           {{ $t('meeting.assembly.papers') }}
+        </v-tab>
+        <v-tab value="sheet" v-if="hasSheet">
+          {{ $t('meeting.assembly.attendancesheet') }}
         </v-tab>
         <v-tab value="guide" v-if="condoStore.canAudit">
           {{ $t('guide.steps_title') }}
@@ -53,6 +57,9 @@
         </v-tabs-window-item>
         <v-tabs-window-item value="papers" v-if="hasPapers">
           <AssemblyPapers :assembly="assembly" @changed="refresh" />
+        </v-tabs-window-item>
+        <v-tabs-window-item value="sheet" v-if="hasSheet">
+          <AssemblySheet :key="assembly.state" :assembly="assembly" @changed="refresh" />
         </v-tabs-window-item>
         <v-tabs-window-item value="guide" v-if="condoStore.canAudit">
           <AssemblyGuide :assembly="assembly" />
@@ -100,7 +107,11 @@
       <v-card>
         <v-card-title>{{ $t('meeting.assembly.attendancesheet') }}</v-card-title>
         <v-card-text>
-          <p>{{ $t('meeting.assembly.attendancesheet_descr') }}</p>
+          <v-radio-group v-if="!assembly.attendancesheet" v-model="screen" :label="$t('meeting.assembly.sheet_mode')" :disabled="sending">
+            <v-radio :value="false" :label="$t('meeting.assembly.sheet_paper')"></v-radio>
+            <v-radio :value="true" :label="$t('meeting.assembly.sheet_screen')"></v-radio>
+          </v-radio-group>
+          <p>{{ $t(screen ? 'meeting.assembly.sheet_screen_descr' : 'meeting.assembly.attendancesheet_descr') }}</p>
           <v-alert v-if="withoutAddress" type="warning" color="orange-darken-4" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_noaddress', { names: withoutAddress }) }}</v-alert>
         </v-card-text>
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -108,7 +119,8 @@
           <v-spacer></v-spacer>
           <v-btn variant="text" :disabled="sending" @click="sheetdiag = false">{{ $t('form.cancel') }}</v-btn>
           <v-btn v-if="assembly.attendancesheet" variant="text" :disabled="sending" @click="openDocument(assembly.attendancesheet)">{{ $t('meeting.assembly.attendancesheet_view') }}</v-btn>
-          <v-btn color="primary" variant="text" :disabled="sending" @click="generateSheet">{{ $t(assembly.attendancesheet ? 'meeting.assembly.attendancesheet_replace' : 'meeting.assembly.attendancesheet_generate') }}</v-btn>
+          <v-btn v-if="screen" color="primary" variant="text" :disabled="sending" @click="startSheet">{{ $t('meeting.assembly.sheet_start') }}</v-btn>
+          <v-btn v-else color="primary" variant="text" :disabled="sending" @click="generateSheet">{{ $t(assembly.attendancesheet ? 'meeting.assembly.attendancesheet_replace' : 'meeting.assembly.attendancesheet_generate') }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
@@ -118,7 +130,9 @@
         <v-form @submit.prevent="$validated($event, generateMinutes)">
           <v-card-text>
             <p class="mb-4">{{ $t('meeting.assembly.minutes_descr') }}</p>
-            <v-text-field v-for="key in ['president', 'secretary', 'scrutineers']" :key="key" v-model="bureau[key]" maxlength="200" :disabled="sending" :label="$t('meeting.assembly.' + key)"></v-text-field>
+            <BureauFields v-model="bureau" :names="names" :disabled="sending" />
+            <v-alert v-if="isSyndicChair" type="warning" color="orange-darken-4" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.names_syndic') }}</v-alert>
+            <v-checkbox v-model="electronic" :label="$t('meeting.assembly.minutes_electronic')" :hint="$t('meeting.assembly.minutes_electronic_help')" persistent-hint :disabled="sending" class="mt-2"></v-checkbox>
           </v-card-text>
           <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
           <v-card-actions>
@@ -142,9 +156,13 @@ import AssemblyGuide from '@/components/AssemblyGuide.vue'
 import AssemblyPapers from '@/components/AssemblyPapers.vue'
 import AssemblyParticipants from '../../components/AssemblyParticipants.vue'
 import AssemblyResults from '../../components/AssemblyResults.vue'
+import AssemblySheet from '@/components/AssemblySheet.vue'
+import BureauFields from '@/components/BureauFields.vue'
+import SheetSignButton from '@/components/SheetSignButton.vue'
 import AssemblyForm from '../../components/form/AssemblyForm.vue'
 import EstateSharesDialog from '../../components/form/EstateSharesDialog.vue'
 import CondominiumService from '@/services/CondominiumService'
+import SignatureService from '@/services/SignatureService'
 import UIService from '@/services/UIService'
 import { getName } from '@/utils/assembly'
 
@@ -172,7 +190,10 @@ export default {
     AssemblyParticipants,
     AssemblyResults,
     AssemblyForm,
-    EstateSharesDialog
+    AssemblySheet,
+    BureauFields,
+    EstateSharesDialog,
+    SheetSignButton
   },
   data: () => ({
     tab: 'agenda',
@@ -184,6 +205,10 @@ export default {
     years: [],
     accounts: undefined,
     bureau: {},
+    names: [],
+    managers: [],
+    electronic: false,
+    screen: false,
     action: { state: 'published', label: 'meeting.assembly.publish' },
     assembly: {
       type: 'ordinary',
@@ -201,6 +226,20 @@ export default {
     /** The managers choose them, then the participants can read them until the end of the assembly. */
     hasPapers () {
       return this.condoStore.canAudit || (['published', 'opened'].includes(this.assembly.state) && this.assembly.papers?.length > 0)
+    },
+    hasSheet () {
+      return this.condoStore.canAudit && !!this.assembly.sheet?.electronic && ['published', 'opened', 'closed'].includes(this.assembly.state)
+    },
+    /** For themselves, or for those they represent. */
+    canSignSheet () {
+      const userid = this.authStore.user?._id
+      const { state, sheet, attendancesheet, participants = [] } = this.assembly
+      return state === 'opened' && !!sheet?.electronic && !attendancesheet && !sheet.signed.includes(userid) &&
+        participants.some(({ owner, procuration, correspondence }) => procuration === userid || (!procuration && !correspondence && owner === userid))
+    },
+    /** The law only forbids it for a condominium. */
+    isSyndicChair () {
+      return this.assembly.region === 'fr' && this.condoStore.getCondo?.type !== 'sci' && this.managers.includes(this.bureau.president)
     },
     withoutAddress () {
       return (this.assembly.participants || []).filter(({ refs }) => !refs?.owner?.contact?.address?.street).map(({ refs }) => getName(refs?.owner)).join(', ')
@@ -245,12 +284,42 @@ export default {
         UIService.showRestError
       )
     },
-    openMinutes () {
-      this.bureau = { ...this.assembly.bureau }
-      this.minutesdiag = true
+    async openMinutes () {
+      try {
+        const { names, managers } = await SignatureService.callAssembly(this.assembly.condo, this.assembly._id, 'get', '/names')
+        Object.assign(this, { names, managers, bureau: { ...this.assembly.bureau }, electronic: !!this.assembly.sheet?.electronic, minutesdiag: true })
+      } catch (error) {
+        UIService.showRestError(error)
+      }
     },
-    generateMinutes () {
-      return this.generate('generateAssemblyMinutes', this.bureau)
+    async generateMinutes () {
+      if (await this.generate('generateAssemblyMinutes', { ...this.bureau, electronic: this.electronic }) && this.electronic) {
+        this.$router.push('/condominium/' + this.assembly.condo + '/document/' + this.assembly.minutes + '?sign=1')
+      }
+    },
+    openSheet () {
+      if (this.hasSheet) {
+        this.tab = 'sheet'
+      } else {
+        this.screen = false
+        this.sheetdiag = true
+      }
+    },
+    async startSheet () {
+      this.sending = true
+      try {
+        await SignatureService.callAssembly(this.assembly.condo, this.assembly._id, 'put', '/sheet', { electronic: true })
+        this.sheetdiag = false
+        await this.refresh()
+        this.tab = 'sheet'
+      } catch (error) {
+        UIService.showRestError(error)
+      } finally {
+        this.sending = false
+      }
+    },
+    signSheet (image) {
+      return SignatureService.callAssembly(this.assembly.condo, this.assembly._id, 'post', '/sheet/own', { image })
     },
     generateConvocation () {
       return this.generate('generateAssemblyConvocation', { accounts: this.accounts || undefined })

@@ -78,7 +78,7 @@ const en = {
     erase_confirm: 'Your account cannot be recovered afterwards. Do you want to delete it?'
   },
   codes: {
-    erase_password: 'The password is not valid.',
+    confirm_password: 'This is not the password given at the registration.',
     erase_owner: 'You own an organisation: remove it first.',
     entry_unbalanced: 'The total of the debits must be equal to the total of the credits.',
     entry_amounts: 'Each line needs an account, and either a debit or a credit.',
@@ -180,7 +180,7 @@ const fr = {
     erase_confirm: 'Votre compte ne pourra pas être récupéré ensuite. Voulez-vous le supprimer ?'
   },
   codes: {
-    erase_password: 'Le mot de passe n\'est pas valide.',
+    confirm_password: 'Ce n\'est pas le mot de passe donné à l\'inscription.',
     erase_owner: 'Vous êtes propriétaire d\'une organisation : supprimez-la d\'abord.',
     entry_unbalanced: 'Le total des débits doit être égal au total des crédits.',
     entry_amounts: 'Chaque ligne doit avoir un compte, et soit un débit, soit un crédit.',

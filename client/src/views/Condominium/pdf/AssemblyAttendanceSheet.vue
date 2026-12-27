@@ -1,112 +1,117 @@
 <template>
   <!-- The identifier tells the server that the page is complete -->
-  <div id="attendancesheet" class="w-100" v-if="assembly && hoa">
-    <v-row>
-      <v-col>
-        {{ hoa.name }}<br />
-        {{ hoa.address?.street }}<br />
-        {{ hoa.address?.postalcode }} {{ hoa.address?.city }}
-      </v-col>
-      <v-col class="text-right"><strong>{{ condo.name }}</strong></v-col>
-    </v-row>
+  <div id="attendancesheet" class="w-100" v-if="assembly && hoa && sheet">
+    <AssemblyHeader :assembly="assembly" :hoa="hoa" :title="$t('meeting.assembly.attendancesheet')">
+      <div>
+        <span>{{ $t('meeting.assembly.total') }}</span>
+        <!-- With the estates without owner -->
+        <strong>{{ $t('meeting.assembly.votes') }}: {{ assembly.totalweight }}</strong>
+        <div>{{ $t('meeting.assembly.owners') }}: {{ participants.length }}</div>
+      </div>
+    </AssemblyHeader>
 
-    <h1 class="text-headline-medium text-center my-6">{{ $t('meeting.assembly.attendancesheet') }}<br />{{ assembly.label }}</h1>
-    <p>{{ $t('meeting.assembly.' + assembly.type) }}, {{ $datetime(assembly.date) }}<template v-if="assembly.place">, {{ assembly.place }}</template></p>
-
-    <table class="mt-4">
+    <table class="pdf-table sheet" :class="{ paper: !sheet.electronic }">
       <thead>
         <tr>
           <th class="person">{{ $t('estate.owner') }}</th>
-          <th class="votes">{{ $t('meeting.assembly.votes') }}</th>
+          <th class="votes number">{{ $t('meeting.assembly.votes') }}</th>
           <th>{{ $t('meeting.assembly.sheet_attendance') }}</th>
-          <th class="signature">{{ $t('meeting.assembly.signature') }}</th>
+          <th class="signature">{{ $t('meeting.assembly.signature').replace(/\s*:$/, '') }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="participant in participants" :key="participant.owner">
           <td><strong>{{ getName(participant.refs.owner) }}</strong><br />{{ getAddress(participant.refs.owner) }}</td>
-          <td class="votes">{{ participant.weight }}</td>
+          <td class="number">{{ participant.weight }}</td>
           <td>
             <template v-if="participant.procuration"><strong>{{ getName(participant.refs.procuration) }}</strong><br />{{ getAddress(participant.refs.procuration) }}</template>
             <template v-else-if="participant.correspondence">{{ $t('meeting.assembly.correspondence_received', { date: $date(participant.correspondence + 'T00:00') }) }}</template>
             <template v-else-if="assembly.state === 'closed'">{{ $t(participant.attend ? 'meeting.assembly.present' : 'meeting.assembly.absent') }}</template>
           </td>
-          <td></td>
+          <td>
+            <template v-if="getSignature(participant)">
+              <img class="drawn" :src="getSignature(participant).image" alt="">
+              <small>{{ $t('meeting.assembly.sheet_electronic', { date: $moment(getSignature(participant).date) }) }}</small>
+            </template>
+          </td>
         </tr>
       </tbody>
     </table>
-    <!-- With the estates without owner -->
-    <p class="mt-4"><strong>{{ $t('meeting.assembly.total') }}: {{ assembly.totalweight }}</strong></p>
 
-    <p class="certified mt-6">{{ $t('meeting.assembly.sheet_certified') }} {{ assembly.bureau?.president || blank }}<br />{{ $t('meeting.assembly.signature') }}</p>
+    <div v-if="assembly.state === 'closed' && assembly.results" class="pdf-keep">
+      <h2 class="pdf-section">{{ $t('meeting.assembly.summary') }}</h2>
+      <AssemblyResults :assembly="assembly" attendance-only />
+    </div>
+
+    <div class="pdf-signatures">
+      <div>
+        <span class="pdf-label">{{ $t('meeting.assembly.sheet_certified') }}</span>
+        <strong>{{ sheet.president?.name || assembly.bureau?.president || blank }}</strong>
+        <template v-if="sheet.president">
+          <img :src="sheet.president.image" alt="">
+          <small>{{ $t('meeting.assembly.sheet_electronic', { date: $moment(sheet.president.date) }) }}</small>
+        </template>
+        <div v-else>{{ $t('meeting.assembly.signature') }}</div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script>
-import { mapStores } from 'pinia'
-import { useCondoStore } from '@/store/condo'
+import AssemblyHeader from '@/components/pdf/AssemblyHeader.vue'
+import AssemblyResults from '@/components/AssemblyResults.vue'
 import CondominiumService from '@/services/CondominiumService'
+import SignatureService from '@/services/SignatureService'
 import UIService from '@/services/UIService'
 import { getName } from '@/utils/assembly'
 
-/** Sheet to sign: until the assembly is closed, the presence of a co-owner is only proven by their signature. */
+/** Sheet to sign, or signed on a screen: until the assembly is closed, the presence of a co-owner is only proven by their signature. */
 export default {
   name: 'AssemblyAttendanceSheet',
+  components: {
+    AssemblyHeader,
+    AssemblyResults
+  },
   data: () => ({
-    condo: {},
     hoa: undefined,
     assembly: undefined,
+    sheet: undefined,
     blank: '........................................'
   }),
   computed: {
-    ...mapStores(useCondoStore),
     participants () {
       return [...this.assembly.participants].sort((a, b) => getName(a.refs.owner).localeCompare(getName(b.refs.owner)))
     }
   },
-  mounted: function () {
+  mounted: async function () {
     const { condoid, assemblyid } = this.$route.params
-    this.condo = this.condoStore.getCondo
-    CondominiumService.getCondoHOA(condoid).then((hoa) => {
-      this.hoa = hoa
-    }, UIService.showRestError)
-    CondominiumService.getAssembly(condoid, assemblyid, true).then((assembly) => {
-      this.assembly = assembly
-    }, UIService.showRestError)
+    try {
+      const [hoa, assembly, sheet] = await Promise.all([CondominiumService.getCondoHOA(condoid), CondominiumService.getAssembly(condoid, assemblyid, true), SignatureService.callAssembly(condoid, assemblyid, 'get', '/sheet?images=true')])
+      Object.assign(this, { hoa, assembly, sheet: sheet.electronic ? sheet : { people: [] } })
+    } catch (error) {
+      UIService.showRestError(error)
+    }
   },
   methods: {
     getName,
-    /** The missing ones are written by hand. */
+    getSignature ({ owner, procuration, correspondence }) {
+      return correspondence && !procuration ? undefined : this.sheet.people.find(({ person }) => person === (procuration || owner))?.signature
+    },
+    /** The missing ones are written by hand, on paper. */
     getAddress (person) {
       const address = person?.contact?.address
-      return address?.street ? address.street + ', ' + address.postalcode + ' ' + address.city : this.blank
+      return address?.street ? address.street + ', ' + address.postalcode + ' ' + address.city : (this.sheet.electronic ? '' : this.blank)
     }
   }
 }
 </script>
 <style scoped>
-table {
-  width: 100%;
-  border-collapse: collapse;
+.sheet {
   table-layout: fixed;
 }
 
-th,
-td {
-  border: 1px solid black;
-  padding: 6px;
-  text-align: left;
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
-
-td {
-  height: 70px;
-}
-
-tr,
-.certified {
-  break-inside: avoid;
+.paper td {
+  height: 72px;
 }
 
 .person {
@@ -115,14 +120,9 @@ tr,
 
 .votes {
   width: 10%;
-  text-align: right;
 }
 
 .signature {
-  width: 26%;
-}
-
-.certified {
-  min-height: 110px;
+  width: 27%;
 }
 </style>

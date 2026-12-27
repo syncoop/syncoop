@@ -1,4 +1,3 @@
-import config from '../config.js';
 import db, { id } from '../db/connection.js';
 import * as legalrates from '../db/legalrates.js';
 import { InvalidRequestError, RuleError } from './errors.js';
@@ -6,9 +5,6 @@ import { KNOWN_RATES, getHalfYear, getHalfYearStart, getNextHalfYear, isPeriod, 
 import { runAlone } from './lock.js';
 import { addDays, getToday } from './scirules.js';
 
-export const SOURCE = 'https://www.service-public.gouv.fr/particuliers/vosdroits/F783';
-const TIMEOUT = 30000;
-const MAX_LENGTH = 5000000;
 const EARLY_DAYS = 15; // The order comes some days before the half-year
 const LATE_DAYS = 21; // Then the administrators are told that nothing was found
 const CHECKS = 3; // Known rates which have to be the same on the page
@@ -46,12 +42,17 @@ export default class LegalRateService {
     return periods;
   }
 
+  getSource() {
+    return this.container.get('module').getFirst('legalrates');
+  }
+
   async getAll() {
+    const source = await this.getSource();
     const stored = await legalrates.getAll();
     const known = Object.entries(KNOWN_RATES).map(([period, rate]) => ({ period, rate, state: 'confirmed' }));
     const missing = this.getExpected().map((period) => ({ period, state: 'missing' }));
     const rates = new Map([...missing, ...known, ...stored.map(({ _id, user, ...values }) => values)].map((item) => [item.period, item]));
-    return { rates: [...rates.values()].sort((a, b) => b.period.localeCompare(a.period)), search: config.legalRatesSearch, source: SOURCE };
+    return { rates: [...rates.values()].sort((a, b) => b.period.localeCompare(a.period)), search: !!source, source: source?.website };
   }
 
   /** By an administrator, for a rate which was found or not. */
@@ -72,11 +73,7 @@ export default class LegalRateService {
   }
 
   async fetchPage() {
-    const response = await fetch(SOURCE, { headers: { accept: 'text/html' }, signal: AbortSignal.timeout(TIMEOUT) });
-    if (!response.ok) {
-      throw new Error('The page answered ' + response.status);
-    }
-    return (await response.text()).slice(0, MAX_LENGTH);
+    return (await this.getSource()).fetchPage();
   }
 
   /** The page may change: its other rates have to be the ones which are already known. */
@@ -97,7 +94,7 @@ export default class LegalRateService {
 
   /** Read the missing rates, asked by an administrator or every day. Returns the half-years which were found. */
   async search(today = getToday()) {
-    if (!config.legalRatesSearch) {
+    if (!await this.getSource()) {
       throw new RuleError('rate_search', 'The search is off on this server.');
     }
     const getWanted = async () => {
@@ -125,7 +122,7 @@ export default class LegalRateService {
   /** Every day. Nothing is asked while no rate is missing, or while one waits for its confirmation. */
   async runDaily(today = getToday()) {
     const known = { ...await this.getRates(), ...await this.getProposed() };
-    if (config.legalRatesSearch && this.getExpected(today).some((period) => known[period] === undefined)) {
+    if (await this.getSource() && this.getExpected(today).some((period) => known[period] === undefined)) {
       await this.search(today).catch((error) => this.logger.warn('The legal rate was not found: ' + error.message));
     }
     const period = getHalfYear(today);

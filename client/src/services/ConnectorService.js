@@ -17,6 +17,10 @@ class ConnectorService extends BaseService {
     download(filename, data, type)
   }
 
+  getFile (condoid, path) {
+    return this.api.get('/condominium/' + condoid + path, { responseType: 'blob' }).then(this.returnResponse)
+  }
+
   /** Plan of an organisation, for everything it manages. */
   callOrganisation (hoaid, method, path, data = undefined) {
     return this.api.request({ method, url: '/hoa/' + hoaid + path, data }).then(this.returnResponse)
@@ -30,6 +34,11 @@ class ConnectorService extends BaseService {
   /** Legal interest rates, for the administrators. */
   callRates (method, path = '', data = undefined) {
     return this.api.request({ method, url: '/legalrates' + path, data }).then(this.returnResponse)
+  }
+
+  /** Outside services, for the administrators. */
+  callModules (method, path = '', data = undefined) {
+    return this.api.request({ method, url: '/modules' + path, data }).then(this.returnResponse)
   }
 
   async saveInvoice (order, type, hoaid = undefined) {

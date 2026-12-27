@@ -1,6 +1,7 @@
 import { id } from '../db/connection.js';
 import * as tasks from '../db/tasks.js';
 import { hasVoted } from './AssemblyService.js';
+import { isCurrentOwner } from './owners.js';
 
 export default class TaskService {
   constructor(container) {
@@ -80,7 +81,7 @@ export default class TaskService {
 
     const estates = await this.container.get('condominium').getAllEstates(condo._id);
     addCount('estate_shares', estates.filter((estate) => !(Number(estate.fraction) > 0)).length);
-    addCount('estate_owner', estates.filter((estate) => !(estate.owners || []).some((owner) => !owner.toDate || new Date(owner.toDate) > now)).length);
+    addCount('estate_owner', estates.filter((estate) => !(estate.owners || []).some((owner) => isCurrentOwner(owner, now))).length);
 
     const accounting = this.container.get('accounting');
     const exercise = await accounting.getCurrentExercise(condo._id);

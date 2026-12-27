@@ -19,6 +19,7 @@ const schema = pubschema.keys({
 });
 
 const numbers = db.get('accountingnumbers');
+numbers.createIndex({ condo: 1, code: 1 });
 
 function getAll(region, nclass, parentid, condoid, estateid) {
   let query = {
@@ -65,6 +66,11 @@ function getByClassCode(region, nclass, code, condoid = undefined, estateid = un
   return numbers.findOne(query);
 }
 
+/** The ones of the estates of a condominium. */
+function getAllByEstates(region, nclass, condoid, estateids) {
+  return numbers.find({ condo: condoid, region, nclass, estate: { $in: estateids } });
+}
+
 function create(number) {
   const result = schema.validate(number);
   if (result.error == null) {
@@ -94,6 +100,7 @@ export {
   getAll,
   getById,
   getByClassCode,
+  getAllByEstates,
   update,
   removeById
 };

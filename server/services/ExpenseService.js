@@ -1,6 +1,7 @@
 import { id } from '../db/connection.js';
 import * as expenses from '../db/expenses.js';
 import * as categories from '../db/expensecategories.js';
+import { getClass, getDefaultCategories, getRegions } from './condochart.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
 import { getToday, toDay } from './scirules.js';
@@ -113,7 +114,7 @@ export default class ExpenseService {
       await this.checkYear(expense);
       const entries = await this.buildExpenseEntries(expense);
 
-      this.logger.info('Creating new expense for condominium #' + condoid, expense);
+      this.logger.info('Creating new expense for condominium #' + condoid);
       const created = await expenses.create(expense);
       await this.container.get('accounting').createExpenseEntries(condoid, created._id, entries);
       return created;
@@ -189,7 +190,7 @@ export default class ExpenseService {
     const entries = await this.buildExpenseEntries(expense, isReplaceable);
     const replaced = (await this.getRemovableEntries(condoid, existing)).filter(entry => isReplaceable(getPeriod(entry)));
 
-    this.logger.info('Updating expense #' + expenseid, expense);
+    this.logger.info('Updating expense #' + expenseid);
     const res = await expenses.update(expense.condo, id(expenseid.toString()), expense);
     if (res.matched > 0) {
       await accounting.removeEntries(condoid, replaced.map(entry => entry._id));
@@ -351,61 +352,20 @@ export default class ExpenseService {
     return categories.create(category);
   }
 
-  async createDefaultCategories() {
+  /** Only the missing ones, in one region or in all of them. Their accounts are added too when they are missing. */
+  async createDefaultCategories(region = undefined) {
     const accounting = this.container.get('accounting');
     this.logger.info('Creating default expense categories');
-    return Promise.all([
-      this.createCategory({
-        label: 'Eau',
-        code: 'water',
-        region: 'fr',
-        recommended: false,
-        accountnumber: {
-          debit: (await accounting.findAccountingNumber('fr', 'expense', '601'))._id,
-          credit: (await accounting.findAccountingNumber('fr', 'thirdparty', '401'))._id
-        }
-      }),
-      this.createCategory({
-        label: 'Electricité',
-        code: 'electricity',
-        region: 'fr',
-        recommended: false,
-        accountnumber: {
-          debit: (await accounting.findAccountingNumber('fr', 'expense', '602'))._id,
-          credit: (await accounting.findAccountingNumber('fr', 'thirdparty', '401'))._id
-        }
-      }),
-      this.createCategory({
-        label: 'Chauffage',
-        code: 'heating',
-        region: 'fr',
-        recommended: false,
-        accountnumber: {
-          debit: (await accounting.findAccountingNumber('fr', 'expense', '603'))._id,
-          credit: (await accounting.findAccountingNumber('fr', 'thirdparty', '401'))._id
-        }
-      }),
-      this.createCategory({
-        label: 'Services et logiciels de gestion',
-        code: 'services',
-        region: 'fr',
-        recommended: false,
-        accountnumber: {
-          debit: (await accounting.findAccountingNumber('fr', 'expense', '623'))._id,
-          credit: (await accounting.findAccountingNumber('fr', 'thirdparty', '401'))._id
-        }
-      }),
-      this.createCategory({
-        label: 'Frais bancaires',
-        code: 'agios',
-        region: 'fr',
-        recommended: false,
-        accountnumber: {
-          debit: (await accounting.findAccountingNumber('fr', 'expense', '662'))._id,
-          credit: (await accounting.findAccountingNumber('fr', 'financial', '512'))._id
-        }
-      })
-    ]);
+    await accounting.createDefaultAccountingNumbers(region);
+    const created = [];
+    for (const target of getRegions(region)) {
+      const known = new Set((await categories.getAll(target)).map(({ code }) => code));
+      const find = async (code) => (await accounting.findAccountingNumber(target, getClass(code), code))._id;
+      for (const { debit, credit, ...category } of getDefaultCategories(target).filter(({ code }) => !known.has(code))) {
+        created.push(await this.createCategory({ ...category, recommended: false, accountnumber: { debit: await find(debit), credit: await find(credit) } }));
+      }
+    }
+    return created;
   }
 
   getCategory(categoryid) {

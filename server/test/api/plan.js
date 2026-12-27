@@ -19,7 +19,7 @@ describe('Plan of the service', () => {
     ({ default: config } = await import('../../config.js'));
     c = await createCondominium(new Date(Date.now() - 30 * DAY));
     await api('POST', '/expense/category/defaults', { token: c.admin.token });
-    category = (await context.db.collection('expensecategories').findOne({ code: 'services' }))._id.toString();
+    category = (await context.db.collection('expensecategories').findOne({ region: 'fr', code: 'services' }))._id.toString();
     sessions = [];
     providers = useProviders((url, { method, body }) => {
       if (method === 'POST') {

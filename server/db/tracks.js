@@ -16,6 +16,7 @@ const schema = Joi.object().keys({
 });
 
 const tracks = db.get('tracks');
+tracks.createIndex({ condo: 1, created: -1 });
 
 function getById(trackid) {
   return tracks.findOne({ _id: trackid });

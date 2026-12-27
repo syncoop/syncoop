@@ -1,23 +1,13 @@
 import { createHash } from 'node:crypto';
-import config from '../config.js';
 import * as condominiums from '../db/condominiums.js';
 import { id } from '../db/connection.js';
 import { roundAmount } from './AccountingService.js';
 import { Connectors } from './connectors.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { runAlone } from './lock.js';
-import { refuse, request } from './mail/http.js';
 import { countDays } from './scirules.js';
-import anah, { download, readCertificate, toUpdate, update } from './register/anah.js';
+import { isCurrentOwner } from './owners.js';
 
-/** Published every day by the ANAH: https://www.data.gouv.fr/datasets/registre-national-dimmatriculation-des-coproprietes */
-const API = 'https://tabular-api.data.gouv.fr/api/resources/3ea8e2c3-0038-464a-b17e-cd5c91f65ce2/data/';
-const COLUMNS = {
-  number: 'numero_immatriculation', name: 'nom_usage_copropriete', address: 'adresse_reference', postalcode: 'code_postal_adresse', city: 'commune_adresse', registered: 'date_immatriculation', updated: 'date_derniere_maj',
-  syndictype: 'type_syndic', syndic: 'raison_sociale_representant_legal', mandate: 'mandat_en_cours', mandateend: 'date_fin_dernier_mandat', lots: 'nombre_total_lots', mainlots: 'nombre_lots_habitation_bureaux_commerces', dwellings: 'nombre_lots_habitation',
-  parkings: 'nombre_lots_stationnement', period: 'periode_construction'
-};
-const PAGE = 20;
 const NUMBER = /^[A-Z]{2}\d{7}$/;
 const sum = (values) => roundAmount(values.reduce((total, value) => total + value, 0));
 
@@ -31,7 +21,7 @@ export default class RegisterService {
   constructor(container) {
     this.container = container;
     this.logger = container.get('logger');
-    this.connectors = new Connectors('register', { anah });
+    this.connectors = new Connectors('register', container);
   }
 
   check(condo) {
@@ -40,9 +30,9 @@ export default class RegisterService {
     }
   }
 
-  getState(condo) {
+  async getState(condo) {
     this.check(condo);
-    return { number: condo.registration, siren: condo.siren, search: config.registerSearch };
+    return { number: condo.registration, siren: condo.siren, search: !!await this.container.get('module').getFirst('registersearch') };
   }
 
   save(condo, { number, siren }) {
@@ -61,27 +51,19 @@ export default class RegisterService {
   /** By number, or by postal code with a word of the street: the addresses are often shortened in the register. */
   async search(condo, { number, postalcode, street }) {
     this.check(condo);
-    if (!config.registerSearch) {
+    const source = await this.container.get('module').getFirst('registersearch');
+    if (!source) {
       throw new RuleError('register_search', 'The search is disabled on this server.');
     }
-    const params = new URLSearchParams({ page_size: PAGE, columns: Object.values(COLUMNS).join(',') });
     const wanted = String(number ?? '').toUpperCase().replace(/[\s-]/g, '');
     if (NUMBER.test(wanted)) {
-      params.set('numero_immatriculation__exact', wanted);
-    } else {
-      const words = String(street ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2);
-      if (!/^\d{5}$/.test(String(postalcode ?? '').trim()) || words.length === 0) {
-        throw new InvalidRequestError('A postal code and a word of the street are required.');
-      }
-      params.set('code_postal_adresse__exact', String(postalcode).trim());
-      params.set('adresse_reference__contains', words.sort((a, b) => b.length - a.length)[0]);
+      return source.search({ number: wanted });
     }
-    const response = await request(API + '?' + params);
-    if (!response.ok) {
-      throw refuse(response.status);
+    const words = String(street ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2);
+    if (!/^\d{5}$/.test(String(postalcode ?? '').trim()) || words.length === 0) {
+      throw new InvalidRequestError('A postal code and a word of the street are required.');
     }
-    const { data = [], meta } = await response.json();
-    return { total: meta?.total ?? data.length, list: data.map((item) => Object.fromEntries(Object.entries(COLUMNS).map(([key, column]) => [key, item[column] ?? undefined]))) };
+    return source.search({ postalcode: String(postalcode).trim(), word: words.sort((a, b) => b.length - a.length)[0] });
   }
 
   /**
@@ -100,7 +82,7 @@ export default class RegisterService {
     const estates = new Map((await this.container.get('condominium').getAllEstates(condo._id)).map((estate) => [String(estate._id), estate]));
     const people = new Map();
     const add = (estate, key, amount) => {
-      const owner = (estates.get(String(estate))?.owners || []).findLast(({ toDate }) => !toDate || new Date(toDate) > new Date());
+      const owner = (estates.get(String(estate))?.owners || []).findLast((owner) => isCurrentOwner(owner));
       const person = String(owner?.user || owner?.guest || estate);
       const known = people.get(person) || { due: 0, charges: 0 };
       people.set(person, { ...known, [key]: known[key] + amount });
@@ -123,15 +105,18 @@ export default class RegisterService {
   async getAccounts(condo) {
     this.check(condo);
     const [account] = await this.connectors.getAll(condo.hoa);
+    if (!account) {
+      return [];
+    }
     if (account.connected && !account.broken && !account.test) {
-      account.validto = readCertificate((await this.connectors.getCredentials(condo.hoa, 'anah')).pem).validto;
+      account.validto = this.container.get('module').find('register', account.provider).readCertificate((await this.connectors.getCredentials(condo.hoa, account.provider)).pem).validto;
     }
     return [account];
   }
 
   saveAccount(condo, provider, values) {
     this.check(condo);
-    return this.connectors.save({ _id: condo.hoa }, provider, values, condo.registration);
+    return this.connectors.save(condo.hoa, provider, values, condo.registration);
   }
 
   removeAccount(condo, provider) {
@@ -151,8 +136,12 @@ export default class RegisterService {
     if (exercise.state !== 'closed' || drafts > 0 || !exercise.approval) {
       throw new RuleError('register_year', 'The year must be closed, and the assembly must have decided about its accounts.');
     }
-    const credentials = await this.connectors.getCredentials(condo.hoa, 'anah');
-    const known = await download(credentials, condo.registration);
+    const register = await this.container.get('module').getFirst('register');
+    if (!register) {
+      throw new RuleError('module_off', 'This service is turned off.');
+    }
+    const credentials = await this.connectors.getCredentials(condo.hoa, register.id);
+    const known = await register.download(credentials, condo.registration);
     if (!known.identification || !known.donneesTechniques) {
       throw new RuleError('register_empty', 'The register gives no data for this condominium.');
     }
@@ -175,9 +164,9 @@ export default class RegisterService {
     };
     const values = {
       // A year which was already declared is corrected
-      typeMiseAJour: before.dateClotureComptes === closing ? 'STANDARD' : 'ANNUELLE', receptionParMail: false, ...toUpdate(known), donneesFinancieres: figures
+      typeMiseAJour: before.dateClotureComptes === closing ? 'STANDARD' : 'ANNUELLE', receptionParMail: false, ...register.toUpdate(known), donneesFinancieres: figures
     };
-    return { credentials, before, values, version: createHash('sha256').update(JSON.stringify(values)).digest('hex') };
+    return { register, credentials, before, values, version: createHash('sha256').update(JSON.stringify(values)).digest('hex') };
   }
 
   /** To be checked by the manager: the whole declaration is under their responsibility. */
@@ -190,11 +179,11 @@ export default class RegisterService {
   /** Only what the manager saw is sent. */
   declare(condo, exerciseid, { version, ...options }) {
     return runAlone('register' + condo._id, async () => {
-      const { credentials, values, version: current } = await this.prepare(condo, exerciseid, options);
+      const { register, credentials, values, version: current } = await this.prepare(condo, exerciseid, options);
       if (version !== current) {
         throw new RuleError('register_changed', 'The data changed since they were shown.');
       }
-      const { attestation, sheet } = await update(credentials, values);
+      const { attestation, sheet } = await register.update(credentials, values);
       const documents = this.container.get('document');
       const day = values.donneesFinancieres.dateClotureComptes.replaceAll('/', '-');
       let saved = 0;

@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { useAuthStore } from '../store/auth'
+import { showLoading } from '../utils/loading'
 
 class BaseService {
   constructor (apiUrl) {
@@ -26,6 +27,10 @@ class BaseService {
 
     this.api.interceptors.response.use(
       response => {
+        const token = response?.headers?.['x-session-token']
+        if (token) {
+          useAuthStore().renew(response.config?.headers?.Authorization, token)
+        }
         if (response && (response.status === 200 || response.status === 201)) {
           return Promise.resolve(response)
         } else {
@@ -36,12 +41,9 @@ class BaseService {
           switch (error.response.status) {
             case 401:
             case 403:
-              /* router.replace({
-                path: "/login",
-                query: { redirect: router.currentRoute.fullPath }
-              }); */
-              if (error.response.config && !error.response.config.__isRetryRequest) {
-                useAuthStore().logout()
+              // The other ones are about a right: the session goes on
+              if (error.response.headers?.['x-session-token'] === 'ended') {
+                useAuthStore().expire(error.config?.headers?.Authorization)
               }
               return Promise.reject(new Error('Unauthorized request'))
             case 404:
@@ -52,6 +54,7 @@ class BaseService {
         return Promise.reject(error)
       }
     )
+    showLoading(this.api)
   }
 
   returnResponse (response) {

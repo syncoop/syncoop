@@ -6,11 +6,13 @@ import * as estatesets from '../db/estatesets.js';
 import { count as countEntries } from '../db/accountingentries.js';
 import { orders } from '../db/connectors.js';
 import { mailings } from '../db/mail.js';
+import { signatures } from '../db/signatures.js';
 import { associates } from '../db/sci.js';
 import { RuleError } from './errors.js';
+import { isCurrentOwner } from './owners.js';
 
-// Who did what stays known
-const KEPT = ['tracks'];
+// Who did what stays known, and the consents have to be proved
+const KEPT = ['tracks', 'meterlinks'];
 
 export default class CondominiumService {
   constructor(container) {
@@ -104,19 +106,16 @@ export default class CondominiumService {
     return condominiums.getById(id(condoid.toString()));
   }
 
-  getAll(userid) {
-    return estates.getCurrentlyOwnedEstates(id(userid.toString())).then(async (ownedestates) => {
-      let condos = [];
-      for (let i = 0; i < ownedestates.length; ++i) {
-        if (!condos.find(condo => condo._id === ownedestates[i].condo)) {
-          const condo = await condominiums.getById(ownedestates[i].condo);
-          if (condo !== null && !condo.archived) {
-            condos.push(condo);
-          }
-        }
-      }
-      return condos.concat(await this.container.get('sci').getAllByUser(userid));
-    });
+  /** What the user owns a part of, or manages. */
+  async getAll({ _id: userid, secured }) {
+    const user = id(userid.toString());
+    const [owned, companies, organisations] = await Promise.all([estates.getCurrentlyOwnedEstates(user), this.container.get('sci').getAllByUser(userid), hoas.getAllByUser(user)]);
+    const own = await Promise.all([...new Set(owned.map(({ condo }) => condo.toString()))].map((condoid) => this.getById(condoid)));
+    const managed = await Promise.all(organisations.map(({ _id }) => condominiums.getAllByHOA(_id)));
+    const found = new Map([...own, ...companies, ...managed.flat()].filter((condo) => condo && !condo.archived).map((condo) => [condo._id.toString(), condo]));
+    // The organisation asks for the two-step sign-in: only what is needed to open the page which explains it
+    const isLocked = ({ hoa }) => !secured && organisations.some(({ _id, twofactor }) => twofactor && String(_id) === String(hoa));
+    return [...found.values()].map((condo) => (isLocked(condo) ? { _id: condo._id, name: condo.name, type: condo.type } : condo)).sort((a, b) => a.name.localeCompare(b.name));
   }
 
   async getCondoExtendedInfo (condo, userid = undefined) {
@@ -144,17 +143,12 @@ export default class CondominiumService {
       // Its accounts depend on it
       delete condo.region;
     }
-    this.logger.info('Updating condominium #' + condoid, condo);
+    this.logger.info('Updating condominium #' + condoid);
     return condominiums.update(id(condoid.toString()), condo);
   }
 
   getAllEstates(condoid) {
-    return estates.getAllByCondo(id(condoid.toString())).then(async (estateslist) => {
-      for (let i = 0; i < estateslist.length; ++i) {
-        await this.container.get('estate').getEstateExtendedInfo(estateslist[i]);
-      }
-      return estateslist;
-    });
+    return estates.getAllByCondo(id(condoid.toString())).then((list) => this.container.get('estate').addRefs(list));
   }
 
   getAllEstatesets(condoid) {
@@ -203,8 +197,8 @@ export default class CondominiumService {
   }
 
   hidePastOwners(estate) {
-    for (const { toDate, refs } of estate?.owners || []) {
-      for (const key of ['user', 'guest'].filter((type) => toDate && refs?.[type])) {
+    for (const { refs } of (estate?.owners || []).filter((owner) => !isCurrentOwner(owner))) {
+      for (const key of ['user', 'guest'].filter((type) => refs?.[type])) {
         refs[key] = this.getName(refs[key]);
       }
     }
@@ -217,38 +211,31 @@ export default class CondominiumService {
         .filter(({ usufruct, bare, user }) => usufruct + bare > 0 && (user ? includeUsers : includeGuests))
         .map(({ user, guest }) => ({ owner: (user || guest).toString() }));
     }
-    return this.getAllEstates(condoid).then((estates) => {
-      const owners = [];
-      estates.forEach((estate) => {
-        if (estate.owners) {
-          estate.owners.forEach((owner) => {
-            let estateowner = { estate: estate._id.toString() };
-            if (includeUsers && owner.user && !owners.includes(owner.user.toString()) && !owner.toDate) {
-              estateowner.owner = owner.user.toString();
-              owners.push(estateowner);
-            }
-            if (includeGuests && owner.guest && !owners.includes(owner.guest.toString()) && !owner.toDate) {
-              estateowner.owner = owner.guest.toString();
-              owners.push(estateowner);
-            }
-          });
+    // Once, even with several lots
+    const owners = new Map();
+    for (const estate of await estates.getAllByCondo(id(condoid.toString()))) {
+      for (const { user, guest } of (estate.owners || []).filter((owner) => isCurrentOwner(owner))) {
+        const owner = (includeUsers && user) || (includeGuests && guest);
+        if (owner && !owners.has(owner.toString())) {
+          owners.set(owner.toString(), { estate: estate._id.toString(), owner: owner.toString() });
         }
-      });
-
-      return owners;
-    });
+      }
+    }
+    return [...owners.values()];
   }
 
-  /** With confirmed entries it is only archived: its books have to be kept for ten years. So are the paid invoices and the letters. */
+  /** With confirmed entries it is only archived: its books have to be kept for ten years. So are the paid invoices, the letters and the signed documents. */
   async remove(condoid) {
     const condo = id(condoid.toString());
-    if (await countEntries({ condo, state: 'confirmed' }) > 0 || await orders.count(condo, { state: { $in: ['paid', 'refunded'] } }) > 0 || await mailings.count(condo, {}) > 0) {
+    await this.container.get('meterlink').stopAll(condo);
+    if (await countEntries({ condo, state: 'confirmed' }) > 0 || await orders.count(condo, { state: { $in: ['paid', 'refunded'] } }) > 0 || await mailings.count(condo, {}) > 0 || await signatures.count(condo, { $or: [{ state: { $in: ['signed', 'completing'] }, test: { $ne: true } }, { fund: { $exists: true } }] }) > 0) {
       this.logger.info('Archiving condominium #' + condoid);
       await condominiums.setArchived(condo, new Date());
       return { archived: 1 };
     }
     this.logger.info('Removing condominium #' + condoid);
     await this.container.get('bank').disconnectAll(condo);
+    await this.container.get('signature').cancelAll(await condominiums.getById(condo));
     const names = (await db.getNames()).filter((name) => !KEPT.includes(name));
     const removal = await db.transaction(async () => {
       for (const name of names) {

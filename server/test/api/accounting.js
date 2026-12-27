@@ -19,6 +19,20 @@ describe('Accounting API', () => {
     expect(children.data.map((number) => number.code).sort()).to.deep.equal(['512', '514']);
   });
 
+  it('Should have the same default accounts and expense categories in English', async () => {
+    const getCodes = async (region) => (await api('GET', '/accounting/numbers?region=' + region, { token })).data.filter(({ condo }) => !condo).map(({ code, nclass, parent }) => [code, nclass, !!parent].join()).sort();
+    expect((await api('POST', '/expense/category/defaults?region=xx', { token })).status).to.equal(400);
+    await api('POST', '/expense/category/defaults?region=en', { token });
+    const { data: list } = await api('GET', '/expense/categories?region=en', { token });
+    expect(list.map(({ code, label }) => [code, label])).to.have.deep.members([['water', 'Water'], ['electricity', 'Electricity'], ['heating', 'Heating'], ['services', 'Management services and software'], ['agios', 'Bank charges']]);
+    const codes = await getCodes('en');
+    expect(codes).to.have.length(93).and.to.deep.equal(await getCodes('fr'));
+    // Only what is missing is added
+    await api('DELETE', '/expense/category/' + list[0]._id, { token });
+    expect((await api('POST', '/expense/category/defaults?region=en', { token })).data.map(({ code }) => code)).to.deep.equal([list[0].code]);
+    expect(await getCodes('en')).to.deep.equal(codes);
+  });
+
   it('Should open an exercise when creating a condominium', async () => {
     exercise = await waitFor(async () => {
       const res = await api('GET', c.base + '/accounting/exercise/current', { token });

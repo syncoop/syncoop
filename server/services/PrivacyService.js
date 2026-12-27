@@ -8,6 +8,8 @@ const isSame = (a, b) => String(a) === String(b);
 const DAY = 24 * 3600 * 1000;
 const MANDATE_DAYS = 430;
 const ATTEMPT_DAYS = 365;
+const SIGNATURE_DAYS = 365;
+const FUND_DAYS = 3 * 366; // Longer than a plan
 
 /** Replace an identifier everywhere in a document. */
 const replaceId = (value, from, to) => {
@@ -49,9 +51,16 @@ export default class PrivacyService {
       })),
       sales: await find('estatesales', { 'sellers.user': user }, {}),
       letters: await find('mailings', { 'recipient.key': 'user:' + user }, { auth: 0, code: 0, file: 0, hash: 0, sender: 0 }),
+      signatures: (await find('signatures', { 'signers.email': profile.contact.email.toLowerCase() }, {})).map(({ condo, name, state, created, signers }) => ({
+        condominium: condo, name, state, created, signatures: signers.filter(({ email }) => email === profile.contact.email.toLowerCase()).map(({ key, image, ...values }) => values)
+      })),
+      sheets: await find('sheetsignatures', { person: user }, { image: 0, key: 0 }),
       payments: await find('onlinepayments', { payer: 'user:' + user }, { label: 1, provider: 1, amount: 1, refunded: 1, state: 1, method: 1, date: 1, created: 1 }),
       orders: await find('planorders', { user }, { condo: 1, reference: 1, name: 1, total: 1, state: 1, created: 1 }),
       applications: await find('oauthgrants', { user }, { name: 1, client: 1, scopes: 1, created: 1, used: 1 }),
+      passkeys: await this.container.get('passkey').getAll(user),
+      drives: await find('drives', { condo: user }, { condo: 0 }),
+      meters: await this.container.get('meterlink').getOfUser(user),
       reports: (await find('matters', { $or: [{ author: user }, { 'events.user': user }] }, {})).map(({ condo, num, title, description, place, state, author, events, created }) => ({
         condominium: condo, num, created, ...(isSame(author, user) && { title, description, place, state }), messages: events.filter((event) => isSame(event.user, user) && event.text).map(({ date, text }) => ({ date, text }))
       })),
@@ -71,11 +80,9 @@ export default class PrivacyService {
    * Delete an account. The accounts and the assemblies have to be kept: they only keep the name of the person, as for somebody without
    * account. Nobody else can manage an organisation without its owner, so they have to remove it or give it before.
    */
-  async erase(userid, password) {
-    const user = await users.getById(id(userid.toString()), true);
-    if (!user || !await this.container.get('user').authenticate(user.username, String(password ?? ''))) {
-      throw new RuleError('erase_password', 'The password is not valid.');
-    }
+  async erase(userid, proof) {
+    const { _id } = await this.container.get('user').checkProof(userid, proof);
+    const user = await users.getById(_id, true);
     if (await db.get('hoas').count({ owner: user._id }) > 0) {
       throw new RuleError('erase_owner', 'This account owns an organisation.');
     }
@@ -102,9 +109,10 @@ export default class PrivacyService {
         for (const { _id } of records.get('sciassociates')) {
           await db.get('sciassociates').update({ _id }, { $set: { guest }, $unset: { user: '', email: '' } });
         }
-        for (const { _id, participants } of records.get('assemblies')) {
-          await db.get('assemblies').update({ _id }, { $set: { participants: replaceId(participants, user._id, guest) } });
+        for (const { _id, participants, sheet } of records.get('assemblies')) {
+          await db.get('assemblies').update({ _id }, { $set: { participants: replaceId(participants, user._id, guest), ...(sheet && { sheet: replaceId(sheet, user._id, guest) }) } });
         }
+        await db.get('sheetsignatures').updateAll({ person: user._id }, { $set: { person: guest, key: String(guest) } });
         for (const { _id, sellers } of records.get('estatesales')) {
           await db.get('estatesales').update({ _id }, { $set: { sellers: sellers.map(({ user: seller, ...values }) => (isSame(seller, user._id) ? { ...values, guest } : { ...values, ...(seller && { user: seller }) })) } });
         }
@@ -112,6 +120,8 @@ export default class PrivacyService {
       // The proofs of what was sent are kept as long as the other ones
       await db.get('mailchoices').remove({ key: 'user:' + user._id });
       await this.container.get('oauth').removeGrants({ user: user._id });
+      await this.container.get('passkey').removeAll(user._id);
+      await this.container.get('drive').forget(user._id);
       await db.get('hoas').updateAll({ $or: [{ users: user._id }, { accountants: user._id }] }, { $pull: { users: user._id, accountants: user._id } });
       await db.get('documents').updateAll({ forusers: user._id }, { $pull: { forusers: user._id } });
       // What was reported stays useful to the others, without its author
@@ -146,13 +156,22 @@ export default class PrivacyService {
       }
       await db.get('mailings').remove({ _id });
     }
+    // The signed documents stay, but not what was refused, canceled or late, once it does not count in a plan anymore. The drawings of a sheet are in its document
+    const requests = await db.get('signatures').find({ current: { $exists: false }, ended: { $lt: before(SIGNATURE_DAYS) }, $or: [{ fund: { $exists: false } }, { created: { $lt: before(FUND_DAYS) } }] });
+    for (const { _id, condo, file } of requests) {
+      await documents.removeFile(condo, file);
+      await db.get('signatures').remove({ _id });
+    }
     const result = {
       tenants,
+      signatures: requests.length,
+      sheets: (await db.get('sheetsignatures').remove({ created: { $lt: before(SIGNATURE_DAYS) } })).deleted,
       letters: letters.length,
       // Only what was really paid is part of the books
       payments: (await db.get('onlinepayments').remove({ state: { $in: ['failed', 'canceled', 'expired'] }, created: { $lt: before(ATTEMPT_DAYS) } })).deleted,
       // A direct debit can be contested during 13 months
       mandates: (await db.get('sepamandates').remove({ revoked: { $lt: before(MANDATE_DAYS) } })).deleted,
+      meterlinks: (await this.container.get('meterlink').applyRetention(now)).deleted,
       applications: (await this.container.get('oauth').applyRetention(now)).deleted,
       notifications: (await db.get('notifications').remove({ created: { $lt: before(notifications) } })).deleted,
       users: (await db.get('users').remove({ state: 'unconfirmed', created: { $lt: before(unconfirmed) } })).deleted

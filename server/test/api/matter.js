@@ -80,7 +80,7 @@ describe('Incidents, works and claims', () => {
     }
     const container = (await import('../../container.js')).default;
     expect((await container.get('privacy').export(owner._id)).reports[0].messages.map(({ text }) => text)).to.eql(['Any news?']);
-    await container.get('privacy').erase(owner._id, 'long-secret-1');
+    await container.get('privacy').erase(owner._id, { password: 'long-secret-1' });
     const { data: kept } = await call('GET', '/' + matter._id);
     expect(JSON.stringify(kept)).to.not.include(owner._id);
     expect(kept.title).to.equal('Leak');

@@ -42,7 +42,7 @@ const schema = restschema.keys({
 
 // Never returned unless explicitly requested: the confirmation code allows to reset the password
 const secretfields = {
-  password: 0, salt: 0, confirmcode: 0, confirmexpire: 0, 'newemail.code': 0, 'twofactor.secret': 0, 'twofactor.counter': 0, 'twofactor.recovery': 0
+  password: 0, salt: 0, confirmcode: 0, confirmexpire: 0, 'newemail.code': 0, 'twofactor.secret': 0, 'twofactor.counter': 0, 'twofactor.recovery': 0, 'twofactor.code': 0
 };
 // The sessions opened before are not valid anymore
 const closeSessions = { $inc: { sessionversion: 1 } };
@@ -74,6 +74,10 @@ function getByUsernameOrEmail(username, secrets = false) {
 
 function getById(userid, secrets = false) {
   return users.findOne({ _id: userid }, (!secrets) ? { projection: secretfields } : undefined);
+}
+
+function getByIds(userids) {
+  return users.find({ _id: { $in: userids } }, { projection: secretfields });
 }
 
 function create(user) {
@@ -113,8 +117,8 @@ function validatePassword(password) {
 
 /** The password is already hashed. */
 function updatePassword(username, password) {
-  // A confirmation code cannot be used anymore once the password changed
-  return users.update({ username: username }, { $set: { password }, $unset: { confirmcode: '', confirmexpire: '' }, ...closeSessions });
+  // A confirmation code, or a new email address, cannot be used anymore once the password changed
+  return users.update({ username: username }, { $set: { password }, $unset: { confirmcode: '', confirmexpire: '', newemail: '' }, ...closeSessions });
 }
 
 function validateEmail(email) {
@@ -152,6 +156,29 @@ async function useCode(userid, counter) {
   return (await users.update({ _id: userid, 'twofactor.counter': { $lt: counter } }, { $set: { 'twofactor.counter': counter } })).matched > 0;
 }
 
+/** { hash, sent, expires, attempts }: the last one sent by email. */
+function setEmailCode(userid, code) {
+  return users.update({ _id: userid, twofactor: { $exists: true } }, { $set: { 'twofactor.code': code } });
+}
+
+/** Used once, after a few attempts at most. */
+async function useEmailCode(userid, hash, max) {
+  const { matched } = await users.update({ _id: userid, 'twofactor.code.hash': hash, 'twofactor.code.expires': { $gt: new Date() }, 'twofactor.code.attempts': { $lt: max } }, { $unset: { 'twofactor.code': '' } });
+  if (!matched) {
+    await users.update({ _id: userid, 'twofactor.code': { $exists: true } }, { $inc: { 'twofactor.code.attempts': 1 } });
+  }
+  return matched > 0;
+}
+
+/** The account is then only opened with a passkey. */
+function removePassword(userid) {
+  return users.update({ _id: userid }, { $unset: { password: '' } });
+}
+
+function closeAllSessions(userid) {
+  return users.update({ _id: userid }, closeSessions);
+}
+
 async function useRecoveryCode(userid, hash) {
   return (await users.update({ _id: userid, 'twofactor.recovery': hash }, { $pull: { 'twofactor.recovery': hash } })).matched > 0;
 }
@@ -186,6 +213,7 @@ export {
   getAll,
   getByUsernameOrEmail,
   getById,
+  getByIds,
   validatePassword,
   updatePassword,
   validateEmail,
@@ -195,6 +223,10 @@ export {
   setSharing,
   setTwoFactor,
   useCode,
+  setEmailCode,
+  useEmailCode,
+  removePassword,
+  closeAllSessions,
   useRecoveryCode,
   updateConfirmCode,
   updateState,

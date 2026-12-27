@@ -23,10 +23,6 @@ class MailService extends BaseService {
     download(name + '.pdf', data, 'application/pdf')
   }
 
-  callProviders (hoaid, method, provider = '', data = undefined) {
-    return this.api.request({ method, url: '/hoa/' + hoaid + '/mail' + (provider && '/' + provider), data }).then(this.returnResponse)
-  }
-
   /** The token of the link of the recipient replaces the session. */
   callDelivery (token, method = 'get', path = '', data = undefined) {
     return this.api.request({ method, url: '/delivery' + path, data, headers: { 'Delivery-Token': token } }).then(this.returnResponse)

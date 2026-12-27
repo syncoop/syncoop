@@ -6,10 +6,10 @@ import * as condominiums from '../db/condominiums.js';
 import db, { id } from '../db/connection.js';
 import { orders, payments } from '../db/connectors.js';
 import { mailings } from '../db/mail.js';
+import { signatures } from '../db/signatures.js';
 import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { change, runAlone } from './lock.js';
-import { providers } from './payment/providers.js';
 import { CATEGORIES } from './scichart.js';
 import { addDays, addMonths, getToday, toDay } from './scirules.js';
 import { getTexts } from './texts.js';
@@ -18,8 +18,11 @@ const NOTICE_DAYS = 15;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Without the ones which look alike
 const renderInvoice = pug.compileFile(fileURLToPath(new URL('../emails/planinvoice.pug', import.meta.url)));
 const MAX_LETTERS = 5000;
-// What never left does not count. A letter which is maybe sent does
-const NOT_SENT = { state: { $in: ['failed', 'canceled'] }, reference: { $exists: false }, error: { $ne: 'mail_uncertain' } };
+/** What a plan includes, and what does not count: it never left. What is maybe sent does. */
+const INCLUDED = {
+  letters: { collection: mailings.collection, unsent: { state: { $in: ['failed', 'canceled'] }, reference: { $exists: false }, error: { $ne: 'mail_uncertain' } } },
+  signatures: { collection: signatures.collection, unsent: { state: 'failed', reference: { $exists: false }, error: { $ne: 'signature_uncertain' } } }
+};
 const isSame = (a, b) => String(a) === String(b);
 
 /** Buyer of the `pro` level: an organisation, for everything it manages. It has no documents and no books here. */
@@ -29,7 +32,7 @@ export const getOrganisation = (hoa) => ({ _id: hoa._id, type: 'hoa', name: hoa.
  * Paid plans of the service, only when the operator sets a price. A condominium or an SCI orders `premium` for itself, an organisation orders `pro`
  * for everything it manages. They order it for some months, and pay the operator with a bank transfer or a provider. The price depends on the
  * number of people, as the registered letters do: a plan includes some, and more can be bought. Nothing is renewed by itself. Once paid, the invoice is in its documents and in its books. Without the plan
- * anymore, only what costs money to the operator stops (the automatic reading of the bank, and the included letters): the data and all the rest stay available.
+ * anymore, only what costs money to the operator stops (the automatic reading of the bank, the included letters and signatures): the data and all the rest stay available.
  */
 export default class PlanService {
   constructor(container) {
@@ -64,18 +67,21 @@ export default class PlanService {
 
   /** What an order costs, `added` being the letters bought on top of the included ones. */
   async getQuote(target, kind = 'plan', added = 0) {
-    const { vat: rate, letters } = this.getPlan();
+    const { vat: rate, letters, signatures: signing } = this.getPlan();
     const { level, name, price: base, person, entity } = this.getOffer(target);
     const { people, entities = 0 } = await this.count(target);
     const only = kind === 'letters';
     const included = only ? 0 : Math.ceil((letters?.person || 0) * people);
     const price = roundAmount((only ? 0 : base + person * people + entity * entities) + added * (letters?.price || 0));
     const vat = roundAmount(price * rate / 100);
-    return { level, kind, name, people, ...(level === 'pro' && { entities }), letters: included + added, price, rate, vat, total: roundAmount(price + vat) };
+    return { level, kind, name, people, ...(level === 'pro' && { entities }), letters: included + added, signatures: only || !signing ? 0 : signing.count * (level === 'pro' ? entities : 1), price, rate, vat, total: roundAmount(price + vat) };
   }
 
-  getProviders() {
-    return Object.entries(config.plan?.providers || {}).map(([provider, credentials]) => ({ provider, name: providers[provider].name, test: providers[provider].isTest?.(credentials) ?? !!credentials.test }));
+  async getProviders() {
+    const accounts = config.plan?.providers || {};
+    return (await this.container.get('module').getActive('payment')).filter(({ id: provider }) => accounts[provider]).map(({ id: provider, name, isTest }) => ({
+      provider, name, test: isTest?.(accounts[provider]) ?? !!accounts[provider].test
+    }));
   }
 
   getCredentials(provider) {
@@ -114,41 +120,44 @@ export default class PlanService {
     if (!config.plan || (target.type === 'hoa' && !config.plan.pro)) {
       return { enabled: false };
     }
-    const { description, terms, months, iban, seller, letters } = config.plan;
+    const { description, terms, months, iban, seller, letters, signatures: signing } = config.plan;
     const { person, entity, price: base } = this.getOffer(target);
     const shared = target.hoa && await this.getEnd(id(target.hoa.toString()));
     return {
-      enabled: true, description, terms, months, ...await this.getQuote(target), base, person, entity, iban, seller: seller.name, providers: this.getProviders(), until: await this.getEnd(target._id), ...(shared && { shared }),
-      ...(letters && { mail: { price: letters.price, pages: letters.pages, ...await this.getLetters(target) } }), bank: this.container.get('bank').isSyncEnabled(),
+      enabled: true, description, terms, months, ...await this.getQuote(target), base, person, entity, iban, seller: seller.name, providers: await this.getProviders(), until: await this.getEnd(target._id), ...(shared && { shared }),
+      ...(letters && { mail: { price: letters.price, pages: letters.pages, ...await this.getIncluded(target, 'letters') } }),
+      ...(signing && { sign: { people: signing.people, ...await this.getIncluded(target, 'signatures') } }), bank: !!await this.container.get('bank').getReader(),
       orders: (await orders.getAll(target._id, {}, { created: -1 })).map(({ user, seller: own, payment, ...order }) => order)
     };
   }
 
-  /* ---- Included letters ---- */
+  /* ---- Included letters and signatures ---- */
 
   /** What is left in each paid order, the one which ends first being used first. A condominium uses its own ones before those of its organisation. */
-  async getFunds(target, except = undefined, now = new Date()) {
-    if (!config.plan?.letters) {
+  async getFunds(target, what, except = undefined, now = new Date()) {
+    if (!config.plan?.[what]) {
       return [];
     }
+    const { collection, unsent } = INCLUDED[what];
     const sources = this.getSources(target);
-    const list = await orders.collection.find({ condo: { $in: sources }, state: 'paid', letters: { $gt: 0 }, from: { $lte: now }, to: { $gt: now } }, { sort: { to: 1, created: 1 } });
-    const sent = await mailings.collection.find({ fund: { $in: list.map(({ _id }) => _id) }, $nor: [NOT_SENT], ...(except && { _id: { $ne: except } }) }, { projection: { fund: 1, units: 1 } });
-    return sources.flatMap((source) => list.filter(({ condo }) => isSame(condo, source))).map(({ _id, letters }) => ({
-      _id, letters, left: Math.max(0, letters - sent.filter(({ fund }) => isSame(fund, _id)).reduce((total, { units }) => total + units, 0))
+    const list = await orders.collection.find({ condo: { $in: sources }, state: 'paid', [what]: { $gt: 0 }, from: { $lte: now }, to: { $gt: now } }, { sort: { to: 1, created: 1 } });
+    const sent = await collection.find({ fund: { $in: list.map(({ _id }) => _id) }, $nor: [unsent], ...(except && { _id: { $ne: except } }) }, { projection: { fund: 1, units: 1 } });
+    return sources.flatMap((source) => list.filter(({ condo }) => isSame(condo, source))).map(({ _id, [what]: total }) => ({
+      _id, total, left: Math.max(0, total - sent.filter(({ fund }) => isSame(fund, _id)).reduce((total, { units }) => total + units, 0))
     }));
   }
 
-  async getLetters(target) {
-    const funds = await this.getFunds(target);
+  /** `what` is `letters` or `signatures`. */
+  async getIncluded(target, what) {
+    const funds = await this.getFunds(target, what);
     const sum = (key) => funds.reduce((total, fund) => total + fund[key], 0);
-    return { total: sum('letters'), left: sum('left') };
+    return { total: sum('total'), left: sum('left') };
   }
 
-  /** The task gets the order which pays for each letter. Nothing else uses them before its end. */
-  useLetters(condo, { count, units, except }, task) {
-    return runAlone('planletters' + condo.hoa, async () => {
-      const funds = await this.getFunds(condo, except);
+  /** The task gets the order which pays for each one. Nothing else uses them before its end. */
+  useIncluded(condo, what, { count, units, except }, task) {
+    return runAlone('plan' + what + condo.hoa, async () => {
+      const funds = await this.getFunds(condo, what, except);
       const used = [];
       for (const fund of funds) {
         for (; used.length < count && fund.left >= units; fund.left -= units) {
@@ -156,7 +165,7 @@ export default class PlanService {
         }
       }
       if (used.length < count) {
-        throw new RuleError('plan_letters', 'There are not enough letters left in the plan.');
+        throw new RuleError('plan_' + what, 'There are not enough ' + what + ' left in the plan.');
       }
       return task(used);
     });
@@ -168,6 +177,14 @@ export default class PlanService {
       throw new RuleError('mail_channel', 'This way to send is not configured.');
     }
     return letters.credentials;
+  }
+
+  getSignatureCredentials(provider) {
+    const signing = config.plan?.signatures;
+    if (signing?.provider !== provider) {
+      throw new RuleError('signature_channel', 'This way to sign is not configured.');
+    }
+    return signing.credentials;
   }
 
   /* ---- Orders of a condominium, an SCI or an organisation ---- */
@@ -264,7 +281,7 @@ export default class PlanService {
   pay(condo, orderid, { provider, language }) {
     return runAlone('plan' + condo._id, async () => {
       const order = await this.getOrder(condo._id, orderid);
-      const found = this.getProviders().find((item) => item.provider === provider);
+      const found = (await this.getProviders()).find((item) => item.provider === provider);
       if (!found) {
         throw new RuleError('connector_missing', 'This provider is not connected.');
       }
@@ -439,12 +456,13 @@ export default class PlanService {
 
   async getAllOrders() {
     const list = await orders.collection.find({}, { sort: { created: -1 }, limit: 1000 });
-    const sent = await mailings.collection.find({ fund: { $exists: true }, $nor: [NOT_SENT] }, { projection: { fund: 1, units: 1, price: 1 } });
+    const sent = await mailings.collection.find({ fund: { $exists: true }, $nor: [INCLUDED.letters.unsent] }, { projection: { fund: 1, units: 1, price: 1 } });
+    const signed = await signatures.collection.find({ fund: { $exists: true }, $nor: [INCLUDED.signatures.unsent] }, { projection: { fund: 1, units: 1 } });
     return Promise.all(list.map(async ({ user, seller, ...order }) => {
       const own = sent.filter(({ fund }) => isSame(fund, order._id));
       const sum = (key) => own.reduce((total, item) => total + (item[key] || 0), 0);
       // The cost is what the provider of the letters tells: the operator can compare it with the price
-      return { ...order, condoname: (await this.getCustomer(order))?.name || order.buyer.name, used: sum('units'), cost: roundAmount(sum('price')) };
+      return { ...order, condoname: (await this.getCustomer(order))?.name || order.buyer.name, used: sum('units'), signed: signed.filter(({ fund }) => isSame(fund, order._id)).reduce((total, { units }) => total + units, 0), cost: roundAmount(sum('price')) };
     }));
   }
 
@@ -519,8 +537,8 @@ export default class PlanService {
       return;
     }
     for (const order of await orders.collection.find({ kind: 'plan', state: 'paid', noticed: { $exists: false }, to: { $gt: now, $lt: addDays(now, NOTICE_DAYS) } })) {
-      await orders.set(order.condo, order._id, { noticed: now });
-      if (isSame((await this.getEnd(order.condo, now))?.getTime(), order.to.getTime())) {
+      const { matched } = await orders.collection.update({ _id: order._id, noticed: { $exists: false } }, { $set: { noticed: now } });
+      if (matched && isSame((await this.getEnd(order.condo, now))?.getTime(), order.to.getTime())) {
         await this.notifyManagers(order, 'plan_end');
       }
     }

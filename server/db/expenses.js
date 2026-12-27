@@ -27,6 +27,7 @@ const schema = pubschema.keys({
 });
 
 const expenses = db.get('expenses');
+expenses.createIndex({ condo: 1 });
 
 // A removed expense which is still in the books is kept for them, with its budget
 const REMOVED = { removed: { $exists: false } };

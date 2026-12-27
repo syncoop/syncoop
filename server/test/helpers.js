@@ -1,7 +1,7 @@
 import { context } from './setup.js';
 
 // The same as in config.js, which needs the environment of the tests
-export const config = { legal: { terms: '2026-12-25', processing: '2026-12-25' } };
+export const config = { legal: { terms: '2026-12-26', processing: '2026-12-27' } };
 
 export async function api(method, path, { token, body, headers: values = {} } = {}) {
   const headers = { ...values };
@@ -36,7 +36,7 @@ export async function createUser({ admin = false } = {}) {
     throw new Error('Not registered: ' + registered.status + ' ' + JSON.stringify(registered.data));
   }
   const { confirmcode } = await context.db.collection('users').findOne({ username });
-  await api('PUT', '/auth/confirm/' + username + '/' + encodeURIComponent(confirmcode));
+  await api('PUT', '/auth/confirm/' + username + '/' + encodeURIComponent(confirmcode), { body: { password: 'long-secret-1' } });
   if (admin) {
     await context.db.collection('users').updateOne({ username }, { $set: { roles: ['ROLE_USER', 'ROLE_ADMIN'] } });
   }

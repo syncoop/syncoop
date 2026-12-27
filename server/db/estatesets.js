@@ -12,6 +12,7 @@ const schema = Joi.object().keys({
 });
 
 const estatesets = db.get('estatesets');
+estatesets.createIndex({ condo: 1 });
 
 function getAllByCondo(condoid) {
   return estatesets.find({ condo: condoid });

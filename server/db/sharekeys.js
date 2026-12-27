@@ -15,6 +15,7 @@ const schema = Joi.object().keys({
 });
 
 const sharekeys = db.get('sharekeys');
+sharekeys.createIndex({ condo: 1 });
 
 function getAll(condoid) {
   return sharekeys.find({ condo: condoid }, { sort: { label: 1 } });

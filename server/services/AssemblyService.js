@@ -6,6 +6,7 @@ import { InvalidRequestError, RuleError } from './errors.js';
 import { getDay, getRules } from './assemblyrules.js';
 import { SCI_REGION } from './scirules.js';
 import { getTexts } from './texts.js';
+import { isCurrentOwner } from './owners.js';
 
 const TRANSITIONS = {
   draft: ['published', 'canceled'],
@@ -131,7 +132,7 @@ export default class AssemblyService {
     estates.forEach((estate) => {
       const weight = Number(estate.fraction) || 0;
       total += weight;
-      const current = (estate.owners || []).findLast((owner) => !owner.toDate || new Date(owner.toDate) > now);
+      const current = (estate.owners || []).findLast((owner) => isCurrentOwner(owner, now));
       const ownerid = current && (current.user || current.guest);
       if (ownerid) {
         const key = ownerid.toString();
@@ -180,7 +181,7 @@ export default class AssemblyService {
       }));
     }
     // TODO: populate default list of agenda items based on local regulation (using HOA country?)
-    this.logger.info('Creating new assembly for condominium #' + condoid, assembly);
+    this.logger.info('Creating new assembly for condominium #' + condoid);
     const { participants, totalweight } = await this.buildParticipants(condoid, region);
     return assemblies.create({ ...assembly, participants, totalweight });
   }
@@ -313,14 +314,17 @@ export default class AssemblyService {
     return this.getById(condoid, assemblyid, true);
   }
 
-  /** Generate the minutes of a closed assembly as a document shared with all the co-owners. The names left empty are written by hand. */
+  /**
+   * Generate the minutes of a closed assembly as a document shared with all the co-owners. The names left empty are written by hand. With `electronic`,
+   * there is no place to sign: a page with the signatures is added.
+   */
   async generateMinutes(condoid, assemblyid, bureau) {
     const assembly = await this.getById(condoid, assemblyid);
     if (!assembly) {
       return null;
     }
     const names = Object.fromEntries(['president', 'secretary', 'scrutineers'].map((key) => [key, String(bureau?.[key] ?? '').trim().slice(0, 200)]));
-    return this.generateDocument(assembly, 'minutes', ['closed'], await this.getSyndic(assembly.condo), { bureau: names });
+    return this.generateDocument(assembly, 'minutes', ['closed'], await this.getSyndic(assembly.condo), { bureau: names, electronic: bureau?.electronic === true });
   }
 
   /**
@@ -343,16 +347,19 @@ export default class AssemblyService {
 
   /**
    * Generate the sheet signed by the participants, only for the managers as it contains the addresses. The attendance and the votes change
-   * until the assembly is closed: a new sheet replaces the previous one.
+   * until the assembly is closed: a new sheet replaces the previous one. The one signed on a screen has to be sealed, see AttendanceSheetService.js.
    */
-  async generateAttendanceSheet(condoid, assemblyid) {
+  async generateAttendanceSheet(condoid, assemblyid, seal = undefined) {
     const assembly = await this.getById(condoid, assemblyid);
     if (!assembly) {
       return null;
     }
+    if (assembly.sheet?.electronic && !seal) {
+      throw new RuleError('sheet_electronic', 'This sheet is signed on a screen.');
+    }
     const previous = assembly.attendancesheet;
     const result = await this.generateDocument(
-      assembly, 'attendancesheet', ['published', 'opened', 'closed'], await this.getSyndic(assembly.condo), {}, { forusers: [] }, previous
+      assembly, 'attendancesheet', ['published', 'opened', 'closed'], await this.getSyndic(assembly.condo), {}, { forusers: [] }, previous, seal
     );
     if (previous) {
       await this.container.get('document').remove(assembly.condo, previous);
@@ -368,7 +375,7 @@ export default class AssemblyService {
   }
 
   /** The key is the one of the page, of the name of the document, and of the assembly field with the identifier of the document. */
-  async generateDocument(assembly, key, states, user, values, options = {}, previous = undefined) {
+  async generateDocument(assembly, key, states, user, values, options = {}, previous = undefined, seal = undefined) {
     const res = await assemblies.startDocument(assembly.condo, assembly._id, key, states, values, previous);
     if (!res.matched) {
       throw new RuleError(key + '_refused', 'The assembly is not in the state `' + states.join('` or `') + '`, or it already has this document.');
@@ -378,10 +385,12 @@ export default class AssemblyService {
     try {
       const documents = this.container.get('document');
       const doc = await documents.generatePDF(assembly.condo, key, { condoid: assembly.condo, assemblyid: assembly._id }, user, '#' + key);
+      await seal?.(doc._id, user);
       await documents.create(assembly.condo, doc._id, {
         name: getTexts(user)[key] + ' - ' + assembly.label,
         filetype: doc.filetype,
         category: 'general_assemblies',
+        ...(seal && { signed: new Date() }),
         ...options
       });
       docid = doc._id;
@@ -435,10 +444,38 @@ export default class AssemblyService {
     return !(await condominiums.getCondoPermissionsForUser(await condominiums.getById(condoid), personid)).includes('participate');
   }
 
+  /** The co-owners and their representatives propose names for the bureau of the assembly, as well as the managers. */
+  async getBureauNames(condoid, assemblyid) {
+    const assembly = await this.getById(condoid, assemblyid);
+    if (!assembly) {
+      return null;
+    }
+    const names = new Map();
+    const add = (contact, group) => {
+      const name = [contact?.firstname, contact?.lastname].filter(Boolean).join(' ');
+      if (name && !names.has(name)) {
+        names.set(name, { name, group });
+      }
+    };
+    // Those who were there first
+    const isThere = ({ attend, procuration }) => attend || procuration;
+    for (const participant of [...assembly.participants].sort((a, b) => !!isThere(b) - !!isThere(a))) {
+      const person = await this.findPerson(assembly.condo, participant.procuration || participant.owner);
+      add(person?.contact, isThere(participant) ? 'present' : 'absent');
+    }
+    const managers = [];
+    for (const userid of await this.container.get('condominium').getManagers(await this.container.get('condominium').getById(assembly.condo))) {
+      const contact = (await this.container.get('user').getById(id(userid)))?.contact;
+      add(contact, 'manager');
+      managers.push([contact?.firstname, contact?.lastname].filter(Boolean).join(' '));
+    }
+    return { names: [...names.values()], managers: managers.filter(Boolean) };
+  }
+
   /** What a representative needs to vote, without anything about the other participants. */
   async prepareForLink({ assembly, participants, person }) {
     const condo = await this.container.get('condominium').getById(assembly.condo);
-    const { label, type, date, place, state, totalweight, agenda } = assembly;
+    const { label, type, date, place, state, totalweight, agenda, sheet, attendancesheet } = assembly;
     const represented = [];
     for (const participant of participants) {
       const { code, weight, votes, confirmed } = participant;
@@ -449,7 +486,9 @@ export default class AssemblyService {
       condo: condo.name,
       representative: { contact: { firstname: person?.contact.firstname, lastname: person?.contact.lastname } },
       assembly: { label, type, date, place, state, totalweight, agenda },
-      participants: represented
+      participants: represented,
+      // Whether they still have to sign the attendance sheet
+      sheet: state === 'opened' && !!sheet?.electronic && !attendancesheet && !sheet.signed.some((signer) => isSame(signer, participants[0].procuration))
     };
   }
 
@@ -602,6 +641,7 @@ export default class AssemblyService {
       throw new RuleError('attendance_closed', 'The attendance cannot change anymore.');
     }
     if (values.procuration && !isSame(participant.procuration, values.procuration)) {
+      await this.container.get('attendancesheet').forget(assembly, values.procuration);
       // In the background: the attendance is saved, whatever happens to the email
       this.tellRepresentative(assembly, values.procuration, attendance.type === 'user').catch((error) => this.logger.error(error));
     }

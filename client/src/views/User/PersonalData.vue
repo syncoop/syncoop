@@ -7,39 +7,26 @@
     </v-card>
     <v-card>
       <v-card-title>{{ $t('privacy.erase') }}</v-card-title>
-      <v-form @submit.prevent="$validated($event, () => { confirming = true })">
-        <v-card-text>
-          <p class="mb-4">{{ $t('privacy.erase_text') }}</p>
-          <v-text-field v-model="password" type="password" autocomplete="current-password" :label="$t('user.security.currentpassword')" :rules="$rules('required', $t('user.security.currentpassword'))"></v-text-field>
-        </v-card-text>
-        <v-card-actions><v-btn color="error" variant="text" type="submit" :disabled="sending">{{ $t('privacy.erase') }}</v-btn></v-card-actions>
-      </v-form>
+      <v-card-text>{{ $t('privacy.erase_text') }}</v-card-text>
+      <v-card-actions><v-btn color="error" variant="text" :disabled="sending" @click="erase">{{ $t('privacy.erase') }}</v-btn></v-card-actions>
     </v-card>
-    <v-dialog v-model="confirming" max-width="600">
-      <v-card>
-        <v-card-title>{{ $t('privacy.erase') }}</v-card-title>
-        <v-card-text>{{ $t('privacy.erase_confirm') }}</v-card-text>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn variant="text" @click="confirming = false">{{ $t('form.no') }}</v-btn>
-          <v-btn color="red" variant="text" @click="erase">{{ $t('form.yes') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <ProofDialog ref="proof" />
   </div>
 </template>
 
 <script>
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
+import ProofDialog from '@/components/ProofDialog.vue'
 import UserService from '@/services/UserService'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'PersonalData',
+  components: {
+    ProofDialog
+  },
   data: () => ({
-    password: null,
-    confirming: false,
     sending: false
   }),
   computed: {
@@ -61,16 +48,18 @@ export default {
       this.sending = false
     },
     async erase () {
-      this.confirming = false
-      this.sending = true
       try {
-        await UserService.erase(this.password)
-        this.authStore.logout()
-        this.$router.push('/')
+        const security = await UserService.call('get', 'security')
+        this.$refs.proof.open({
+          title: this.$t('privacy.erase'), text: this.$t('privacy.erase_confirm'), security, save: proof => UserService.erase(proof),
+          saved: () => {
+            this.authStore.logout()
+            this.$router.push('/')
+          }
+        })
       } catch (error) {
         UIService.showRestError(error)
       }
-      this.sending = false
     }
   }
 }

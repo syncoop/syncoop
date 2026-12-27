@@ -6,6 +6,7 @@
       <v-col>
         <v-card-text>
           <v-treeview
+            :key="version"
             v-model:activated="tree"
             :load-children="retrieveNumbers"
             :items="numbers"
@@ -88,22 +89,30 @@ export default {
   data: () => ({
     tree: [],
     loading: false,
+    version: 0, // Another tree each time: it remembers what it already read
     numbers: [],
     region: 'en'
   }),
   mounted: function () {
-    this.numbers = [
-      { label: this.$t('accounting.class_advance'), nclass: 'advance', _id: 'advance', computed: true, children: [] },
-      { label: this.$t('accounting.class_asset'), nclass: 'asset', _id: 'asset', computed: true, children: [] },
-      { label: this.$t('accounting.class_thirdparty'), nclass: 'thirdparty', _id: 'thirdparty', computed: true, children: [] },
-      { label: this.$t('accounting.class_financial'), nclass: 'financial', _id: 'financial', computed: true, children: [] },
-      { label: this.$t('accounting.class_expense'), nclass: 'expense', _id: 'expense', computed: true, children: [] },
-      { label: this.$t('accounting.class_income'), nclass: 'income', _id: 'income', computed: true, children: [] }
-    ]
+    this.setClasses()
   },
   methods: {
+    /** The numbers of a class are read when it is opened. */
+    setClasses () {
+      this.tree = []
+      this.version++
+      this.numbers = [
+        { label: this.$t('accounting.class_advance'), nclass: 'advance', _id: 'advance', computed: true, children: [] },
+        { label: this.$t('accounting.class_asset'), nclass: 'asset', _id: 'asset', computed: true, children: [] },
+        { label: this.$t('accounting.class_thirdparty'), nclass: 'thirdparty', _id: 'thirdparty', computed: true, children: [] },
+        { label: this.$t('accounting.class_financial'), nclass: 'financial', _id: 'financial', computed: true, children: [] },
+        { label: this.$t('accounting.class_expense'), nclass: 'expense', _id: 'expense', computed: true, children: [] },
+        { label: this.$t('accounting.class_income'), nclass: 'income', _id: 'income', computed: true, children: [] }
+      ]
+    },
     regionChanged (region) {
       this.region = region
+      this.setClasses()
     },
     async retrieveNumbers (parent) {
       return AccountingService.getAccountingNumbers(parent, this.region).then(
@@ -116,7 +125,7 @@ export default {
     createDefaultAccountingNumbers () {
       return AccountingService.createDefaultAccountingNumbers(this.region).then(
         () => {
-          window.location.reload()
+          this.setClasses()
         },
         UIService.showRestError
       )

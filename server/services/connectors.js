@@ -3,45 +3,54 @@ import { InvalidRequestError, RuleError } from './errors.js';
 import { decrypt, encrypt } from './mail/secrets.js';
 
 /**
- * Accounts of a condominium or an SCI with external providers, for one use (`kind`). They are always optional, and belong to the entity itself: the
- * money and the invoices are its own ones. The secrets are encrypted, and never sent back.
+ * Accounts of a condominium, an SCI or an organisation with the modules of one kind. They are always optional, and belong to the entity itself: the
+ * money, the letters and the invoices are its own ones. The secrets are encrypted, and never sent back.
  */
 export class Connectors {
-  constructor(kind, providers) {
+  /** `missing` is the code of the error when there is no account. */
+  constructor(kind, container, missing = 'connector_missing') {
     this.kind = kind;
-    this.providers = providers;
+    this.container = container;
+    this.missing = missing;
   }
 
-  async getAll(condoid) {
-    const known = new Map((await connectors.getAll(condoid, { kind: this.kind })).map((item) => [item.provider, item]));
-    return Object.entries(this.providers).map(([provider, { name, website, fields, isTest }]) => {
+  get modules() {
+    return this.container.get('module');
+  }
+
+  /** A module which is off is only shown when it is connected. */
+  async getAll(owner) {
+    const known = new Map((await connectors.getAll(owner, { kind: this.kind })).map((item) => [item.provider, item]));
+    return (await this.modules.getStates(this.kind)).filter(({ module, off }) => !off || known.has(module.id)).map(({ module, off }) => {
+      const { id: provider, name, website, description, fields, isTest, methods, qualified } = module;
       const connector = known.get(provider);
       const values = connector && decrypt(connector.credentials);
       return {
-        provider, name, website, choice: !isTest, fields: fields.map(({ key, secret, optional }) => ({ key, secret: !!secret, optional: !!optional })),
+        provider, name, website, ...(module.private && { private: true, description }), choice: !isTest, ...(off && { off }), ...(methods && { methods, qualified }),
+        fields: fields.map(({ key, label, secret, optional, live }) => ({ key, label, secret: !!secret, optional: !!optional, live: !!live })),
         ...(connector && { connected: connector.updated, test: connector.test, broken: !values, values: Object.fromEntries(fields.filter(({ secret }) => !secret).map(({ key }) => [key, values?.[key]])) })
       };
     });
   }
 
   /** The ones which can be used now. */
-  async getUsable(condoid) {
-    return (await this.getAll(condoid)).filter(({ connected, broken }) => connected && !broken);
+  async getUsable(owner) {
+    return (await this.getAll(owner)).filter(({ connected, broken, off }) => connected && !broken && !off);
   }
 
-  /** `reference` is what the provider can check, such as a SIREN number. */
-  async save(condo, provider, values, reference = condo.siren) {
-    const target = Object.hasOwn(this.providers, provider) ? this.providers[provider] : undefined;
-    if (!target) {
+  /** `reference` is what the module can check, such as a SIREN number. */
+  async save(owner, provider, values, reference = undefined) {
+    if (!this.modules.find(this.kind, provider)) {
       return null;
     }
-    const [previous] = await connectors.getAll(condo._id, { kind: this.kind, provider });
+    const target = await this.modules.check(this.kind, provider);
+    const [previous] = await connectors.getAll(owner, { kind: this.kind, provider });
     const known = previous && decrypt(previous.credentials);
     const credentials = { test: values.test === true };
-    for (const { key, optional, max = 1000 } of target.fields) {
-      // A secret which is not given again stays the same
+    for (const { key, optional, live, max = 1000 } of target.fields) {
+      // A secret which is not given again stays the same. Some fields are only for a real account
       credentials[key] = String(values[key] ?? '').trim().slice(0, max) || known?.[key];
-      if (!credentials[key] && !optional) {
+      if (!credentials[key] && !optional && !(live && credentials.test)) {
         throw new InvalidRequestError('The field `' + key + '` is missing.');
       }
     }
@@ -49,19 +58,20 @@ export class Connectors {
     // Some accounts know by themselves whether they are test ones
     const checked = await target.check(credentials, reference);
     credentials.test = checked?.test ?? target.isTest?.(credentials) ?? credentials.test;
-    await connectors.collection.update({ condo: condo._id, kind: this.kind, provider }, { $set: { credentials: encrypt(credentials), test: credentials.test, updated: new Date() } }, { upsert: true });
+    await connectors.collection.update({ condo: owner, kind: this.kind, provider }, { $set: { credentials: encrypt(credentials), test: credentials.test, updated: new Date() } }, { upsert: true });
     return { saved: true, test: credentials.test };
   }
 
-  remove(condoid, provider) {
-    return connectors.remove(condoid, { kind: this.kind, provider: String(provider) });
+  remove(owner, provider) {
+    return connectors.remove(owner, { kind: this.kind, provider: String(provider) });
   }
 
-  async getCredentials(condoid, provider) {
-    const [connector] = await connectors.getAll(condoid, { kind: this.kind, provider: String(provider) });
+  /** Also when the module is off: what was started is still followed. */
+  async getCredentials(owner, provider) {
+    const [connector] = await connectors.getAll(owner, { kind: this.kind, provider: String(provider) });
     const credentials = connector && decrypt(connector.credentials);
     if (!credentials) {
-      throw new RuleError('connector_missing', 'This provider is not connected.');
+      throw new RuleError(this.missing, 'This provider is not connected.');
     }
     return credentials;
   }

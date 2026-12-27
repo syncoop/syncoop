@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import Email from 'email-templates';
 import nodemailer from 'nodemailer';
 import config from '../config.js';
+import { getEmailSettings } from '../modules/smtp/index.js';
 import { getTexts } from './texts.js';
 
 const DEFAULT_LANGUAGE = 'en';
@@ -21,13 +22,26 @@ const SMTP_OPTIONS = { pool: true, maxConnections: 3, maxRequeues: 1, connection
  * running in development.
  */
 export default class EmailExternalContactService {
-  constructor(container, settings = config.email) {
+  /** The settings are the ones of the module, which can change, unless they are given. */
+  constructor(container, settings = undefined) {
     this.condoService = container.get('condominium');
     this.estateService = container.get('estate');
     this.userService = container.get('user');
     this.logger = container.get('logger');
     this.pending = new Set();
+    this.settings = settings;
+    this.prepare();
+  }
 
+  /** Connect again when the settings changed. */
+  prepare() {
+    const settings = this.settings || getEmailSettings();
+    const key = JSON.stringify(settings);
+    if (key === this.key) {
+      return;
+    }
+    this.key = key;
+    this.smtp?.close();
     this.smtp = settings.smtp ? nodemailer.createTransport({ ...SMTP_OPTIONS, ...settings.smtp }) : undefined;
     const options = this.smtp ? { transport: this.smtp, send: true, preview: false } : { transport: { jsonTransport: true } };
     // One instance by language, as the current language is shared by all the emails of an instance
@@ -47,9 +61,10 @@ export default class EmailExternalContactService {
 
   /** Check the SMTP settings, to know about a mistake before the first email. */
   async check() {
+    this.prepare();
     if (!this.smtp) {
       if (process.env.NODE_ENV !== 'development') {
-        this.logger.warn('No email will be sent: SMTP_HOST is not configured.');
+        this.logger.warn('No email will be sent: there is no SMTP server in the settings.');
       }
       return false;
     }
@@ -94,8 +109,18 @@ export default class EmailExternalContactService {
     return this.sendToUser(user, 'passwordchanged', { link: config.websiteRoot + '/lostpassword' });
   }
 
+  /** A passkey was added, the password removed, a new email address asked or the two-step sign-in enabled. */
+  sendSecurityChange(user, change) {
+    return this.sendToUser(user, 'securitychange', { change, link: config.websiteRoot + '/lostpassword' });
+  }
+
+  sendLoginCode(user, code) {
+    return this.sendToUser(user, 'logincode', { code });
+  }
+
   /** Without SMTP server, the emails are only displayed, and not in production. */
   canSend() {
+    this.prepare();
     return !!this.smtp || process.env.NODE_ENV !== 'production';
   }
 
@@ -136,6 +161,15 @@ export default class EmailExternalContactService {
     return this.send(recipient.email, 'deliverycode', { code, user: { contact: { firstname: recipient.firstname || recipient.company } } }, language);
   }
 
+  /** Somebody has to sign a document (`invitation`, `reminder`), or can read the signed one (`done`). */
+  sendSignature(signer, { token, ...locals }, language) {
+    return this.send(signer.email, 'signature', { ...locals, user: { contact: { firstname: signer.firstname } }, link: config.websiteRoot + '/sign/' + token }, language);
+  }
+
+  sendSignatureCode(signer, code, language) {
+    return this.send(signer.email, 'signaturecode', { code, user: { contact: { firstname: signer.firstname } } }, language);
+  }
+
   sendToUser(user, model, locals) {
     if (user) {
       return this.send(user.contact.email, model, { ...locals, user }, user.language);
@@ -174,6 +208,7 @@ export default class EmailExternalContactService {
    * The emails are sent in the background: a failure is logged, and returns undefined.
    */
   send(toemail, model, locals, language = DEFAULT_LANGUAGE, files = []) {
+    this.prepare();
     const locale = LANGUAGES.includes(language) ? language : DEFAULT_LANGUAGE;
     const sending = this.emails[locale].send({
       template: model,

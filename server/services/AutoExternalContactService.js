@@ -35,6 +35,14 @@ export default class AutoExternalContactService {
     });
   }
 
+  sendSecurityChange() {
+    return Promise.resolve(undefined);
+  }
+
+  sendLoginCode() {
+    return Promise.resolve(undefined);
+  }
+
   canSend() {
     return false;
   }

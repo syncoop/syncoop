@@ -1,8 +1,12 @@
+import { startAuthentication } from '@simplewebauthn/browser'
 import axios from 'axios'
+import { showLoading } from '@/utils/loading'
 import config from '../config'
 import { useLangStore } from '../store/lang'
 
 const API_URL = config.VITE_API_BASE + '/auth/'
+
+showLoading(axios)
 
 class AuthService {
   login (username, password) {
@@ -19,6 +23,17 @@ class AuthService {
 
   loginTwoFactor (challenge, code) {
     return axios.post(API_URL + 'twofactor', { challenge, code }).then(response => this.saveSession(response))
+  }
+
+  resendCode (challenge) {
+    return axios.post(API_URL + 'twofactor/code', { challenge }).then(({ data }) => data)
+  }
+
+  /** The browser proposes the accounts that this device knows. */
+  async loginPasskey () {
+    const { data } = await axios.post(API_URL + 'passkey/options')
+    const response = await startAuthentication({ optionsJSON: data })
+    return this.saveSession(await axios.post(API_URL + 'passkey', { response }))
   }
 
   saveSession (response) {
@@ -39,9 +54,9 @@ class AuthService {
     return axios.post(API_URL + 'register', user)
   }
 
-  confirm (username, code) {
+  confirm (username, code, password) {
     return axios
-      .put(API_URL + 'confirm/' + encodeURIComponent(username) + '/' + encodeURIComponent(code))
+      .put(API_URL + 'confirm/' + encodeURIComponent(username) + '/' + encodeURIComponent(code), { password })
       .then(response => {
         return response.data
       })

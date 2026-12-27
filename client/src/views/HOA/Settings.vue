@@ -20,14 +20,18 @@
         <HOAForm :hoaid="$route.params.hoaid" />
       </v-tabs-window-item>
       <v-tabs-window-item value="providers">
-        <MailProviders :hoaid="$route.params.hoaid" />
+        <ConnectorAccounts :hoaid="$route.params.hoaid" kind="mail" />
+        <h4 class="text-title-large mt-6">{{ $t('sign.providers.title') }}</h4>
+        <ConnectorAccounts :hoaid="$route.params.hoaid" kind="sign" />
+        <h4 class="text-title-large mt-6">{{ $t('drive.title') }}</h4>
+        <ConnectorAccounts :hoaid="$route.params.hoaid" kind="drive" />
       </v-tabs-window-item>
     </v-tabs-window>
   </div>
 </template>
 <script>
 import HOAManagers from '../../components/HOAManagers.vue'
-import MailProviders from '../../components/MailProviders.vue'
+import ConnectorAccounts from '../../components/ConnectorAccounts.vue'
 import HOAForm from '../../components/form/HOAForm.vue'
 
 export default {
@@ -35,9 +39,9 @@ export default {
     tab: 'managers'
   }),
   components: {
+    ConnectorAccounts,
     HOAForm,
-    HOAManagers,
-    MailProviders
+    HOAManagers
   }
 }
 </script>

@@ -3,13 +3,16 @@ import Container from '../container.js';
 import userRoutes from './user.js';
 import accountingRoutes from './accounting.js';
 import expensecategoryRoutes from './expensecategory.js';
+import driveRoutes from './drive.js';
 import hoaRoutes from './hoa.js';
 import condominiumRoutes from './condominium/index.js';
 import deliveryRoutes from './delivery.js';
+import signRoutes from './sign.js';
 import oauthRoutes from './oauth.js';
 import payRoutes from './pay.js';
 import planRoutes from './plan.js';
 import legalrateRoutes from './legalrate.js';
+import moduleRoutes from './module.js';
 import notificationRoutes from './notification.js';
 
 export default function (app, logger) {
@@ -47,12 +50,15 @@ export default function (app, logger) {
   userRoutes(app, Container);
   accountingRoutes(app, Container);
   expensecategoryRoutes(app, Container);
+  driveRoutes(app, Container);
   hoaRoutes(app, Container);
   condominiumRoutes(app, Container);
   notificationRoutes(app, Container);
   deliveryRoutes(app, Container);
+  signRoutes(app, Container);
   payRoutes(app, Container);
   oauthRoutes(app, Container);
   planRoutes(app, Container);
   legalrateRoutes(app, Container);
+  moduleRoutes(app, Container);
 }

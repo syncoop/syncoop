@@ -6,6 +6,7 @@
       <h2>{{ index + 1 }}. {{ $rt(title) }}</h2>
       <p v-for="(paragraph, position) in paragraphs" :key="position" class="mt-2">{{ $rt(paragraph, values) }}</p>
     </section>
+    <slot></slot>
     <h2>{{ $t('legal.contact') }}</h2>
     <p class="mt-2">{{ envconfig.VITE_LEGAL_COMPANY }}<br />{{ envconfig.VITE_LEGAL_ADDRESS }}<br />{{ envconfig.VITE_LEGAL_EMAIL }}</p>
     <p class="mt-6"><em>{{ $t('legal.updated') }}</em></p>

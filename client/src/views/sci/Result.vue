@@ -70,6 +70,14 @@ export default {
       return this.regime === 'ir' || (this.isOwner && this.kinds.bare)
     }
   },
+  watch: {
+    // A link to another tab of the same page
+    '$route.query.tab' (tab) {
+      if (tab) {
+        this.tab = tab
+      }
+    }
+  },
   mounted: async function () {
     try {
       if (this.isOwner) {

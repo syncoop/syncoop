@@ -1,7 +1,9 @@
 <template>
   <div class="w-100">
     <div class="card-grid">
-      <LinkCard v-for="condo in condos" :key="condo._id" :title="condo.name" :text="getEntityLabel($t, condo)" :icon="getIcon(condo)" :to="'/condominium/' + condo._id" />
+      <LinkCard v-for="condo in condos" :key="condo._id" :title="condo.name" :text="getEntityLabel($t, condo)" :icon="getIcon(condo)" :to="'/condominium/' + condo._id">
+        <template v-if="condo.cover" v-slot:media><BuildingPicture :condoid="condo._id" :target="condo.cover.target" :picture="condo.cover" :height="140" /></template>
+      </LinkCard>
       <LinkCard v-if="isOwner" :title="$t('condo.new.title')" :text="$t('condo.new.description')" icon="mdi-plus" :to="'/hoa/' + hoaid + '/create'" :action="$t('form.create')" />
       <LinkCard v-if="isOwner || !hoaid" :title="$t('sci.new.title')" :text="$t('sci.new.description')" icon="mdi-plus" :to="hoaid ? '/hoa/' + hoaid + '/create-sci' : '/user/create/sci'" :action="$t('form.create')" />
       <LinkCard v-if="isOwner || !hoaid" :title="$t('sci.owner.new.title')" :text="$t('sci.owner.new.description')" icon="mdi-plus" :to="(hoaid ? '/hoa/' + hoaid + '/create-owner' : '/user/create/owner')" :action="$t('form.create')" />
@@ -21,6 +23,7 @@
 </template>
 
 <script>
+import BuildingPicture from '@/components/BuildingPicture.vue'
 import LinkCard from '@/components/LinkCard.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
@@ -31,6 +34,7 @@ import { getEntityLabel } from '@/utils/sci'
 
 export default {
   components: {
+    BuildingPicture,
     LinkCard
   },
   name: 'Condominiums',

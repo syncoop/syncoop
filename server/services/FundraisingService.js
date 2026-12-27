@@ -1,10 +1,12 @@
 import { id } from '../db/connection.js';
+import { getByIds } from '../db/accountingentries.js';
 import * as fundraisings from '../db/fundraisings.js';
 import { divideAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
 import { getOccurrence } from './ExpenseService.js';
 import { getTexts } from './texts.js';
+import { isCurrentOwner } from './owners.js';
 
 // Time given to the owners to pay a call
 const PAYMENT_DAYS = 14;
@@ -332,33 +334,62 @@ export default class FundraisingService {
   }
 
   /**
-   * Confirm the calls which reached their request date and generate their documents.
-   * The owners are notified of their own document, and the managers only once by call.
+   * Confirm the calls which reached their request date and generate their documents. Returns the number of the documents which failed: they are made
+   * by the next run. The owners are notified of their own document, and the managers only once by call.
    */
   async confirmDueCalls() {
     const accounting = this.container.get('accounting');
-    const calls = new Map();
+    let failures = 0;
     for (const entry of await accounting.getAllEntries(undefined, new Date(), 'draft', 'fundraising')) {
       try {
-        // Archived since, or already done by another process
-        if ((await this.container.get('condominium').getById(entry.condo))?.archived || !(await accounting.updateEntryState(entry.condo, entry._id, 'confirmed')).matched) {
+        if ((await this.container.get('condominium').getById(entry.condo))?.archived) {
           continue;
         }
         const call = await this.getByAccountingEntry(entry.condo, entry._id);
-        if (call && call.entry) {
-          await this.recordForOwner(call, entry).catch((error) => this.logger.error(error));
-          await this.generateFundraisingDocument(call.fundraising, call.splitindex, call.entry);
-          calls.set(call.fundraising._id + '/' + call.splitindex, call);
+        if (call?.entry) {
+          // Written first: whatever happens then, the document is not forgotten
+          await fundraisings.setPending(entry.condo, call.fundraising._id, entry._id);
         } else {
           this.logger.warn('Cannot found the fundraising of accounting entry #' + entry._id);
         }
+        // Already done by another process
+        if ((await accounting.updateEntryState(entry.condo, entry._id, 'confirmed')).matched && call?.entry) {
+          await this.recordForOwner(call, entry).catch((error) => this.logger.error(error));
+        }
       } catch (error) {
         this.logger.error(error);
+        failures++;
       }
     }
-    for (const { fundraising, splitindex } of calls.values()) {
-      await this.notifyManagers(fundraising, splitindex).catch((error) => this.logger.error(error));
+    return failures + await this.generatePendingDocuments();
+  }
+
+  async generatePendingDocuments() {
+    let failures = 0;
+    for (const fundraising of await fundraisings.getAllPending()) {
+      if ((await this.container.get('condominium').getById(fundraising.condo))?.archived !== undefined) {
+        continue;
+      }
+      for (const [splitindex, { entries }] of fundraising.splits.entries()) {
+        let made = 0;
+        for (const entry of entries.filter(({ pending }) => pending)) {
+          try {
+            const [accountingentry] = await getByIds(fundraising.condo, [entry.accountingentries[0]]);
+            if (accountingentry?.state === 'confirmed') {
+              await this.generateFundraisingDocument(fundraising, splitindex, entry);
+              made++;
+            }
+          } catch (error) {
+            this.logger.error(error);
+            failures++;
+          }
+        }
+        if (made > 0) {
+          await this.notifyManagers(fundraising, splitindex).catch((error) => this.logger.error(error));
+        }
+      }
     }
+    return failures;
   }
 
   /** The estate can belong to an SCI managed here: the call is one of its expenses. */
@@ -399,7 +430,7 @@ export default class FundraisingService {
     // Only for the current owner of the estate: the guests have no account, so only the managers can see their document
     const estate = await this.container.get('estate').getById(fundraising.condo, entry.estate);
     const forusers = (estate?.owners || [])
-      .filter(owner => owner.user && (!owner.toDate || owner.toDate > new Date()))
+      .filter(owner => owner.user && isCurrentOwner(owner))
       .map(owner => owner.user);
     const created = await documents.create(fundraising.condo, doc._id, {
       name: this.getCallLabel(fundraising, splitindex) + (estate ? ' - ' + getTexts(user).estate + ' ' + estate.num : ''),

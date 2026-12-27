@@ -18,6 +18,7 @@ const schema = Joi.object().keys({
 });
 
 const notifications = db.get('notifications');
+notifications.createIndex({ user: 1, created: -1 });
 
 function getById(userid, notifid) {
   return notifications.findOne({ _id: notifid, user: userid});

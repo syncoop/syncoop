@@ -15,9 +15,11 @@ import sharekeyRoutes from './sharekey.js';
 import bankRoutes from './bank.js';
 import importRoutes from './import.js';
 import mailRoutes from './mail.js';
+import signatureRoutes from './signature.js';
 import paymentRoutes from './payment.js';
 import einvoiceRoutes from './einvoice.js';
 import invoiceRoutes from './invoice.js';
+import pictureRoutes from './picture.js';
 import planRoutes from './plan.js';
 import registerRoutes from './register.js';
 import managementRoutes from './management.js';
@@ -51,8 +53,8 @@ export default function (app, container) {
   app.get('/condominium/:condoid/hoa', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     container.get('hoa').getById(req.condo.hoa).then((hoa) => {
       if (hoa == null) return res.sendStatus(404);
-      const { _id, name, address } = hoa;
-      res.json({ _id, name, address });
+      const { _id, name, address, look } = hoa;
+      res.json({ _id, name, address, look });
     }).catch((error) => sendError(res, error));
   });
 
@@ -62,7 +64,7 @@ export default function (app, container) {
   });
 
   app.get('/condominium/list', authService.authenticateAccessToken, (req, res) => {
-    condominiums.getAll(req.user._id).then((condos) => {
+    condominiums.getAll(req.user).then((condos) => container.get('picture').addCovers(condos)).then((condos) => {
       res.json(condos);
     }).catch((error) => sendError(res, error));
   });
@@ -99,9 +101,11 @@ export default function (app, container) {
   bankRoutes(app, container);
   importRoutes(app, container);
   mailRoutes(app, container);
+  signatureRoutes(app, container);
   paymentRoutes(app, container);
   einvoiceRoutes(app, container);
   invoiceRoutes(app, container);
+  pictureRoutes(app, container);
   planRoutes(app, container);
   registerRoutes(app, container);
   managementRoutes(app, container);

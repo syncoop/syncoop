@@ -160,6 +160,14 @@ export default function (app, container) {
     assemblies.prepareForLink(req.link).then((ballot) => res.json(ballot)).catch((error) => sendError(res, error));
   });
 
+  app.post('/vote/sheet', checkLink, (req, res) => {
+    const { assembly, participants } = req.link;
+    container.get('attendancesheet').sign(assembly, participants[0].procuration, req.body?.image, { method: 'link', ip: req.ip }).then((result) => {
+      res.json(result);
+      trackLink(req, 'sheetsigned');
+    }).catch((error) => sendError(res, error));
+  });
+
   app.post('/vote/:code/item/:agendaitemid', checkLink, (req, res) => {
     assemblies.updateParticipantAgendaItemVote(req.link.assembly, req.participant, req.params.agendaitemid, req.body?.vote).then((voted) => {
       res.json(voted);
@@ -249,6 +257,24 @@ export default function (app, container) {
       track(req, req.params.assemblyid, 'updated');
     }).catch((error) => sendError(res, error));
   });
+
+  // A member signs the attendance sheet for themselves, on their own device
+  app.post('/condominium/:condoid/meeting/assembly/:assemblyid/sheet/own', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), (req, res) => {
+    assemblies.getById(req.params.condoid, req.params.assemblyid).then(async (assembly) => {
+      if (assembly == null || !canSee(req, assembly)) return res.sendStatus(404);
+      res.json(await container.get('attendancesheet').sign(assembly, req.user._id, req.body?.image, { method: 'session', ip: req.ip }));
+      track(req, req.params.assemblyid, 'sheetsigned');
+    }).catch((error) => sendError(res, error));
+  });
+
+  const sheets = createRouter(app, container, 'meeting/assembly', 'assembly');
+  const sheet = container.get('attendancesheet');
+  sheets('get', '/:itemid/names', (condo, { itemid }) => assemblies.getBureauNames(condo._id, itemid));
+  sheets('get', '/:itemid/sheet', (condo, { itemid, query }) => sheet.getState(condo, itemid, query.images === 'true'));
+  sheets('put', '/:itemid/sheet', (condo, { itemid, body }) => sheet.setMode(condo, itemid, body), { action: 'updated' });
+  sheets('post', '/:itemid/sheet/sign', (condo, { itemid, body, user }) => sheet.signOnDevice(condo, itemid, user, body), { action: 'sheetsigned' });
+  sheets('post', '/:itemid/sheet/finish', (condo, { itemid, body, user }) => sheet.finish(condo, itemid, user, body), { action: 'attendancesheet' });
+  sheets('delete', '/:itemid/sheet/:person', (condo, { itemid, person }) => sheet.removeSignature(condo, itemid, person), { action: 'updated' });
 
   const papers = createRouter(app, container, 'meeting/assembly', 'assembly');
   const service = container.get('assemblypaper');

@@ -7,11 +7,15 @@ import legal from './legal'
 import mail from './mail'
 import assistant from './assistant'
 import connect from './connect'
+import drive from './drive'
 import invoice from './invoice'
 import management from './management'
+import modules from './module'
 import rentals from './rentals'
 import furnished from './furnished'
 import sci from './sci'
+import signature from './signature'
+import signin from './signin'
 const messages = {
   en: {
     validation: {
@@ -50,6 +54,7 @@ const messages = {
       license: 'License'
     },
     form: {
+      loading: 'Loading...',
       required: 'This field is required',
       invalid: 'Invalid field data',
       create: 'Create',
@@ -115,6 +120,8 @@ const messages = {
       account: 'Account',
       confirm: {
         title: 'User email confirmation',
+        password: 'Enter the password you chose at the registration. If you did not register yourself, ask for a new password: the account becomes yours.',
+        button: 'Confirm',
         success: 'Your email has been successfully validated. Your account is now enabled.',
         error: 'Email confirmation failed, please check the confirmation code.'
       },
@@ -711,7 +718,6 @@ const messages = {
         manager_unknown: 'No active user has this email address.',
         manager_exists: 'This user is already a manager.',
         hoa_not_empty: 'The organisation still has condominiums or SCI: remove them first.',
-        user_unknown: 'No user has this email address.',
         procuration_self: 'A co-owner cannot give a procuration to themselves.',
         attendance_closed: 'The attendance cannot change anymore.',
         vote_closed: 'This vote is closed or already confirmed.',
@@ -784,6 +790,7 @@ const messages = {
       license: 'Licence'
     },
     form: {
+      loading: 'Chargement...',
       required: 'Ce champ est obligatoire',
       invalid: 'Données invalides pour ce champ',
       create: 'Créer',
@@ -849,6 +856,8 @@ const messages = {
       account: 'Compte',
       confirm: {
         title: 'Confirmation de l\'adresse e-mail',
+        password: 'Saisissez le mot de passe choisi à l\'inscription. Si vous ne vous êtes pas inscrit vous-même, demandez un nouveau mot de passe : le compte devient le vôtre.',
+        button: 'Confirmer',
         success: 'Votre adresse e-mail a été validée. Votre compte est maintenant actif.',
         error: 'La confirmation de l\'adresse e-mail a échoué, merci de vérifier le code de confirmation.'
       },
@@ -1445,7 +1454,6 @@ const messages = {
         manager_unknown: 'Aucun utilisateur actif n\'a cette adresse e-mail.',
         manager_exists: 'Cet utilisateur est déjà gestionnaire.',
         hoa_not_empty: 'L\'organisation a encore des copropriétés ou des SCI : supprimez-les d\'abord.',
-        user_unknown: 'Aucun utilisateur n\'a cette adresse e-mail.',
         procuration_self: 'Un copropriétaire ne peut pas se donner procuration à lui-même.',
         attendance_closed: 'La présence ne peut plus être modifiée.',
         vote_closed: 'Ce vote est clos ou déjà confirmé.',
@@ -1491,12 +1499,17 @@ for (const [language, { codes, ...texts }] of groups) {
   Object.assign(messages[language].error.codes, codes)
 }
 
+/** Texts given twice: the check of the texts refuses them, as only the last one would be shown. */
+export const duplicates = []
 /** Texts of the more recent pages, inside the existing groups. */
-const merge = (target, source) => {
+const merge = (target, source, path = '') => {
   for (const [key, value] of Object.entries(source)) {
     if (typeof value === 'object') {
-      merge(target[key] ??= {}, value)
+      merge(target[key] ??= {}, value, path + key + '.')
     } else {
+      if (key in target) {
+        duplicates.push(path + key)
+      }
       target[key] = value
     }
   }
@@ -1507,10 +1520,14 @@ for (const language of ['en', 'fr']) {
   merge(messages[language], furnished[language])
   merge(messages[language], mail[language])
   merge(messages[language], connect[language])
+  merge(messages[language], drive[language])
   merge(messages[language], invoice[language])
   merge(messages[language], assistant[language])
   merge(messages[language], management[language])
+  merge(messages[language], modules[language])
+  merge(messages[language], signin[language])
   merge(messages[language], home[language])
+  merge(messages[language], signature[language])
 }
 
 const i18n = createI18n({

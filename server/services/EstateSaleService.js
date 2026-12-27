@@ -4,6 +4,7 @@ import * as estates from '../db/estates.js';
 import { sales } from '../db/fundings.js';
 import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
+import { isCurrentOwner } from './owners.js';
 import { getRemaining, getSchedule } from './FundingService.js';
 import { change } from './lock.js';
 import { toDay } from './scirules.js';
@@ -15,7 +16,6 @@ const sum = (values) => roundAmount(values.reduce((total, value) => total + valu
 const KINDS = ['regular', 'works', 'worksfund', 'loan', 'advance', 'previous', 'other'];
 const BUDGET_KINDS = { regular: 'regular', exceptional: 'works', worksfund: 'worksfund' };
 
-const isCurrent = ({ toDate }) => !toDate || toDate > new Date();
 
 const getKey = ({ user, guest }) => (user ? 'user:' + user : 'guest:' + guest);
 
@@ -159,7 +159,7 @@ export default class EstateSaleService {
   }
 
   async getSellers(estate) {
-    return Promise.all((estate.owners || []).filter(isCurrent).map(async ({ user, guest }) => {
+    return Promise.all((estate.owners || []).filter(isCurrentOwner).map(async ({ user, guest }) => {
       const person = await this.container.get(user ? 'user' : 'guest').getById(user || guest);
       return { ...(user ? { user } : { guest }), name: person ? person.contact.firstname + ' ' + person.contact.lastname : '' };
     }));
@@ -269,7 +269,7 @@ export default class EstateSaleService {
       const settled = settle ? await this.settle(condo, estate, day) : undefined;
       const result = await this.container.get('estate').changeOwner(condo._id, estateid, structuredClone(owner), day);
       if (settle) {
-        const sellers = new Set((estate.owners || []).filter(isCurrent).map((item) => getKey(item) + new Date(item.fromDate).getTime()));
+        const sellers = new Set((estate.owners || []).filter(isCurrentOwner).map((item) => getKey(item) + new Date(item.fromDate).getTime()));
         const { owners } = await this.getEstate(condo, estateid);
         await estates.setOwners(condo._id, estate._id, owners.map((item) => (item.toDate && sellers.has(getKey(item) + new Date(item.fromDate).getTime()) ? { ...item, separated: true, ...(settled && { account: settled.number }) } : item)));
       }

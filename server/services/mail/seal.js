@@ -21,7 +21,6 @@ const OID = {
 };
 const YEARS = 10;
 const RENEWAL_DAYS = 365;
-const TIMEOUT = 20000;
 const PLACEHOLDER = 32768; // Bytes kept in the PDF for the signature, its certificates and its time stamp
 
 pkijs.setEngine('node', new pkijs.CryptoEngine({ name: 'node', crypto: webcrypto }));
@@ -104,18 +103,18 @@ export function getSeal() {
 }
 
 /** Certificates used until now, for those who check a proof. */
-export async function getCertificates() {
+export async function getCertificates(authority = undefined) {
   const seal = await getSeal();
   const previous = await db.get('seals').find({}, { sort: { created: -1 } });
   const list = [{ fingerprint: seal.fingerprint, certificate: seal.chain.join('\n'), validto: seal.validto }, ...previous.map(({ fingerprint, certificate, validto }) => ({ fingerprint, certificate, validto }))];
-  return { own: seal.own, subject: seal.subject, issuer: seal.issuer, timestamp: !!config.seal.timestampUrl, certificates: list.filter(({ fingerprint }, index) => list.findIndex((item) => item.fingerprint === fingerprint) === index) };
+  return { own: seal.own, subject: seal.subject, issuer: seal.issuer, timestamp: !!authority, certificates: list.filter(({ fingerprint }, index) => list.findIndex((item) => item.fingerprint === fingerprint) === index) };
 }
 
 const readCertificate = (pem) => pkijs.Certificate.fromBER(toBuffer(new X509Certificate(pem).raw));
 const attribute = (type, values) => new pkijs.Attribute({ type, values });
 
 /** Ask the authority for the time. Only a hash is sent. The answer must be about this hash, and signed. */
-async function getTimeStamp(content) {
+async function getTimeStamp(content, authority) {
   const hash = sha256(content);
   const nonce = randomBytes(8);
   nonce[0] = (nonce[0] & 0x7f) | 0x01; // Positive, without useless zero
@@ -123,13 +122,7 @@ async function getTimeStamp(content) {
     version: 1, certReq: true, nonce: new asn1js.Integer({ valueHex: toBuffer(nonce) }),
     messageImprint: new pkijs.MessageImprint({ hashAlgorithm: new pkijs.AlgorithmIdentifier({ algorithmId: SHA256, algorithmParams: new asn1js.Null() }), hashedMessage: new asn1js.OctetString({ valueHex: toBuffer(hash) }) })
   });
-  const response = await fetch(config.seal.timestampUrl, {
-    method: 'POST', headers: { 'Content-Type': 'application/timestamp-query' }, body: Buffer.from(request.toSchema().toBER()), signal: AbortSignal.timeout(TIMEOUT)
-  });
-  if (!response.ok) {
-    throw new Error('The time stamping authority answered ' + response.status + '.');
-  }
-  const { status, timeStampToken: token } = pkijs.TimeStampResp.fromBER(await response.arrayBuffer());
+  const { status, timeStampToken: token } = pkijs.TimeStampResp.fromBER(await authority.stamp(Buffer.from(request.toSchema().toBER())));
   if (![0, 1].includes(status.status) || !token) {
     throw new Error('The time stamping authority refused the request.');
   }
@@ -145,9 +138,10 @@ async function getTimeStamp(content) {
 }
 
 class CadesSigner extends Signer {
-  constructor(seal) {
+  constructor(seal, authority) {
     super();
     this.seal = seal;
+    this.authority = authority;
   }
 
   async sign(content) {
@@ -177,8 +171,8 @@ class CadesSigner extends Signer {
     signedAttrs.encodedValue = toBuffer(set);
     const signature = sign('sha256', set, this.seal.key);
     signerInfo.signature = new asn1js.OctetString({ valueHex: toBuffer(signature) });
-    if (config.seal.timestampUrl) {
-      const { token, date } = await getTimeStamp(signature);
+    if (this.authority) {
+      const { token, date } = await getTimeStamp(signature, this.authority);
       this.date = date;
       signerInfo.unsignedAttrs = new pkijs.SignedAndUnsignedAttributes({ type: 1, attributes: [attribute(OID.timeStamp, [token.toSchema()])] });
     }
@@ -190,10 +184,10 @@ class CadesSigner extends Signer {
   }
 }
 
-/** Seal a PDF. Returns it with the time given by the authority, if any. */
-export async function sealPDF(pdf, reason) {
+/** Seal a PDF. Returns it with the time given by the authority (a module), if any. */
+export async function sealPDF(pdf, reason, authority = undefined) {
   const seal = await getSeal();
-  const signer = new CadesSigner(seal);
+  const signer = new CadesSigner(seal, authority);
   const prepared = plainAddPlaceholder({
     pdfBuffer: Buffer.from(pdf), reason, contactInfo: '', name: config.seal.name, location: '', signatureLength: PLACEHOLDER, subFilter: 'ETSI.CAdES.detached'
   });

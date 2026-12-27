@@ -22,10 +22,14 @@ export default class HealthService {
     }
   }
 
-  /** A job is late when it missed two runs. After a start, it gets the time to run once. */
+  /** A job is late when it missed two runs, or failed the last time. After a start, it gets the time to run once. */
   async checkJobs(now = new Date()) {
-    const jobs = new Map((await db.get('jobs').find()).map(({ name, done }) => [name, done]));
-    return getSchedule().map(({ name, hours }) => ['job_' + name, now - (jobs.get(name) || this.started) <= 2 * hours * HOUR + HOUR || now - this.started < HOUR ? 'ok' : 'late']);
+    const jobs = new Map((await db.get('jobs').find()).map((job) => [job.name, job]));
+    return getSchedule().map(({ name, hours }) => {
+      const { done, failed } = jobs.get(name) || {};
+      const isLate = now - (done || this.started) > 2 * hours * HOUR + HOUR && now - this.started >= HOUR;
+      return ['job_' + name, failed ? 'failed' : (isLate ? 'late' : 'ok')];
+    });
   }
 
   async getState() {

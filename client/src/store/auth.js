@@ -11,12 +11,33 @@ function getStatus (user) {
 export const useAuthStore = defineStore('auth', {
   state: () => {
     const user = JSON.parse(localStorage.getItem('user'))
-    return { user, status: getStatus(user) }
+    return { user, status: getStatus(user), expired: false }
   },
   actions: {
     setUser (user) {
       this.user = user
       this.status = getStatus(user)
+      this.expired = false
+    },
+    /** The server gives a new session to who uses it. The answer of a previous session is ignored. */
+    renew (authorization, accessToken) {
+      const user = JSON.parse(localStorage.getItem('user'))
+      if (user && authorization === 'Bearer ' + user.accessToken) {
+        AuthService.saveSession({ data: { ...user, accessToken } })
+      }
+    },
+    /** After a change which closed the other sessions. */
+    replace (session) {
+      this.setUser(AuthService.saveSession({ data: session }))
+    },
+    /** Unless a new session replaced the one which ended. */
+    expire (authorization) {
+      const user = JSON.parse(localStorage.getItem('user'))
+      if (user && authorization !== 'Bearer ' + user.accessToken) {
+        return
+      }
+      this.logout()
+      this.expired = true
     },
     /** The result has a challenge when a code is needed as well. */
     async login ({ username, password, challenge, code }) {
@@ -30,6 +51,9 @@ export const useAuthStore = defineStore('auth', {
         this.setUser(null)
         throw error
       }
+    },
+    async loginPasskey () {
+      this.setUser(await AuthService.loginPasskey())
     },
     logout () {
       AuthService.logout()

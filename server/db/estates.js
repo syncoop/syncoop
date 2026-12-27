@@ -29,6 +29,8 @@ const sharesschema = Joi.object().keys({
 }).min(1);
 
 const estates = db.get('estates');
+estates.createIndex({ condo: 1, estateset: 1 });
+estates.createIndex({ 'owners.user': 1 });
 
 /** Throw an error if the values are invalid. */
 function validateShares(shares) {

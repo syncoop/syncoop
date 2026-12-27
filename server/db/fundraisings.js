@@ -16,7 +16,8 @@ const pubschema = Joi.object().keys({
     entries: Joi.array().items(Joi.object().keys({
       estate: Joi.objectId().mongoid().required(),
       accountingentries: Joi.array().items(Joi.objectId().mongoid()).sparse().required(),
-      document: Joi.objectId().mongoid()
+      document: Joi.objectId().mongoid(),
+      pending: Joi.date() // Since then, its document has to be made
     })).required(),
     amounts: Joi.array().items(Joi.number()).required()
   })).required()
@@ -26,6 +27,8 @@ const schema = pubschema.keys({
 });
 
 const fundraisings = db.get('fundraisings');
+fundraisings.createIndex({ condo: 1 });
+fundraisings.createIndex({ 'splits.entries.accountingentries': 1 });
 
 function getAll(condoid, budget = undefined) {
   let filters = { condo: condoid };
@@ -75,9 +78,17 @@ function updateSplits(condoid, fundraisingid, splits) {
 function setDocument(condoid, fundraisingid, entryid, docid) {
   return fundraisings.update(
     { condo: condoid, _id: fundraisingid },
-    { $set: { 'splits.$[].entries.$[entry].document': docid } },
+    { $set: { 'splits.$[].entries.$[entry].document': docid }, $unset: { 'splits.$[].entries.$[entry].pending': '' } },
     { arrayFilters: [{ 'entry.accountingentries': entryid }] }
   );
+}
+
+function setPending(condoid, fundraisingid, entryid) {
+  return fundraisings.update({ condo: condoid, _id: fundraisingid }, { $set: { 'splits.$[].entries.$[entry].pending': new Date() } }, { arrayFilters: [{ 'entry.accountingentries': entryid }] });
+}
+
+function getAllPending() {
+  return fundraisings.find({ 'splits.entries.pending': { $exists: true } });
 }
 
 function unsetDocument(condoid, docid) {
@@ -112,6 +123,8 @@ export {
   updateDraft,
   updateSplits,
   setDocument,
+  setPending,
+  getAllPending,
   unsetDocument,
   updateState,
   removeById

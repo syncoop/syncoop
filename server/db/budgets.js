@@ -23,6 +23,7 @@ const schema = pubschema.keys({
 });
 
 const budgets = db.get('budgets');
+budgets.createIndex({ condo: 1 });
 
 function getAll(condoid, type = undefined) {
   let filters = { condo: condoid };

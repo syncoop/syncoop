@@ -276,7 +276,7 @@ describe('Letters', () => {
     expect((await api('PUT', url + '/unknown', { token, body: {} })).status).to.equal(404);
     const { data: connections } = await api('GET', url, { token });
     expect(JSON.stringify(connections)).not.to.contain('test_good');
-    expect(JSON.stringify(await context.db.collection('mailconnections').find().toArray())).not.to.contain('test_good');
+    expect(JSON.stringify(await context.db.collection('connectors').find().toArray())).not.to.contain('test_good');
 
     const values = { document: await upload(), channel: 'mysendingbox', method: 'registered', kind: 'formalnotice' };
     const { data } = await send(values);

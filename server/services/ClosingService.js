@@ -12,6 +12,7 @@ import { getReceived, getRemaining } from './FundingService.js';
 import { change } from './lock.js';
 import { addDays, addMonths, getToday, toDay } from './scirules.js';
 import { getTexts } from './texts.js';
+import { isCurrentOwner } from './owners.js';
 
 const isSame = (a, b) => String(a) === String(b);
 const sum = (values) => roundAmount(values.reduce((total, value) => total + value, 0));
@@ -469,8 +470,7 @@ export default class ClosingService {
   /** The annex 1 comes with the list of the owners, with their name and amount. */
   getOwnerNames({ estates, people }, estateid) {
     const estate = estates.find(({ _id }) => isSame(_id, estateid));
-    const now = new Date();
-    return [estate?.num, (estate?.owners || []).filter(({ toDate }) => !toDate || toDate > now).map(({ user, guest }) => people.get(String(user || guest))).filter(Boolean).join(', ')].filter(Boolean).join(' - ');
+    return [estate?.num, (estate?.owners || []).filter((owner) => isCurrentOwner(owner)).map(({ user, guest }) => people.get(String(user || guest))).filter(Boolean).join(', ')].filter(Boolean).join(' - ');
   }
 
   /** Movements of the income and expense accounts, without what was only divided between the owners: [{ number, amount, expense }]. */

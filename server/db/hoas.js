@@ -5,6 +5,10 @@ import * as models from './models.js';
 
 const Joi = BaseJoi.extend(joiObjectId);
 
+/** To recognise it among several ones: its initials, an icon or a small logo, on a colour. */
+export const LOOKS = { colours: ['blue', 'teal', 'green', 'orange', 'red', 'pink', 'purple', 'brown', 'grey'], icons: ['mdi-account-group', 'mdi-home-city', 'mdi-domain', 'mdi-home', 'mdi-sofa', 'mdi-key-variant', 'mdi-briefcase', 'mdi-beach', 'mdi-image-filter-hdr', 'mdi-tree', 'mdi-star', 'mdi-heart'] };
+const look = Joi.object().keys({ colour: Joi.string().valid(...LOOKS.colours), icon: Joi.string().valid(...LOOKS.icons), logo: Joi.string().pattern(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/).max(100000) });
+
 const schema = Joi.object().keys({
   name: Joi.string().required(),
   address: models.address,
@@ -12,13 +16,17 @@ const schema = Joi.object().keys({
   users: Joi.array().items(Joi.objectId().mongoid()),
   accountants: Joi.array().items(Joi.objectId().mongoid()), // They see everything, and change nothing
   twofactor: Joi.boolean(), // The managers and the accountants need the two-step sign-in
+  look,
   processing: Joi.object().keys({ version: Joi.string().required(), date: Joi.date().required(), user: Joi.objectId().mongoid().required() }) // Accepted data processing agreement
 });
 
 // The owner and the managers are never changed with the properties
-const updateschema = schema.fork(['owner', 'users', 'accountants', 'processing', 'twofactor'], (s) => s.forbidden());
+const updateschema = schema.fork(['owner', 'users', 'accountants', 'processing', 'twofactor', 'look'], (s) => s.forbidden());
 
 const hoas = db.get('hoas');
+hoas.createIndex({ owner: 1 });
+hoas.createIndex({ users: 1 });
+hoas.createIndex({ accountants: 1 });
 
 function getById(hoaid) {
   return hoas.findOne({ _id: hoaid});
@@ -66,6 +74,11 @@ function setTwoFactor(hoaid, twofactor) {
   return hoas.update({ _id: hoaid }, { $set: { twofactor } });
 }
 
+function setLook(hoaid, values) {
+  const { error, value } = look.validate(values);
+  return error ? Promise.reject(error) : hoas.update({ _id: hoaid }, { $set: { look: value } });
+}
+
 function removeById(hoaid) {
   return hoas.remove({ _id: hoaid });
 }
@@ -84,5 +97,6 @@ export {
   removeUser,
   setProcessing,
   setTwoFactor,
+  setLook,
   removeById
 };

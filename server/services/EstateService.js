@@ -11,46 +11,37 @@ export default class EstateService {
   getById(condoid, estateid, withRefs = false) {
     return estates.getById(id(condoid.toString()), id(estateid.toString())).then(async (estate) => {
       if (estate && withRefs) {
-        await this.getEstateExtendedInfo(estate);
+        await this.addRefs([estate]);
       }
       return estate;
     });
   }
 
-  async getEstateExtendedInfo (estate) {
-    // TODO: use MongoDb aggregate/lookup instead...
-    estate.refs = {};
+  /** Add the account and the owners of estates of the same condominium, with the same number of queries for one or for all of them. */
+  async addRefs(list) {
+    if (list.length === 0) {
+      return list;
+    }
     const accounting = this.container.get('accounting');
-    const condominium = this.container.get('condominium');
-    const condo = await condominium.getById(estate.condo);
-    if (condo !== undefined && condo !== null) {
-      const exercise = await accounting.getCurrentExercise(estate.condo);
-      if (exercise !== undefined && exercise !== null) {
-        const estatenumber = await accounting.findAccountingNumber(condo.region, 'thirdparty', '450-' + estate.num, estate.condo, estate._id);
-        if (estatenumber !== undefined && estatenumber !== null) {
-          estate.refs.account = await accounting.getAccountByAccountingNumber(estate.condo, exercise._id, estatenumber._id);
-        }
+    const [{ condo: condoid }] = list;
+    const [condo, exercise] = [await this.container.get('condominium').getById(condoid), await accounting.getCurrentExercise(condoid)];
+    const accounts = condo && exercise ? await accounting.getEstateAccounts(condo, exercise, list) : new Map();
+    const owners = list.flatMap((estate) => estate.owners || []);
+    const people = new Map([
+      ...(await this.container.get('user').getPeople(owners.map(({ user }) => user).filter(Boolean), condoid)),
+      ...(await this.container.get('guest').getByIds(owners.map(({ user, guest }) => !user && guest).filter(Boolean)))
+    ].map((person) => [String(person._id), person]));
+    for (const estate of list) {
+      const account = accounts.get(String(estate._id));
+      estate.refs = { ...(account && { account }) };
+      for (const owner of estate.owners || []) {
+        // Not shared: the contact details of the past owners are removed later
+        const person = structuredClone(people.get(String(owner.user || owner.guest))) ?? null;
+        owner.refs = owner.user ? { user: person } : { guest: person };
+        estate.refs.owner = person;
       }
     }
-    if (estate.owners && estate.owners.length > 0) {
-      for (let i = 0; i < estate.owners.length; ++i) {
-        let owner = estate.owners[i];
-        owner.refs = {};
-        if (owner.user) {
-          owner.refs.user = await this.container.get('user').getPerson(owner.user, estate.condo);
-          if (i === (estate.owners.length - 1)) {
-            estate.refs.owner = owner.refs.user;
-          }
-        } else {
-          owner.refs.guest = await this.container.get('guest').getById(owner.guest);
-          if (i === (estate.owners.length - 1)) {
-            estate.refs.owner = owner.refs.guest;
-          }
-        }
-      }
-    } else {
-      estate.refs.owner = undefined;
-    }
+    return list;
   }
 
   /** The forms send the numbers as texts. */
@@ -136,7 +127,7 @@ export default class EstateService {
     condoid = id(condoid.toString());
     estateid = id(estateid.toString());
 
-    this.logger.info('Changing owner for estate #' + estateid, owner);
+    this.logger.info('Changing owner for estate #' + estateid);
     // The next owner did not agree to anything
     await this.container.get('sepa').revokeAll(condoid, estateid);
     if (owner.type === 'user') {

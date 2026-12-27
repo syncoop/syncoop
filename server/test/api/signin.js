@@ -17,7 +17,7 @@ describe('Sign-in', () => {
     return totp.getCode(secret, totp.getCounter());
   };
   const enable = async (user) => {
-    const { data: { secret, uri } } = await api('POST', '/user/twofactor', { token: user.token });
+    const { data: { secret, uri } } = await api('POST', '/user/twofactor', { token: user.token, body: { password: PASSWORD } });
     const { data: { recovery } } = await api('PUT', '/user/twofactor', { token: user.token, body: { code: totp.getCode(secret, totp.getCounter()) } });
     return { secret, uri, recovery };
   };
@@ -69,7 +69,8 @@ describe('Sign-in', () => {
 
   it('Should ask for a code once the two-step sign-in is enabled', async () => {
     const user = await createUser();
-    const { data: { secret } } = await api('POST', '/user/twofactor', { token: user.token });
+    expect((await api('POST', '/user/twofactor', { token: user.token })).data.code).to.equal('twofactor_code');
+    const { data: { secret } } = await api('POST', '/user/twofactor', { token: user.token, body: { password: PASSWORD } });
     expect((await api('PUT', '/user/twofactor', { token: user.token, body: { code: '000000' } })).data.code).to.equal('twofactor_code');
     expect((await login(user.username)).data.accessToken).to.be.a('string');
     const { data: { recovery } } = await api('PUT', '/user/twofactor', { token: user.token, body: { code: totp.getCode(secret, totp.getCounter()) } });
@@ -77,7 +78,7 @@ describe('Sign-in', () => {
     expect((await api('POST', '/user/twofactor', { token: user.token })).data.code).to.equal('twofactor_enabled');
 
     const { data } = await login(user.username);
-    expect(data).to.have.all.keys('twofactor', 'challenge');
+    expect(data).to.have.all.keys('twofactor', 'method', 'challenge');
     // The challenge is not a session, and a session is not a challenge
     expect((await profile(data.challenge)).status).to.equal(401);
     const second = (code, challenge = data.challenge) => api('POST', '/auth/twofactor', { body: { challenge, code } });
@@ -111,7 +112,14 @@ describe('Sign-in', () => {
     const disable = (password, code) => api('POST', '/user/twofactor/disable', { token: user.token, body: { password, code } });
     expect((await disable('wrong', recovery[0])).data.code).to.equal('twofactor_code');
     expect((await disable(PASSWORD, '000000')).data.code).to.equal('twofactor_code');
-    expect((await disable(PASSWORD, await getCode(user, secret))).data).to.deep.equal({ updated: true });
+    expect((await api('POST', '/user/password', { token: user.token, body: { password: PASSWORD, newpassword: 'changed-secret' } })).data.code).to.equal('twofactor_code');
+    expect((await api('POST', '/user/erase', { token: user.token, body: { password: PASSWORD } })).data.code).to.equal('twofactor_code');
+    const { data } = await disable(PASSWORD, await getCode(user, secret));
+    expect(data.updated).to.equal(true);
+    // A session opened with two steps is not worth more than the password anymore
+    expect((await profile(user.token)).status).to.equal(401);
+    user.token = data.session.accessToken;
+    expect(jwt.decode(user.token)).not.to.have.property('strong');
     expect((await login(user.username)).data.accessToken).to.be.a('string');
     await enable(user);
     const reset = (token) => api('DELETE', '/user/profile/' + user._id + '/twofactor', { token });
@@ -142,10 +150,13 @@ describe('Sign-in', () => {
   it('Should only use a new email address once it is confirmed', async () => {
     const user = await createUser();
     const { data } = await profile(user.token);
-    const change = (email) => api('POST', '/user/profile', { token: user.token, body: { ...data, contact: { ...data.contact, address: { street: '1 rue', city: 'Paris', postalcode: '75000', country: 'FR' }, email } } });
+    const change = (email, proof = { password: PASSWORD }) => api('POST', '/user/profile', { token: user.token, body: { ...data, contact: { ...data.contact, address: { street: '1 rue', city: 'Paris', postalcode: '75000', country: 'FR' }, email }, proof } });
     const other = await createUser();
     expect((await change(other.email)).data.code).to.equal('user_exists');
     expect((await change('not an address')).status).to.equal(400);
+    for (const proof of [undefined, null, {}, { password: 'wrong' }]) {
+      expect((await change('stolen@test.com', proof ?? {})).data.code).to.equal('twofactor_code');
+    }
     const res = await change('New.' + user.email);
     expect(res.data.emailpending).to.equal('new.' + user.email);
     const saved = await users().findOne({ username: user.username });
@@ -170,8 +181,33 @@ describe('Sign-in', () => {
     } finally {
       server.close();
     }
-    expect(getSubject(jwt.sign({ _id: 'x' }, 'other'))).to.equal('x');
-    expect(getSubject({})).to.equal('none');
+    // Anybody can write the identifier of somebody else in a challenge
+    const { default: config } = await import('../../config.js');
+    expect(getSubject(jwt.sign({ _id: 'x' }, config.tokenSecret), '1.2.3.4')).to.eql(['x']);
+    expect(getSubject(jwt.sign({ _id: 'x' }, 'other'), '1.2.3.4')).to.eql(['unknown', '1.2.3.4']);
+    expect(getSubject({}, '1.2.3.4')).to.eql(['unknown', '1.2.3.4']);
+  });
+
+  it('Should not give an account to who registered with the address of somebody else', async () => {
+    const register = async (name) => {
+      const { default: config } = await import('../../config.js');
+      await api('POST', '/auth/register', { body: { username: name, password: PASSWORD, contact: { firstname: 'A', lastname: 'B', email: name + '@test.com' }, language: 'en', terms: config.legal.terms } });
+      return users().findOne({ username: name });
+    };
+    const { confirmcode } = await register('stolen1');
+    const confirm = (password) => api('PUT', '/auth/confirm/stolen1/' + confirmcode, { body: { password } });
+    expect((await confirm(undefined)).data.code).to.equal('confirm_password');
+    expect((await confirm('another-secret')).data.code).to.equal('confirm_password');
+    const { admin, base, estates } = await createCondominium();
+    const add = () => api('POST', base + '/estate/' + estates[0]._id + '/owner', { token: admin.token, body: { type: 'user', user: { email: 'stolen1@test.com' } } });
+    expect((await add()).data.code).to.equal('user_unknown');
+    // Who has the mailbox takes the account with a new password
+    await api('PUT', '/auth/lostpassword/stolen1@test.com');
+    const { confirmcode: reset } = await users().findOne({ username: 'stolen1' });
+    expect((await api('POST', '/auth/resetpassword/stolen1@test.com/' + reset, { body: { newpassword: 'mine-is-secret' } })).status).to.equal(200);
+    expect((await login('stolen1')).status).to.equal(401);
+    expect((await login('stolen1', 'mine-is-secret')).data.accessToken).to.be.a('string');
+    expect((await add()).status).to.equal(200);
   });
 
   it('Should give its state without any detail, and the security headers', async () => {

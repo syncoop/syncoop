@@ -8,19 +8,20 @@ import config from './config.js';
 import logger from './logger.js';
 import { sendError } from './routes/errors.js';
 import routes from './routes/index.js';
+import { SESSION_HEADER } from './services/AuthenticationService.js';
 
 const app = express();
 app.set('trust proxy', config.trustProxy);
 
 // Some addresses contain a code which gives an access, or an email address: they must not be in the logs
-const SECRET_PATHS = /^(\/(?:auth\/(?:confirm|confirmemail|lostpassword|resetpassword)|vote|delivery|pay|bank\/callback))\/.*/;
+const SECRET_PATHS = /^(\/(?:auth\/(?:confirm|confirmemail|lostpassword|resetpassword)|vote|delivery|sign|pay|bank\/callback))\/.*/;
 export const getLoggedUrl = (url) => url.split('?')[0].replace(SECRET_PATHS, '$1/***');
 morgan.token('path', (req) => getLoggedUrl(req.originalUrl));
 
 app.use(morgan(':method :path :status :res[content-length] - :response-time ms', { skip: () => process.env.NODE_ENV === 'test' }));
 app.use(helmet());
 // Only the website can use the API from a browser
-app.use(cors({ origin: [...new Set([config.websiteRoot, config.pdfRoot].map((url) => new URL(url).origin))] }));
+app.use(cors({ origin: [...new Set([config.websiteRoot, config.pdfRoot].map((url) => new URL(url).origin))], exposedHeaders: [SESSION_HEADER] }));
 app.use(express.json());
 
 const swaggerOptions = {

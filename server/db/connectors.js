@@ -3,9 +3,9 @@ import { Store, amount, oid } from './sci.js';
 
 const text = (max = 500) => Joi.string().trim().allow('').max(max);
 
-/** Accounts of a condominium or an SCI with external providers. For the register, it is the one of the organisation: `condo` is its identifier. */
+/** Accounts of a condominium or an SCI with external providers. For the letters, the signatures, the register and the drives, it is the one of the organisation: `condo` is its identifier, or the one of the user for their own drive. */
 export const connectors = new Store('connectors', {
-  kind: Joi.string().valid('payment', 'einvoice', 'register').required(),
+  kind: Joi.string().valid('letters', 'payment', 'einvoice', 'register', 'signature', 'drive').required(),
   provider: text(50).required(),
   credentials: Joi.string().required(), // Encrypted
   test: Joi.boolean().required(),
@@ -50,6 +50,7 @@ export const orders = new Store('planorders', {
   people: Joi.number().integer(), // What the price depends on, on the day of the order
   entities: Joi.number().integer(),
   letters: Joi.number().integer().min(0).required(), // Registered letters included, with the ones added
+  signatures: Joi.number().integer().min(0), // Documents to sign included
   name: text(100).required(),
   months: Joi.number().integer().required(),
   price: Joi.number().required(), // Without the VAT

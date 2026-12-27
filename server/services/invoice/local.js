@@ -22,7 +22,6 @@ async function readPicture(getImages, own) {
 
 /** On this server, for free: the text of the document, or the characters of its picture. Nothing is sent. */
 export default {
-  external: false,
   async read({ content, type }, own) {
     if (type !== 'pdf') {
       return readPicture(async (turns) => [await prepareImage(content, turns)], own);

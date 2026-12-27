@@ -7,7 +7,7 @@ export MSYS_NO_PATHCONV=1 # Git Bash would change the paths of the containers
 
 host_path() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 settings=$(host_path "$(mktemp)")
-printf 'SITE_ADDRESS=localhost\nTOKEN_SECRET=only-for-this-check\nHTTP_PORT=18080\nHTTPS_PORT=18443\nMCP=true\n' > "$settings"
+printf 'SITE_ADDRESS=localhost\nTOKEN_SECRET=only-for-this-check\nSECRETS_KEY=another-one-for-this-check\nHTTP_PORT=18080\nHTTPS_PORT=18443\nMCP=true\n' > "$settings"
 # Only these projects are created, and removed
 first() { docker compose -p syncoop-check --env-file "$settings" "$@"; }
 second() { docker compose -p syncoop-check-restored --env-file "$settings" "$@"; }

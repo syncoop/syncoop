@@ -34,7 +34,7 @@ export function decode(buffer) {
 }
 
 /** 1 234,56 or 1,234.56: the last separator is the one of the decimals. */
-export function parseAmount(value) {
+export function parseNumber(value) {
   let text = String(value ?? '').replace(/[\s\u00a0\u202f€]|EUR/gi, '').replace(/[−–]/g, '-');
   if (/^\(.*\)$/.test(text)) {
     text = '-' + text.slice(1, -1);
@@ -43,7 +43,12 @@ export function parseAmount(value) {
   if (last >= 0) {
     text = text.slice(0, last).replace(/[.,]/g, '') + '.' + text.slice(last + 1);
   }
-  return /^[+-]?\d*\.?\d+$|^[+-]?\d+\.$/.test(text) ? roundAmount(Number(text)) : undefined;
+  return /^[+-]?\d*\.?\d+$|^[+-]?\d+\.$/.test(text) ? Number(text) : undefined;
+}
+
+export function parseAmount(value) {
+  const number = parseNumber(value);
+  return number === undefined ? undefined : roundAmount(number);
 }
 
 export function parseDate(value) {

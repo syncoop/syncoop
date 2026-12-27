@@ -37,6 +37,7 @@ export const transactions = new Store('banktransactions', {
 transactions.collection.createIndex({ account: 1, fingerprint: 1 }, { unique: true });
 transactions.collection.createIndex({ account: 1, date: 1 });
 transactions.collection.createIndex({ links: 1 });
+transactions.collection.createIndex({ condo: 1, state: 1 });
 
 /** Balance given by the bank with a file or a synchronization. */
 export const statements = new Store('bankstatements', {
@@ -71,8 +72,7 @@ export const creditors = new Store('sepacreditors', {
   city: text(35).required(),
   postalcode: text(16),
   country: Joi.string().length(2).uppercase().required()
-});
-creditors.collection.createIndex({ condo: 1 }, { unique: true });
+}, { single: true });
 
 export const mandates = new Store('sepamandates', {
   target: oid().required(), // Estate of a condominium, or lease of an SCI

@@ -2,6 +2,7 @@ import { id } from '../db/connection.js';
 import config from '../config.js';
 import * as documents from '../db/documents.js';
 
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import puppeteer from 'puppeteer';
@@ -160,6 +161,7 @@ export default class DocumentService {
 
   async remove(condoid, docid) {
     await this.container.get('mail').checkDocument(condoid, docid);
+    await this.container.get('signature').checkDocument(condoid, docid);
     this.logger.info('Removing document #' + docid);
     const doc = await documents.getById(id(condoid.toString()), id(docid.toString()), { manager: true });
     const removal = await documents.removeById(id(condoid.toString()), id(docid.toString()));
@@ -206,6 +208,19 @@ export default class DocumentService {
     return file._id;
   }
 
+  /** The signed version of a document takes its place, at once: it is never read half written. */
+  async replaceFile(condoid, docid, content) {
+    const file = this.getPath({ condo: condoid, _id: docid, filetype: 'pdf' });
+    const temporary = file + '.' + randomUUID() + '.new';
+    try {
+      await fs.promises.writeFile(temporary, content);
+      await fs.promises.rename(temporary, file);
+    } finally {
+      await fs.promises.rm(temporary, { force: true });
+    }
+    await documents.setSigned(condoid, docid);
+  }
+
   readFile(condoid, fileid, filetype = 'pdf') {
     return fs.promises.readFile(this.getPath({ condo: condoid, _id: fileid, filetype }));
   }
@@ -226,7 +241,7 @@ export default class DocumentService {
     try {
       const page = await context.newPage();
       // The page loads its data from the API, on behalf of the given user
-      const session = this.container.get('authentication').createSession(user, true);
+      const session = this.container.get('authentication').createInternalSession(user);
       await page.evaluateOnNewDocument((origin, value, language) => {
         if (window.location.origin === origin) {
           window.localStorage.setItem('user', value);
@@ -241,7 +256,10 @@ export default class DocumentService {
       }
       const doc = newDocument();
       const pdfpath = path.join(getUploadDirectory(condoid), doc._id.toString() + '.pdf')
-      await page.pdf({ path: pdfpath, format: 'A4', margin: { top: '10mm', bottom: '10mm' } });
+      await page.pdf({
+        path: pdfpath, format: 'A4', margin: { top: '10mm', bottom: '16mm', left: '10mm', right: '10mm' }, printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+        footerTemplate: '<div style="width: 100%; padding: 0 10mm; display: flex; justify-content: space-between; font: 8px Arial, sans-serif; color: #777;"><span>Syncoop - www.syncoop.org</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>'
+      });
       return doc;
     } finally {
       await closeBrowser(context);

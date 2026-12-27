@@ -29,6 +29,7 @@ export const mochaHooks = {
       process.env.TOKEN_SECRET = 'test-secret';
       process.env.LIMIT_ATTEMPTS = 'false'; // All the tests have the same address
       process.env.MCP = 'true';
+      process.env.MODULES_PATH = path.join(import.meta.dirname, 'private');
       delete process.env.SMTP_HOST; // Never send a real email
       // There is no website: the documents have to fail at once, and never open the one of a developer
       website = createServer((socket) => socket.destroy());
@@ -44,6 +45,9 @@ export const mochaHooks = {
       context.baseUrl = process.env.TEST_API_BASE;
     } else {
       const { default: app } = await import('../app.js');
+      // As the server does when it starts
+      const { default: db } = await import('../db/connection.js');
+      await db.checkIndexes();
       server = await new Promise((resolve) => {
         const instance = app.listen(0, () => resolve(instance));
       });

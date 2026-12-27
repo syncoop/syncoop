@@ -6,6 +6,7 @@ import * as sci from '../db/sci.js';
 import { InvalidRequestError } from './errors.js';
 import { getDay } from './assemblyrules.js';
 import { SCI_REGION, addDays, addMonths, getToday, toDay } from './scirules.js';
+import { isCurrentOwner } from './owners.js';
 
 /** Days between the notice and the assembly: article 9 of the decree of March 17th, 1967, and article 40 of the one of July 3rd, 1978. */
 const NOTICE = { fr: 21, [SCI_REGION]: 15 };
@@ -34,7 +35,7 @@ export default class GuideService {
 
   async getCondominiumSteps(condo) {
     const estates = await this.container.get('condominium').getAllEstates(condo._id);
-    const owners = estates.map((estate) => (estate.owners || []).findLast(({ toDate }) => !toDate || new Date(toDate) > new Date()));
+    const owners = estates.map((estate) => (estate.owners || []).findLast((owner) => isCurrentOwner(owner)));
     const complete = (list) => list.length > 0 && list.every(Boolean);
     return [
       { key: 'estates', done: complete(estates), link: 'details' },

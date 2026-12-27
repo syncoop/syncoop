@@ -33,6 +33,10 @@ function getByAccountingNumber(condoid, exerciseid, numberid) {
   return accounts.findOne({ condo: condoid, exercise: exerciseid, number: numberid });
 }
 
+function getAllByNumbers(condoid, exerciseid, numberids) {
+  return accounts.find({ condo: condoid, exercise: exerciseid, number: { $in: numberids } });
+}
+
 function createIfMissing(condoid, exerciseid, numberid) {
   const account = { condo: condoid, exercise: exerciseid, number: numberid };
   const balance = { initial: 0 };
@@ -49,5 +53,6 @@ export {
   getAll,
   getById,
   getByAccountingNumber,
+  getAllByNumbers,
   createIfMissing
 };

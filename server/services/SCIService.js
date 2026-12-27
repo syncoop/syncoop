@@ -5,12 +5,12 @@ import * as estates from '../db/estates.js';
 import * as sci from '../db/sci.js';
 import { divideAmount, roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
+import { isCurrentOwner } from './owners.js';
 import { change, runAlone } from './lock.js';
 import { SCI_NUMBERS } from './scichart.js';
 import { addDays, addMonths, getHoldings, getLoanSchedule, getShareTotal, getToday, SCI_REGION, toDay } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
-const isCurrent = ({ toDate }) => !toDate || new Date(toDate) > new Date();
 
 /** The company itself: its associates and their shares, its properties and its loans. */
 export default class SCIService {
@@ -283,6 +283,7 @@ export default class SCIService {
       throw new RuleError('property_used', 'The property is in a share key.');
     }
     await sci.gains.remove(condoid, { property: propertyid });
+    await this.container.get('picture').forget(condoid, propertyid);
     return sci.properties.remove(condoid, { _id: propertyid });
   }
 
@@ -293,7 +294,7 @@ export default class SCIService {
   async recordCondominiumCall(estate, { entry, label, date, amount }) {
     const condominium = this.container.get('condominium');
     const origin = await condominium.getById(estate.condo);
-    const allowed = [...await condominium.getManagers(origin), ...(estate.owners || []).filter((owner) => owner.user && isCurrent(owner)).map(({ user }) => user.toString())];
+    const allowed = [...await condominium.getManagers(origin), ...(estate.owners || []).filter((owner) => owner.user && isCurrentOwner(owner)).map(({ user }) => user.toString())];
     for (const property of await sci.properties.collection.find({ 'link.estate': estate._id })) {
       const condo = await condominiums.getById(property.condo);
       if (!(amount > 0) || !condo || condo.archived || !(await condominium.getManagers(condo)).some((manager) => allowed.includes(manager))) {

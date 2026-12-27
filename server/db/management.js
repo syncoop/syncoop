@@ -136,8 +136,7 @@ export const worksplans = new Store('worksplans', {
   assembly: oid(),
   agendaitem: oid(),
   amount: amount().required() // Of the works when it was adopted
-});
-worksplans.collection.createIndex({ condo: 1 }, { unique: true });
+}, { single: true });
 
 /* ---- Meters ---- */
 
@@ -156,7 +155,8 @@ export const readings = new Store('meterreadings', {
   date: day().required(),
   value: Joi.number().min(0).max(1e9).required(),
   reset: Joi.number().min(0).max(1e9), // First value of the new device, when it was replaced on that day
-  estimated: Joi.boolean()
+  estimated: Joi.boolean(),
+  automatic: Joi.boolean() // Given by the service of the network
 });
 readings.collection.createIndex({ condo: 1, meter: 1, date: 1 }, { unique: true });
 

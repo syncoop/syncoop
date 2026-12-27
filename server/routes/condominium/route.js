@@ -22,11 +22,14 @@ export function createRouter(app, container, base, objecttype) {
     app[method]('/condominium/:condoid/' + base + path, authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, method === 'get' ? 'read' : (open ? 'participate' : 'write')), ...(everybody || open ? [] : [checkReader]), ...(upload ? [upload] : []), async (req, res) => {
       try {
         const manager = req.permissions.includes('write') || (method === 'get' && req.permissions.includes('audit'));
-        const result = await task(req.condo, { ...req.params, body: req.body ?? {}, query: req.query, user: req.user, file: req.file, reader: { user: id(req.user._id.toString()), manager } });
+        const result = await task(req.condo, { ...req.params, body: req.body ?? {}, query: req.query, user: req.user, ip: req.ip, file: req.file, reader: { user: id(req.user._id.toString()), manager } });
         if (result === null || result === undefined || result.matched === 0 || result.deleted === 0) {
           return res.sendStatus(404);
         }
         if (result.filetype && Buffer.isBuffer(result.content)) {
+          if (result.volatile) {
+            res.set('Cache-Control', 'no-store');
+          }
           return res.contentType(MIME[result.filetype]).set('X-Content-Type-Options', 'nosniff').send(result.content);
         }
         if (Buffer.isBuffer(result)) {

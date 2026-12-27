@@ -1,12 +1,12 @@
-import readXlsxFile from 'read-excel-file/node';
 import { id } from '../db/connection.js';
 import * as estates from '../db/estates.js';
 import * as guests from '../db/guests.js';
 import { count as countEntries } from '../db/accountingentries.js';
 import { roundAmount } from './AccountingService.js';
-import { decode, normalize, parseAmount, readCsv } from './bankformats.js';
+import { normalize, parseAmount } from './bankformats.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
+import { readRows } from './spreadsheet.js';
 
 const sum = (values) => roundAmount(values.reduce((total, value) => total + value, 0));
 const MAX_ROWS = 2000;
@@ -47,21 +47,9 @@ export default class CondominiumImportService {
     this.logger = container.get('logger');
   }
 
-  async readRows(buffer) {
-    if (buffer.subarray(0, 2).toString('latin1') !== 'PK') {
-      return readCsv(decode(buffer));
-    }
-    const result = await readXlsxFile(buffer).catch((error) => {
-      throw Object.assign(new RuleError('import_file', 'The spreadsheet cannot be read.'), { cause: error });
-    });
-    // The first sheet
-    const rows = Array.isArray(result[0]) ? result : result[0]?.data || [];
-    return rows.map((row) => row.map((cell) => (cell === null || cell === undefined ? '' : (cell instanceof Date ? cell.toISOString().slice(0, 10) : String(cell).trim())))).filter((row) => row.some((cell) => cell !== ''));
-  }
-
   /** What would be created, with everything to correct before. The keys are the columns which start with "Clé". */
   async read(condo, buffer) {
-    const rows = await this.readRows(buffer);
+    const rows = await readRows(buffer);
     const names = new Map();
     const keys = [];
     const start = rows.findIndex((row) => {

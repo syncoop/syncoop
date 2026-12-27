@@ -4,7 +4,7 @@
     <template v-for="(participant, index) in participants" :key="participant.owner">
       <section :class="{ page: index > 0 }">
         <!-- The first one is in the layout -->
-        <img v-if="index > 0" src="../../../assets/img/logo_48x.png" alt="Syncoop" class="d-block mb-9">
+        <PDFHeader v-if="index > 0" :hoa="hoa" :name="condo.name" />
         <v-row>
           <v-col>
             {{ hoa.name }}<br />
@@ -22,7 +22,7 @@
         <p>{{ $t('meeting.assembly.letter_intro', { type: $t('meeting.assembly.' + assembly.type) }) }}</p>
         <v-table density="compact" class="mb-4">
           <tbody>
-            <tr><th>{{ $t('meeting.assembly.date') }}</th><td>{{ $datetime(assembly.date) }}</td></tr>
+            <tr><th>{{ $t('meeting.assembly.date') }}</th><td>{{ $moment(assembly.date) }}</td></tr>
             <tr><th>{{ $t('meeting.assembly.place') }}</th><td>{{ assembly.place || blank }}</td></tr>
             <tr v-if="addresses"><th>{{ $t('meeting.assembly.letter_buildings') }}</th><td>{{ addresses }}</td></tr>
             <tr><th>{{ $t('meeting.assembly.votes') }}</th><td>{{ $t('meeting.assembly.votecount', { count: participant.weight, total: assembly.totalweight }) }}</td></tr>
@@ -51,7 +51,7 @@
         <p>{{ $t('meeting.assembly.letter_procuration', { name: getName(participant.refs.owner), condo: condo.name, buildings: addresses }) }}</p>
         <p class="my-6">{{ $t('meeting.assembly.letter_representative') }} {{ blank }}{{ blank }}</p>
         <p class="my-6">{{ $t('user.email') }}: {{ blank }}{{ blank }}</p>
-        <p>{{ $t('meeting.assembly.letter_mandate', { label: assembly.label, date: $datetime(assembly.date), place: assembly.place || blank }) }}</p>
+        <p>{{ $t('meeting.assembly.letter_mandate', { label: assembly.label, date: $moment(assembly.date), place: assembly.place || blank }) }}</p>
         <p class="mt-6">{{ $t('meeting.assembly.letter_done') }}</p>
         <p class="mt-4 signature">{{ $t('meeting.assembly.letter_goodfor') }}</p>
         <p v-if="isFrench" class="mt-6"><small>{{ $t('meeting.assembly.letter_limits_fr') }}</small></p>
@@ -74,6 +74,7 @@ import { useCondoStore } from '@/store/condo'
 import CorrespondenceVoteForm from '@/components/CorrespondenceVoteForm.vue'
 import Statements from '@/components/books/Statements.vue'
 import SCIStatements from '@/components/sci/SCIStatements.vue'
+import PDFHeader from '@/components/pdf/PDFHeader.vue'
 import CondominiumService from '@/services/CondominiumService'
 import SCIService from '@/services/SCIService'
 import UIService from '@/services/UIService'
@@ -83,6 +84,7 @@ import { getName, getSections } from '@/utils/assembly'
 export default {
   name: 'AssemblyConvocation',
   components: {
+    PDFHeader,
     CorrespondenceVoteForm,
     SCIStatements,
     Statements

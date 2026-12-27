@@ -2,97 +2,21 @@ import { h } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import MainLayout from '../views/Layout/MainLayout.vue'
 import CondoLayout from '../views/Layout/CondoLayout.vue'
-import CondoPDFLayout from '../views/Layout/CondoPDFLayout.vue'
 import HOALayout from '../views/Layout/HOALayout.vue'
 import Home from '../views/Home.vue'
-import Register from '../views/User/Register.vue'
-import UserConfirm from '../views/User/Confirm.vue'
 import Login from '../views/User/Login.vue'
-import LostPassword from '../views/User/LostPassword.vue'
-import ResetPassword from '../views/User/ResetPassword.vue'
-import UserDashboard from '../views/User/Dashboard.vue'
-import UserProfile from '../views/User/Profile.vue'
-import UserPersonalData from '../views/User/PersonalData.vue'
-import UserAuthorize from '../views/User/Authorize.vue'
-import UserSecurity from '../views/User/Security.vue'
-import HOACreate from '../views/HOA/Create.vue'
-import HOADashboard from '../views/HOA/Dashboard.vue'
-import HOASettings from '../views/HOA/Settings.vue'
-import CondoCreate from '../views/Condominium/Create.vue'
-import CondoDashboard from '../views/Condominium/Dashboard.vue'
-import CondoDetails from '../views/Condominium/Details.vue'
-import Estateset from '../views/Condominium/Estateset.vue'
-import CreateEstateset from '../views/Condominium/CreateEstateset.vue'
-import Estate from '../views/Condominium/Estate.vue'
-import CreateEstate from '../views/Condominium/CreateEstate.vue'
-import ChangeEstateOwner from '../views/Condominium/ChangeEstateOwner.vue'
-import CondoDocuments from '../views/Condominium/Documents.vue'
-import CondoDocument from '../views/Condominium/Document.vue'
-import UserNotifications from '../views/User/Notifications.vue'
-import CondoNotifications from '../views/Condominium/Notifications.vue'
-import EstateOwner from '../views/Condominium/Owner.vue'
-import CondoMessages from '../views/Condominium/Messages.vue'
-import MessageThread from '../views/Condominium/MessageThread.vue'
-import CondoMeetings from '../views/Condominium/Meetings.vue'
-import CreateAssembly from '../views/Condominium/CreateAssembly.vue'
-import Assembly from '../views/Condominium/Assembly.vue'
-import AssemblyVote from '../views/Condominium/AssemblyVote.vue'
-import Expenses from '../views/Condominium/Expenses.vue'
-import CreateExpense from '../views/Condominium/CreateExpense.vue'
-import Expense from '../views/Condominium/Expense.vue'
-import CreateBudget from '../views/Condominium/CreateBudget.vue'
-import Budget from '../views/Condominium/Budget.vue'
-import Accounting from '../views/Condominium/Accounting.vue'
-import Fundraisings from '../views/Condominium/Fundraisings.vue'
-import CreateFundraising from '../views/Condominium/CreateFundraising.vue'
-import Fundraising from '../views/Condominium/Fundraising.vue'
-import FundraisingCallPDF from '../views/Condominium/pdf/FundraisingCall.vue'
-import AccountingExercise from '../views/Condominium/AccountingExercise.vue'
-import CreateAccountingExercise from '../views/Condominium/CreateAccountingExercise.vue'
-import CreateAccountingEntry from '../views/Condominium/CreateAccountingEntry.vue'
-import AccountingEntry from '../views/Condominium/AccountingEntry.vue'
-import AccountingHistory from '../views/Condominium/AccountingHistory.vue'
-import AssemblyAttendanceSheetPDF from '../views/Condominium/pdf/AssemblyAttendanceSheet.vue'
-import AssemblyConvocationPDF from '../views/Condominium/pdf/AssemblyConvocation.vue'
-import AssemblyMinutesPDF from '../views/Condominium/pdf/AssemblyMinutes.vue'
-import AccountingExerciseLedgerPDF from '../views/Condominium/pdf/AccountingExerciseLedger.vue'
-import CashBook from '../views/Condominium/CashBook.vue'
-import CashBookPDF from '../views/Condominium/pdf/CashBook.vue'
-import EstateSalePDF from '../views/Condominium/pdf/EstateSale.vue'
-import AccountingStatements from '../views/Condominium/AccountingStatements.vue'
-import AccountingStatementsPDF from '../views/Condominium/pdf/AccountingStatements.vue'
-import AccountingExerciseBalancePDF from '../views/Condominium/pdf/AccountingExerciseBalance.vue'
-import CondoTasks from '../views/Condominium/Tasks.vue'
-import AdminDashboard from '../views/Admin/Dashboard.vue'
-import AdminUsers from '../views/Admin/Users.vue'
-import AdminAccountingNumbers from '../views/Admin/AccountingNumbers.vue'
-import CreateAccountingNumber from '../views/Admin/CreateAccountingNumber.vue'
-import AccountingNumber from '../views/Admin/AccountingNumber.vue'
-import AdminExpenseCategories from '../views/Admin/ExpenseCategories.vue'
-import BankPage from '../views/Condominium/Bank.vue'
-import MailPage from '../views/Condominium/Mail.vue'
-import DebitsPage from '../views/Condominium/Debits.vue'
-import BankCallback from '../views/BankCallback.vue'
-import SCIDeadlines from '../views/sci/Deadlines.vue'
-import LeaseLetterPDF from '../views/Condominium/pdf/LeaseLetter.vue'
-import SCIDashboard from '../views/sci/Dashboard.vue'
-import SCICompany from '../views/sci/Company.vue'
-import SCIRentals from '../views/sci/Rentals.vue'
-import SCILease from '../views/sci/Lease.vue'
-import SCISeasonal from '../views/sci/Seasonal.vue'
-import SCIOperations from '../views/sci/Operations.vue'
-import SCIResult from '../views/sci/Result.vue'
-import SCICreate from '../views/sci/Create.vue'
-import RentReceiptPDF from '../views/Condominium/pdf/RentReceipt.vue'
-import IncomeSummaryPDF from '../views/Condominium/pdf/IncomeSummary.vue'
 import { useAuthStore } from '../store/auth'
+import { useUIStore } from '../store/ui'
+import i18n from '../plugins/i18n'
 import { useCondoStore } from '../store/condo'
 
 /** The layout only shows the page once the type is known. */
-const byType = (condominium, sci) => ({
-  render: () => h(useCondoStore().isSCI ? sci : condominium)
-})
+const byType = (...views) => async () => {
+  const [condominium, sci] = (await Promise.all(views.map(load => load()))).map(({ default: view }) => view)
+  return { render: () => h(useCondoStore().isSCI ? sci : condominium) }
+}
 
+// Only the first pages are downloaded with the application: the other ones when they are opened
 const routes = [
   {
     path: '/',
@@ -115,37 +39,37 @@ const routes = [
         path: 'lostpassword',
         name: 'LostPassword',
         meta: { breadCrumb: 'user.security.lostpassword' },
-        component: LostPassword
+        component: () => import('../views/User/LostPassword.vue')
       },
       {
         path: 'resetpassword/:email/:code',
         name: 'ResetPassword',
         meta: { breadCrumb: 'user.security.changepassword' },
-        component: ResetPassword
+        component: () => import('../views/User/ResetPassword.vue')
       },
       {
         path: 'register',
         name: 'Register',
         meta: { breadCrumb: 'menu.register' },
-        component: Register
+        component: () => import('../views/User/Register.vue')
       },
       {
         path: 'confirm/:username/:code',
         name: 'Confirm',
         meta: { breadCrumb: 'user.confirm.title' },
-        component: UserConfirm
+        component: () => import('../views/User/Confirm.vue')
       },
       {
         path: 'confirmemail/:code',
         name: 'Confirm Email',
         meta: { breadCrumb: 'user.newemail.title' },
-        component: UserConfirm
+        component: () => import('../views/User/Confirm.vue')
       },
       {
         path: 'bank/callback',
         name: 'Bank Callback',
         meta: { breadCrumb: 'bank.connect', requiresAuth: true },
-        component: BankCallback
+        component: () => import('../views/BankCallback.vue')
       },
       {
         path: 'vote/:token',
@@ -158,6 +82,12 @@ const routes = [
         name: 'Online Payment',
         meta: { breadCrumb: 'online.title' },
         component: () => import('../views/Pay.vue')
+      },
+      {
+        path: 'sign/:token',
+        name: 'Sign',
+        meta: { breadCrumb: 'sign.title' },
+        component: () => import('../views/Sign.vue')
       },
       {
         path: 'delivery/:token',
@@ -175,7 +105,7 @@ const routes = [
         path: 'authorize',
         name: 'Authorize',
         meta: { breadCrumb: 'assistant.authorize', requiresAuth: true },
-        component: UserAuthorize
+        component: () => import('../views/User/Authorize.vue')
       },
       {
         path: 'help',
@@ -231,49 +161,55 @@ const routes = [
         path: 'dashboard',
         name: 'User Dashboard',
         meta: { breadCrumb: 'menu.dashboard' },
-        component: UserDashboard
+        component: () => import('../views/User/Dashboard.vue')
       },
       {
         path: 'profile',
         name: 'User Profile',
         meta: { breadCrumb: 'user.profile.title' },
-        component: UserProfile
+        component: () => import('../views/User/Profile.vue')
       },
       {
         path: 'data',
         name: 'User Data',
         meta: { breadCrumb: 'privacy.title' },
-        component: UserPersonalData
+        component: () => import('../views/User/PersonalData.vue')
       },
       {
         path: 'security',
         name: 'User Security',
         meta: { breadCrumb: 'user.security.title' },
-        component: UserSecurity
+        component: () => import('../views/User/Security.vue')
+      },
+      {
+        path: 'drive',
+        name: 'User Drive',
+        meta: { breadCrumb: 'drive.title' },
+        component: () => import('../views/User/Drive.vue')
       },
       {
         path: 'create/hoa',
         name: 'HOA Create',
         meta: { breadCrumb: 'hoa.new.title' },
-        component: HOACreate
+        component: () => import('../views/HOA/Create.vue')
       },
       {
         path: 'create/sci',
         name: 'SCI Create',
         meta: { breadCrumb: 'sci.new.title' },
-        component: SCICreate
+        component: () => import('../views/sci/Create.vue')
       },
       {
         path: 'create/owner',
         name: 'Owner Create',
         meta: { breadCrumb: 'sci.owner.new.title', owner: true },
-        component: SCICreate
+        component: () => import('../views/sci/Create.vue')
       },
       {
         path: 'notifications',
         name: 'User Notifications',
         meta: { breadCrumb: 'menu.notifications' },
-        component: UserNotifications
+        component: () => import('../views/User/Notifications.vue')
       }
     ],
     meta: {
@@ -291,31 +227,31 @@ const routes = [
         path: 'dashboard',
         name: 'HOA Dashboard',
         meta: { breadCrumb: 'menu.dashboard' },
-        component: HOADashboard
+        component: () => import('../views/HOA/Dashboard.vue')
       },
       {
         path: 'create',
         name: 'Condominium Create',
         meta: { breadCrumb: 'condo.new.title' },
-        component: CondoCreate
+        component: () => import('../views/Condominium/Create.vue')
       },
       {
         path: 'create-sci',
         name: 'Organisation SCI Create',
         meta: { breadCrumb: 'sci.new.title' },
-        component: SCICreate
+        component: () => import('../views/sci/Create.vue')
       },
       {
         path: 'create-owner',
         name: 'Organisation Owner Create',
         meta: { breadCrumb: 'sci.owner.new.title', owner: true },
-        component: SCICreate
+        component: () => import('../views/sci/Create.vue')
       },
       {
         path: 'settings',
         name: 'HOA Settings',
         meta: { breadCrumb: 'menu.settings' },
-        component: HOASettings
+        component: () => import('../views/HOA/Settings.vue')
       },
       {
         path: 'plan',
@@ -339,55 +275,55 @@ const routes = [
         path: 'dashboard',
         name: 'Condo Dashboard',
         meta: { breadCrumb: 'menu.dashboard' },
-        component: byType(CondoDashboard, SCIDashboard)
+        component: byType(() => import('../views/Condominium/Dashboard.vue'), () => import('../views/sci/Dashboard.vue'))
       },
       {
         path: 'details',
         name: 'Condo Details',
         meta: { breadCrumb: 'menu.condodetails' },
-        component: byType(CondoDetails, SCICompany)
+        component: byType(() => import('../views/Condominium/Details.vue'), () => import('../views/sci/Company.vue'))
       },
       {
         path: 'rentals',
         name: 'SCI Rentals',
         meta: { breadCrumb: 'sci.rentals' },
-        component: SCIRentals
+        component: () => import('../views/sci/Rentals.vue')
       },
       {
         path: 'lease/:leaseid',
         name: 'SCI Lease',
         meta: { breadCrumb: 'sci.lease' },
-        component: SCILease
+        component: () => import('../views/sci/Lease.vue')
       },
       {
         path: 'seasonal',
         name: 'SCI Seasonal',
         meta: { breadCrumb: 'sci.seasonal.title' },
-        component: SCISeasonal
+        component: () => import('../views/sci/Seasonal.vue')
       },
       {
         path: 'operations',
         name: 'SCI Operations',
         meta: { breadCrumb: 'sci.operations' },
-        component: SCIOperations
+        component: () => import('../views/sci/Operations.vue')
       },
       {
         path: 'result',
         name: 'SCI Result',
         meta: { breadCrumb: 'sci.result' },
-        component: SCIResult
+        component: () => import('../views/sci/Result.vue')
       },
       {
         path: 'deadlines',
         name: 'SCI Deadlines',
         meta: { breadCrumb: 'sci.deadlines.title' },
-        component: SCIDeadlines
+        component: () => import('../views/sci/Deadlines.vue')
       },
       {
         path: 'bank',
         name: 'Bank',
         meta: { breadCrumb: 'bank.title' },
-        component: BankPage
+        component: () => import('../views/Condominium/Bank.vue')
       },
       {
         path: 'payments',
@@ -411,13 +347,13 @@ const routes = [
         path: 'mail',
         name: 'Letters',
         meta: { breadCrumb: 'mail.title' },
-        component: MailPage
+        component: () => import('../views/Condominium/Mail.vue')
       },
       {
         path: 'debits',
         name: 'Direct Debits',
         meta: { breadCrumb: 'debits.title' },
-        component: DebitsPage
+        component: () => import('../views/Condominium/Debits.vue')
       },
       {
         path: 'late',
@@ -483,211 +419,211 @@ const routes = [
         path: 'estateset/create',
         name: 'Create Estate Set',
         meta: { breadCrumb: 'estateset.new.title' },
-        component: CreateEstateset
+        component: () => import('../views/Condominium/CreateEstateset.vue')
       },
       {
         path: 'estateset/:estatesetid',
         name: 'Estate Set',
         meta: { breadCrumb: 'estateset.title' },
-        component: Estateset
+        component: () => import('../views/Condominium/Estateset.vue')
       },
       {
         path: 'estate/create',
         name: 'Create Estate',
         meta: { breadCrumb: 'estate.create' },
-        component: CreateEstate
+        component: () => import('../views/Condominium/CreateEstate.vue')
       },
       {
         path: 'estate/:estateid',
         name: 'Estate',
         meta: { breadCrumb: 'estate.title' },
-        component: Estate
+        component: () => import('../views/Condominium/Estate.vue')
       },
       {
         path: 'estate/:estateid/owner',
         name: 'Change Estate Owner',
         meta: { breadCrumb: 'estate.changeowner' },
-        component: ChangeEstateOwner
+        component: () => import('../views/Condominium/ChangeEstateOwner.vue')
       },
       {
         path: 'document',
         name: 'Condo Documents',
         meta: { breadCrumb: 'docs.title' },
-        component: CondoDocuments
+        component: () => import('../views/Condominium/Documents.vue')
       },
       {
         path: 'document/:docid',
         name: 'Condo Document',
         meta: { breadCrumb: 'docs.document' },
-        component: CondoDocument
+        component: () => import('../views/Condominium/Document.vue')
       },
       {
         path: 'notification',
         name: 'Condo Notifications',
         meta: { breadCrumb: 'menu.notifications' },
-        component: CondoNotifications
+        component: () => import('../views/Condominium/Notifications.vue')
       },
       {
         path: 'owner/user/:userid',
         name: 'User Estate Owner',
         meta: { breadCrumb: 'estate.owner' },
-        component: EstateOwner
+        component: () => import('../views/Condominium/Owner.vue')
       },
       {
         path: 'owner/guest/:guestid',
         name: 'Guest Estate Owner',
         meta: { breadCrumb: 'estate.owner' },
-        component: EstateOwner
+        component: () => import('../views/Condominium/Owner.vue')
       },
       {
         path: 'message/:thread',
         name: 'Condo Message Thread',
         meta: { breadCrumb: 'message.text' },
-        component: MessageThread
+        component: () => import('../views/Condominium/MessageThread.vue')
       },
       {
         path: 'message',
         name: 'Condo Message',
         meta: { breadCrumb: 'menu.messages' },
-        component: CondoMessages
+        component: () => import('../views/Condominium/Messages.vue')
       },
       {
         path: 'meeting',
         name: 'Condo Meeting',
         meta: { breadCrumb: 'menu.meetings' },
-        component: CondoMeetings
+        component: () => import('../views/Condominium/Meetings.vue')
       },
       {
         path: 'meeting/create/:type',
         name: 'Create Assembly',
         meta: { breadCrumb: 'meeting.assembly.new' },
-        component: CreateAssembly
+        component: () => import('../views/Condominium/CreateAssembly.vue')
       },
       {
         path: 'meeting/:assemblyid',
         name: 'Assembly',
         meta: { breadCrumb: 'meeting.assembly.title' },
-        component: Assembly
+        component: () => import('../views/Condominium/Assembly.vue')
       },
       {
         path: 'meeting/:assemblyid/participant/:code/vote',
         name: 'Assembly Vote',
         meta: { breadCrumb: 'meeting.assembly.vote' },
-        component: AssemblyVote
+        component: () => import('../views/Condominium/AssemblyVote.vue')
       },
       {
         path: 'expenses',
         name: 'Expenses',
         meta: { breadCrumb: 'menu.expenses' },
-        component: Expenses
+        component: () => import('../views/Condominium/Expenses.vue')
       },
       {
         path: 'expense/create',
         name: 'Create Expense',
         meta: { breadCrumb: 'expense.create' },
-        component: CreateExpense
+        component: () => import('../views/Condominium/CreateExpense.vue')
       },
       {
         path: 'expense/:expenseid',
         name: 'Expense',
         meta: { breadCrumb: 'expense.title' },
-        component: Expense
+        component: () => import('../views/Condominium/Expense.vue')
       },
       {
         path: 'budget/create',
         name: 'Create Budget',
         meta: { breadCrumb: 'budget.create' },
-        component: CreateBudget
+        component: () => import('../views/Condominium/CreateBudget.vue')
       },
       {
         path: 'budget/:budgetid',
         name: 'Budget',
         meta: { breadCrumb: 'budget.title' },
-        component: Budget
+        component: () => import('../views/Condominium/Budget.vue')
       },
       {
         path: 'fundraisings',
         name: 'Fundraisings',
         meta: { breadCrumb: 'menu.fundraising' },
-        component: Fundraisings
+        component: () => import('../views/Condominium/Fundraisings.vue')
       },
       {
         path: 'fundraising/create',
         name: 'Create Fundraising',
         meta: { breadCrumb: 'fundraising.create' },
-        component: CreateFundraising
+        component: () => import('../views/Condominium/CreateFundraising.vue')
       },
       {
         path: 'fundraising/:fundraisingid',
         name: 'Fundraising',
         meta: { breadCrumb: 'fundraising.title' },
-        component: Fundraising
+        component: () => import('../views/Condominium/Fundraising.vue')
       },
       {
         path: 'accounting',
         name: 'Accounting',
         meta: { breadCrumb: 'menu.accounting' },
-        component: Accounting
+        component: () => import('../views/Condominium/Accounting.vue')
       },
       {
         path: 'accounting/cashbook/:exerciseid?',
         name: 'Cash Book',
         meta: { breadCrumb: 'cashbook.title' },
-        component: CashBook
+        component: () => import('../views/Condominium/CashBook.vue')
       },
       {
         path: 'accounting/exercise/create',
         name: 'Create Accounting Exercise',
         meta: { breadCrumb: 'accounting.exercise.new.title' },
-        component: CreateAccountingExercise
+        component: () => import('../views/Condominium/CreateAccountingExercise.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid',
         name: 'Accounting Exercise',
         meta: { breadCrumb: 'accounting.exercise.title' },
-        component: Accounting
+        component: () => import('../views/Condominium/Accounting.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid/edit',
         name: 'Accounting Exercise Edit',
         meta: { breadCrumb: 'accounting.exercise.title' },
-        component: AccountingExercise
+        component: () => import('../views/Condominium/AccountingExercise.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid/statements',
         name: 'Accounting Statements',
         meta: { breadCrumb: 'books.statements' },
-        component: AccountingStatements
+        component: () => import('../views/Condominium/AccountingStatements.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid/entry/create',
         name: 'Create Accounting Entry',
         meta: { breadCrumb: 'accounting.create' },
-        component: CreateAccountingEntry
+        component: () => import('../views/Condominium/CreateAccountingEntry.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid/entry/:entryid',
         name: 'Accounting Exercise Entry',
         meta: { breadCrumb: 'accounting.entry.title' },
-        component: AccountingEntry
+        component: () => import('../views/Condominium/AccountingEntry.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid/account/:accountid',
         name: 'Account History',
         meta: { breadCrumb: 'accounting.account' },
-        component: AccountingHistory
+        component: () => import('../views/Condominium/AccountingHistory.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid/accountnumber/:numberid',
         name: 'Accounting Number History',
         meta: { breadCrumb: 'accounting.number' },
-        component: AccountingHistory
+        component: () => import('../views/Condominium/AccountingHistory.vue')
       },
       {
         path: 'task',
         name: 'Condo Tasks',
         meta: { breadCrumb: 'menu.tasks' },
-        component: CondoTasks
+        component: () => import('../views/Condominium/Tasks.vue')
       }
     ],
     meta: {
@@ -697,68 +633,68 @@ const routes = [
   },
   {
     path: '/pdf/condominium/:condoid',
-    component: CondoPDFLayout,
+    component: () => import('../views/Layout/CondoPDFLayout.vue'),
     name: 'CondominiumPDF',
     children: [
       {
         path: 'fundraising/:fundraisingid/:estateid',
         name: 'Fundraising Call',
-        component: FundraisingCallPDF
+        component: () => import('../views/Condominium/pdf/FundraisingCall.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid/ledger',
         name: 'Exercise Ledger',
-        component: AccountingExerciseLedgerPDF
+        component: () => import('../views/Condominium/pdf/AccountingExerciseLedger.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid/balance',
         name: 'Exercise Balance',
-        component: AccountingExerciseBalancePDF
+        component: () => import('../views/Condominium/pdf/AccountingExerciseBalance.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid/statements',
         name: 'Accounting Statements PDF',
-        component: AccountingStatementsPDF
+        component: () => import('../views/Condominium/pdf/AccountingStatements.vue')
       },
       {
         path: 'accounting/exercise/:exerciseid/cashbook',
         name: 'Cash Book PDF',
-        component: CashBookPDF
+        component: () => import('../views/Condominium/pdf/CashBook.vue')
       },
       {
         path: 'sale/:saleid',
         name: 'Estate Sale',
-        component: EstateSalePDF
+        component: () => import('../views/Condominium/pdf/EstateSale.vue')
       },
       {
         path: 'meeting/:assemblyid/minutes',
         name: 'Assembly Minutes',
-        component: AssemblyMinutesPDF
+        component: () => import('../views/Condominium/pdf/AssemblyMinutes.vue')
       },
       {
         path: 'meeting/:assemblyid/convocation',
         name: 'Assembly Convocation',
-        component: AssemblyConvocationPDF
+        component: () => import('../views/Condominium/pdf/AssemblyConvocation.vue')
       },
       {
         path: 'meeting/:assemblyid/attendance',
         name: 'Assembly Attendance Sheet',
-        component: AssemblyAttendanceSheetPDF
+        component: () => import('../views/Condominium/pdf/AssemblyAttendanceSheet.vue')
       },
       {
         path: 'receipt/:callid',
         name: 'Rent Receipt',
-        component: RentReceiptPDF
+        component: () => import('../views/Condominium/pdf/RentReceipt.vue')
       },
       {
         path: 'letter/:letterid',
         name: 'Lease Letter',
-        component: LeaseLetterPDF
+        component: () => import('../views/Condominium/pdf/LeaseLetter.vue')
       },
       {
         path: 'income/:year',
         name: 'Income Summary',
-        component: IncomeSummaryPDF
+        component: () => import('../views/Condominium/pdf/IncomeSummary.vue')
       }
     ],
     meta: {
@@ -775,19 +711,19 @@ const routes = [
         path: 'dashboard',
         name: 'Admin Dashboard',
         meta: { breadCrumb: 'menu.dashboard' },
-        component: AdminDashboard
+        component: () => import('../views/Admin/Dashboard.vue')
       },
       {
         path: 'users',
         name: 'Manage Users',
         meta: { breadCrumb: 'admin.users' },
-        component: AdminUsers
+        component: () => import('../views/Admin/Users.vue')
       },
       {
         path: 'user/:userid',
         name: 'Edit User',
         meta: { breadCrumb: 'user.title' },
-        component: UserProfile,
+        component: () => import('../views/User/Profile.vue'),
         props: {
           isAdminMode: true
         }
@@ -796,19 +732,19 @@ const routes = [
         path: 'accountingnumbers',
         name: 'Manage Accounting Numbers',
         meta: { breadCrumb: 'admin.accounting_numbers' },
-        component: AdminAccountingNumbers
+        component: () => import('../views/Admin/AccountingNumbers.vue')
       },
       {
         path: 'accountingnumber/create',
         name: 'Create Accounting Number',
         meta: { breadCrumb: 'accounting.number' },
-        component: CreateAccountingNumber
+        component: () => import('../views/Admin/CreateAccountingNumber.vue')
       },
       {
         path: 'accountingnumber/:numberid',
         name: 'Edit Accounting Number',
         meta: { breadCrumb: 'accounting.number' },
-        component: AccountingNumber
+        component: () => import('../views/Admin/AccountingNumber.vue')
       },
       {
         path: 'plan',
@@ -823,10 +759,16 @@ const routes = [
         component: () => import('../views/Admin/LegalRates.vue')
       },
       {
+        path: 'modules',
+        name: 'Manage Modules',
+        meta: { breadCrumb: 'module.title' },
+        component: () => import('../views/Admin/Modules.vue')
+      },
+      {
         path: 'expensecategories',
         name: 'Manage Expense Categories',
         meta: { breadCrumb: 'admin.expensecategories' },
-        component: AdminExpenseCategories
+        component: () => import('../views/Admin/ExpenseCategories.vue')
       }
     ],
     meta: {
@@ -842,11 +784,23 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to) => {
+router.beforeEach((to, from) => {
+  if (to.path !== from.path) {
+    useUIStore().openPage()
+  }
   const { status } = useAuthStore()
   if ((to.meta.requiresAuth && !status.loggedIn) || (to.meta.requiresAdmin && !status.isAdmin)) {
-    return { path: '/login', query: to.path === '/authorize' ? { redirect: to.fullPath } : {} }
+    return { path: '/login', query: status.loggedIn ? {} : { redirect: to.fullPath } }
   }
+})
+
+router.afterEach(() => useUIStore().pageOpened())
+
+// Such as a page whose code cannot be downloaded: the click must not stay without answer
+router.onError(error => {
+  const ui = useUIStore()
+  ui.pageOpened()
+  ui.showError(error, i18n.global.t('error.dataloading'))
 })
 
 export default router

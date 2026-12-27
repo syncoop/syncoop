@@ -19,6 +19,7 @@ const schema = Joi.object().keys({
 });
 
 const condominiums = db.get('condominiums');
+condominiums.createIndex({ hoa: 1 });
 
 function getById(condoid) {
   return condominiums.findOne({ _id: condoid});

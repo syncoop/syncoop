@@ -42,19 +42,21 @@ export function checkImage(content) {
 }
 
 /** A photo which is ready to be read: the right way up, not larger than needed, and without what the phone wrote in it, such as the place. `turns` are quarters of a turn. */
-export async function prepareImage(content, turns = 0) {
+export async function prepareImage(content, turns = 0, side = MAX_SIDE, type = 'image/jpeg') {
   checkImage(content);
   const image = await loadImage(content).catch(() => {
     throw new RuleError('invoice_photo', 'This photo is too large, or damaged.');
   });
-  const scale = Math.min(1, MAX_SIDE / Math.max(image.width, image.height));
+  const scale = Math.min(1, side / Math.max(image.width, image.height));
   const [width, height] = [Math.round(image.width * scale), Math.round(image.height * scale)];
   const canvas = turns % 2 ? createCanvas(height, width) : createCanvas(width, height);
   const context = canvas.getContext('2d');
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  if (type === 'image/jpeg') {
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
   context.translate(canvas.width / 2, canvas.height / 2);
   context.rotate(turns * Math.PI / 2);
   context.drawImage(image, -width / 2, -height / 2, width, height);
-  return canvas.toBuffer('image/jpeg', 90);
+  return type === 'image/jpeg' ? canvas.toBuffer(type, 90) : canvas.toBuffer(type);
 }

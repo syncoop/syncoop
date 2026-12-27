@@ -33,7 +33,7 @@ export default function (app, container) {
   });
 
   app.post('/accounting/number/defaults', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
-    accounting.createDefaultAccountingNumbers().then((created) => {
+    accounting.createDefaultAccountingNumbers(req.query.region).then((created) => {
       res.json(created);
     }).catch((error) => sendError(res, error));
   });

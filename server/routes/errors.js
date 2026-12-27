@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import { MulterError } from 'multer';
+import logger from '../logger.js';
 
 const DUPLICATE_KEY = 11000;
 
@@ -36,6 +38,9 @@ export function sendError(res, error) {
     const { status, ...values } = reason;
     return res.status(status).json(values);
   }
-  console.log(error);
-  return res.status(500).json({ message: 'Unexpected error.' });
+  // The user can give the reference, to find the error in the logs. Only the pattern of the address: the values can be secrets
+  const reference = randomBytes(4).toString('hex');
+  logger.error('Unexpected error ' + reference, { reference, method: res.req?.method, route: res.req?.route?.path });
+  logger.error(error);
+  return res.status(500).json({ message: 'Unexpected error (' + reference + ').', reference });
 }

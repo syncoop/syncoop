@@ -67,6 +67,13 @@ describe('Meters', () => {
     expect((await call('DELETE', '/' + data._id)).status).to.equal(200);
   });
 
+  it('Should not wait for the main meter to divide', async () => {
+    const { data } = await call('POST', '', { type: 'water_cold', number: 'NEW-MAIN' });
+    await call('POST', '/readings', { date: '2025-12-31', values: [{ meter: data._id, value: 5 }] });
+    expect((await use('2025-01-01', '2025-12-31')).data.missing).to.eql([]);
+    await call('DELETE', '/' + data._id);
+  });
+
   it('Should do the same for the properties of an SCI', async () => {
     const s = await createSCI();
     const body = { type: 'gas', number: 'G', target: s.property._id };

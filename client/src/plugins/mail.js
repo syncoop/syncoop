@@ -80,11 +80,6 @@ const en = {
     },
     providers: {
       help: 'Connect the account of your organisation with a provider: it then charges you directly, and nothing goes through us. Without one, you can send letters by yourself, or by digital delivery with proof.',
-      connect: 'Connect',
-      connected: 'Connected',
-      broken: 'To connect again',
-      test: 'Test account (nothing is really sent)',
-      keep: 'Leave it empty to keep the current one.',
       remove: 'The letters already sent stay, but will not be followed anymore. Remove this account?',
       ar24: { help: 'Qualified electronic registered letters. Each group of letters asks for a one-time code.', account: 'AR24 gives these values with the access to its API. The two-step sign-in of your AR24 account must be enabled.', token: 'Token', key: 'Private key', user: 'User number', address: 'Address of the API given by AR24' },
       mysendingbox: { help: 'Registered or ordinary letters on paper, printed and posted for you, and electronic letters.', account: 'The key starts with test_ or live_. You find it in your MySendingBox account.', key: 'API key' },
@@ -200,11 +195,6 @@ const fr = {
     },
     providers: {
       help: 'Connectez le compte de votre organisation chez un prestataire : il vous facture alors directement, et rien ne passe par nous. Sans prestataire, vous pouvez envoyer les courriers vous-même, ou par remise numérique avec preuve.',
-      connect: 'Connecter',
-      connected: 'Connecté',
-      broken: 'À reconnecter',
-      test: 'Compte de test (rien n\'est réellement envoyé)',
-      keep: 'Laissez vide pour garder l\'actuel.',
       remove: 'Les courriers déjà envoyés restent, mais ne seront plus suivis. Retirer ce compte ?',
       ar24: { help: 'Lettres recommandées électroniques qualifiées. Chaque groupe de courriers demande un code à usage unique.', account: 'AR24 donne ces valeurs avec l\'accès à son API. La connexion en deux étapes de votre compte AR24 doit être activée.', token: 'Jeton', key: 'Clé privée', user: 'Numéro d\'utilisateur', address: 'Adresse de l\'API donnée par AR24' },
       mysendingbox: { help: 'Lettres papier recommandées ou simples, imprimées et postées pour vous, et lettres électroniques.', account: 'La clé commence par test_ ou live_. Elle se trouve dans votre compte MySendingBox.', key: 'Clé d\'API' },

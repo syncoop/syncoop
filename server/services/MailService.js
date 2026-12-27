@@ -3,13 +3,13 @@ import { getDocumentProxy } from 'unpdf';
 import config from '../config.js';
 import { id } from '../db/connection.js';
 import * as condominiums from '../db/condominiums.js';
-import { choices, connections, ENDS, KINDS, mailings } from '../db/mail.js';
+import { choices, ENDS, KINDS, mailings } from '../db/mail.js';
 import * as sci from '../db/sci.js';
 import * as assemblies from '../db/assemblies.js';
 import { getResults } from './AssemblyService.js';
+import { Connectors } from './connectors.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { getName } from './mail/http.js';
-import { providers } from './mail/providers.js';
+import { getName } from './mail/address.js';
 import { decrypt, encrypt } from './mail/secrets.js';
 import { getToday, toDay } from './scirules.js';
 
@@ -47,58 +47,21 @@ export default class MailService {
   constructor(container) {
     this.container = container;
     this.logger = container.get('logger');
+    // Of the organisation, shared by what it manages
+    this.connectors = new Connectors('letters', container, 'mail_channel');
   }
 
   /* ---- Accounts of the providers ---- */
 
-  async getConnections(hoaid) {
-    const known = new Map((await connections.find({ hoa: hoaid })).map((connection) => [connection.provider, connection]));
-    return Object.entries(providers).map(([provider, { name, website, methods, qualified, fields }]) => {
-      const connection = known.get(provider);
-      const values = connection && decrypt(connection.credentials);
-      return {
-        provider, name, website, methods, qualified, choice: !providers[provider].isTest, fields: fields.map(({ key, secret, live }) => ({ key, secret: !!secret, live: !!live })),
-        ...(connection && { connected: connection.updated, test: connection.test, broken: !values, values: Object.fromEntries(fields.filter(({ secret }) => !secret).map(({ key }) => [key, values?.[key]])) })
-      };
-    });
-  }
-
-  async saveConnection(hoaid, provider, values) {
-    const target = Object.hasOwn(providers, provider) ? providers[provider] : undefined;
-    if (!target) {
-      return null;
-    }
-    const previous = await connections.findOne({ hoa: hoaid, provider });
-    const known = previous && decrypt(previous.credentials);
-    const credentials = { test: values.test === true };
-    for (const { key, live } of target.fields) {
-      // A secret which is not given again stays the same
-      credentials[key] = String(values[key] ?? '').trim().slice(0, 1000) || known?.[key];
-      if (!credentials[key] && !(live && credentials.test)) {
-        throw new InvalidRequestError('The field `' + key + '` is missing.');
-      }
-    }
-    credentials.test = target.isTest ? target.isTest(credentials) : credentials.test;
-    target.checkFields?.(credentials);
-    await target.check(credentials);
-    await connections.update({ hoa: hoaid, provider }, { $set: { credentials: encrypt(credentials), test: credentials.test, updated: new Date() } }, { upsert: true });
-    return { saved: true, test: credentials.test };
-  }
-
-  removeConnection(hoaid, provider) {
-    return connections.remove({ hoa: hoaid, provider: String(provider) });
+  getProvider(channel) {
+    return this.container.get('module').find('letters', channel);
   }
 
   async getCredentials(condo, provider, fund = undefined) {
     if (fund) {
       return this.container.get('plan').getMailCredentials(provider);
     }
-    const connection = await connections.findOne({ hoa: id(condo.hoa.toString()), provider });
-    const credentials = connection && decrypt(connection.credentials);
-    if (!credentials) {
-      throw new RuleError('mail_channel', 'This way to send is not configured.');
-    }
-    return credentials;
+    return this.connectors.getCredentials(id(condo.hoa.toString()), provider);
   }
 
   /** How the letters can be sent now. */
@@ -107,15 +70,16 @@ export default class MailService {
     if (this.container.get('delivery').isEnabled()) {
       list.push({ channel: 'tracked', methods: ['electronic'] });
     }
-    const { left } = await this.container.get('plan').getLetters(condo);
+    const { left } = await this.container.get('plan').getIncluded(condo, 'letters');
     if (left > 0) {
       const { provider, credentials, pages } = config.plan.letters;
-      list.push({ channel: 'included', provider, name: providers[provider].name, methods: ['registered'], test: credentials.test, left, pages });
-    }
-    for (const { provider, name, methods, qualified, connected, broken, test } of await this.getConnections(id(condo.hoa.toString()))) {
-      if (connected && !broken) {
-        list.push({ channel: provider, name, methods, qualified, test, code: !!providers[provider].code });
+      const included = (await this.container.get('module').getActive('letters')).find((module) => module.id === provider);
+      if (included) {
+        list.push({ channel: 'included', provider, name: included.name, methods: ['registered'], test: credentials.test, left, pages });
       }
+    }
+    for (const { provider, name, methods, qualified, test } of await this.connectors.getUsable(id(condo.hoa.toString()))) {
+      list.push({ channel: provider, name, methods, qualified, test, code: !!this.getProvider(provider).code });
     }
     return list;
   }
@@ -246,7 +210,9 @@ export default class MailService {
   }
 
   async getAll(condo) {
-    return { mailings: (await mailings.getAll(condo._id, {}, { created: -1, _id: 1 })).map((mailing) => this.prepare(mailing)), people: await this.getPeople(condo), channels: await this.getChannels(condo) };
+    // Also the services which are off now, for what they sent
+    const services = Object.fromEntries((await this.container.get('module').getStates('letters')).map(({ module: { id: key, name, qualified } }) => [key, { name, qualified: !!qualified }]));
+    return { services, mailings: (await mailings.getAll(condo._id, {}, { created: -1, _id: 1 })).map((mailing) => this.prepare(mailing)), people: await this.getPeople(condo), channels: await this.getChannels(condo) };
   }
 
   async getSender(condo) {
@@ -310,7 +276,7 @@ export default class MailService {
       if (!code) {
         throw new RuleError('mail_code', 'The one-time code of the sender is missing.');
       }
-      auth = encrypt(await providers[channel].authorize(await this.getCredentials(condo, channel), String(code).trim()));
+      auth = encrypt(await this.getProvider(channel).authorize(await this.getCredentials(condo, channel), String(code).trim()));
     }
     const documents = this.container.get('document');
     const content = await documents.readFile(condo._id, document._id);
@@ -334,7 +300,7 @@ export default class MailService {
     };
     if (channel === 'included') {
       const units = await this.getUnits(content, this.getLetterCount(kind, assembly));
-      return this.container.get('plan').useLetters(condo, { count: chosen.length, units }, (funds) => createAll(funds, units));
+      return this.container.get('plan').useIncluded(condo, 'letters', { count: chosen.length, units }, (funds) => createAll(funds, units));
     }
     return createAll();
   }
@@ -389,9 +355,10 @@ export default class MailService {
 
   async sendWithProvider(condo, mailing) {
     const { _id, channel, method, sender, recipient, subject, auth, fund } = mailing;
+    const provider = await this.container.get('module').check('letters', channel);
     const credentials = await this.getCredentials(condo, channel, fund);
     const file = await this.container.get('document').readFile(condo._id, mailing.file);
-    const result = await providers[channel].send(credentials, {
+    const result = await provider.send(credentials, {
       id: _id.toString(), method, sender, recipient, subject, file, filename: (subject.normalize('NFD').replace(/[^\w .-]+/g, '').trim() || 'document') + '.pdf', auth: auth && decrypt(auth)
     });
     await mailings.collection.update({ _id }, { $set: { reference: result.reference, state: result.waiting ? 'waiting' : 'deposited' }, $unset: { auth: '' }, $push: { events: { state: result.waiting ? 'waiting' : 'deposited', date: new Date(), source: 'service' } } });
@@ -415,7 +382,7 @@ export default class MailService {
     }
     for (const proof of proofs.filter(({ type }) => !mailing.proofs.some((known) => known.type === type))) {
       try {
-        const content = await providers[mailing.channel].getProof(await this.getCredentials(await condominiums.getById(mailing.condo), mailing.channel, mailing.fund), proof, mailing.reference);
+        const content = await this.getProvider(mailing.channel).getProof(await this.getCredentials(await condominiums.getById(mailing.condo), mailing.channel, mailing.fund), proof, mailing.reference);
         await this.addProof(mailing, proof.type, content);
       } catch (error) {
         // Not ready yet, or the provider does not answer: the next time
@@ -440,10 +407,10 @@ export default class MailService {
     if (!mailing) {
       return null;
     }
-    if (!mailing.reference || !providers[mailing.channel]) {
+    if (!mailing.reference || !this.getProvider(mailing.channel)) {
       return this.prepare(mailing);
     }
-    return this.prepare(await this.applyStatus(mailing, await providers[mailing.channel].getStatus(await this.getCredentials(condo, mailing.channel, mailing.fund), mailing.reference)));
+    return this.prepare(await this.applyStatus(mailing, await this.getProvider(mailing.channel).getStatus(await this.getCredentials(condo, mailing.channel, mailing.fund), mailing.reference)));
   }
 
   /** What the user knows about a letter they sent themselves. */
@@ -501,14 +468,14 @@ export default class MailService {
     if (mailing.state !== 'failed' || mailing.reference || mailing.events.length > 0) {
       throw new RuleError('mail_state', 'This letter cannot change this way.');
     }
-    const provider = providers[mailing.channel];
+    const provider = this.getProvider(mailing.channel);
     if (provider?.code && !code) {
       throw new RuleError('mail_code', 'The one-time code of the sender is missing.');
     }
     const auth = provider?.code && encrypt(await provider.authorize(await this.getCredentials(condo, mailing.channel), String(code).trim()));
     const update = (fund) => mailings.collection.update({ _id: mailing._id, state: 'failed' }, { $set: { state: 'queued', ...(auth && { auth }), ...(fund && { fund }) }, $unset: { error: '', reason: '' } });
     // An included letter which failed was given back
-    const { matched } = mailing.fund ? await this.container.get('plan').useLetters(condo, { count: 1, units: mailing.units, except: mailing._id }, ([fund]) => update(fund)) : await update();
+    const { matched } = mailing.fund ? await this.container.get('plan').useIncluded(condo, 'letters', { count: 1, units: mailing.units, except: mailing._id }, ([fund]) => update(fund)) : await update();
     if (matched) {
       this.start([mailing]);
     }

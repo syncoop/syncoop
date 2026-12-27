@@ -10,11 +10,13 @@ const schema = Joi.object().keys({
   category: Joi.string(),
   condo: Joi.objectId().mongoid().required(),
   // The managers and only these users can see the document, or every co-owner without it
+  signed: Joi.date(), // Replaced by its signed version
   uploaded: Joi.boolean(), // Added by a manager, who can change who sees it
   forusers: Joi.array().items(Joi.objectId().mongoid())
 });
 
 const documents = db.get('documents');
+documents.createIndex({ condo: 1 });
 
 /** The reader is the user who asks for the documents: { userid, manager } */
 function getReaderFilter({ userid, manager }) {
@@ -46,6 +48,10 @@ async function update(condoid, docid, values, forusers) {
   return documents.update({ condo: condoid, _id: docid, uploaded: true }, forusers ? { $set: { ...values, forusers } } : { $set: values, $unset: { forusers: '' } });
 }
 
+function setSigned(condoid, docid) {
+  return documents.update({ condo: condoid, _id: docid }, { $set: { signed: new Date() } });
+}
+
 function removeById(condoid, docid) {
   return documents.remove({ condo: condoid, _id: docid });
 }
@@ -54,6 +60,7 @@ export {
   schema,
   create,
   update,
+  setSigned,
   getById,
   getAll,
   removeById

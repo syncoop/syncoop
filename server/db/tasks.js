@@ -16,6 +16,7 @@ const schema = pubschema.keys({
 });
 
 const tasks = db.get('tasks');
+tasks.createIndex({ condo: 1 });
 
 function getAll(condoid) {
   return tasks.find({ condo: condoid }, { sort: { created: 1 } });

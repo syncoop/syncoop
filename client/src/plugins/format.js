@@ -16,6 +16,11 @@ export function formatDateTime (value) {
   return new Date(value).toLocaleString(getLocale())
 }
 
+/** Without the seconds, for the documents. */
+export function formatMoment (value) {
+  return new Date(value).toLocaleString(getLocale(), { dateStyle: 'long', timeStyle: 'short' })
+}
+
 export function formatAmount (value) {
   // Adding zero avoids to display -0
   const amount = Math.round((Number(value) || 0) * 100) / 100 + 0
@@ -30,5 +35,6 @@ export default {
   install (app) {
     app.config.globalProperties.$date = formatDate
     app.config.globalProperties.$datetime = formatDateTime
+    app.config.globalProperties.$moment = formatMoment
   }
 }

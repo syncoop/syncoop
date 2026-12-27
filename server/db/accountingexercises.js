@@ -17,6 +17,7 @@ const schema = pubschema.keys({
 });
 
 const exercises = db.get('accountingexercices');
+exercises.createIndex({ condo: 1 });
 
 function getAll(condoid, states = undefined) {
   const query = { condo: condoid };

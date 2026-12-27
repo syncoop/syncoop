@@ -206,7 +206,7 @@ describe('Invoice files', () => {
       const other = await createCondominium();
       config.invoiceReader.total = 3;
       expect((await read(pdf, {}, other)).data.notice).to.equal('limit');
-      expect(await context.db.collection('invoicereads').findOne({ _id: new RegExp(other.condo._id) })).to.include({ count: 0 });
+      expect(await context.db.collection('quotas').findOne({ _id: new RegExp(other.condo._id) })).to.include({ count: 0 });
     });
   });
 

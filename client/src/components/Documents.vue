@@ -8,18 +8,24 @@
         <label>{{ $t('docs.categories.' + item.category) }}</label>
         <v-icon v-if="item.uploaded && item.forusers && condoStore.canAudit" size="small" class="ml-1" :title="$t('docs.readers_some')">mdi-lock</v-icon>
       </template>
+      <template v-slot:item.name="{ item }">
+        {{ item.name }}
+        <v-chip v-if="item.signed" size="x-small" color="success" prepend-icon="mdi-check-decagram" class="ml-1">{{ $t('sign.done') }}</v-chip>
+      </template>
       <template v-slot:item.actions="{ item }">
         <v-btn color="primary" @click="downloadDocument(item._id, item.name + '.' + item.filetype)" icon variant="text">
           <v-icon class="mr-2">{{ item.filetype === 'pdf' ? 'mdi-eye' : 'mdi-download' }}</v-icon>
         </v-btn>
         <v-btn v-if="condoStore.hasWritePermission && item.uploaded" icon="mdi-pencil" color="primary" variant="text" :title="$t('form.edit')" @click="edit(item)"></v-btn>
         <v-btn v-if="condoStore.hasWritePermission && item.filetype === 'pdf'" icon="mdi-email-fast" color="primary" variant="text" :title="$t('mail.send')" @click="$refs.mail.open($route.params.condoid, item._id)"></v-btn>
+        <v-btn v-if="condoStore.hasWritePermission && item.filetype === 'pdf' && !item.signed" icon="mdi-draw" color="primary" variant="text" :title="$t('sign.ask')" @click="$refs.signature.open($route.params.condoid, item._id)"></v-btn>
       </template>
       <template v-slot:no-data>
         <label>{{ $t('form.nodata') }}</label>
       </template>
     </v-data-table>
     <MailDialog ref="mail" />
+    <SignatureDialog ref="signature" @started="docid => $emit('signing', docid)" />
     <FormDialog ref="dialog" />
   </div>
 </template>
@@ -29,6 +35,7 @@ import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import FormDialog from './FormDialog.vue'
 import MailDialog from './MailDialog.vue'
+import SignatureDialog from './SignatureDialog.vue'
 import BankService from '../services/BankService'
 import CondominiumService from '../services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -37,10 +44,11 @@ export default {
   name: 'Documents',
   components: {
     FormDialog,
-    MailDialog
+    MailDialog,
+    SignatureDialog
   },
   props: ['documents'],
-  emits: ['changed'],
+  emits: ['changed', 'signing'],
   computed: {
     ...mapStores(useCondoStore)
   },

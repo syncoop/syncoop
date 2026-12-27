@@ -15,6 +15,7 @@ const schema = Joi.object().keys({
 });
 
 const messages = db.get('messages');
+messages.createIndex({ condo: 1, created: -1 });
 
 function getFindFilter(condoid, userid, thread, privatemsg = true, globalmsg = true) {
   const filter = {

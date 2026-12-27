@@ -59,6 +59,7 @@
         <v-row>
           <v-col cols="12" sm="6" v-for="property in properties" :key="property._id">
             <v-card height="100%">
+              <BuildingPicture :condoid="condoid" :target="property._id" :picture="pictures[property._id]" :search="searchPictures && !!property.address" :canWrite="canWrite" @change="loadPictures" />
               <v-card-title>{{ property.label }}</v-card-title>
               <v-card-subtitle>{{ $t('sci.type_' + property.type) }}<template v-if="property.area"> - {{ property.area }} m²</template></v-card-subtitle>
               <v-card-text>
@@ -137,6 +138,7 @@
 </template>
 
 <script>
+import BuildingPicture from '@/components/BuildingPicture.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import AssociatesTable from '@/components/sci/AssociatesTable.vue'
@@ -144,12 +146,14 @@ import ShareKeys from '@/components/ShareKeys.vue'
 import CondominiumService from '@/services/CondominiumService'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
+import pictures from '@/utils/pictures'
 import sci, { getToday } from '@/utils/sci'
 
 export default {
   name: 'SCICompany',
-  mixins: [sci],
+  mixins: [sci, pictures],
   components: {
+    BuildingPicture,
     FormDialog,
     MoneyValue,
     AssociatesTable,
@@ -203,9 +207,18 @@ export default {
       ]
     }
   },
+  watch: {
+    // A link to another tab of the same page
+    '$route.query.tab' (tab) {
+      if (tab) {
+        this.tab = tab
+      }
+    }
+  },
   mounted: function () {
     this.tab = this.$route.query.tab || (this.canWrite ? 'associates' : 'company')
     this.refresh()
+    this.loadPictures()
   },
   methods: {
     async refresh () {

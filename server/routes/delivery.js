@@ -46,6 +46,6 @@ export default function (app, container) {
 
   /** To check the seal of a proof. */
   app.get('/delivery/certificates', limits.address, (req, res) => {
-    getCertificates().then((result) => res.json(result)).catch((error) => sendError(res, error));
+    container.get('module').getFirst('timestamp').then(getCertificates).then((result) => res.json(result)).catch((error) => sendError(res, error));
   });
 }

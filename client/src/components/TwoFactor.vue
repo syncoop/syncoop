@@ -10,54 +10,63 @@
         <v-btn class="ml-2" variant="text" @click="recovery = []">{{ $t('twofactor.saved') }}</v-btn>
       </template>
       <v-form v-else-if="setup" @submit.prevent="$validated($event, enable)">
+        <p v-if="setup.method === 'email'" class="mb-4">{{ $t('twofactor.scan_email', { email: setup.email }) }}</p>
+        <template v-else>
         <p>{{ $t('twofactor.scan') }}</p>
         <!-- eslint-disable-next-line vue/no-v-html -- drawn here from the address of the secret -->
         <div class="code my-4" v-html="picture"></div>
         <p class="mb-4">{{ $t('twofactor.secret') }} <code>{{ setup.secret }}</code></p>
+        </template>
         <v-text-field v-model="code" autocomplete="one-time-code" :label="$t('twofactor.code')" :disabled="sending" :rules="$rules('required', $t('twofactor.code'))"></v-text-field>
         <v-btn type="submit" color="primary" :disabled="sending">{{ $t('twofactor.enable') }}</v-btn>
       </v-form>
-      <template v-else-if="loaded">
-        <v-chip :color="enabled ? 'success' : undefined" class="mr-4">{{ $t(enabled ? 'twofactor.on' : 'twofactor.off') }}</v-chip>
+      <template v-else>
+        <v-chip :color="enabled ? 'success' : undefined" class="mr-4 mb-2">{{ $t(enabled ? 'twofactor.on' : 'twofactor.off') }}<template v-if="enabled"> - {{ $t('twofactor.methods.' + security.twofactor.method) }}</template></v-chip>
         <v-btn v-if="enabled" variant="text" @click="disable">{{ $t('twofactor.disable') }}</v-btn>
-        <v-btn v-else color="primary" :disabled="sending" @click="start">{{ $t('twofactor.enable') }}</v-btn>
+        <template v-else>
+          <v-btn color="primary" class="mr-2 mb-2" :disabled="sending" @click="start('app')">{{ $t('twofactor.with_app') }}</v-btn>
+          <v-btn v-if="security.email" class="mb-2" variant="tonal" :disabled="sending" @click="start('email')">{{ $t('twofactor.with_email') }}</v-btn>
+          <p v-if="security.email" class="mt-2">{{ $t('twofactor.email_help') }}</p>
+        </template>
       </template>
     </v-card-text>
-    <FormDialog ref="dialog" />
+    <ProofDialog ref="proof" />
   </v-card>
 </template>
 
 <script>
+import { mapStores } from 'pinia'
 import { renderSVG } from 'uqr'
-import FormDialog from '@/components/FormDialog.vue'
+import ProofDialog from '@/components/ProofDialog.vue'
 import UIService from '@/services/UIService'
 import UserService from '@/services/UserService'
+import { useAuthStore } from '@/store/auth'
 import { download } from '@/utils/download'
 
-/** Sign-in with a code of the phone, besides the password. */
+/** Sign-in with a code of the phone or of an email, besides the password. `change` asks to read the security again. */
 export default {
   name: 'TwoFactor',
   components: {
-    FormDialog
+    ProofDialog
   },
+  props: {
+    security: { type: Object, required: true }
+  },
+  emits: ['change'],
   data: () => ({
-    enabled: false,
-    loaded: false,
     sending: false,
     setup: undefined,
     code: null,
     recovery: []
   }),
   computed: {
+    ...mapStores(useAuthStore),
+    enabled () {
+      return !!this.security.twofactor.enabled
+    },
     picture () {
       return renderSVG(this.setup.uri)
     }
-  },
-  mounted: function () {
-    this.run(async () => {
-      this.enabled = !!(await UserService.getProfile()).twofactor?.enabled
-      this.loaded = true
-    })
   },
   methods: {
     async run (action) {
@@ -69,32 +78,29 @@ export default {
       }
       this.sending = false
     },
-    start () {
-      return this.run(async () => {
-        this.setup = await UserService.startTwoFactor()
+    start (method) {
+      this.$refs.proof.open({
+        title: this.$t(method === 'email' ? 'twofactor.with_email' : 'twofactor.with_app'), security: this.security, save: proof => UserService.startTwoFactor(method, proof), saved: setup => { this.setup = setup }
       })
     },
     enable () {
       return this.run(async () => {
         this.recovery = (await UserService.enableTwoFactor(this.code)).recovery
-        Object.assign(this, { enabled: true, setup: undefined, code: null })
+        Object.assign(this, { setup: undefined, code: null })
+        this.$emit('change')
       })
     },
     save () {
       download('syncoop-codes.txt', this.recovery.join('\r\n') + '\r\n')
     },
     disable () {
-      this.$refs.dialog.open({
-        title: this.$t('twofactor.disable'),
-        fields: [
-          { key: 'password', label: this.$t('user.security.currentpassword'), type: 'password', required: true },
-          { key: 'code', label: this.$t('twofactor.code'), required: true }
-        ],
-        save: ({ password, code }) => UserService.disableTwoFactor(password, code),
-        saved: () => {
-          this.enabled = false
+      this.$refs.proof.open({ title: this.$t('twofactor.disable'), security: this.security, save: proof => UserService.disableTwoFactor(proof), saved: ({ session }) => {
+        // The previous one is closed
+        if (session) {
+          this.authStore.replace(session)
         }
-      })
+        this.$emit('change')
+      } })
     }
   }
 }

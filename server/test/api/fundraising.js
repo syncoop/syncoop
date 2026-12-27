@@ -279,6 +279,34 @@ describe('Fundraisings', () => {
     expect(await getNotified(owner)).to.deep.equal([['notif.newdoc', 'Call 1/2 - Estate 1', 'document']]);
   });
 
+  it('Should make later the document of a call which failed, and notify once an owner of several lots', async () => {
+    const { default: container } = await import('../../container.js');
+    const { ObjectId } = await import('mongodb');
+    const documents = container.get('document');
+    const service = container.get('fundraising');
+    const owner = await createUser();
+    for (const estate of c.estates.slice(0, 2)) {
+      await api('POST', c.base + '/estate/' + estate._id + '/owner', { token, body: { type: 'user', user: { email: owner.email } } });
+    }
+    const { _id } = await create({ splits: 2 });
+    await publish(_id);
+    const generatePDF = documents.generatePDF;
+    const getDocuments = async () => (await get(_id)).splits.flatMap(({ entries }) => entries).filter(({ document }) => document).length;
+    try {
+      documents.generatePDF = async () => { throw new Error('No browser'); };
+      expect(await service.confirmDueCalls()).to.be.greaterThan(0);
+      expect(await getDocuments()).to.equal(0);
+      documents.generatePDF = async () => ({ _id: new ObjectId(), filetype: 'pdf' });
+      expect(await service.confirmDueCalls()).to.equal(0);
+      expect(await getDocuments()).to.equal(2);
+      expect(JSON.stringify(await get(_id))).not.to.contain('pending');
+    } finally {
+      documents.generatePDF = generatePDF;
+    }
+    await container.get('notification').pushNotificationToAllUsers({ title: 'notif.once', description: 'notif.once', condo: c.condo._id, category: 'other' });
+    expect(await context.db.collection('notifications').countDocuments({ user: new ObjectId(owner._id), title: 'notif.once' })).to.equal(1);
+  });
+
   it('Should give to the co-owners the association shown on their calls', async () => {
     const owner = await createUser();
     const path = c.base + '/hoa';

@@ -1,5 +1,5 @@
 import config from '../config.js';
-import db from '../db/connection.js';
+import { getSettings } from '../modules/settings.js';
 import { bankaccounts } from '../db/bank.js';
 import { einvoices } from '../db/connectors.js';
 import * as expenses from '../db/expenses.js';
@@ -8,16 +8,11 @@ import { InvalidRequestError, RuleError } from './errors.js';
 import { readElectronic } from './invoice/electronic.js';
 import { checkImage, getType } from './invoice/image.js';
 import { usePDF } from './invoice/pdf.js';
-import { readers } from './invoice/readers.js';
+import localReader from './invoice/local.js';
+import { getLeft, reserve } from './quota.js';
 
-const DUPLICATE_KEY = 11000;
 const MAX_PAGES = 20; // Sent to an external reader, which is paid by page
-const DAY = 86400000;
 const MIME = { png: 'image/png', jpeg: 'image/jpeg' };
-
-/** Documents sent to the external reader: one count for each month and entity, and one for everybody. */
-const reads = db.get('invoicereads');
-reads.createIndex({ date: 1 }, { expireAfterSeconds: 100 * DAY / 1000 });
 
 const simplify = (value) => String(value ?? '').normalize('NFD').replace(/[^a-z0-9]/gi, '').toLowerCase().replace(/^0+/, '');
 const toDay = (value) => value && new Date(value).toISOString().slice(0, 10);
@@ -30,8 +25,10 @@ export default class InvoiceService {
     this.container = container;
     this.logger = container.get('logger');
     const { name, key } = config.invoiceReader;
-    if (!Object.hasOwn(readers, name) || (readers[name].external && !key)) {
-      throw new Error('INVOICE_READER is one of: ' + Object.keys(readers).join(', ') + '. An external one needs INVOICE_READER_KEY, see .env.example.');
+    const modules = this.container.get('module');
+    const external = modules.getNames('invoice');
+    if (name !== 'local' && (!external.includes(name) || (!key && !modules.find('invoice', name).private))) {
+      throw new Error('INVOICE_READER is one of: ' + ['local', ...external].join(', ') + '. An external one needs INVOICE_READER_KEY, see .env.example.');
     }
   }
 
@@ -39,14 +36,14 @@ export default class InvoiceService {
 
   /** The external reader that this condominium or SCI can use, if there is one. */
   async getExternal(condo) {
-    const reader = readers[config.invoiceReader.name];
-    return reader.external && (!config.invoiceReader.plan || await this.container.get('plan').isActive(condo)) ? reader : undefined;
+    const reader = await this.container.get('module').getFirst('invoice');
+    return reader && (!getSettings(reader.id).plan || await this.container.get('plan').isActive(condo)) ? reader : undefined;
   }
 
-  getCounters({ _id }) {
-    const { limit, total } = config.invoiceReader;
-    const month = new Date().toISOString().slice(0, 7);
-    return [[month + ' ' + _id, limit], [month, total]];
+  /** Documents sent to the external reader: one count for each entity, and one for everybody. */
+  getCounters({ _id }, reader) {
+    const { limit, total } = getSettings(reader.id);
+    return [['invoices ' + _id, limit], ['invoices', total]];
   }
 
   async getSettings(condo) {
@@ -54,30 +51,7 @@ export default class InvoiceService {
     if (!external) {
       return {};
     }
-    const left = await Promise.all(this.getCounters(condo).map(async ([_id, max]) => max - ((await reads.findOne({ _id }))?.count || 0)));
-    return { external: { name: external.name, company: external.company, left: Math.max(0, Math.min(...left)) } };
-  }
-
-  /** Count a document before it is sent, only when the limits of the month allow it. */
-  async reserve(condo) {
-    const done = [];
-    for (const [_id, max] of this.getCounters(condo)) {
-      try {
-        if (max <= 0) {
-          throw Object.assign(new Error('No document is allowed.'), { code: DUPLICATE_KEY });
-        }
-        // Over the limit, nothing is found and the same identifier cannot be added again
-        await reads.update({ _id, count: { $lt: max } }, { $inc: { count: 1 }, $setOnInsert: { date: new Date() } }, { upsert: true });
-        done.push(_id);
-      } catch (error) {
-        await Promise.all(done.map((counter) => reads.update({ _id: counter }, { $inc: { count: -1 } })));
-        if (error.code !== DUPLICATE_KEY) {
-          throw error;
-        }
-        return false;
-      }
-    }
-    return true;
+    return { external: { name: external.name, company: external.company, left: await getLeft(this.getCounters(condo, external)) } };
   }
 
   async getOwn(condo) {
@@ -119,18 +93,18 @@ export default class InvoiceService {
     if (external) {
       if (pages > MAX_PAGES) {
         notice = 'pages';
-      } else if (!await this.reserve(condo)) {
+      } else if (!await reserve(this.getCounters(condo, external))) {
         notice = 'limit';
       } else {
         try {
-          result = await external.read(document, own, config.invoiceReader);
+          result = await external.read(document, own, getSettings(external.id));
         } catch (error) {
           this.logger.warn('The external reader of invoices failed: ' + error.message);
           notice = 'failed';
         }
       }
     }
-    result ??= await readers.local.read(document, own);
+    result ??= await localReader.read(document, own);
     const { missing, ...fields } = result.fields;
     return { source: result.source, ...(notice && { notice }), fields, missing, ...await this.compare(condo, fields) };
   }

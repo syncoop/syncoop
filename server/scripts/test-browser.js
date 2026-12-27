@@ -1,12 +1,13 @@
 // Use the built application in a real browser, with its own database: every page is opened, and the main actions are done with the mouse and the keyboard.
 // Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example: only this part]
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createCanvas } from '@napi-rs/canvas';
 import { MongoClient, ObjectId } from 'mongodb';
 import puppeteer from 'puppeteer';
 import { createInvoicePDF, drawInvoice } from '../test/invoicefile.js';
@@ -23,7 +24,7 @@ const WEB = 'http://localhost:' + WEB_PORT;
 const env = {
   ...process.env, NODE_ENV: 'test', PORT: String(API_PORT), TOKEN_SECRET: 'only-for-this-test', MONGODB_URI: 'mongodb://127.0.0.1:' + DB_PORT + '/syncoop', WEBSITE_ROOT: WEB, PDF_ROOT: WEB, UPLOAD_DIRECTORY: path.join(data, 'uploads'),
   VITE_API_BASE: API, SMTP_HOST: '127.0.0.1', SMTP_PORT: String(MAIL_PORT), SMTP_USER: '', EMAIL_FROM: 'syncoop@example.com', LIMIT_ATTEMPTS: 'false',
-  MCP: 'true', CHARGE_PAYMENTS: 'true', PLAN_PRICE: '100', PLAN_PRICE_PERSON: '15', PLAN_PRO_PRICE: '200', PLAN_PRO_PRICE_ENTITY: '20', PLAN_MAIL_PROVIDER: 'mysendingbox', PLAN_MAIL_KEY: 'test_1', PLAN_LETTER_PRICE: '10', PLAN_IBAN: 'FR7630006000011234567890189', PLAN_SELLER_NAME: 'Exploitant du Test', PLAN_SELLER_ADDRESS: '1 rue du Test\n67000 Strasbourg', PLAN_SELLER_SIREN: '552100554', PLAN_SELLER_VAT: 'FR96552100554'
+  MCP: 'true', CHARGE_PAYMENTS: 'true', PLAN_PRICE: '100', PLAN_PRICE_PERSON: '15', PLAN_PRO_PRICE: '200', PLAN_PRO_PRICE_ENTITY: '20', PLAN_MAIL_PROVIDER: 'mysendingbox', PLAN_MAIL_KEY: 'test_1', PLAN_LETTER_PRICE: '10', PLAN_SIGN_PROVIDER: 'yousign', PLAN_SIGN_KEY: 'test_1', PLAN_SIGN_TEST: 'true', PLAN_IBAN: 'FR7630006000011234567890189', PLAN_SELLER_NAME: 'Exploitant du Test', PLAN_SELLER_ADDRESS: '1 rue du Test\n67000 Strasbourg', PLAN_SELLER_SIREN: '552100554', PLAN_SELLER_VAT: 'FR96552100554'
 };
 const PASSWORD = 'long-password-1';
 const address = { street: '1 rue du Test', city: 'Strasbourg', postalcode: '67000', country: 'FR' };
@@ -301,6 +302,139 @@ async function useExample() {
     await user.page.browserContext().close();
   });
 
+  await step('example: assembly signed on paper, then on a screen', async () => {
+    const condo = await find('Résidence des Lilas');
+    const base = '/condominium/' + condo;
+    const { user, call } = await open('admin', 'admin');
+    const { user: bob } = await open('bruno', 'demo');
+    const meetings = base + '/meeting/assembly';
+    const { _id } = await call('POST', meetings, { label: 'Assemblée du jour', type: 'extraordinary', date: new Date().toISOString(), place: 'Salle des fêtes' });
+    for (const [label, majority] of [['Travaux de toiture', 'absolute'], ['Choix de la couleur de la façade', 'simple']]) {
+      await call('POST', meetings + '/' + _id + '/agenda/create', { level: 0, label, description: 'Vote sur : ' + label, majority, state: 'opened' });
+    }
+    await call('PUT', meetings + '/' + _id + '/state', { state: 'published' });
+    const page = base + '/meeting/' + _id;
+    const draw = async (target) => {
+      const canvas = await target.page.waitForSelector('.signature-pad canvas', { visible: true });
+      await wait(400);
+      const box = await canvas.boundingBox();
+      await target.page.mouse.move(box.x + 80, box.y + 100);
+      await target.page.mouse.down();
+      for (let index = 0; index <= 30; index++) {
+        await target.page.mouse.move(box.x + 80 + index * 11, box.y + 100 + 60 * Math.sin(index / 2) * (1 - index / 40));
+      }
+      await target.page.mouse.up();
+    };
+    const agree = async (target) => {
+      await (await target.page.$$('main input[type=checkbox], .v-dialog input[type=checkbox]')).at(-1).evaluate((box) => box.click());
+      await wait(200);
+    };
+
+    // On paper
+    await user.go(page);
+    await user.press('Feuille de présence');
+    await user.shot('sheet-choice');
+    await keepDocument(condo, 'sheet-paper', () => user.press('Générer la feuille'));
+    // Only the reference: the other choice is tried with the same assembly
+    await db.collection('assemblies').updateOne({ _id: new ObjectId(_id) }, { $unset: { attendancesheet: '' } });
+
+    // On a screen: at the door, then on their own device
+    await user.go(base + '/dashboard');
+    await user.go(page);
+    await user.press('Feuille de présence');
+    await user.page.evaluate(() => [...document.querySelectorAll('.v-dialog input[type=radio]')].at(-1).click());
+    await user.press('Signer sur un écran');
+    await user.expect('0 signatures sur 3');
+    await user.press('Signer');
+    await draw(user);
+    await user.shot('sheet-pad');
+    await user.press('Signer');
+    await user.expect('1 signatures sur 3');
+    await call('PUT', meetings + '/' + _id + '/state', { state: 'opened' });
+    await bob.go(page);
+    await bob.press('Signer la feuille de présence');
+    await draw(bob);
+    await bob.shot('sheet-own');
+    await bob.press('Signer');
+    const { participants, agenda } = await call('GET', meetings + '/' + _id);
+    for (const { code } of participants.filter(({ attend }) => attend)) {
+      for (const [index, item] of agenda.entries()) {
+        await call('POST', meetings + '/' + _id + '/participant/' + code + '/vote/' + item._id, { vote: index === 0 ? 'voted' : 'refused' });
+      }
+    }
+    await call('PUT', meetings + '/' + _id + '/state', { state: 'closed' });
+    await user.go(base + '/dashboard');
+    await user.go(page);
+    await user.press('Feuille de présence');
+    await user.expect('2 signatures sur 2');
+    await user.shot('sheet-screen');
+    await user.press('Certifier la feuille');
+    await user.fill('Président de séance', 'Alice Martin');
+    await draw(user);
+    await keepDocument(condo, 'sheet-signed', () => user.press('Signer'));
+    await user.expect("Voir l'actuelle");
+
+    // The minutes: a name of the list, and another one
+    await user.press('Générer le procès-verbal');
+    await (await user.page.waitForSelector('.v-dialog .v-combobox .v-field', { visible: true })).click();
+    await wait(500);
+    await user.shot('minutes-names');
+    await user.page.evaluate(() => [...document.querySelectorAll('.v-overlay .v-list-item')].find((item) => item.offsetParent).click());
+    await user.fill('Secrétaire', 'Paul Autre');
+    await user.shot('minutes-dialog');
+    await keepDocument(condo, 'minutes', () => user.press('Générer le procès-verbal'));
+    await user.expect('Signataires');
+    await user.shot('signature-dialog');
+    await user.press('Commencer');
+    await user.expect('Signer sur cet appareil');
+    await user.shot('signature-requests');
+    for (let count = 0; count < 2; count++) {
+      await user.press('Signer sur cet appareil');
+      await draw(user);
+      await agree(user);
+      await user.press('Signer');
+      await wait(500);
+    }
+    await user.expect("sur l'appareil de");
+    await user.expect('Document original');
+    await user.shot('signature-done');
+    const { minutes } = await call('GET', meetings + '/' + _id);
+    if (output) {
+      copyFileSync(path.join(env.UPLOAD_DIRECTORY, condo, minutes + '.pdf'), path.join(output, 'minutes-signed.pdf'));
+    }
+
+    // With a link
+    const { _id: other } = (await call('GET', base + '/document')).find(({ category, filetype, signed }) => !signed && filetype === 'pdf' && category !== 'general_assemblies');
+    const getEmail = async (text) => {
+      for (const end = Date.now() + 8000; Date.now() < end; await wait(100)) {
+        const found = emails.find((email) => email.includes('zoe@example.com') && email.includes(text));
+        if (found) {
+          return found;
+        }
+      }
+      throw new Error('No email with ' + text);
+    };
+    await call('POST', base + '/signatures', { document: other, channel: 'own', signers: [{ firstname: 'Zoé', lastname: 'Test', email: 'zoe@example.com', role: 'Témoin' }] });
+    const [, token] = (await getEmail('/sign/')).match(/\/sign\/([0-9a-f-]+)/);
+    const guest = await openPage();
+    await guest.go('/sign/' + token);
+    await guest.expect('Bonjour Zoé Test');
+    await draw(guest);
+    await agree(guest);
+    await guest.press('Recevoir un code par e-mail');
+    await guest.fill('Code', (await getEmail('letter-spacing: 6px')).match(/letter-spacing: 6px[^>]*>(\d{6})/)[1]);
+    if (/Invalid Date/.test(await guest.text() + await user.text())) {
+      throw new Error('A date is not valid');
+    }
+    await guest.shot('sign-link');
+    await guest.press('Signer');
+    await guest.expect('Tout le monde a signé ce document');
+    await guest.shot('sign-link-done');
+    for (const { page: opened } of [user, bob, guest]) {
+      await opened.browserContext().close();
+    }
+  });
+
   await step('example: annual assembly of the SCI', async () => {
     const company = await find('SCI du Rhin');
     const sci = '/condominium/' + company;
@@ -481,6 +615,8 @@ async function useCondominium(user, call, hoa) {
     await user.press('Connecter');
     await user.shot('mail-provider');
     await user.press('Annuler');
+    await user.expect('Copies sur un drive');
+    await user.expect('Nextcloud, kDrive (WebDAV)');
   });
 
   await step('payments, invoices and register', async () => {
@@ -568,6 +704,7 @@ async function useCondominium(user, call, hoa) {
     await user.go(base + '/plan');
     await user.expect('Prolonger');
     await user.expect('Lettres restantes');
+    await user.expect('Signatures restantes : 5 sur 5');
     await user.shot('plan');
     await user.press('Acheter des lettres');
     await user.expect('Total : 120,00 € TTC');
@@ -812,8 +949,42 @@ async function useManagement(user, call, base, condoid, { place, prefix }) {
     await user.shot(prefix + '-readings');
     await user.press('Enregistrer');
     await user.expect('15,5');
+    const readings = path.join(data, prefix + '-readings.csv');
+    writeFileSync(readings, 'Numéro;Type;Index\r\nEF1;Eau froide;30,125\r\nEG9;;900\r\n');
+    await user.press('Importer un fichier');
+    await user.upload('Tableur', readings);
+    await user.expect('La date manque');
+    await user.fill('Jour des relevés sans date', new Date(day(0)).toLocaleDateString('fr-FR', { timeZone: 'UTC' }));
+    await user.expect('1 relevé(s) à enregistrer');
+    await user.pick('Type des nouveaux compteurs sans type', 'Eau froide');
+    await user.expect('2 relevé(s) à enregistrer, 1 nouveau(x) compteur(s)');
+    await user.shot(prefix + '-readings-import');
+    await user.press('Importer');
+    await user.expect('2 relevé(s) enregistré(s)');
+    await user.expect('30,125');
     await user.shot(prefix + '-meters');
     if (prefix === 'condominium') {
+      // Without calling the services: only the forms
+      const values = execFileSync(process.execPath, ['--input-type=module', '-e', "import { encrypt } from './services/mail/secrets.js'; console.log(encrypt({ company: 'Exploitant du Test', client: 'c', secret: 's' }));"], { cwd: server, env, encoding: 'utf8' }).trim().split('\n').pop();
+      await db.collection('modules').updateOne({ _id: 'grdf' }, { $set: { on: true, values } }, { upsert: true });
+      await db.collection('modules').updateOne({ _id: 'consoapi' }, { $set: { on: true } }, { upsert: true });
+      for (const [type, number] of [['gas', 'GAZ-1'], ['electricity', 'LINKY-1']]) {
+        await call('POST', base + '/meters', { type, number });
+      }
+      await user.go(base + '/calendar');
+      await user.go(base + '/meters');
+      const open = (number) => user.page.evaluate((number) => [...document.querySelectorAll('tr')].find((row) => row.innerText.includes(number)).querySelector('[title="Relever automatiquement"]').click(), number);
+      await user.expect('LINKY-1');
+      await open('GAZ-1');
+      await user.fill('Point de comptage (PCE)', '09999999900617');
+      await user.fill('Nom du titulaire, comme sur la facture', 'SDC du Test');
+      await user.expect('SDC du Test (…), titulaire du contrat de gaz du point de comptage (PCE) 09999999900617');
+      await user.shot('meter-gas');
+      await user.press('Annuler');
+      await open('LINKY-1');
+      await user.expect('https://conso.boris.sh');
+      await user.shot('meter-linky');
+      await user.press('Annuler');
       await user.fill('Du', new Date(day(-30)).toLocaleDateString('fr-FR', { timeZone: 'UTC' }));
       await user.fill('Part fixe', 30);
       await user.press('Calculer');
@@ -1032,6 +1203,15 @@ async function useOwner(user, call) {
     const { _id } = await db.collection('condominiums').findOne({ name: 'Meublés du Test' });
     owner = _id.toString();
     base = '/condominium/' + owner;
+    // The icon of a card opens the same page as its button: the organisation, then the activity
+    const { hoa } = await db.collection('condominiums').findOne({ name: 'Meublés du Test' });
+    await user.go('/user/dashboard');
+    for (const path of ['/hoa/' + hoa + '/dashboard', base]) {
+      const icon = await user.page.waitForSelector(`a.link-card-icon[href="${path}"]`);
+      await icon.click();
+      await user.page.waitForFunction((path) => location.pathname.startsWith(path), {}, path);
+    }
+    await user.shot('owner-from-icon');
     await call('POST', base + '/sci/property', { label: 'Studio', type: 'dwelling', address, tourism: { mainhome: true, limit: 90 } });
     await user.go(base + '/rentals');
     await user.press('Ajouter un bail');
@@ -1097,6 +1277,12 @@ async function useOwner(user, call) {
     await user.press('Enregistrer');
     await user.expect('Taxe sur les plus-values élevées');
     await user.shot('owner-gains');
+    await user.go(base + '/details?tab=properties');
+    await user.press('Ajouter une photo');
+    await user.upload('Photo', path.join(data, 'house.jpg'));
+    await user.press('Enregistrer');
+    await user.expect('Remplacer');
+    await user.shot('owner-picture');
     for (const page of ['dashboard', 'details', 'details?tab=associates', 'details?tab=properties', 'rentals', 'operations', 'deadlines', 'result?tab=accounts', 'result?tab=assets', 'task']) {
       await user.go(base + '/' + page);
       await user.shot('owner-' + page.replace(/\W+/g, '-'));
@@ -1109,6 +1295,13 @@ try {
   const lines = ['SARL Plomberie Martin', 'SIRET 732 829 320 00074', 'Facture n° F-2026-0142 du 12/01/' + YEAR, 'Total HT 1 000,00', 'TVA 10 % 100,00', 'Total TTC 1 100,00'];
   writeFileSync(path.join(data, 'invoice.pdf'), createInvoicePDF({ lines }));
   writeFileSync(path.join(data, 'invoice.jpg'), drawInvoice(lines.map((line, index) => [line, 80, 120 + 90 * index]), 'image/jpeg'));
+  const house = createCanvas(800, 500);
+  const drawing = house.getContext('2d');
+  [['#8ecae6', 0, 0, 800, 500], ['#2a9d8f', 0, 400, 800, 100], ['#e76f51', 250, 180, 300, 240]].forEach(([colour, ...place]) => {
+    drawing.fillStyle = colour;
+    drawing.fillRect(...place);
+  });
+  writeFileSync(path.join(data, 'house.jpg'), house.toBuffer('image/jpeg'));
   mailbox.listen(MAIL_PORT, '127.0.0.1');
   if (output) {
     mkdirSync(output, { recursive: true });
@@ -1151,7 +1344,9 @@ try {
 
   await step('two-step sign-in', async () => {
     await user.go('/user/security');
-    await user.press('Activer');
+    await user.press('Avec une application');
+    await user.fill('Mot de passe actuel', PASSWORD);
+    await user.press('Enregistrer');
     secret = await user.page.$eval('code', (element) => element.innerText.trim());
     await user.shot('twofactor');
     await user.fill('Code', getCode(secret, getCounter()));
@@ -1176,6 +1371,168 @@ try {
     await user.page.reload({ waitUntil: 'networkidle0' });
     call = api(JSON.parse(session).accessToken);
     await other.page.close();
+  });
+
+  await step('code by email, passkey and end of a session', async () => {
+    await api()('POST', '/auth/register', { username: 'modern', password: PASSWORD, contact: { firstname: 'Sacha', lastname: 'Test', email: 'modern@example.com' }, language: 'fr', terms });
+    await db.collection('users').updateOne({ username: 'modern' }, { $set: { state: 'active' } });
+    const modern = await openPage();
+    const device = await modern.page.createCDPSession();
+    await device.send('WebAuthn.enable');
+    await device.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    let used = 0;
+    const getEmailCode = async () => {
+      for (const end = Date.now() + 10000; Date.now() < end; await wait(100)) {
+        const codes = emails.filter((text) => text.includes('modern@example.com')).map((text) => text.match(/>\s*(\d{6})\s*</)?.[1]).filter(Boolean);
+        if (codes.length > used) {
+          used = codes.length;
+          return codes.at(-1);
+        }
+      }
+      throw new Error('No code was sent by email');
+    };
+    const signIn = async () => {
+      await modern.fill("Nom d'utilisateur", 'modern');
+      await modern.fill('Mot de passe', PASSWORD);
+      await modern.press('Authentification');
+    };
+    const signOut = async () => {
+      await modern.page.evaluate(() => localStorage.removeItem('user'));
+      await modern.page.goto(WEB + '/login', { waitUntil: 'networkidle0' });
+    };
+    await modern.go('/login');
+    await modern.shot('login');
+    await signIn();
+    await modern.go('/user/security');
+    await modern.press('Par e-mail');
+    await modern.fill('Mot de passe actuel', PASSWORD);
+    await modern.press('Enregistrer');
+    await modern.fill('Code', await getEmailCode());
+    await modern.press('Activer');
+    await modern.press('Je les ai conservés');
+    await signOut();
+    await signIn();
+    await modern.expect('envoyé par e-mail');
+    await modern.shot('login-email-code');
+    await modern.fill('Code', await getEmailCode());
+    await modern.press('Authentification');
+    await modern.go('/user/security');
+    await modern.press("Ajouter une clé d'accès");
+    await modern.fill('Nom', 'Mon téléphone');
+    await modern.fill('Mot de passe actuel', PASSWORD);
+    await modern.fill('Code', await getEmailCode());
+    await modern.shot('passkey-add');
+    await modern.press('Enregistrer');
+    await modern.expect('Mon téléphone');
+    await modern.press('Supprimer mon mot de passe');
+    await modern.shot('passkey-password');
+    await modern.press('Enregistrer');
+    await modern.expect("n'a pas de mot de passe");
+    await modern.shot('security');
+    await signOut();
+    await modern.press("Se connecter avec une clé d'accès");
+    if (!modern.page.url().endsWith('/user/dashboard')) {
+      throw new Error('The passkey is refused: ' + await modern.text());
+    }
+    // Closed from another device: the same page comes back after the sign-in. The refusals of the server are expected here
+    await modern.go('/user/security');
+    const known = problems.length;
+    await db.collection('users').updateOne({ username: 'modern' }, { $inc: { sessionversion: 1 } });
+    await modern.press('Déconnecter les autres appareils');
+    await modern.expect('Votre session est terminée');
+    problems.splice(known);
+    await modern.press("Se connecter avec une clé d'accès");
+    await modern.expect('Mon téléphone');
+    await modern.page.browserContext().close();
+  });
+
+  await step('slow page', async () => {
+    const isShown = (selector) => user.page.evaluate((selector) => !!document.querySelector(selector), selector);
+    const open = (url) => user.page.evaluate((url) => { document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(url); }, url);
+    await user.go('/user/dashboard');
+    if (await isShown('.app-loading') || await isShown('.page-loading > *')) {
+      throw new Error('The page is ready, and still shown as loading');
+    }
+    // Nothing is answered until it is shown: the result does not depend on the speed of the computer
+    const held = [];
+    let holding = true;
+    const hold = (request) => (holding ? held.push(request) : request.continue());
+    await user.page.setRequestInterception(true);
+    user.page.on('request', hold);
+    try {
+      await open('/user/security');
+      for (const end = Date.now() + 8000; !await isShown('.page-loading > *'); await wait(50)) {
+        if (Date.now() > end) {
+          throw new Error('The page is not shown as loading, with ' + held.length + ' requests without answer');
+        }
+      }
+      await user.shot('loading');
+    } finally {
+      holding = false;
+      await Promise.all(held.map((request) => request.continue()));
+      user.page.off('request', hold);
+      await user.page.setRequestInterception(false);
+    }
+    await user.page.waitForFunction(() => !document.querySelector('.page-loading > *') && !document.querySelector('.app-loading'), { timeout: 10000 });
+  });
+
+  await step('modules', async () => {
+    await user.go('/admin/modules');
+    await user.expect('Mollie');
+    const pressIn = (name, selector) => user.page.evaluate((name, selector) => [...document.querySelectorAll('.v-list-item')].find((item) => item.innerText.trim().startsWith(name)).querySelector(selector).click(), name, selector);
+    // Without its key, the switch opens the form
+    await pressIn('Google Street View', 'input[type=checkbox]');
+    await user.expect('Google facture chaque affichage');
+    await user.shot('module-form');
+    await user.press('Annuler');
+    // The server of the emails is known: its settings are tried, then saved
+    await pressIn('SMTP', '.v-btn');
+    await user.fill("Adresse de l'expéditeur", 'contact@example.com');
+    await user.fill('Mot de passe actuel', PASSWORD);
+    await db.collection('users').updateOne({ username: 'manager' }, { $set: { 'twofactor.counter': 0 } });
+    await user.fill('Code', getCode(secret, getCounter()));
+    await user.shot('module-smtp');
+    await user.press('Enregistrer');
+    await user.expect('Revenir aux réglages du serveur');
+    await user.shot('modules');
+    await db.collection('users').updateOne({ username: 'manager' }, { $set: { 'twofactor.counter': 0 } });
+    await pressIn('Nextcloud', '.v-btn');
+    await user.expect('Autoriser les drives du réseau local');
+    await user.page.$$eval('.v-dialog .v-checkbox', (list) => list.at(-1).querySelector('input').click());
+    await user.fill('Mot de passe actuel', PASSWORD);
+    await user.fill('Code', getCode(secret, getCounter()));
+    await user.press('Enregistrer');
+    await user.expect('Revenir aux réglages du serveur');
+    await db.collection('users').updateOne({ username: 'manager' }, { $set: { 'twofactor.counter': 0 } });
+    await user.go('/privacy');
+    await user.expect('Services extérieurs de ce site');
+    await user.shot('privacy');
+  });
+
+  await step('copies on a drive', async () => {
+    const files = [];
+    const drive = createServer((req, res) => {
+      if (req.method === 'PUT') {
+        files.push(decodeURIComponent(req.url));
+      }
+      req.resume().on('end', () => res.writeHead({ PROPFIND: 207, MKCOL: 201 }[req.method] || 201).end());
+    });
+    await new Promise((resolve) => drive.listen(0, '127.0.0.1', resolve));
+    try {
+      await user.go('/user/drive');
+      await user.press('Connecter');
+      await user.fill('Adresse', 'http://127.0.0.1:' + drive.address().port);
+      await user.fill('Identifiant', 'camille');
+      await user.fill("Mot de passe d'application", 'secret');
+      await user.shot('drive-form');
+      await user.press('Enregistrer');
+      await user.expect('document(s) copié(s)');
+      await user.press('Copier maintenant');
+      await user.expect('Dernière copie');
+      await user.shot('drive');
+    } finally {
+      await new Promise((resolve) => drive.close(resolve));
+    }
   });
 
   await step('connection of an assistant', async () => {
@@ -1234,6 +1591,25 @@ try {
   });
 
   const hoa = await call('POST', '/hoa', { name: 'Syndicat des Lilas', address, processing });
+  await step('look of an organisation', async () => {
+    await user.go('/hoa/' + hoa._id + '/settings');
+    await user.press('Propriétés');
+    await user.expect('Apparence');
+    await user.page.evaluate(() => {
+      document.querySelector('[aria-label="Vert"]').click();
+      document.querySelector('[aria-label="Icône 2"]').click();
+    });
+    await user.shot('look');
+    await user.page.evaluate(() => [...document.querySelectorAll('.v-card')].filter((card) => card.innerText.startsWith('Apparence')).pop().querySelector('.v-card-actions .v-btn').click());
+    await user.expect('Icône');
+    await wait(500);
+    if ((await db.collection('hoas').findOne({ _id: new ObjectId(hoa._id) })).look?.colour !== 'green') {
+      throw new Error('The look is not saved');
+    }
+    await user.go('/user/dashboard');
+    await user.shot('dashboard-look');
+  });
+
   // A condominium and an SCI at the same time, as two people would do
   const session = await user.page.evaluate(() => localStorage.getItem('user'));
   const [other, third] = [await openPage(session), await openPage(session)];

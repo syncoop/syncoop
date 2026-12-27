@@ -45,6 +45,18 @@ class HOAService extends BaseService {
       .then(this.returnResponse)
   }
 
+  /** Its colour, and its icon or its logo. */
+  setLook (hoaid, values, file = undefined) {
+    const form = new FormData()
+    Object.entries(values).filter(([, value]) => value !== undefined).forEach(([key, value]) => form.set(key, value))
+    if (file) {
+      form.set('file', file)
+    }
+    return this.api
+      .put(API_URL + hoaid + '/look', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+      .then(this.returnResponse)
+  }
+
   deleteHOA (hoaid) {
     return this.api
       .delete(API_URL + hoaid)

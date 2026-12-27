@@ -23,14 +23,6 @@ const { default: container } = await import('../container.js');
 const { default: db } = await import('../db/connection.js');
 const { default: config } = await import('../config.js');
 
-async function waitForCount(collection, query, expected) {
-  for (let i = 0; i < 100; ++i) {
-    if (await db.get(collection).count(query) >= expected) return;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error('The default ' + collection + ' were not created.');
-}
-
 if (createAdmin) {
   await container.get('user').create({
     username: 'admin',
@@ -43,10 +35,6 @@ if (createAdmin) {
 }
 
 if (createDefaults) {
-  await container.get('accounting').createDefaultAccountingNumbers();
-  // The child numbers are created in the background, and the expense categories need them
-  const codes = ['401', '450', '512', '601', '602', '603', '662', '701', '702'];
-  await waitForCount('accountingnumbers', { code: { $in: codes } }, codes.length);
   await container.get('expense').createDefaultCategories();
   console.log('Default accounting numbers and expense categories created');
 }

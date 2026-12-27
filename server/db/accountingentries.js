@@ -36,6 +36,8 @@ const schema = pubschema.keys({
 });
 
 const entries = db.get('accountingentries');
+entries.createIndex({ state: 1, date: 1 });
+entries.createIndex({ condo: 1, expense: 1 });
 
 entries.createIndex({ condo: 1, exercise: 1, 'splits.accountnumber': 1 });
 entries.createIndex({ exercise: 1, num: 1 }, { unique: true, partialFilterExpression: { num: { $exists: true } } });

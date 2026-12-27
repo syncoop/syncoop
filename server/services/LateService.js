@@ -5,13 +5,13 @@ import * as fundraisings from '../db/fundraisings.js';
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
+import { isCurrentOwner } from './owners.js';
 import { runAlone } from './lock.js';
 import { addDays, getToday, isSettlement, toDay } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
 const sum = (values) => roundAmount(values.reduce((total, value) => total + value, 0));
 const latest = (a, b) => (a > b ? a : b);
-const isCurrent = ({ toDate }) => !toDate || new Date(toDate) > new Date();
 
 /** Days before each step. The law only gives the last one: the other calls for funds of the year can be claimed 30 days after the formal notice. */
 const DELAYS = { before: 10, friendly: 7, formal: 15, legal: 30 };
@@ -76,7 +76,7 @@ export default class LateService {
     const fees = new Set(charged.map(({ entry }) => String(entry)));
     const list = [];
     for (const estate of (await this.container.get('condominium').getAllEstates(condo._id)).filter(isWanted).sort((a, b) => a.num - b.num)) {
-      const owner = (estate.owners || []).findLast(isCurrent);
+      const owner = (estate.owners || []).findLast(isCurrentOwner);
       const { contact } = (owner && (owner.user ? await this.container.get('user').getPerson(owner.user, condo._id) : await this.container.get('guest').getById(owner.guest))) || {};
       const number = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
       let called = false;

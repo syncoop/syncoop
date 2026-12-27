@@ -8,11 +8,15 @@
         <UserTopNavbar v-if="authStore.status.loggedIn" />
         <TopNavbar v-else />
       </div>
+      <v-progress-linear v-if="uiStore.loading" class="app-loading" indeterminate color="white" height="4" aria-hidden="true"></v-progress-linear>
     </v-app-bar>
     <slot name="sidebar" :opened="drawer" :toggle="value => { drawer = value }"></slot>
     <v-main class="bg-grey-lighten-4">
       <div class="app-page">
-        <v-container class="page-container">
+        <div class="page-loading" role="status">
+          <v-card v-if="isOpening" class="d-flex align-center ga-4 px-6 py-4" elevation="4"><v-progress-circular indeterminate color="primary" size="28" aria-hidden="true"></v-progress-circular>{{ $t('form.loading') }}</v-card>
+        </div>
+        <v-container class="page-container" :class="{ 'page-opening': isOpening }" :aria-busy="isOpening">
           <slot></slot>
         </v-container>
         <ErrorDisplay />
@@ -25,13 +29,14 @@
 <script>
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
+import { useUIStore } from '@/store/ui'
 import ErrorDisplay from '@/components/ErrorDisplay.vue'
 import ContentFooter from './ContentFooter.vue'
 import TopLogo from './TopLogo.vue'
 import TopNavbar from './TopNavbar.vue'
 import UserTopNavbar from './UserTopNavbar.vue'
 
-/** Frame of every page: the bar, an optional menu on the left, the content and the footer. */
+/** Frame of every page: the bar, an optional menu on the left, the content and the footer. It shows when something is loading. */
 export default {
   name: 'AppShell',
   components: {
@@ -45,7 +50,45 @@ export default {
     drawer: null // Opened on a large screen only
   }),
   computed: {
-    ...mapStores(useAuthStore)
+    ...mapStores(useAuthStore, useUIStore),
+    isOpening () {
+      return this.uiStore.loading && this.uiStore.opening
+    }
+  },
+  watch: {
+    'authStore.expired' (expired) {
+      if (expired && this.$route.meta.requiresAuth) {
+        this.$router.replace({ path: '/login', query: { redirect: this.$route.fullPath } })
+      }
+    }
   }
 }
 </script>
+
+<style scoped>
+.app-loading {
+  position: absolute;
+  top: auto;
+  bottom: 0;
+  left: 0;
+}
+
+/* It takes no place, and stays in the middle of the screen when the page scrolls */
+.page-loading {
+  position: sticky;
+  top: 40vh;
+  z-index: 5;
+  height: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.page-loading > * {
+  height: fit-content;
+}
+
+.page-opening {
+  opacity: 0.4;
+  transition: opacity 0.2s;
+}
+</style>

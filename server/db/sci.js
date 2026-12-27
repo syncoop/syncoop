@@ -36,12 +36,13 @@ export const check = (doc, schema) => {
 const text = (max = 200) => Joi.string().trim().allow('').max(max);
 export const amount = () => Joi.number().min(0).max(1e10);
 
-/** Documents of an SCI or a condominium: each one belongs to it, and is only found with it. */
+/** Documents of an SCI or a condominium: each one belongs to it, and is only found with it. With `single`, it has only one of them. */
 export class Store {
-  constructor(name, keys) {
+  constructor(name, keys, { single = false } = {}) {
     this.fields = Object.keys(keys);
     this.schema = Joi.object().keys({ condo: oid().required(), created: Joi.date(), ...keys });
     this.collection = db.get(name);
+    this.collection.createIndex({ condo: 1 }, single ? { unique: true } : undefined);
   }
 
   getAll(condo, filters = {}, sort = { created: 1 }) {

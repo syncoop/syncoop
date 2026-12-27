@@ -5,11 +5,11 @@ import { api, createCondominium, createUser } from '../helpers.js';
 
 // The only addresses which can be used without session
 const PUBLIC = [
-  'get /', 'get /health', 'post /auth/login', 'post /auth/twofactor', 'post /auth/register', 'put /auth/confirm/:username/:code', 'put /auth/confirmemail/:code',
-  'get /vote', 'get /delivery', 'get /pay', 'put /auth/lostpassword/:email', 'post /auth/resetpassword/:email/:code',
-  'post /oauth/register', 'post /oauth/token', 'post /oauth/revoke'
+  'get /', 'get /health', 'post /auth/login', 'post /auth/twofactor', 'post /auth/twofactor/code', 'post /auth/passkey', 'post /auth/passkey/options', 'post /auth/register', 'put /auth/confirm/:username/:code', 'put /auth/confirmemail/:code',
+  'get /vote', 'get /delivery', 'get /sign', 'post /sign', 'get /pay', 'put /auth/lostpassword/:email', 'post /auth/resetpassword/:email/:code',
+  'get /modules/public', 'post /oauth/register', 'post /oauth/token', 'post /oauth/revoke'
 ];
-const isPublic = (route) => PUBLIC.includes(route) || /^\w+ \/(vote|representative|delivery|pay)\//.test(route);
+const isPublic = (route) => PUBLIC.includes(route) || /^\w+ \/(vote|representative|delivery|sign|pay)\//.test(route);
 
 /** Every route of the server is called: a new one without the right check makes these tests fail. */
 describe('Isolation', function () {

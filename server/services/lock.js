@@ -10,9 +10,9 @@ const locks = db.get('locks');
 const wait = (delay) => new Promise((resolve) => setTimeout(resolve, delay));
 
 /** The jobs have their own process, and there can be several servers: the lock is in the database. */
-async function acquire(name) {
+async function acquire(name, patience = PATIENCE) {
   const owner = randomUUID();
-  const end = Date.now() + PATIENCE;
+  const end = Date.now() + patience;
   for (;;) {
     try {
       const expires = new Date(Date.now() + LEASE);
@@ -24,7 +24,7 @@ async function acquire(name) {
         throw error;
       }
       if (Date.now() > end) {
-        throw new Error('The lock `' + name + '` is still used.', { cause: error });
+        throw Object.assign(new Error('The lock `' + name + '` is still used.', { cause: error }), { locked: true });
       }
       await wait(RETRY + Math.random() * RETRY);
     }
@@ -38,13 +38,30 @@ async function acquire(name) {
   };
 }
 
-async function runLocked(name, task) {
-  const release = await acquire(name);
+async function runLocked(name, task, patience) {
+  const release = await acquire(name, patience);
   try {
     return await task();
   } finally {
     // Without it, the lock expires by itself
     await release().catch(() => {});
+  }
+}
+
+/** Returns false, without waiting, when somebody else does the same. */
+export async function runUnlessLocked(name, task) {
+  let started = false;
+  try {
+    await runLocked(name, () => {
+      started = true;
+      return task();
+    }, 0);
+    return true;
+  } catch (error) {
+    if (error.locked && !started) {
+      return false;
+    }
+    throw error;
   }
 }
 

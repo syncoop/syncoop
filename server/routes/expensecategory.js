@@ -27,7 +27,7 @@ export default function (app, container) {
   });
 
   app.post('/expense/category/defaults', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
-    expense.createDefaultCategories().then((created) => {
+    expense.createDefaultCategories(req.query.region).then((created) => {
       res.json(created);
     }).catch((error) => sendError(res, error));
   });

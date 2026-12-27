@@ -13,6 +13,10 @@ function getById(guestid) {
   return guests.findOne({ _id: guestid }, { projection: { invitcode: 0 } });
 }
 
+function getByIds(guestids) {
+  return guests.find({ _id: { $in: guestids } }, { projection: { invitcode: 0 } });
+}
+
 function create(guest) {
   const result = schema.validate(guest);
   if (result.error == null) {
@@ -35,5 +39,6 @@ export {
   schema,
   create,
   update,
-  getById
+  getById,
+  getByIds
 };

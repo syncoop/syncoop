@@ -1,4 +1,5 @@
 import { templates } from '../../db/management.js';
+import { InvalidRequestError } from '../../services/errors.js';
 import { buildCalendar } from '../../services/LifeService.js';
 import { toId } from '../../db/sci.js';
 import { getPlaces } from '../../services/places.js';
@@ -74,6 +75,19 @@ export default function (app, container) {
   meters('get', '/consumption', (condo, { query }) => get('meter').getDivision(condo, query));
   meters('post', '', (condo, { body }) => get('meter').save(condo, body), { action: 'created' });
   meters('post', '/readings', (condo, { body }) => get('meter').addReadings(condo, body), { action: 'updated' });
+  const getContent = (file) => {
+    if (!file) {
+      throw new InvalidRequestError('A file is required.');
+    }
+    return file.buffer;
+  };
+  const getOptions = ({ date, type }) => ({ date: date || undefined, type: type || undefined });
+  meters('post', '/import/preview', (condo, { file, body }) => get('meterimport').preview(condo, getContent(file), getOptions(body)), { upload: receiveFile });
+  meters('post', '/import', (condo, { file, body }) => get('meterimport').apply(condo, getContent(file), getOptions(body)), { action: 'updated', upload: receiveFile });
+  meters('get', '/links', (condo, { query }) => get('meterlink').getAll(condo, query.language));
+  meters('post', '/:itemid/link', (condo, { itemid, body, user, ip }) => get('meterlink').create(condo, itemid, user, body, ip), { action: 'updated' });
+  meters('delete', '/:itemid/link', (condo, { itemid }) => get('meterlink').stop(condo, itemid), { action: 'updated' });
+  meters('get', '/:itemid/link/consent', (condo, { itemid }) => get('meterlink').getProof(condo, itemid));
   meters('post', '/key', (condo, { body }) => get('meter').createKey(condo, body), { action: 'created' });
   meters('delete', '/readings/:itemid', (condo, { itemid }) => get('meter').removeReading(condo, itemid), { action: 'deleted' });
   meters('put', '/:itemid', (condo, { itemid, body }) => get('meter').save(condo, body, itemid), { action: 'updated' });

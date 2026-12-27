@@ -104,6 +104,7 @@ export default {
     mailings: [],
     people: [],
     channels: [],
+    services: {},
     shown: false,
     currentid: undefined,
     timer: undefined
@@ -130,8 +131,8 @@ export default {
     async refresh () {
       clearTimeout(this.timer)
       try {
-        const { mailings, people, channels } = await MailService.call(this.condoid, 'get')
-        Object.assign(this, { mailings, people, channels })
+        const { mailings, people, channels, services } = await MailService.call(this.condoid, 'get')
+        Object.assign(this, { mailings, people, channels, services })
         // They are sent one after the other
         if (this.timer !== null && mailings.some(({ state, channel }) => ['queued', 'sending'].includes(state) || (channel === 'tracked' && state === 'deposited'))) {
           this.timer = setTimeout(() => this.refresh(), 3000)
@@ -144,8 +145,8 @@ export default {
       return company || [firstname, lastname].filter(Boolean).join(' ')
     },
     getWay ({ channel, method }) {
-      const names = { ar24: 'AR24', mysendingbox: 'MySendingBox', maileva: 'Maileva' }
-      return names[channel] ? names[channel] + ' - ' + this.$t('mail.methods.' + method + (method === 'electronic' && channel !== 'ar24' ? '_unsure' : '')) : this.$t(channel === 'tracked' ? 'mail.tracked' : 'mail.manual.' + method)
+      const service = this.services[channel]
+      return service ? service.name + ' - ' + this.$t('mail.methods.' + method + (method === 'electronic' && !service.qualified ? '_unsure' : '')) : this.$t(channel === 'tracked' ? 'mail.tracked' : 'mail.manual.' + method)
     },
     getColor ({ state }) {
       return state in COLORS ? COLORS[state] : 'primary'

@@ -76,6 +76,13 @@ describe('Association', () => {
     expect(updated).to.deep.equal({ ...hoa, name: 'Renamed' });
   });
 
+  it('Should limit the number of estates created at once', async () => {
+    for (const nbestates of [-1, 1.5, 2001, '1e9']) {
+      const { status, data } = await api('POST', base + '/condominium', { token: c.admin.token, body: { condo: { name: 'Too large', region: 'fr', unit_surface: 'meter', unit_money: 'euro' }, estatesets: [{ type: 'building', address: c.hoa.address }], nbestates, exercise: { fromdate: new Date() } } });
+      expect([status, data.message], String(nbestates)).to.eql([400, 'The number of estates is between 0 and 2000.']);
+    }
+  });
+
   it('Should only be removed by the owner, without any condominium', async () => {
     await add(manager.email);
     expect((await api('DELETE', base, { token: manager.token })).status).to.equal(401);

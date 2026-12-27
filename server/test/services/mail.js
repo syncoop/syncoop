@@ -5,11 +5,11 @@ const day = (value) => new Date(value);
 const find = ({ events }) => Object.fromEntries(events.map(({ state, date }) => [state, date.toISOString()]));
 
 describe('Letter providers', () => {
-  let ar24, mysendingbox, maileva, http, secrets, seal;
+  let ar24, mysendingbox, maileva, address, secrets, seal;
   const realfetch = globalThis.fetch;
   let calls;
   before(async () => {
-    [ar24, mysendingbox, maileva, http, secrets, seal] = await Promise.all(['ar24', 'mysendingbox', 'maileva', 'http', 'secrets', 'seal'].map((name) => import('../../services/mail/' + name + '.js')));
+    [ar24, mysendingbox, maileva, address, secrets, seal] = await Promise.all(['modules/ar24/index', 'modules/mysendingbox/index', 'modules/maileva/index', 'services/mail/address', 'services/mail/secrets', 'services/mail/seal'].map((name) => import('../../' + name + '.js')));
   });
   afterEach(() => {
     globalThis.fetch = realfetch;
@@ -92,16 +92,18 @@ describe('Letter providers', () => {
   });
 
   it('Should cut the long addresses, and only read the files of the provider', async () => {
-    expect(http.toLines('12 avenue du Général de Gaulle bâtiment B', 20, 3)).to.eql(['12 avenue du Général', 'de Gaulle bâtiment B']);
-    expect(() => http.toLines('x'.repeat(50), 38, 2)).to.throw();
-    const refused = await http.download('https://amazonaws.com.evil.com/a.pdf', ['amazonaws.com']).catch((error) => error);
+    expect(address.toLines('12 avenue du Général de Gaulle bâtiment B', 20, 3)).to.eql(['12 avenue du Général', 'de Gaulle bâtiment B']);
+    expect(() => address.toLines('x'.repeat(50), 38, 2)).to.throw();
+    const { createHttp } = await import('../../modules/http.js');
+    const http = createHttp({ id: 'testmodule', domains: ['amazonaws.com'] });
+    const refused = await http.download('https://amazonaws.com.evil.com/a.pdf').catch((error) => error);
     expect(refused.code).to.equal('mail_provider');
     answer(() => ({ body: '<html>' }));
-    expect((await http.download('https://a.amazonaws.com/a.pdf', ['amazonaws.com']).catch((error) => error)).code).to.equal('mail_provider');
+    expect((await http.download('https://a.amazonaws.com/a.pdf').catch((error) => error)).code).to.equal('mail_provider');
     globalThis.fetch = async () => {
       throw new Error('timeout');
     };
-    expect(await http.request('https://a.com').catch((error) => error)).to.include({ uncertain: true, code: 'mail_unreachable' });
+    expect(await http.request('https://amazonaws.com').catch((error) => error)).to.include({ uncertain: true, code: 'mail_unreachable' });
   });
 
   it('Should encrypt the secrets', () => {

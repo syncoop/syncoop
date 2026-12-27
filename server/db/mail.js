@@ -1,5 +1,4 @@
 import Joi from 'joi';
-import db from './connection.js';
 import * as models from './models.js';
 import { Store, amount, oid } from './sci.js';
 
@@ -22,7 +21,7 @@ export const mailings = new Store('mailings', {
   recipient: Joi.object().keys({
     key: text(200).required(), firstname: text(200), lastname: text(200), company: text(200), email: Joi.string().email(), address: models.address
   }).required(),
-  channel: Joi.string().valid('manual', 'tracked', 'ar24', 'mysendingbox', 'maileva').required(),
+  channel: Joi.string().pattern(/^[a-z][a-z0-9]*$/).max(50).required(),
   method: Joi.string().valid('electronic', 'registered', 'simple', 'hand').required(),
   language: Joi.string().valid('en', 'fr').required(),
   state: Joi.string().valid(...STATES).required(),
@@ -62,7 +61,3 @@ export const choices = new Store('mailchoices', {
   note: text(500)
 });
 choices.collection.createIndex({ condo: 1, key: 1 }, { unique: true });
-
-/** Accounts of an organisation with the providers, shared by what it manages. */
-export const connections = db.get('mailconnections');
-connections.createIndex({ hoa: 1, provider: 1 }, { unique: true });
