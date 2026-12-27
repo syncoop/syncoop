@@ -13,7 +13,13 @@
             <td class="text-right"><MoneyValue :value="lease.current?.rent" nomark /><div v-if="isRural(lease)" class="text-medium-emphasis">{{ $t('sci.rural.yearly') }}</div></td>
             <td class="text-right"><MoneyValue :value="lease.current?.charges" nomark /></td>
             <td class="text-right"><span v-if="lease.late > 0" class="text-red"><MoneyValue :value="lease.late" nomark /></span></td>
-            <td><v-chip v-if="!lease.active" size="small">{{ $t(isFuture(lease) ? 'sci.lease_future' : 'sci.lease_ended') }}</v-chip></td>
+            <td class="text-right text-no-wrap">
+              <v-chip v-if="!lease.active" size="small">{{ $t(isFuture(lease) ? 'sci.lease_future' : 'sci.lease_ended') }}</v-chip>
+              <template v-if="canWrite">
+                <v-btn v-if="!isRural(lease)" icon="mdi-file-sign" size="small" variant="text" :title="$t('sci.letters.lease_create')" :to="getLink(lease, 'lease')"></v-btn>
+                <v-btn v-if="lease.active" icon="mdi-trending-up" size="small" variant="text" :title="$t('sci.adjust.title')" :to="getLink(lease, 'adjust')"></v-btn>
+              </template>
+            </td>
           </tr>
         </tbody>
       </v-table>
@@ -61,6 +67,9 @@ export default {
     },
     getProperty ({ property }) {
       return this.properties.find(({ _id }) => _id === property)
+    },
+    getLink ({ _id }, action) {
+      return { path: '/condominium/' + this.condoid + '/lease/' + _id, query: { action } }
     },
     isFuture ({ startdate }) {
       return startdate.slice(0, 10) > getToday()

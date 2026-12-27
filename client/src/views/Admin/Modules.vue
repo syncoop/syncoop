@@ -78,7 +78,7 @@ export default {
     /** The proof of who it is has its own fields: these ones have a prefix. */
     async configure (module) {
       await this.ask({
-        title: module.name, text: this.$te('module.setup.' + module.id) ? this.$t('module.setup.' + module.id) : undefined,
+        title: module.name, text: this.$te('module.setup.' + module.id) ? this.$t('module.setup.' + module.id, { redirect: module.redirect }) : undefined,
         values: Object.fromEntries(module.settings.filter(({ secret }) => !secret).map(({ key, value }) => ['set_' + key, value])),
         fields: module.settings.map(setting => ({
           key: 'set_' + setting.key, label: this.getLabel(module, setting), type: setting.type === 'url' ? 'text' : (setting.secret && setting.type === 'text' ? 'password' : setting.type), step: 1,

@@ -1,19 +1,23 @@
+import { createHash, randomBytes } from 'node:crypto';
 import * as condominiums from '../db/condominiums.js';
 import db from '../db/connection.js';
 import { copies, drives } from '../db/drives.js';
 import * as estates from '../db/estates.js';
 import * as hoas from '../db/hoas.js';
 import { Connectors } from './connectors.js';
-import { InvalidRequestError } from './errors.js';
+import { InvalidRequestError, RuleError } from './errors.js';
 import { MIME } from './files.js';
 import { runUnlessLocked } from './lock.js';
+import { decrypt, encrypt } from './mail/secrets.js';
 
 const ATTEMPTS = 5; // For a file which fails alone
 const IN_A_ROW = 3;
 const NOW = 20000; // Somebody waits for the answer
 const RUN = 5 * 60000;
 const PATIENCE = 24 * 3600000; // Before somebody is told that the drive does not answer
-const STOPPED = ['drive_refused', 'connector_missing']; // Trying again with the same password could lock the account
+const CONNECTION = 20 * 60000; // To give the access on the page of the service
+const IDLE = 30 * 86400000; // Microsoft ends an access after 90 days without use, Google after 6 months
+const STOPPED = ['drive_refused', 'drive_ended', 'connector_missing']; // Trying again with the same password could lock the account
 const NAME = 120;
 
 /** A name accepted by every drive. */
@@ -53,11 +57,55 @@ export default class DriveService {
     return { shared, personal, done, error, copied: documents.length - waiting.length - abandoned, waiting: waiting.length, failed: abandoned };
   }
 
-  /** `level` is `organisation` or `user`. */
-  async save(owner, level, provider, { shared, personal, ...values }) {
+  /** Which documents: a user can choose. */
+  getChoices(level, { shared, personal }) {
     const choices = level === 'user' ? { shared: shared !== false, personal: personal !== false } : { shared: true, personal: true };
     if (!choices.shared && !choices.personal) {
       throw new InvalidRequestError('Choose which documents are copied.');
+    }
+    return choices;
+  }
+
+  /** The copies start again with these choices. */
+  start(owner, level, provider, choices) {
+    return drives.collection.update({ condo: owner, provider }, { $set: { level, ...choices, used: new Date() }, $unset: { error: '', failed: '', notified: '' }, $setOnInsert: { created: new Date() } }, { upsert: true });
+  }
+
+  /** Address of the service where the user gives the access. They come back with the state, which only works for them and for this drive. */
+  async connect(owner, level, provider, user, values) {
+    const module = this.container.get('module').find('drive', provider) && await this.container.get('module').check('drive', provider);
+    if (!module?.connect) {
+      return null;
+    }
+    const verifier = randomBytes(32).toString('base64url');
+    const state = [level === 'user' ? 'user' : owner, provider, encrypt({ owner: String(owner), provider, user: String(user), verifier, choices: this.getChoices(level, values), until: Date.now() + CONNECTION })].join('.');
+    return { url: module.connect({ state, challenge: createHash('sha256').update(verifier).digest('base64url') }) };
+  }
+
+  async finish(owner, level, provider, user, { state, code }) {
+    const known = decrypt(String(state ?? '').split('.').slice(2).join('.'));
+    if (!code || !known || known.owner !== String(owner) || known.provider !== provider || known.user !== String(user) || !(known.until > Date.now())) {
+      throw new RuleError('drive_state', 'The connection expired: start again.');
+    }
+    const module = await this.container.get('module').check('drive', provider);
+    const credentials = await module.finish(String(code), known.verifier);
+    const previous = await this.connectors.getCredentials(owner, provider).catch(() => undefined);
+    // Another account is empty
+    if (!credentials.target || previous?.target !== credentials.target) {
+      await copies.remove(owner, { provider });
+    }
+    const saved = await this.connectors.store(owner, provider, { ...credentials, test: false });
+    await this.start(owner, level, provider, known.choices);
+    return saved;
+  }
+
+  /** `level` is `organisation` or `user`. */
+  async save(owner, level, provider, { shared, personal, ...values }) {
+    const choices = this.getChoices(level, { shared, personal });
+    if (this.container.get('module').find('drive', provider)?.connect) {
+      // The access itself is given with `connect`
+      const { matched } = await drives.collection.update({ condo: owner, provider }, { $set: choices });
+      return matched ? { saved: true } : null;
     }
     const getTarget = async () => {
       const item = (await this.connectors.getAll(owner)).find((other) => other.provider === provider);
@@ -72,7 +120,7 @@ export default class DriveService {
     if (before !== await getTarget()) {
       await copies.remove(owner, { provider });
     }
-    await drives.collection.update({ condo: owner, provider }, { $set: { level, ...choices }, $unset: { error: '', failed: '', notified: '' }, $setOnInsert: { created: new Date() } }, { upsert: true });
+    await this.start(owner, level, provider, choices);
     return saved;
   }
 
@@ -120,11 +168,16 @@ export default class DriveService {
     const { condo: owner, provider } = drive;
     const end = Date.now() + limit;
     const { waiting, names } = await this.compare(drive);
-    if (waiting.length === 0 && !drive.error) {
+    const isIdle = !!this.container.get('module').find('drive', provider)?.connect && !(drive.used > Date.now() - IDLE);
+    if (waiting.length === 0 && !drive.error && !isIdle) {
       return;
     }
     const module = await this.container.get('module').check('drive', provider);
-    const target = module.open(await this.connectors.getCredentials(owner, provider));
+    const target = module.open(await this.connectors.getCredentials(owner, provider), (refresh, credentials) => this.connectors.renew(owner, provider, refresh, credentials));
+    if (waiting.length === 0 || isIdle) {
+      await target.keep?.();
+      await drives.collection.update({ condo: owner, provider }, { $set: { used: new Date() } });
+    }
     let failures = 0;
     for (const document of waiting) {
       if (Date.now() > end) {

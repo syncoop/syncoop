@@ -36,3 +36,14 @@ export const meterlinks = new Store('meterlinks', {
 });
 meterlinks.collection.createIndex({ meter: 1 }, { unique: true, partialFilterExpression: { current: true } });
 meterlinks.collection.createIndex({ provider: 1, number: 1 }, { unique: true, partialFilterExpression: { current: true } });
+
+/** Meter whose holder is on the page of a service, to agree. */
+export const meterrequests = new Store('meterrequests', {
+  meter: oid().required(),
+  provider: text(50).required(),
+  number: text(50).required(),
+  from: day().required(),
+  user: oid().required(),
+  state: text(100).required()
+});
+meterrequests.collection.createIndex({ created: 1 }, { expireAfterSeconds: 3600 });

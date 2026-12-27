@@ -17,7 +17,7 @@ export default function (app, container) {
     const route = (method, end, task, action = undefined) => app[method](path + end, authService.authenticateAccessToken, ...checks, ...(['post', 'put'].includes(method) ? [requests] : []), async (req, res) => {
       try {
         const owner = getOwner(req);
-        const result = await task(owner, req.params.provider, req.body ?? {});
+        const result = await task(owner, req.params.provider, req.body ?? {}, req.user._id);
         if (!result || result.deleted === 0) {
           return res.sendStatus(404);
         }
@@ -31,6 +31,9 @@ export default function (app, container) {
     });
     route('get', '', (owner) => drives.getAll(owner));
     route('put', '/:provider', (owner, provider, body) => drives.save(owner, level, provider, body), 'driveconnected');
+    // The access given on the page of the service: its address, then what it answered
+    route('post', '/:provider/connection', (owner, provider, body, user) => drives.connect(owner, level, provider, user, body));
+    route('put', '/:provider/connection', (owner, provider, body, user) => drives.finish(owner, level, provider, user, body), 'driveconnected');
     route('delete', '/:provider', (owner, provider) => drives.remove(owner, provider), 'drivedisconnected');
     route('post', '/:provider/copy', (owner, provider) => drives.copyNow(owner, provider));
   }

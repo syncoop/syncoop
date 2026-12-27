@@ -72,6 +72,18 @@ const routes = [
         component: () => import('../views/BankCallback.vue')
       },
       {
+        path: 'meters/callback',
+        name: 'Meter Callback',
+        meta: { breadCrumb: 'meter.link', requiresAuth: true },
+        component: () => import('../views/MeterCallback.vue')
+      },
+      {
+        path: 'drive/callback',
+        name: 'Drive Callback',
+        meta: { breadCrumb: 'drive.title', requiresAuth: true },
+        component: () => import('../views/DriveCallback.vue')
+      },
+      {
         path: 'vote/:token',
         name: 'Representative Vote',
         meta: { breadCrumb: 'meeting.assembly.vote' },

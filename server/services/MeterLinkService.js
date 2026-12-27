@@ -1,9 +1,10 @@
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pug from 'pug';
 import * as condominiums from '../db/condominiums.js';
 import { id } from '../db/connection.js';
 import { meters, readings } from '../db/management.js';
-import { meterlinks } from '../db/meterlinks.js';
+import { meterlinks, meterrequests } from '../db/meterlinks.js';
 import { toId } from '../db/sci.js';
 import { getSettings } from '../modules/settings.js';
 import { InvalidRequestError, RuleError } from './errors.js';
@@ -55,7 +56,8 @@ export function addUses(base, uses, end) {
 /**
  * Meters read by the service of their network, with one account for the whole server. The holder of the contract of each meter gives their consent
  * here, for a condominium, a company or themselves. The calls are few: all the accesses are checked with one call a day, and each meter is asked
- * about once a month, only for what is missing. With a personal module, the holder gives their own token instead of a consent.
+ * about once a month, only for what is missing. With a personal module, the holder gives their own token instead of a consent. With others,
+ * they agree on the page of the service, which keeps the proof.
  */
 export default class MeterLinkService {
   constructor(container) {
@@ -75,8 +77,8 @@ export default class MeterLinkService {
     // The last one of each meter
     const links = [...new Map(all.map((link) => [String(link.meter), link])).values()];
     return {
-      providers: modules.map((module) => ({ id: module.id, name: module.name, types: module.types, ...(module.personal ? { personal: true, website: module.website } : { years: YEARS, text: this.getText(module, language) }) })),
-      links: links.map(({ _id, meter, provider, number, state, holder, from, until, last, read, next, error, reason, proof }) => ({ _id, meter, provider, name: names[provider] || provider, number, state, holder: holder?.name, from, until, last, read, next, error, reason, proof }))
+      providers: modules.map((module) => ({ id: module.id, name: module.name, types: module.types, ...(module.personal || module.connect ? { personal: !!module.personal, website: module.website } : { years: YEARS, text: this.getText(module, language) }) })),
+      links: links.map(({ _id, meter, provider, number, state, holder, consent, from, until, last, read, next, error, reason, proof }) => ({ _id, meter, provider, name: names[provider] || provider, number, state, holder: holder?.name, ...(!consent && { outside: true }), from, until, last, read, next, error, reason, proof }))
     };
   }
 
@@ -108,6 +110,9 @@ export default class MeterLinkService {
     }
     if (module.personal) {
       return this.connect(module, condo, meter, values);
+    }
+    if (module.connect) {
+      return this.send(module, condo, meter, user, values);
     }
     if (agreed !== true) {
       throw new RuleError('metering_agreed', 'The consent is required.');
@@ -144,15 +149,69 @@ export default class MeterLinkService {
     if (!delivery) {
       throw new RuleError(token ? 'metering_number' : 'metering_token', 'The token and the number of the meter are required.');
     }
+    const start = this.readStart(module, from);
+    await this.count(condo);
+    await module.check({ token }, delivery);
+    return this.start(module, { condo: condo._id, meter: meter._id, number: delivery, from: start, credentials: encrypt({ token }) });
+  }
+
+  readStart(module, from) {
     const [today, start] = [getToday(), readDay(from)];
     if (!start || !(toDay(start) < today && toDay(start) >= addMonths(today, -12 * module.history))) {
       throw new RuleError('metering_dates', 'The first day is not valid.');
     }
-    await this.count(condo);
-    await module.check({ token }, delivery);
-    const link = await this.save({ condo: condo._id, meter: meter._id, provider: module.id, current: true, state: 'active', number: delivery, from: start, credentials: encrypt({ token }), next: new Date() });
+    return start;
+  }
+
+  async start(module, values) {
+    const link = await this.save({ ...values, provider: module.id, current: true, state: 'active', next: new Date() });
     await runAlone('meterlink' + link._id, () => this.readUses(module, link, new Date())).catch((error) => this.logger.warn('The meter link #' + link._id + ' will be read later: ' + error.message));
     return { _id: link._id };
+  }
+
+  /** Address where the holder agrees. The number is known before: what comes back must be for this meter. */
+  async send(module, condo, meter, user, { number, from }) {
+    const delivery = module.readNumber(number);
+    if (!delivery) {
+      throw new RuleError('metering_number', 'The number of the delivery point is not valid.');
+    }
+    const start = this.readStart(module, from);
+    if (await meterlinks.collection.findOne({ current: true, $or: [{ meter: meter._id }, { provider: module.id, number: delivery }] })) {
+      throw new RuleError('metering_linked', 'This meter or this delivery point is already connected.');
+    }
+    await this.count(condo);
+    // Some services only accept 100 characters
+    const state = String(condo._id) + randomBytes(36).toString('hex');
+    await meterrequests.create({ condo: condo._id, meter: meter._id, provider: module.id, number: delivery, from: start, user: id(user._id.toString()), state });
+    return { url: module.connect(state) };
+  }
+
+  /** The user comes back with an identifier which is easy to guess: only the right number shows that it is their agreement. */
+  async finish(condo, user, { state, ...query }) {
+    const request = await meterrequests.collection.findOne({ condo: condo._id, user: id(user._id.toString()), state: String(state ?? '') });
+    if (!request) {
+      throw new RuleError('metering_state', 'The request expired: start again.');
+    }
+    const module = await this.container.get('module').check('metering', request.provider);
+    const used = { condo: condo._id, _id: request._id };
+    let access;
+    try {
+      access = await module.finish(query);
+    } catch (error) {
+      // The page can be loaded again when the service is only late
+      if (error.code !== 'metering_waiting' && !error.whole && !error.uncertain) {
+        await meterrequests.collection.remove(used);
+      }
+      throw error;
+    }
+    if ((await meterrequests.collection.remove(used)).deleted === 0) {
+      throw new RuleError('metering_state', 'The request was already used.');
+    }
+    if (!access.numbers.includes(request.number)) {
+      throw new RuleError('metering_other', 'The agreement is for another meter.');
+    }
+    const { meter, number, from } = request;
+    return this.start(module, { condo: condo._id, meter, number, from, reference: access.reference, ...(access.until && { until: access.until }) });
   }
 
   fill(text, { number, holder: { name, postalcode }, from, until }, language) {
@@ -208,8 +267,8 @@ export default class MeterLinkService {
       return null;
     }
     return runAlone('meterlink' + link._id, async () => {
-      if (link.credentials) {
-        // There is no consent to prove
+      if (!link.consent) {
+        // There is no consent to prove here
         await meterlinks.remove(link.condo, { _id: link._id });
         return { stopped: true };
       }
@@ -290,7 +349,7 @@ export default class MeterLinkService {
         }
       }
     };
-    if (module.personal) {
+    if (!module.getAccesses) {
       await run(links.filter(({ next }) => !(next > now)), (link) => this.readUses(module, link, now));
       return;
     }
@@ -358,21 +417,30 @@ export default class MeterLinkService {
 
   /** What was used since the last reading. The index of the meter stays the right one when a first reading was written. */
   async readUses(module, link, now) {
-    const token = decrypt(link.credentials)?.token;
+    if (link.until && link.until < toText(toDay(now))) {
+      await this.end(link, 'ended');
+      return;
+    }
+    const credentials = link.credentials ? decrypt(link.credentials) : {};
     const [known] = await readings.getAll(link.condo, { meter: link.meter }, { date: -1 });
     const base = known || { date: toDay(link.from), value: 0 };
     const limit = addDays(base.date, DAYS);
     const yesterday = addDays(getToday(now), -1);
     const end = limit < yesterday ? limit : yesterday;
     try {
-      if (!token) {
+      if (!credentials) {
         throw new RuleError('metering_token', 'The token cannot be read anymore.');
       }
-      const list = end > base.date ? addUses(base, await module.getUses({ token }, link.number, toText(addDays(base.date, 1)), toText(addDays(end, 1))), end) : [];
+      const list = end > base.date ? addUses(base, await module.getUses(credentials, link.number, toText(addDays(base.date, 1)), toText(addDays(end, 1))), end) : [];
       await this.keep(link, list.length > 0 && !known ? [{ ...base, date: toText(base.date) }, ...list] : list, now, end < yesterday);
     } catch (error) {
       if (error.code === 'metering_token') {
         await this.end(link, 'ended', { error: error.code });
+        return;
+      }
+      // Maybe the holder ended it on the site of the service
+      if (module.getAccess && !error.whole && !error.uncertain && !(await module.getAccess(link.reference)).numbers.includes(link.number)) {
+        await this.end(link, 'ended', { error: 'metering_ended' });
         return;
       }
       await this.delay(link, error, now);

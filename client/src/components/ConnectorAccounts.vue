@@ -10,12 +10,14 @@
       </v-card-title>
       <v-card-text>
         <p>{{ provider.private ? getText(provider.description, locale) : $t(kind + '.providers.' + provider.provider + '.help') }}</p>
+        <p v-if="provider.account">{{ $t('drive.account', { account: provider.account }) }}</p>
         <p v-if="provider.validto">{{ $t('connector.validto', { date: $date(provider.validto) }) }}</p>
         <a :href="provider.website" target="_blank" rel="noopener noreferrer">{{ provider.website }}</a>
         <DriveState v-if="provider.drive" :state="provider.drive" :run="() => call('post', provider.provider + '/copy')" @change="provider.drive = $event" />
       </v-card-text>
       <v-card-actions>
-        <v-btn v-if="!provider.off" color="primary" variant="text" @click="edit(provider)">{{ $t(provider.connected ? 'form.edit' : 'connector.connect') }}</v-btn>
+        <v-btn v-if="provider.connect && !provider.off" color="primary" variant="text" @click="connect(provider)">{{ $t(provider.connected ? 'drive.reconnect' : 'connector.connect') }}</v-btn>
+        <v-btn v-if="!provider.off && (!provider.connect || (own && provider.connected))" color="primary" variant="text" @click="edit(provider)">{{ $t(provider.connected ? 'form.edit' : 'connector.connect') }}</v-btn>
         <v-btn v-if="provider.connected" variant="text" @click="askRemoval(provider)">{{ $t('form.remove') }}</v-btn>
       </v-card-actions>
     </v-card>
@@ -81,17 +83,31 @@ export default {
       await this.refresh()
       this.$emit('change')
     },
+    /** Which documents a user wants on their own drive. */
+    getChoices (drive) {
+      return this.own ? { shared: drive?.shared ?? true, personal: drive?.personal ?? true } : {}
+    },
+    getChoiceFields () {
+      return this.own ? ['shared', 'personal'].map(key => ({ key, type: 'checkbox', label: this.$t(this.kind + '.' + key) })) : []
+    },
+    /** The access is given on the page of the service, which sends the user back to `DriveCallback`. */
+    connect ({ provider, name, private: isPrivate, description, drive }) {
+      this.$refs.dialog.open({
+        title: name, text: isPrivate ? getText(description, this.locale) : this.$t(this.kind + '.providers.' + provider + '.account'), values: this.getChoices(drive), fields: this.getChoiceFields(), button: this.$t('drive.continue', { name }),
+        save: data => this.call('post', provider + '/connection', data), saved: ({ url }) => window.location.assign(url)
+      })
+    },
     /** Some accounts tell by themselves whether they are test ones. */
-    edit ({ provider, name, private: isPrivate, fields, connected, test, values, choice, drive }) {
+    edit ({ provider, name, private: isPrivate, fields, connected, test, values, choice, connect, drive }) {
       const hasChoice = choice && provider !== 'superpdp'
       this.$refs.dialog.open({
-        title: name, text: isPrivate ? undefined : this.$t(this.kind + '.providers.' + provider + '.account'), values: { test: connected ? test : hasChoice, ...values, ...(this.own && { shared: drive?.shared ?? true, personal: drive?.personal ?? true }) },
+        title: name, text: isPrivate || connect ? undefined : this.$t(this.kind + '.providers.' + provider + '.account'), values: { test: connected ? test : hasChoice, ...values, ...this.getChoices(drive) },
         fields: ({ test: isTest }) => [
           ...(hasChoice ? [{ key: 'test', type: 'checkbox', label: this.$t('connector.test_choice') }] : []),
           ...fields.filter(({ live }) => !live || !isTest).map(({ key, label, secret, optional }) => ({
             key, type: key === 'pem' ? 'textarea' : (secret ? 'password' : 'text'), required: !optional && !(secret && connected), label: isPrivate ? getText(label, this.locale) || key : this.$t(this.kind + '.providers.' + provider + '.' + (key === 'account' ? 'account_label' : key)), hint: secret && connected ? this.$t('connector.keep') : undefined
           })),
-          ...(this.own ? ['shared', 'personal'].map(key => ({ key, type: 'checkbox', label: this.$t(this.kind + '.' + key) })) : [])
+          ...this.getChoiceFields()
         ],
         save: data => this.call('put', provider, data), saved: () => this.changed()
       })

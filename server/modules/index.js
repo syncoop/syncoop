@@ -9,17 +9,21 @@ import { checkModule } from './contracts.js';
 import docage from './docage/index.js';
 import docusign from './docusign/index.js';
 import enablebanking from './enablebanking/index.js';
+import enedis from './enedis/index.js';
 import geoplateforme from './geoplateforme/index.js';
+import googledrive from './googledrive/index.js';
 import grdf from './grdf/index.js';
 import ign from './ign/index.js';
 import maileva from './maileva/index.js';
 import mcp from './mcp/index.js';
 import mollie from './mollie/index.js';
 import mysendingbox from './mysendingbox/index.js';
+import onedrive from './onedrive/index.js';
 import ovhsms from './ovhsms/index.js';
 import panoramax from './panoramax/index.js';
 import paypal from './paypal/index.js';
 import { loadPrivate } from './private.js';
+import insee from './insee/index.js';
 import registersearch from './registersearch/index.js';
 import servicepublic from './servicepublic/index.js';
 import { known } from './settings.js';
@@ -38,7 +42,7 @@ import yousign from './yousign/index.js';
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
-  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, webdav, grdf, consoapi, mollie, stripe, paypal, superpdp, b2brouter, claude, enablebanking, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, timestamp, smtp, mcp
+  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, claude, enablebanking, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp
 ].map(checkModule);
 
 for (const module of modules) {

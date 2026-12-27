@@ -1,7 +1,7 @@
 // Use the built application in a real browser, with its own database: every page is opened, and the main actions are done with the mouse and the keyboard.
 // Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example: only this part]
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import net from 'node:net';
@@ -24,7 +24,7 @@ const WEB = 'http://localhost:' + WEB_PORT;
 const env = {
   ...process.env, NODE_ENV: 'test', PORT: String(API_PORT), TOKEN_SECRET: 'only-for-this-test', MONGODB_URI: 'mongodb://127.0.0.1:' + DB_PORT + '/syncoop', WEBSITE_ROOT: WEB, PDF_ROOT: WEB, UPLOAD_DIRECTORY: path.join(data, 'uploads'),
   VITE_API_BASE: API, SMTP_HOST: '127.0.0.1', SMTP_PORT: String(MAIL_PORT), SMTP_USER: '', EMAIL_FROM: 'syncoop@example.com', LIMIT_ATTEMPTS: 'false',
-  MCP: 'true', CHARGE_PAYMENTS: 'true', PLAN_PRICE: '100', PLAN_PRICE_PERSON: '15', PLAN_PRO_PRICE: '200', PLAN_PRO_PRICE_ENTITY: '20', PLAN_MAIL_PROVIDER: 'mysendingbox', PLAN_MAIL_KEY: 'test_1', PLAN_LETTER_PRICE: '10', PLAN_SIGN_PROVIDER: 'yousign', PLAN_SIGN_KEY: 'test_1', PLAN_SIGN_TEST: 'true', PLAN_IBAN: 'FR7630006000011234567890189', PLAN_SELLER_NAME: 'Exploitant du Test', PLAN_SELLER_ADDRESS: '1 rue du Test\n67000 Strasbourg', PLAN_SELLER_SIREN: '552100554', PLAN_SELLER_VAT: 'FR96552100554'
+  MCP: 'true', RENT_INDEXES: 'false', CHARGE_PAYMENTS: 'true', PLAN_PRICE: '100', PLAN_PRICE_PERSON: '15', PLAN_PRO_PRICE: '200', PLAN_PRO_PRICE_ENTITY: '20', PLAN_MAIL_PROVIDER: 'mysendingbox', PLAN_MAIL_KEY: 'test_1', PLAN_LETTER_PRICE: '10', PLAN_SIGN_PROVIDER: 'yousign', PLAN_SIGN_KEY: 'test_1', PLAN_SIGN_TEST: 'true', PLAN_IBAN: 'FR7630006000011234567890189', PLAN_SELLER_NAME: 'Exploitant du Test', PLAN_SELLER_ADDRESS: '1 rue du Test\n67000 Strasbourg', PLAN_SELLER_SIREN: '552100554', PLAN_SELLER_VAT: 'FR96552100554'
 };
 const PASSWORD = 'long-password-1';
 const address = { street: '1 rue du Test', city: 'Strasbourg', postalcode: '67000', country: 'FR' };
@@ -1099,6 +1099,35 @@ async function useManagement(user, call, base, condoid, { place, prefix }) {
       await user.expect('https://conso.boris.sh');
       await user.shot('meter-linky');
       await user.press('Annuler');
+      // Once the operator has a contract with Enedis. What Enedis answers is given by the test: nothing goes there
+      await db.collection('modules').updateOne({ _id: 'enedis' }, { $set: { on: true, values } }, { upsert: true });
+      await user.go(base + '/calendar');
+      await user.go(base + '/meters');
+      await user.expect('LINKY-1');
+      await open('LINKY-1');
+      await user.expect('Continuer vers Enedis');
+      await user.fill('Point de livraison (PRM)', '98765432109876');
+      await user.shot('meter-enedis');
+      const refuse = (request) => {
+        const url = new URL(request.url());
+        if (!url.hostname.endsWith('enedis.fr')) {
+          return request.continue();
+        }
+        const back = WEB + '/meters/callback?' + new URLSearchParams({ error: 'invalid_request', error_description: 'demande_non_aboutie', state: url.searchParams.get('state') });
+        return request.respond({ status: 200, contentType: 'text/html', body: '<script>location.replace(' + JSON.stringify(back) + ')</script>' });
+      };
+      await user.page.setRequestInterception(true);
+      user.page.on('request', refuse);
+      try {
+        await user.press('Continuer vers Enedis');
+        await user.expect("Enedis n'a pas reçu votre accord");
+      } finally {
+        user.page.off('request', refuse);
+        await user.page.setRequestInterception(false);
+      }
+      await user.shot('meter-refused');
+      await user.press('Compteurs');
+      await user.expect('LINKY-1');
       await user.fill('Du', new Date(day(-30)).toLocaleDateString('fr-FR', { timeZone: 'UTC' }));
       await user.fill('Part fixe', 30);
       await user.press('Calculer');
@@ -1306,6 +1335,35 @@ async function useCompany(user, call, hoa) {
       await keepDocument(company, 'lease-' + kind, () => user.press('Enregistrer'));
       await call('DELETE', sci + '/sci/lease/' + _id);
     }
+  });
+
+  await step('rent and charges updated together', async () => {
+    const place = await call('POST', sci + '/sci/property', { label: 'Studio du Test', type: 'dwelling', address });
+    const { _id } = await call('POST', sci + '/sci/lease', { property: place._id, tenants: [{ firstname: 'Ada', lastname: 'Locataire' }], startdate: (YEAR - 1) + '-01-01', rent: 500, charges: 50, deposit: 500, index: { type: 'IRL', quarter: (YEAR - 2) + '-T3', value: 144.51 } });
+    const cost = await call('POST', sci + '/sci/operation', { category: 'property_tax', label: 'Taxe', date: (YEAR - 1) + '-10-15', amount: 900, recoverable: 720, property: place._id });
+    await user.go(sci + '/rentals');
+    await user.shot('rentals-actions');
+    await user.press('Actualiser le loyer et les charges');
+    await user.expect('Appliqué à partir du');
+    await user.press('Annuler');
+    // The same address would not open the page again
+    await user.go(sci + '/dashboard');
+    await user.go(sci + '/lease/' + _id + '?action=adjust');
+    await user.expect('soit 60,00 € par mois');
+    await user.fill("Valeur de l'indice", 145.77);
+    await user.expect('Nouveau loyer : 504,36 €, au lieu de 500,00 €');
+    await user.fill('Provision pour charges', 60);
+    await user.shot('lease-adjust');
+    await keepDocument(company, 'revision', () => user.press('Enregistrer'));
+    await user.go(sci + '/dashboard');
+    await user.go(sci + '/lease/' + _id + '?action=settle');
+    await user.expect('Compare les provisions');
+    await user.press('Annuler');
+    await user.expect('504,36');
+    await user.shot('lease-adjusted');
+    await call('DELETE', sci + '/sci/lease/' + _id);
+    await call('DELETE', sci + '/sci/operation/' + cost._id);
+    await call('DELETE', sci + '/sci/property/' + place._id);
   });
 
   await step('rural lease', async () => {
@@ -1792,6 +1850,10 @@ try {
     await user.expect('Google facture chaque affichage');
     await user.shot('module-form');
     await user.press('Annuler');
+    await pressIn('Google Drive', '.v-btn');
+    await user.expect(WEB + '/drive/callback');
+    await user.shot('module-googledrive');
+    await user.press('Annuler');
     // The server of the emails is known: its settings are tried, then saved
     await pressIn('SMTP', '.v-btn');
     await user.fill("Adresse de l'expéditeur", 'contact@example.com');
@@ -1840,6 +1902,46 @@ try {
     } finally {
       await new Promise((resolve) => drive.close(resolve));
     }
+  });
+
+  await step('access to Google Drive', async () => {
+    // As an administrator saved them: nothing of this test goes to Google
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', Buffer.from(hkdfSync('sha256', env.SECRETS_KEY || env.TOKEN_SECRET, '', 'syncoop-secrets', 32)), iv);
+    const content = Buffer.concat([cipher.update(JSON.stringify({ client: 'app', secret: 'secret' })), cipher.final()]);
+    await db.collection('modules').updateOne({ _id: 'googledrive' }, { $set: { on: true, values: [iv, cipher.getAuthTag(), content].map((part) => part.toString('base64')).join('.') } }, { upsert: true });
+    await user.go('/user/dashboard');
+    await user.go('/user/drive');
+    await user.expect('une société américaine');
+    await user.page.evaluate(() => [...document.querySelectorAll('.v-card')].find((item) => item.innerText.startsWith('Google Drive')).querySelector('.v-card-actions .v-btn').click());
+    await user.expect('Continuer vers Google Drive');
+    await user.shot('drive-access');
+    let asked;
+    const refuse = (request) => {
+      const url = new URL(request.url());
+      if (url.hostname !== 'accounts.google.com') {
+        return request.continue();
+      }
+      asked = url.searchParams;
+      const back = asked.get('redirect_uri') + '?' + new URLSearchParams({ error: 'access_denied', state: asked.get('state') });
+      return request.respond({ status: 200, contentType: 'text/html', body: '<script>location.replace(' + JSON.stringify(back) + ')</script>' });
+    };
+    await user.page.setRequestInterception(true);
+    user.page.on('request', refuse);
+    try {
+      await user.press('Continuer vers Google Drive');
+      await user.expect("l'accès n'a pas été donné");
+    } finally {
+      user.page.off('request', refuse);
+      await user.page.setRequestInterception(false);
+    }
+    if (asked.get('scope') !== 'https://www.googleapis.com/auth/drive.file') {
+      throw new Error('The access which is asked is not the expected one');
+    }
+    await user.shot('drive-refused');
+    await user.press('Retour aux drives');
+    await user.expect('Copier maintenant');
+    await db.collection('modules').deleteOne({ _id: 'googledrive' });
   });
 
   await step('connection of an assistant', async () => {

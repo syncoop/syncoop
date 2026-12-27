@@ -460,8 +460,28 @@ export default class RentalService {
     return property?.type === 'dwelling' && ['F', 'G'].includes(property.energyclass) && toDay(lease.renewaldate || lease.startdate) >= ENERGY_DATE;
   }
 
-  /** Once a year, and never for the past. The new rent starts with the next whole month. */
-  async revise(condoid, leaseid, { quarter, value, date }) {
+  /** What a manager needs to update the rent and the charges: the published index, and what the charges of the last year cost. */
+  async getAdjustment(condoid, leaseid) {
+    const lease = await sci.leases.getById(condoid, leaseid);
+    if (!lease) {
+      return null;
+    }
+    const property = await sci.properties.getById(condoid, lease.property);
+    const blocked = !!lease.index && this.isEnergyBlocked(lease, property);
+    const date = this.getNextRevision(lease, property);
+    const index = date && await this.container.get('rentindex').getNext(lease.index);
+    const year = getToday().getUTCFullYear() - 1;
+    const { items } = await this.getChargeStatement(condoid, leaseid, year);
+    // For the whole year, even if the tenant came later
+    const costs = roundAmount(items.reduce((sum, { amount }) => sum + amount, 0));
+    return {
+      blocked, ...(date && { date, late: addMonths(date, 12) <= getToday() }), ...(index && { index }),
+      ...(costs > 0 && !lease.flatcharges && { charges: { year, costs, provision: roundAmount(lease.kind === 'rural' ? costs : costs / 12) } })
+    };
+  }
+
+  /** Once a year, and never for the past. The new rent starts with the next whole month. The charges can change with it. */
+  async revise(condoid, leaseid, { quarter, value, date, charges }) {
     const lease = await sci.leases.getById(condoid, leaseid);
     if (!lease) {
       return null;
@@ -481,10 +501,13 @@ export default class RentalService {
     if (!/^\d{4}(-T[1-4])?$/.test(quarter) || !(index > 0) || quarter.slice(4) !== lease.index.quarter.slice(4) || quarter <= lease.index.quarter) {
       throw new RuleError('revision_quarter', 'The new index must be the one of the same quarter, of a later year.');
     }
+    if (charges !== undefined && charges !== null && !(Number(charges) >= 0)) {
+      throw new InvalidRequestError('The charges are not valid.');
+    }
     const current = getLeaseTerms(lease, day);
     const rent = reviseRent(current.rent, lease.index.value, index);
     this.logger.info('Revising the rent of lease #' + leaseid);
-    const terms = [...lease.terms.filter((term) => toDay(term.date) < day), { date: day, rent, charges: current.charges, index: { quarter, value: index } }];
+    const terms = [...lease.terms.filter((term) => toDay(term.date) < day), { date: day, rent, charges: roundAmount(Number(charges ?? current.charges)), index: { quarter, value: index } }];
     await this.changeLease(lease, { terms, index: { ...lease.index, quarter, value: index } }, day);
     return { rent, previous: current.rent };
   }
@@ -517,6 +540,15 @@ export default class RentalService {
     const costs = sum(items.map(({ part }) => part));
     const done = await sci.rentcalls.count(condoid, { lease: leaseid, type: 'settlement', period: String(year), canceled: { $exists: false } }) > 0;
     return { year: Number(year), fromdate, todate, days, total, provisions, items, costs, balance: roundAmount(costs - provisions), done };
+  }
+
+  /** The recoverable expenses of the year are known, and differ from what the tenant paid in advance. */
+  async isSettlementExpected(condoid, lease, year) {
+    if (lease.flatcharges || !lease.terms.some(({ charges }) => charges > 0)) {
+      return false;
+    }
+    const { days, items, balance, done } = await this.getChargeStatement(condoid, lease._id, year);
+    return days > 0 && items.length > 0 && balance !== 0 && !done;
   }
 
   async settleCharges(condoid, leaseid, { year, costs }) {
@@ -648,6 +680,9 @@ export default class RentalService {
       const next = this.getNextRevision(lease, properties.find(({ _id }) => isSame(_id, lease.property)));
       if (lease.active && next && next <= addDays(today, 30)) {
         suggestions.push({ type: 'rent_revision', ...values, date: next });
+      }
+      if (await this.isSettlementExpected(condoid, lease, today.getUTCFullYear() - 1)) {
+        suggestions.push({ type: 'rent_charges', ...values, label: values.label + ' (' + (today.getUTCFullYear() - 1) + ')', date: new Date(Date.UTC(today.getUTCFullYear(), 11, 31)) });
       }
       // Two months at most to give the deposit back
       if (lease.enddate && toDay(lease.enddate) < today && lease.depositpaid > 0) {

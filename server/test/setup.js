@@ -29,6 +29,7 @@ export const mochaHooks = {
       process.env.TOKEN_SECRET = 'test-secret';
       process.env.LIMIT_ATTEMPTS = 'false'; // All the tests have the same address
       process.env.MCP = 'true';
+      process.env.RENT_INDEXES = 'false'; // Never the real service
       process.env.MODULES_PATH = path.join(import.meta.dirname, 'private');
       delete process.env.SMTP_HOST; // Never send a real email
       // There is no website: the documents have to fail at once, and never open the one of a developer

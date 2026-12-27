@@ -635,6 +635,7 @@ const messages = {
       sci_return: 'Prepare the return of the property income {label}',
       sci_allocate: 'Allocate the result {label}',
       rent_revision: 'Revise the rent: {label}',
+      rent_charges: 'Settle the charges: {label}',
       rent_deposit: 'Give back the deposit: {label}'
     },
     notif: {
@@ -1373,6 +1374,7 @@ const messages = {
       sci_return: 'Préparer la déclaration des revenus fonciers {label}',
       sci_allocate: 'Affecter le résultat {label}',
       rent_revision: 'Réviser le loyer : {label}',
+      rent_charges: 'Régulariser les charges : {label}',
       rent_deposit: 'Rendre le dépôt de garantie : {label}'
     },
     notif: {

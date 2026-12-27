@@ -21,10 +21,10 @@
       </v-table>
       <v-card-actions v-if="canWrite" class="flex-wrap">
         <v-btn v-if="!isFarm" color="primary" variant="tonal" prepend-icon="mdi-file-sign" @click="$refs.documents.create('lease')">{{ $t('sci.letters.lease_create') }}</v-btn>
+        <v-btn color="primary" variant="tonal" prepend-icon="mdi-trending-up" :disabled="sending" @click="adjust">{{ $t('sci.adjust.title') }}</v-btn>
         <v-btn color="primary" variant="text" @click="pay">{{ $t('sci.pay') }}</v-btn>
         <v-btn variant="text" v-if="lease.late > 0" @click="$router.push({ path: '/condominium/' + condoid + '/late', query: { target: leaseid } })">{{ $t('late.title') }}</v-btn>
         <v-btn v-if="!lease.flatcharges" variant="text" @click="settle">{{ $t('sci.settle') }}</v-btn>
-        <v-btn variant="text" v-if="lease.index" @click="revise">{{ $t('sci.revise') }}</v-btn>
         <v-btn variant="text" @click="changeTerms">{{ $t('sci.terms') }}</v-btn>
         <v-btn variant="text" @click="end">{{ $t(lease.enddate ? 'sci.end_change' : 'sci.end') }}</v-btn>
         <v-btn variant="text" @click="edit">{{ $t('form.edit') }}</v-btn>
@@ -105,8 +105,14 @@ export default {
       return [...this.lease.calls].reverse()
     }
   },
-  mounted: function () {
-    this.refresh()
+  mounted: async function () {
+    await this.refresh()
+    // From a task, or from the list of the leases
+    const actions = { lease: () => this.write(), adjust: () => this.adjust(), settle: () => this.settle() }
+    if (this.lease && this.canWrite) {
+      await this.$nextTick()
+      actions[this.$route.query.action]?.()
+    }
   },
   methods: {
     formatAmount,
@@ -197,17 +203,71 @@ export default {
         save: values => SCIService.post(this.condoid, '/lease/' + this.leaseid + '/charges', { year, ...values })
       })
     },
-    revise () {
-      const [year, quarter] = this.lease.index.quarter.split('-')
+    /** The contract, with what was written for the previous one. */
+    async write () {
+      await this.$refs.documents.refresh()
+      this.$refs.documents.create('lease')
+    },
+    /** The rent with its index, and the provision for the charges, in one step. */
+    async adjust () {
+      this.sending = true
+      try {
+        this.openAdjustment(await this.get('/lease/' + this.leaseid + '/adjustment'))
+      } catch (error) {
+        this.showError(error)
+      } finally {
+        this.sending = false
+      }
+    },
+    openAdjustment ({ date, blocked, late, index, charges }) {
+      const { current, index: base, flatcharges } = this.lease
+      const amount = value => formatAmount(value) + ' €'
+      const next = date?.slice(0, 10)
+      const [year, quarter] = base?.quarter.split('-') || []
+      const isDue = !!next && next <= getToday()
+      const getRent = value => value > 0 ? this.$t('sci.adjust.rent', { rent: amount(Math.round(current.rent * value / base.value * 100) / 100), previous: amount(current.rent) }) : undefined
       this.openForm({
-        title: this.$t('sci.revise'),
-        text: this.$t('sci.revise_help', this.lease.index),
-        fields: [
-          { key: 'date', label: this.$t('sci.revise_date'), type: 'date', required: true },
-          ...getIndexFields(this.$t, this.lease.index.type)
+        title: this.$t('sci.adjust.title'),
+        text: [
+          next && this.$t('sci.revise_help', base),
+          next && !isDue && this.$t('sci.adjust.early', { date: this.formatDay(next) }),
+          next && !index && this.$t('sci.adjust.noindex'),
+          late && this.lease.refs.property?.type === 'dwelling' && this.$t('sci.adjust.late'),
+          blocked && this.$t('sci.adjust.blocked'),
+          !base && this.$t('sci.adjust.fixed'),
+          this.lease.vat && this.$t('sci.correction_help')
+        ].filter(Boolean).join('\n\n'),
+        fields: values => [
+          { key: 'date', label: this.$t('sci.terms_date'), type: 'date', required: true },
+          ...(next ? [{ key: 'revised', label: this.$t('sci.revise'), type: 'checkbox' }] : []),
+          ...(values.revised ? [
+            ...getIndexFields(this.$t, base.type).map(field => field.key === 'value' ? { ...field, hint: getRent(values.value) || field.hint } : field),
+            { key: 'letter', label: this.$t('sci.adjust.letter'), type: 'checkbox' }
+          ] : []),
+          ...(flatcharges ? [] : [{
+            key: 'charges', label: this.$t(this.isFarm ? 'sci.rural.charges' : 'sci.charges'), type: 'money', required: true,
+            hint: charges && this.$t(this.isFarm ? 'sci.adjust.costs_year' : 'sci.adjust.costs', { year: charges.year, costs: amount(charges.costs), provision: amount(charges.provision) })
+          }])
         ],
-        values: { date: [getToday(), this.lease.nextrevision?.slice(0, 10) || ''].sort().at(-1), quarter: [Number(year) + 1, quarter].filter(Boolean).join('-') },
-        save: values => this.put('/revision', values)
+        values: {
+          date: isDue || !next ? getToday() : next, revised: isDue, letter: true, charges: current.charges,
+          ...(next && { quarter: index?.quarter || [Number(year) + 1, quarter].filter(Boolean).join('-'), value: index?.value })
+        },
+        save: async ({ date, revised, quarter, value, letter, charges = current.charges }) => {
+          if (revised) {
+            await this.put('/revision', { date, quarter, value, charges })
+            return letter
+          }
+          if (Number(charges) !== current.charges) {
+            await this.put('/terms', { date, rent: current.rent, charges })
+          }
+        },
+        saved: async letter => {
+          await this.refresh()
+          if (letter) {
+            await this.$refs.documents.createLetter('revision')
+          }
+        }
       })
     },
     getHelp (key) {

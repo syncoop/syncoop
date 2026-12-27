@@ -190,6 +190,8 @@ export default {
   plan: getPlan(process.env),
   // Read the next legal interest rate on service-public.fr. An administrator confirms it
   legalRatesSearch: process.env.LEGAL_RATES_SEARCH !== 'false',
+  // Read the indexes of the rents published by INSEE, to propose the revised rents
+  rentIndexes: process.env.RENT_INDEXES !== 'false',
   // Undefined when the assistants cannot connect
   mcp: getMcp(process.env, websiteRoot),
   modules: {

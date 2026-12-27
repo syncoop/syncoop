@@ -52,12 +52,13 @@ const TYPES = {
   sci_close: { icon: 'mdi-calendar-check', link: () => 'result?tab=accounts' },
   sci_return: { icon: 'mdi-file-percent', link: () => 'result' },
   sci_allocate: { icon: 'mdi-cash-multiple', link: () => 'result?tab=accounts' },
-  rent_revision: { icon: 'mdi-trending-up', link: LEASE },
+  rent_revision: { icon: 'mdi-trending-up', link: suggestion => LEASE(suggestion) + '?action=adjust' },
+  rent_charges: { icon: 'mdi-calculator', link: suggestion => LEASE(suggestion) + '?action=settle' },
   rent_deposit: { icon: 'mdi-cash-refund', link: LEASE }
 }
 
 // Good to do, but nothing goes wrong without them
-const SECONDARY = ['attendance', 'estate_mandate', 'log_planned', 'poll']
+const SECONDARY = ['attendance', 'estate_mandate', 'log_planned', 'poll', 'rent_charges']
 
 export const isImportant = ({ type }) => !SECONDARY.includes(type)
 export const getSuggestionIcon = ({ type }) => TYPES[type]?.icon || 'mdi-alert-circle-outline'

@@ -80,20 +80,21 @@ DocuSign needs an application of its "Apps and Keys" page: its integration key, 
 
 **Copies on a drive**: optional. An organisation connects its own drive in its settings, and gets the documents of everything it manages. A user connects theirs in their account, and only gets what they can read as a co-owner or an associate: the shared documents, the ones for them, or both. The new documents are copied every hour, in a folder for each condominium or SCI and each year. Nothing is read from the drive, and nothing is removed from it.
 
-- The first module is WebDAV: [Nextcloud](https://nextcloud.com), [kDrive](https://www.infomaniak.com/kdrive) with an offer which includes it, and others. Use an application password.
+- [Google Drive](https://drive.google.com) and [OneDrive](https://onedrive.live.com): the user presses "Connect" and accepts on the page of the service. The access is limited to the files made by Syncoop (`drive.file`), or to the folder of the application (`Files.ReadWrite.AppFolder`). Both are off until an administrator creates an application at Google or Microsoft, once for the server, and enters its identifiers in "Administration > Modules", which shows the steps. The redirect address is `<WEBSITE_ROOT>/drive/callback`.
+- With WebDAV: [Nextcloud](https://nextcloud.com), [kDrive](https://www.infomaniak.com/kdrive) with an offer which includes it, and others. Use an application password.
 - The addresses come from the users: the server refuses the ones of its own network. For a drive in this network, an administrator allows it in "Administration > Modules".
 
 **Readings of the meters**: the CSV or Excel file of the company which reads them is imported in the page "Meters", which shows what will be saved first.
 
-Some meters can also be read by themselves, about once a month. Both modules are off by default ("Administration > Modules"):
+Some meters can also be read by themselves, about once a month. The modules are off by default ("Administration > Modules"):
 
-| | [GRDF ADICT](https://sites.grdf.fr/web/portail-api-grdf-adict) (gas) | [Conso API](https://conso.boris.sh) (electricity, Linky) |
-|---|---|---|
-| For | An operator which is a company or an association: a free contract with GRDF is required | An individual who hosts the application, without any contract |
-| Agreement | Given in the page "Meters" by the holder of the gas contract, or who represents them. GRDF tells the holder by email. The proof is kept for five years after its end, and given to GRDF when it checks | Given to Enedis on the site of Conso API, which returns a personal token |
-| Readings | Indexes of the meter | What is used each day, added to the last reading |
+| | [GRDF ADICT](https://sites.grdf.fr/web/portail-api-grdf-adict) (gas) | [Enedis Data Connect](https://datahub-enedis.fr/services-api/data-connect/) (electricity, Linky) | [Conso API](https://conso.boris.sh) (electricity, Linky) |
+|---|---|---|---|
+| For | An operator which is a company or an association: a free contract with GRDF is required | An operator which is a company with a contract with Enedis. Only for the meters of individuals: a condominium or a company cannot agree there | An individual who hosts the application, without any contract |
+| Agreement | Given in the page "Meters" by the holder of the gas contract, or who represents them. GRDF tells the holder by email. The proof is kept for five years after its end, and given to GRDF when it checks | Given by the holder in their account of Enedis, for almost three years. They can only end it there | Given to Enedis on the site of Conso API, which returns a personal token |
+| Readings | Indexes of the meter | What is used each day, added to the last reading | What is used each day, added to the last reading |
 
-Conso API belongs to an individual and has no commitment. Its rule is one call a day by meter at most. The company which operates a site open to the public should have its own contract with Enedis, which is not supported yet. There is no common service for the water: import the file of the company which reads the meters. Another service is a module of the kind `metering`, see `server/modules/contracts.js`.
+Conso API belongs to an individual and has no commitment. Its rule is one call a day by meter at most. The company which operates a site open to the public should have its own contract with Enedis: once both are on, only Enedis Data Connect is offered for a new meter. Enedis needs a return address, `<WEBSITE_ROOT>/meters/callback`, and has a test environment (setting of the module). There is no common service for the water: import the file of the company which reads the meters. Another service is a module of the kind `metering`, see `server/modules/contracts.js`.
 
 **Payment of the charges**: each co-owner or tenant has a page with the amount due, the IBAN and the reference of the bank transfer. The payment by card is off by default, as the fees of the providers cannot be charged to the payer. With `CHARGE_PAYMENTS=true`, each condominium or SCI can connect its own [Stripe](https://stripe.com), [Mollie](https://www.mollie.com) or [PayPal](https://www.paypal.com) account, and the money goes directly to it.
 
@@ -223,6 +224,7 @@ A module runs with all the rights of the server: read it before adding it. This 
 The same pages and services are used by a condominium and an SCI: late payments, incidents and works, suppliers and contracts, maintenance log, works plan, meters, calendar, polls and letters. See `server/routes/condominium/management.js` and `client/src/views/management`.
 
 - **Reminders are never sent alone**: the application proposes the next step, and a manager starts it. A formal notice is a document, sent afterwards as a registered letter.
+- **Rents and charges** are updated in one step by a manager, from the list of the rentals. The new index (IRL, ILC, ILAT) is read from the public data of INSEE when the form opens (`RENT_INDEXES=false` removes it, and the index is entered), the new rent is calculated, and the recoverable expenses of the last year help to choose the provision. Nothing changes without the manager.
 - **Interest and recovery costs** are never added alone either: after a formal notice, a manager checks the calculation, then adds them to what the person owes. The legal rate changes twice a year: a daily job reads the next one on service-public.fr (`LEGAL_RATES_SEARCH`), then an administrator confirms it in "Administration", or enters it. Until then, the managers can use it with the mark "not confirmed". If none was found, they are asked for it.
 - The **works plan** shows the planned works of the next ten years. It follows the votes of the assemblies, creates the budget of the voted works, and compares the payments to the works fund with the smallest ones of the law.
 - The readings of the meters become a share key, with a fixed part for the heating (30 % by default).

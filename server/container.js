@@ -36,6 +36,7 @@ import SeasonalService from './services/SeasonalService.js'
 import DriveService from './services/DriveService.js'
 import MeterImportService from './services/MeterImportService.js'
 import SCIResultService from './services/SCIResultService.js'
+import RentIndexService from './services/RentIndexService.js';
 import RentalService from './services/RentalService.js'
 import PrivacyService from './services/PrivacyService.js'
 import HealthService from './services/HealthService.js'
@@ -137,6 +138,7 @@ Container.set('sms', new SmsService(Container));
 Container.set('attendancesheet', new AttendanceSheetService(Container));
 Container.set('late', new LateService(Container));
 Container.set('legalrate', new LegalRateService(Container));
+Container.set('rentindex', new RentIndexService(Container));
 Container.set('latefee', new LateFeeService(Container));
 Container.set('worksplan', new WorksPlanService(Container));
 Container.set('letter', new LetterService(Container));

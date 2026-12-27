@@ -26,7 +26,7 @@ export class Connectors {
       const connector = known.get(provider);
       const values = connector && decrypt(connector.credentials);
       return {
-        provider, name, website, ...(module.private && { private: true, description }), choice: !isTest, ...(off && { off }), ...(methods && { methods, qualified }),
+        provider, name, website, ...(module.private && { private: true, description }), choice: !isTest, ...(off && { off }), ...(module.connect && { connect: true, account: values?.account }), ...(methods && { methods, qualified }),
         fields: fields.map(({ key, label, secret, optional, live }) => ({ key, label, secret: !!secret, optional: !!optional, live: !!live })),
         ...(connector && { connected: connector.updated, test: connector.test, broken: !values, values: Object.fromEntries(fields.filter(({ secret }) => !secret).map(({ key }) => [key, values?.[key]])) })
       };
@@ -58,8 +58,20 @@ export class Connectors {
     // Some accounts know by themselves whether they are test ones
     const checked = await target.check(credentials, reference);
     credentials.test = checked?.test ?? target.isTest?.(credentials) ?? credentials.test;
+    return this.store(owner, provider, credentials);
+  }
+
+  async store(owner, provider, credentials) {
     await connectors.collection.update({ condo: owner, kind: this.kind, provider }, { $set: { credentials: encrypt(credentials), test: credentials.test, updated: new Date() } }, { upsert: true });
     return { saved: true, test: credentials.test };
+  }
+
+  /** The service replaced `refresh`. Nothing changes if the account was removed or connected again since then. */
+  async renew(owner, provider, refresh, credentials) {
+    const [connector] = await connectors.getAll(owner, { kind: this.kind, provider });
+    if (connector && decrypt(connector.credentials)?.refresh === refresh) {
+      await connectors.collection.update({ _id: connector._id, credentials: connector.credentials }, { $set: { credentials: encrypt(credentials) } });
+    }
   }
 
   remove(owner, provider) {

@@ -1,5 +1,6 @@
 import { RuleError } from '../../services/errors.js';
 import { createHttp } from '../http.js';
+import { readDays, readPrm } from '../linky.js';
 import { getSettings } from '../settings.js';
 import { takeTurn } from '../turns.js';
 
@@ -41,12 +42,12 @@ async function getUses({ token }, number, from, to) {
   if (status === 404) {
     throw fail('metering_nodata', 'Enedis has no data for this meter.');
   }
-  const measure = answer?.grandeur?.find?.(({ grandeurMetier, grandeurPhysique }) => grandeurMetier === 'CONS' && grandeurPhysique === 'EA');
-  if (!response.ok || !Array.isArray(measure?.points) || !['Wh', 'kWh'].includes(measure.unite)) {
+  const days = response.ok ? readDays(answer) : undefined;
+  if (!days) {
     const reason = String(answer?.error?.error_description || answer?.message || (response.ok ? 'the answer cannot be read' : status)).slice(0, 300);
     throw fail('metering_refused', 'The service refused: ' + reason, { details: { reason }, whole: status === 429 || status >= 500 });
   }
-  return measure.points.filter(({ v, d }) => v !== null && v !== '' && Number(v) >= 0 && /^\d{4}-\d{2}-\d{2}/.test(d)).map(({ v, d }) => ({ date: d.slice(0, 10), value: Number(v) / (measure.unite === 'Wh' ? 1000 : 1) }));
+  return days;
 }
 
 export default {
@@ -63,8 +64,7 @@ export default {
   /** The token is enough when it is only for one meter. */
   readNumber(value, token) {
     const allowed = readToken(token);
-    const number = String(value ?? '').replace(/[\s.-]/g, '') || (allowed.length === 1 ? allowed[0] : '');
-    return /^\d{14}$/.test(number) ? number : undefined;
+    return readPrm(value || (allowed.length === 1 ? allowed[0] : ''));
   },
   async check(credentials, number, now = new Date()) {
     const getDay = (count) => new Date(now.getTime() - count * 86400000).toISOString().slice(0, 10);

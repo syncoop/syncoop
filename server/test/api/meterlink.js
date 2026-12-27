@@ -188,6 +188,157 @@ describe('Meters read by their network', () => {
   }).timeout(20000);
 });
 
+describe('Meters whose holder agrees at Enedis', () => {
+  const PRM = '98765432109876';
+  let c, service, providers, meter, answer, services;
+  const body = { provider: 'enedis', number: PRM, from: day(-100) };
+  const uses = (url) => {
+    const { searchParams } = new URL(url);
+    const points = [];
+    for (let date = searchParams.get('dateDebut'); date < searchParams.get('dateFin') && date <= day(-2); date = new Date(Date.parse(date) + 86400000).toISOString().slice(0, 10)) {
+      points.push({ v: '3000', d: date + ' 00:00:00' });
+    }
+    return { body: { grandeur: [{ grandeurMetier: 'CONS', grandeurPhysique: 'EA', unite: 'Wh', points }] } };
+  };
+  const call = (method, path, body = undefined, token = c.admin.token) => api(method, c.base + '/meters' + path, { token, body });
+  const ask = async (changes = {}) => call('POST', '/' + meter + '/link', { ...body, ...changes });
+  const agree = (state, id = '1234567') => call('POST', '/links/agreement', { state, autorisation_id: id });
+  const getState = async () => new URL((await ask()).data.url).searchParams.get('state');
+  const links = async () => (await call('GET', '/links')).data;
+  const count = (part) => providers.calls.filter(({ url }) => url.includes(part)).length;
+
+  before(async () => {
+    const { default: container } = await import('../../container.js');
+    service = container.get('meterlink');
+    c = await createCondominium();
+    services = [{ pointId: PRM, etatCode: 'ACTIF', dateDebut: day(), dateFin: day(1000) }, { pointId: '11111111111111', etatCode: 'TERMINE' }];
+    providers = useProviders((url, options) => {
+      const special = answer?.(url, options);
+      if (special) {
+        return special;
+      }
+      if (url.endsWith('/oauth2/v3/token')) {
+        return options.headers.Authorization === 'Basic ' + Buffer.from('app:app-secret').toString('base64') ? { body: { access_token: 'T', expires_in: 12600 } } : { status: 401, body: { error: 'invalid_client' } };
+      }
+      return url.endsWith('/subscribed_services/v1') ? { body: { nbTotalServices: services.length, serviceSouscrit: services } } : uses(url);
+    });
+    meter = (await call('POST', '', { type: 'electricity', number: 'LINKY' })).data._id;
+  });
+  after(async () => {
+    providers.stop();
+    await context.db.collection('modules').deleteOne({ _id: 'enedis' });
+    await context.db.collection('meterlinks').deleteMany({});
+  });
+  afterEach(() => {
+    answer = undefined;
+  });
+
+  it('Should send the holder to Enedis, with the application of the operator', async () => {
+    expectCode(await ask(), 'module_off');
+    const save = (client) => api('PUT', '/modules/enedis/settings', { token: c.admin.token, body: { proof: { password: 'long-secret-1' }, values: { client, secret: 'app-secret' } } });
+    expectCode(await save('wrong'), 'module_refused');
+    expect((await save('app')).status).to.equal(200);
+    const { data } = await api('PUT', '/modules/enedis', { token: c.admin.token, body: { active: true } });
+    expect(data.find(({ id }) => id === 'enedis').redirect).to.match(/\/meters\/callback$/);
+    expect((await links()).providers).to.deep.include({ id: 'enedis', name: 'Enedis Data Connect (Linky)', types: ['electricity'], personal: false, website: 'https://mon-compte-particulier.enedis.fr' });
+    expectCode(await ask({ number: '12' }), 'metering_number');
+    expectCode(await ask({ from: day(-500) }), 'metering_dates');
+    const url = new URL((await ask()).data.url);
+    expect(url.origin + url.pathname).to.equal('https://mon-compte-particulier.enedis.fr/dataconnect/v2/oauth2/authorize');
+    expect(url.searchParams.get('client_id')).to.equal('app');
+    expect(url.searchParams.get('state')).to.match(/^[0-9a-f]{96}$/);
+    expect(url.searchParams.get('state').slice(0, 24)).to.equal(c.condo._id);
+  }).timeout(20000);
+
+  it('Should only accept the agreement of the same user, for the meter they gave, once', async () => {
+    expectCode(await agree('x'), 'metering_state');
+    const state = await getState();
+    const manager = await createUser();
+    await context.db.collection('meterrequests').updateOne({ state }, { $set: { user: new ObjectId(manager._id) } });
+    expectCode(await agree(state), 'metering_state');
+    expectCode(await agree(await getState(), 'abc'), 'metering_state');
+    // Somebody tries the identifier of another person
+    services[0].pointId = '22222222222222';
+    const other = await getState();
+    const refused = await agree(other);
+    expectCode(refused, 'metering_other');
+    expect(JSON.stringify(refused.data)).not.to.include('2222');
+    services[0].pointId = PRM;
+    expectCode(await agree(other), 'metering_state');
+    expect((await links()).links).to.eql([]);
+    expect(count('consommation_quotidienne')).to.equal(0);
+  }).timeout(20000);
+
+  it('Should wait for the meter, then read it from the last reading', async () => {
+    await call('POST', '/readings', { date: day(-50), values: [{ meter, value: 1000 }] });
+    const state = await getState();
+    const known = services;
+    services = [];
+    expectCode(await agree(state), 'metering_waiting');
+    services = known;
+    expect((await agree(state)).status).to.equal(200);
+    const request = JSON.parse(providers.calls.findLast(({ url }) => url.endsWith('/subscribed_services/v1')).body);
+    expect(request).to.eql({ autorisationId: 1234567, etatCode: ['ACTIF', 'DEMANDE'], serviceType: 'ACCES', comptage: false });
+    const { links: [link] } = await links();
+    expect(link).to.include({ state: 'active', number: PRM, until: day(1000), outside: true });
+    expect(JSON.stringify(link)).not.to.include('1234567');
+    const { readings } = (await call('GET', '')).data.find(({ _id }) => _id === meter);
+    expect(readings.at(-1)).to.deep.include({ value: 1000 + 48 * 3, automatic: true });
+    expectCode(await ask(), 'metering_linked');
+    const before = providers.calls.length;
+    await service.runAll();
+    expect(providers.calls).to.have.length(before);
+  }).timeout(30000);
+
+  it('Should tell a passing problem from the end of the agreement', async () => {
+    const again = async () => {
+      await context.db.collection('meterlinks').updateMany({ current: true }, { $set: { next: new Date(0) } });
+      await context.db.collection('meterreadings').deleteMany({ meter: new ObjectId(meter), automatic: true });
+      await service.runAll().catch(() => {});
+      return (await links()).links[0];
+    };
+    const refuse = (status, body) => (url) => (url.includes('consommation_quotidienne') ? { status, body } : undefined);
+    answer = refuse(503, {});
+    expect((await again()).state).to.equal('active');
+    // The application of the operator has no contract for these data
+    answer = refuse(403, { code: '900908', message: 'Resource forbidden' });
+    expect((await again()).state).to.equal('active');
+    expect((await context.db.collection('modules').findOne({ _id: 'enedis' })).problem.code).to.equal('http_403');
+    // A token which ended too early is replaced
+    let refusals = 0;
+    answer = (url) => (url.includes('consommation_quotidienne') && refusals++ === 0 ? { status: 401, body: {} } : undefined);
+    expect((await again()).error).to.equal(undefined);
+    answer = refuse(404, { code: 'SGT404', message: 'Aucune mesure' });
+    expect(await again()).to.include({ state: 'active', error: 'metering_refused', reason: 'SGT404 Aucune mesure' });
+    services[0].etatCode = 'TERMINE';
+    expect(await again()).to.include({ state: 'ended', error: 'metering_ended' });
+    services[0].etatCode = 'ACTIF';
+  }).timeout(30000);
+
+  it('Should stop at the end of the agreement, or when the user asks', async () => {
+    answer = undefined;
+    expect((await agree(await getState(), '1234568')).status).to.equal(200);
+    await context.db.collection('meterlinks').updateMany({ current: true }, { $set: { next: new Date(0), until: day(-1) } });
+    const before = count('consommation_quotidienne');
+    await service.runAll();
+    expect(await context.db.collection('meterlinks').countDocuments({ current: true })).to.equal(0);
+    expect(count('consommation_quotidienne')).to.equal(before);
+    expect((await agree(await getState(), '1234569')).status).to.equal(200);
+    expect((await call('DELETE', '/' + meter + '/link')).status).to.equal(200);
+    expect(await context.db.collection('meterlinks').countDocuments({ current: true })).to.equal(0);
+  }).timeout(30000);
+
+  it('Should respect the largest number of calls of an hour', async () => {
+    const { takeTurn } = await import('../../modules/turns.js');
+    const limits = { gap: 0, day: 10, hour: 2 };
+    await takeTurn('test', limits);
+    await takeTurn('test', limits);
+    expect(await takeTurn('test', limits).then(() => 'accepted', ({ code }) => code)).to.equal('metering_quota');
+    await context.db.collection('moduleturns').updateOne({ _id: 'test' }, { $set: { time: 'before' } });
+    await takeTurn('test', limits);
+  });
+});
+
 describe('Meters read with the token of an individual', () => {
   const PRM = '12345678901234';
   const token = ['x', Buffer.from(JSON.stringify({ sub: [PRM] })).toString('base64url'), 'z'].join('.');

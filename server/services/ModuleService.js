@@ -116,11 +116,11 @@ export default class ModuleService {
   async getAll() {
     await loadSettings();
     return modules.map((module) => {
-      const { id, kind, name, company, website, description, data, domains, fields, fixed } = module;
+      const { id, kind, name, company, website, description, data, domains, fields, fixed, redirect } = module;
       const { used, problem, text, values } = getState(id);
       const [on, ready, active] = [isOn(module), isReady(module), isActive(module)];
       return {
-        id, kind, name, company, website, description, data, domains: typeof domains === 'function' ? domains(getSettings(id)) : domains, account: !!fields, fixed: !!fixed, private: !!module.private, single: !!CONTRACTS[kind].single,
+        id, kind, name, company, website, description, data, redirect, domains: typeof domains === 'function' ? domains(getSettings(id)) : domains, account: !!fields, fixed: !!fixed, private: !!module.private, single: !!CONTRACTS[kind].single,
         on, active, allowed: isAllowed(module), state: active ? 'on' : (on ? (ready ? 'waiting' : 'incomplete') : (isAllowed(module) ? 'off' : 'forbidden')),
         settings: this.describeSettings(module), configurable: canConfigure() && getFields(module).length > 0, saved: canConfigure() && !!text, broken: !!text && !values, used, problem
       };

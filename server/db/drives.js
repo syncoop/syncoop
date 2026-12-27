@@ -10,6 +10,7 @@ export const drives = new Store('drives', {
   // For a user: what every co-owner can read, and what is only for them
   shared: Joi.boolean().required(),
   personal: Joi.boolean().required(),
+  used: Joi.date(), // Last time that the access given on the page of a service was used
   done: Joi.date(), // Last time that everything worked
   failed: Joi.date(), // First failure since then
   error: Joi.string().max(50),

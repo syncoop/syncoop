@@ -165,11 +165,20 @@ export default {
         day.setUTCFullYear(day.getUTCFullYear() + count)
         return day.toISOString().slice(0, 10)
       }
+      const fromField = { key: 'from', type: 'date', label: this.$t('meter.link_from'), required: true }
       const save = values => this.call('post', '/meters/' + item._id + '/link', { ...values, provider: id, language: this.$i18n.locale })
       if (personal) {
         this.openForm({
           title: this.$t('meter.link') + ' - ' + service, text: this.$t('meter.link_token_help', { website }), values: { from: move(-1) }, save,
-          fields: [{ key: 'token', type: 'password', label: this.$t('meter.link_token'), required: true }, { key: 'number', label: this.$t('meter.link_prm'), hint: this.$t('meter.link_prm_help') }, { key: 'from', type: 'date', label: this.$t('meter.link_from'), required: true }]
+          fields: [{ key: 'token', type: 'password', label: this.$t('meter.link_token'), required: true }, { key: 'number', label: this.$t('meter.link_prm'), hint: this.$t('meter.link_prm_help') }, fromField]
+        })
+        return
+      }
+      if (!text) {
+        // The holder agrees on the page of the service, which sends them back to `MeterCallback`
+        this.openForm({
+          title: this.$t('meter.link') + ' - ' + service, text: this.$t('meter.link_agree_help', { website }), values: { from: move(-1) }, save, button: this.$t('drive.continue', { name: 'Enedis' }), saved: ({ url }) => window.location.assign(url),
+          fields: [{ key: 'number', label: this.$t('meter.link_prm'), hint: this.$t('meter.link_prm_where'), required: true }, fromField]
         })
         return
       }
@@ -180,14 +189,14 @@ export default {
         fields: [
           { key: 'number', label: this.$t('meter.link_number'), hint: this.$t('meter.link_number_help'), required: true }, { key: 'company', type: 'checkbox', label: this.$t('meter.link_company') },
           { key: 'name', label: this.$t('meter.link_name'), required: true }, { key: 'email', label: this.$t('meter.link_email'), required: true }, { key: 'postalcode', label: this.$t('meter.link_postalcode'), required: true },
-          { key: 'from', type: 'date', label: this.$t('meter.link_from'), required: true }, { key: 'until', type: 'date', label: this.$t('meter.link_until', { years }), required: true }, { key: 'agreed', type: 'checkbox', label: this.$t('meter.link_agreed') }
+          fromField, { key: 'until', type: 'date', label: this.$t('meter.link_until', { years }), required: true }, { key: 'agreed', type: 'checkbox', label: this.$t('meter.link_agreed') }
         ],
         values: { company: true, from: move(-1), until: move(years), agreed: false },
         save
       })
     },
     disconnect (item) {
-      this.askAction(this.$t('meter.link_stop'), this.$t('meter.link_stop_text'), () => this.call('delete', '/meters/' + item._id + '/link'))
+      this.askAction(this.$t('meter.link_stop'), this.$t(this.getLink(item).outside ? 'meter.link_stop_outside' : 'meter.link_stop_text'), () => this.call('delete', '/meters/' + item._id + '/link'))
     },
     async openConsent (item) {
       try {

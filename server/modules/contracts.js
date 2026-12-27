@@ -52,8 +52,13 @@ export const CONTRACTS = {
   /**
    * Drive of an organisation or of a user: `open(credentials)` returns { put(folders, name, content, type) }, which creates the folders and replaces a file with the same
    * name. Its errors have `whole` when the next files would fail too.
+   *
+   * Without `fields`, the user gives the access on the page of the service: `connect({ state, challenge })` returns its address, and `finish(code, verifier)` the credentials, with the
+   * name of the `account` and its `target`, which is the same for the same drive. `open(credentials, renewed)` calls `renewed(refresh, credentials)` when its `refresh` is replaced, and
+   * returns `keep()` too: an access which is not used for months ends.
+   * `redirect` is the address of this website that the administrator gives to the service.
    */
-  drive: { account: true, functions: ['open'] },
+  drive: { account: true, functions: ({ connect }) => (connect ? ['open', 'connect', 'finish'] : ['open']) },
   /**
    * Meters read by the service of their network, with the account of the operator. `types` are the ones of `METERS`, `history` the years which can be read, and `readNumber(text)` returns the number of a
    * delivery point, or undefined. `request({ number, holder, start, from, until })` returns { reference, state, until }, with the states waiting, active, refused or ended, and `getAccesses()` a list of them
@@ -62,8 +67,11 @@ export const CONTRACTS = {
    *
    * A `personal` one has no contract with the operator: the holder of each meter gives their own token. It has `readNumber(text, token)`, `check({ token }, number)`, which fails when it is wrong, and
    * `getUses({ token }, number, from, to)` which returns { date, value } for each day, without `to`. The error `metering_token` ends the reading.
+   *
+   * With `connect(state)`, the holder agrees on the page of the service, at the address it returns: the state has 96 characters. `finish(query)`, with what the service gave to the
+   * user, returns { reference, numbers, until }, and `getAccess(reference)` the same later, without number once it is over. `getUses` is the one of a `personal` module.
    */
-  metering: { functions: ({ personal }) => (personal ? ['readNumber', 'check', 'getUses'] : ['readNumber', 'request', 'getAccesses', 'revoke', 'getReadings', 'sendProof']) },
+  metering: { functions: ({ personal, connect }) => (personal ? ['readNumber', 'check', 'getUses'] : connect ? ['readNumber', 'connect', 'finish', 'getAccess', 'getUses'] : ['readNumber', 'request', 'getAccesses', 'revoke', 'getReadings', 'sendProof']) },
   /** Search in public data. */
   registersearch: { single: true, functions: ['search'] },
   /** Agreement of the user on the site of the bank (`connect`, then `open`), and reading of the accounts. */
@@ -83,6 +91,8 @@ export const CONTRACTS = {
    */
   picture: { functions: ['find'] }, // With `show`, a setting `limit` is the largest number of views of a month
   legalrates: { single: true, functions: ['fetchPage'] },
+  /** `fetchIndexes()` returns a list of `{ type, values }`: IRL, ILC or ILAT, and the values by quarter, such as 2025-T3. */
+  rentindexes: { single: true, functions: ['fetchIndexes'] },
   timestamp: { single: true, functions: ['stamp'] },
   email: { functions: [] },
   /** What the users connect to this server: `accepts(origin)` tells if a page of this website can use it. */
@@ -91,7 +101,7 @@ export const CONTRACTS = {
 
 /** Fails when a module does not respect its contract: the server does not start. */
 export function checkModule(module) {
-  const { id, kind, name, data, domains, fields, settings = [], isDefault, isPossible, fromServer, checkSettings } = module;
+  const { id, kind, name, data, domains, fields, connect, settings = [], isDefault, isPossible, fromServer, checkSettings } = module;
   const contract = CONTRACTS[kind];
   const errors = [
     [/^[a-z][a-z0-9]*$/.test(id), 'id'],
@@ -103,7 +113,7 @@ export function checkModule(module) {
     [Array.isArray(settings) && settings.every(({ key, type = 'text' }) => /^[a-z][a-zA-Z0-9]*$/.test(key) && TYPES.includes(type)), 'settings'],
     ...((typeof contract?.functions === 'function' ? contract.functions(module) : contract?.functions) || []).map((key) => [typeof module[key] === 'function', key]),
     ...(contract?.texts || []).map((key) => [typeof module[key] === 'string', key]),
-    ...(contract?.account ? [[Array.isArray(fields) && fields.length > 0 && fields.every(({ key }) => key), 'fields'], [typeof module.check === 'function', 'check']] : [])
+    ...(contract?.account ? [[Array.isArray(fields) && (fields.length > 0 || !!connect) && fields.every(({ key }) => key), 'fields'], [typeof module.check === 'function' || !!connect, 'check']] : [])
   ].filter(([valid]) => !valid).map(([, key]) => key);
   if (errors.length > 0) {
     throw new Error('The module `' + id + '` is not valid: ' + errors.join(', ') + '. See modules/contracts.js.');

@@ -108,6 +108,52 @@ describe('Rentals of an SCI', () => {
     expectCode(await c.f('PUT', '/lease/' + other._id + '/revision', { quarter: YEAR + '-T3', value: 145.77, date: plus(0) }), 'revision_energy');
   });
 
+  it('Should propose the published index and the charges, and change both together', async () => {
+    const { readSeries } = await import('../../modules/insee/index.js');
+    const getXml = (id, ...values) => '<Series IDBANK="' + id + '" TITLE_FR="A > B">' + values.map(([period, value]) => '<Obs TIME_PERIOD="' + period + '" OBS_VALUE="' + value + '"/>').join('') + '</Series>';
+    const service = container.get('rentindex');
+    let isDown = false;
+    service.fetchIndexes = async () => {
+      if (isDown) {
+        throw new Error('down');
+      }
+      return readSeries(getXml('001515333', [NEXT + '-Q3', 148.06], [YEAR + '-Q3', 145.77], [YEAR + '-Q2', 146.68], [(YEAR - 1) + '-Q3', 144.51], ['2019-Q1', 129.38])
+        + getXml('010760507', [YEAR + '-Q3', 143], ['2019-Q1', 129.38]) + getXml('000000001', [YEAR + '-Q3', 1]));
+    };
+    service.expires = 0;
+    try {
+      const { data: lease } = await rent({ index: { type: 'IRL', quarter: (YEAR - 1) + '-T3', value: 144.51 } });
+      const getTasks = async () => (await api('GET', c.base + '/tasks', { token: c.admin.token })).data.suggestions.filter(({ target }) => target === lease._id).map(({ type }) => type);
+      expect(await getTasks()).to.include('rent_revision').and.not.include('rent_charges');
+      await c.operate('property_tax', 900, { property: c.property._id, recoverable: 720 });
+      expect(await getTasks()).to.include('rent_charges');
+      const { status, data } = await c.f('GET', '/lease/' + lease._id + '/adjustment');
+      expect(status, JSON.stringify(data)).to.equal(200);
+      expect(data).to.deep.include({ blocked: false, index: { quarter: NEXT + '-T3', value: 148.06 }, charges: { year: YEAR, costs: 720, provision: 60 } });
+      expect(iso(data.date)).to.equal(NEXT + '-01-01');
+      const revise = (charges) => c.f('PUT', '/lease/' + lease._id + '/revision', { ...data.index, date: plus(0), charges });
+      expect((await revise(-1)).status).to.equal(400);
+      expect((await revise(60)).data).to.deep.equal({ rent: 512.28, previous: 500 });
+      expect((await get(lease)).terms.at(-1)).to.include({ rent: 512.28, charges: 60 });
+      await c.f('POST', '/lease/' + lease._id + '/charges', { year: YEAR });
+      expect(await getTasks()).to.not.include('rent_charges').and.not.include('rent_revision');
+
+      // Several series have this value, or none
+      expect(await service.getNext({ type: 'IRL', quarter: '2019-T1', value: 129.38 })).to.equal(undefined);
+      expect(await service.getNext({ type: 'IRL', quarter: YEAR + '-T3', value: 145 })).to.equal(undefined);
+      expect(await service.getNext({ type: 'INF', quarter: String(YEAR), value: 120 })).to.equal(undefined);
+      // The last known values are kept
+      isDown = true;
+      service.expires = 0;
+      expect(await service.getNext({ type: 'IRL', quarter: YEAR + '-T3', value: 145.77 })).to.deep.equal({ quarter: NEXT + '-T3', value: 148.06 });
+      expect((await c.call(c.associate.token)('GET', '/lease/' + lease._id + '/adjustment')).status).to.equal(401);
+    } finally {
+      delete service.fetchIndexes;
+      service.expires = 0;
+      service.series = [];
+    }
+  });
+
   it('Should settle the charges for the days of the tenant', async () => {
     const { data: lease } = await rent({ startdate: YEAR + '-07-02' }); // 183 days
     const { data: garage } = await c.f('POST', '/property', { label: 'Garage', type: 'parking' });

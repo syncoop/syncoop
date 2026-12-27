@@ -28,7 +28,7 @@
         <v-card-actions>
           <v-spacer></v-spacer>
           <v-btn variant="text" :disabled="sending" @click="shown = false">{{ $t(options.confirm ? 'form.no' : 'form.cancel') }}</v-btn>
-          <v-btn :color="options.confirm ? 'red' : 'primary'" variant="text" type="submit" :disabled="sending">{{ $t(options.confirm ? 'form.yes' : 'form.save') }}</v-btn>
+          <v-btn :color="options.confirm ? 'red' : 'primary'" variant="text" type="submit" :disabled="sending">{{ options.button || $t(options.confirm ? 'form.yes' : 'form.save') }}</v-btn>
         </v-card-actions>
       </v-form>
     </v-card>
@@ -43,7 +43,7 @@ import PeopleFields from '@/components/form/PeopleFields.vue'
 import UIService from '@/services/UIService'
 
 /**
- * Form described by its fields, opened with `open({ title, text, fields, values, save, saved, confirm })`. The fields and the text can
+ * Form described by its fields, opened with `open({ title, text, fields, values, save, saved, confirm, button })`. The fields and the text can
  * be a function of the values, when they depend on them. It only closes once `save` succeeded.
  */
 export default {

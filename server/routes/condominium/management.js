@@ -86,6 +86,7 @@ export default function (app, container) {
   meters('post', '/import/preview', (condo, { file, body }) => get('meterimport').preview(condo, getContent(file), getOptions(body)), { upload: receiveFile });
   meters('post', '/import', (condo, { file, body }) => get('meterimport').apply(condo, getContent(file), getOptions(body)), { action: 'updated', upload: receiveFile });
   meters('get', '/links', (condo, { query }) => get('meterlink').getAll(condo, query.language));
+  meters('post', '/links/agreement', (condo, { body, user }) => get('meterlink').finish(condo, user, body), { action: 'updated' });
   meters('post', '/:itemid/link', (condo, { itemid, body, user, ip }) => get('meterlink').create(condo, itemid, user, body, ip), { action: 'updated' });
   meters('delete', '/:itemid/link', (condo, { itemid }) => get('meterlink').stop(condo, itemid), { action: 'updated' });
   meters('get', '/:itemid/link/consent', (condo, { itemid }) => get('meterlink').getProof(condo, itemid));
