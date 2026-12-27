@@ -387,8 +387,7 @@ export default class AssemblyService {
   /** The user who owns the association, on whose behalf the documents are generated. */
   async getSyndic(condoid) {
     const condo = await this.container.get('condominium').getById(condoid);
-    const hoa = await this.container.get('hoa').getById(condo.hoa);
-    return this.container.get('user').getById(hoa.owner);
+    return this.container.get('fundraising').getManagerUser(condo);
   }
 
   /** The key is the one of the page, of the name of the document, and of the assembly field with the identifier of the document. */
@@ -526,7 +525,7 @@ export default class AssemblyService {
     }
     return externalcontact.sendRepresentative(person, {
       key, owners, label: assembly.label, date: assembly.date, place: assembly.place, condoname: condo.name, token: this.getLinkToken(assembly._id, personid)
-    }, assembly.region);
+    }, await this.container.get('hoa').getLanguage(condo));
   }
 
   /** Send again the link of the representative of a participant. */
@@ -575,7 +574,7 @@ export default class AssemblyService {
     if (!(await assemblies.setSmsDate(condo._id, assembly._id, now, new Date(now - 86400000))).matched) {
       throw new RuleError('reminder_recent', 'The same reminder was already made in the last days.');
     }
-    const language = condo.region === 'fr' || condo.type === 'sci' ? 'fr' : 'en';
+    const language = await this.container.get('hoa').getLanguage(condo);
     const time = assembly.date.toLocaleTimeString(language === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: config.timeZone, hour: '2-digit', minute: '2-digit' });
     const text = sms.getText(condo, 'sms_assembly', language, { date: getDay(assembly.date), time });
     try {

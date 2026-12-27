@@ -79,14 +79,19 @@ export default class GainService {
     return result;
   }
 
-  /** In joint ownership, each owner has their own limits: 15,000 euros of price, and 50,000 euros of gain. */
-  async calculate(condo, values, purchasedate) {
+  /**
+   * In joint ownership, each owner has their own limits: 15,000 euros of price, and 50,000 euros of gain. An exemption is always for the share of one
+   * person: the ones of a company keep the common limits.
+   */
+  async calculate(condo, { exemptions = [], ...values }, purchasedate) {
     const years = getOwnedYears(purchasedate, values.saledate);
-    const result = getCapitalGain({ ...values, years });
-    if (condo.company.regime !== 'bic') {
-      return { result };
-    }
     const owners = (await this.container.get('sci').getAssociates(condo._id, values.saledate)).filter(({ bare }) => bare > 0);
+    const getRate = ({ _id }) => exemptions.find(({ associate }) => isSame(associate, _id))?.rate || 0;
+    if (condo.company.regime !== 'bic') {
+      const total = owners.reduce((value, { bare }) => value + bare, 0);
+      return { result: getCapitalGain({ ...values, years, exempted: total > 0 ? owners.reduce((value, owner) => value + owner.bare * getRate(owner), 0) / total : 0 }) };
+    }
+    const result = getCapitalGain({ ...values, years });
     if (owners.length === 0) {
       return { result };
     }
@@ -96,18 +101,19 @@ export default class GainService {
     }
     const weights = owners.map(({ bare }) => bare);
     const parts = Object.fromEntries(AMOUNTS.map((key) => [key, divideAmount(values[key], weights)]));
-    const list = owners.map(({ _id, name, professional }, index) => {
+    const list = owners.map((owner, index) => {
+      const { _id, name, professional } = owner;
       if (professional) {
         return { associate: _id, name, professional };
       }
-      const own = getCapitalGain({ ...Object.fromEntries(AMOUNTS.map((key) => [key, parts[key][index]])), years });
-      return { associate: _id, name, gain: own.gain, exempt: own.exempt, taxable: own.taxable, socialbase: own.socialbase, taxes: own.taxes, total: own.total };
+      const own = getCapitalGain({ ...Object.fromEntries(AMOUNTS.map((key) => [key, parts[key][index]])), years, exempted: getRate(owner) });
+      return { associate: _id, name, gain: own.gain, exempt: own.exempt, exempted: own.exempted, taxable: own.taxable, socialbase: own.socialbase, taxes: own.taxes, total: own.total };
     });
     const estimated = list.filter(({ professional }) => !professional);
     const add = (get) => sum(estimated.map(get));
     return {
       result: {
-        ...result, exempt: estimated.every(({ exempt }) => exempt), taxable: add(({ taxable }) => taxable), socialbase: add(({ socialbase }) => socialbase),
+        ...result, exempt: estimated.every(({ exempt }) => exempt), exempted: add(({ exempted }) => exempted), taxable: add(({ taxable }) => taxable), socialbase: add(({ socialbase }) => socialbase),
         taxes: Object.fromEntries(['income', 'social', 'surtax'].map((key) => [key, add(({ taxes }) => taxes[key])])), total: add(({ total }) => total)
       },
       owners: list
@@ -121,6 +127,11 @@ export default class GainService {
       throw new InvalidRequestError('Unknown property.');
     }
     const gain = sci.gains.validate({ ...values, property: propertyid, condo: condo._id });
+    const known = new Set((await sci.associates.getAll(condo._id)).map(({ _id }) => _id.toString()));
+    // The law refuses the one of the retired and disabled people to the associates of a company
+    if ((gain.exemptions || []).some(({ associate, type }) => !known.has(associate.toString()) || (type === 'modest' && condo.company.regime !== 'bic'))) {
+      throw new InvalidRequestError('An exemption is not possible.');
+    }
     this.logger.info('Saving capital gain of property #' + propertyid);
     const [previous] = await sci.gains.getAll(condo._id, { property: propertyid });
     return previous ? sci.gains.update(condo._id, previous._id, gain) : sci.gains.create(gain);

@@ -5,7 +5,9 @@ import * as condominiums from '../db/condominiums.js';
 import { bankaccounts, connections, rules, statements, transactions } from '../db/bank.js';
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
+import { Connectors } from './connectors.js';
 import { cleanIban, isIban, normalize, readStatement } from './bankformats.js';
+import { isPDF, readStatementPDF } from './bankpdf.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { getPeople, isCurrentOwner } from './owners.js';
 import { change } from './lock.js';
@@ -20,6 +22,7 @@ const WAITING = 120; // An invoice or a check can wait longer
 const OVERLAP = 14; // Days read again, as a bank can add some late
 const FIRST_DAYS = 90; // Read by the first synchronization
 const NOTICE_DAYS = 7;
+const ENDED = ['bank_sync_ended', 'bank_key']; // Somebody has to connect the bank again
 const MONTHS = /\b(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|janv|fevr|avr|juil|sept|oct|nov|dec)\b/g;
 
 /** What stays the same every month in a label, with the direction of the money. */
@@ -41,6 +44,7 @@ export default class BankService {
   constructor(container) {
     this.container = container;
     this.logger = container.get('logger');
+    this.connectors = new Connectors('bankaccount', container);
   }
 
   /* ---- Accounts ---- */
@@ -78,7 +82,7 @@ export default class BankService {
       return {
         ...account, main: index === 0, books: await this.getBookBalance(condo, account), bank: last && { date: last.date, balance: last.balance }, latest: latest?.date,
         waiting: await transactions.count(condo._id, { account: account._id, state: 'new' }),
-        ...(connection && { sync: { bank: connection.bank, validuntil: connection.validuntil, last: connection.last, error: connection.error } })
+        ...(connection && { sync: { provider: connection.provider, bank: connection.bank, validuntil: connection.validuntil, last: connection.last, error: connection.error } })
       };
     }));
   }
@@ -130,7 +134,7 @@ export default class BankService {
 
   async importFile(condo, accountid, buffer) {
     const account = await this.getAccount(condo, accountid);
-    const { format, iban, balance, balancedate, transactions: list } = readStatement(buffer);
+    const { format, iban, balance, balancedate, transactions: list } = isPDF(buffer) ? await readStatementPDF(buffer, account.iban) : readStatement(buffer);
     if (iban && account.iban && iban !== account.iban) {
       throw new RuleError('bank_other', 'The file is about another bank account.');
     }
@@ -202,12 +206,74 @@ export default class BankService {
 
   /** Also when the reading is off: the agreement of the user must not stay open. */
   async close(session) {
+    if (!session) {
+      return;
+    }
     const [found] = await this.container.get('module').getConfigured('bank');
     await found?.close(session).catch((error) => this.logger.error(error));
   }
 
   async getSync(condo) {
-    return { enabled: !!await this.getReader(), allowed: await this.container.get('plan').isActive(condo) };
+    return { enabled: !!await this.getReader(), allowed: await this.container.get('plan').isActive(condo), keys: (await this.connectors.getAll(condo._id)).map(({ provider, name, connected, broken, off }) => ({ provider, name, usable: !!connected && !broken && !off })) };
+  }
+
+  /** What each account is in the bank: the one with the same IBAN. When only one is left on both sides, the IBAN is not needed. */
+  matchAccounts(accounts, found) {
+    const pairs = accounts.map((account) => [account, found.find(({ iban }) => iban === account.iban)]).filter(([, item]) => item);
+    const blank = accounts.filter(({ iban }) => !iban);
+    const free = found.filter(({ iban }) => !accounts.some((account) => account.iban === iban));
+    return blank.length === 1 && free.length === 1 ? [...pairs, [blank[0], free[0]]] : pairs;
+  }
+
+  /**
+   * Key given by the bank to its customer, such as Qonto: it needs neither the reader of the operator nor its plan. The accounts of this bank are then read, and nothing
+   * is stored when there is none.
+   */
+  async saveKey(condo, provider, values) {
+    const credentials = await this.connectors.check(condo._id, provider, values, condo.type === 'sci' ? condo.company.siren : condo.siren);
+    if (!credentials) {
+      return null;
+    }
+    const { name, getAccounts } = this.container.get('module').find('bankaccount', provider);
+    const accounts = await this.getAccounts(condo);
+    const pairs = this.matchAccounts(accounts, await getAccounts(credentials));
+    if (pairs.length === 0) {
+      throw new RuleError(accounts.every(({ iban }) => iban) ? 'bank_other' : 'bank_iban', 'The IBAN of the account is not in the ones of this bank.');
+    }
+    await this.connectors.store(condo._id, provider, credentials);
+    for (const { _id } of accounts.filter(({ _id, sync }) => sync?.provider === provider && !pairs.some(([account]) => isSame(account._id, _id)))) {
+      await bankaccounts.unset(condo._id, _id, 'sync');
+    }
+    for (const [account, found] of pairs) {
+      await this.attach(condo, account, found, { provider, bank: name });
+      // It stays connected: the error is shown with the account
+      await this.synchronize(condo, account._id).catch((error) => this.logger.error(error));
+    }
+    return { saved: true, linked: pairs.length };
+  }
+
+  async removeKey(condo, provider) {
+    for (const { _id } of await bankaccounts.getAll(condo._id, { 'sync.provider': String(provider) })) {
+      await bankaccounts.unset(condo._id, _id, 'sync');
+    }
+    return this.connectors.remove(condo._id, provider);
+  }
+
+  /** The account is now read this way: a previous agreement ends. */
+  async attach(condo, account, { iban, account: number }, connection) {
+    await this.close(account.sync?.session);
+    await bankaccounts.set(condo._id, account._id, { ...(iban && { iban }), sync: { ...connection, account: number } });
+  }
+
+  /** How to read an account: with the key of its own bank, or else with the reader of this server, which the operator pays. */
+  async getSource(condo, { sync: { provider } }) {
+    if (!provider) {
+      await this.container.get('plan').check(condo);
+      return this.checkReader();
+    }
+    const { getTransactions, getBalance } = await this.container.get('module').check('bankaccount', provider);
+    const credentials = await this.connectors.getCredentials(condo._id, provider);
+    return { getTransactions: (...values) => getTransactions(credentials, ...values), getBalance: (...values) => getBalance(credentials, ...values) };
   }
 
   async getBanks() {
@@ -215,13 +281,29 @@ export default class BankService {
   }
 
   /** Where the user gives the agreement of the bank. They come back with the state, which is only valid once. */
-  async connect(condo, accountid, { bank }, user) {
+  async connect(condo, accountid, { bank, provider }, user) {
+    if (provider) {
+      return this.connectKey(condo, accountid, String(provider));
+    }
     await this.container.get('plan').check(condo);
     const account = await this.getAccount(condo, accountid);
     const state = condo._id + '.' + randomBytes(24).toString('base64url');
     const url = await (await this.checkReader()).connect({ bank: String(bank ?? ''), state, language: user.language });
     await connections.create({ condo: condo._id, account: account._id, user: id(user._id.toString()), state });
     return { url };
+  }
+
+  /** Another account of a bank whose key is already there. */
+  async connectKey(condo, accountid, provider) {
+    const { getAccounts, name } = await this.container.get('module').check('bankaccount', provider);
+    const account = await this.getAccount(condo, accountid);
+    const pairs = this.matchAccounts(await this.getAccounts(condo), await getAccounts(await this.connectors.getCredentials(condo._id, provider)));
+    const [, found] = pairs.find(([item]) => isSame(item._id, account._id)) || [];
+    if (!found) {
+      throw new RuleError(account.iban ? 'bank_other' : 'bank_iban', 'The IBAN of the account is not in the ones of this bank.');
+    }
+    await this.attach(condo, account, found, { provider, bank: name });
+    return this.synchronize(condo, account._id);
   }
 
   async finishConnection(condo, { state, code }, user) {
@@ -238,12 +320,7 @@ export default class BankService {
       await this.close(session);
       throw new RuleError(account.iban ? 'bank_other' : 'bank_iban', 'The IBAN of the account is not in the ones of this bank.');
     }
-    if (account.sync) {
-      await this.close(account.sync.session);
-    }
-    await bankaccounts.set(condo._id, account._id, {
-      ...(found.iban && { iban: found.iban }), sync: { session, account: found.account, hash: found.hash ?? '', bank: bank ?? '', validuntil }
-    });
+    await this.attach(condo, account, found, { session, hash: found.hash ?? '', bank: bank ?? '', validuntil });
     return this.synchronize(condo, account._id);
   }
 
@@ -252,6 +329,11 @@ export default class BankService {
     if (account.sync) {
       await this.close(account.sync.session);
       await bankaccounts.unset(condo._id, account._id, 'sync');
+      const { provider } = account.sync;
+      // A key which is not used anymore is not kept
+      if (provider && await bankaccounts.count(condo._id, { 'sync.provider': provider }) === 0) {
+        await this.connectors.remove(condo._id, provider);
+      }
     }
     return { matched: 1 };
   }
@@ -268,15 +350,17 @@ export default class BankService {
     if (!account.sync) {
       throw new RuleError('bank_sync_ended', 'The account is not connected.');
     }
-    await this.container.get('plan').check(condo);
     const from = account.sync.last ? addDays(account.sync.last, -OVERLAP) : addDays(new Date(), -FIRST_DAYS);
-    const reader = await this.checkReader();
+    const reader = await this.getSource(condo, account);
     try {
       const list = await reader.getTransactions(account.sync.account, from);
       const balance = await reader.getBalance(account.sync.account).catch((error) => this.logger.error(error));
       const result = await this.record(condo, account, 'sync', list, balance || {});
       await bankaccounts.set(condo._id, account._id, { 'sync.last': new Date() });
       await bankaccounts.unset(condo._id, account._id, 'sync.error');
+      if (account.sync.provider) {
+        await bankaccounts.unset(condo._id, account._id, 'sync.noticed');
+      }
       return result;
     } catch (error) {
       if (error.code) {
@@ -286,18 +370,18 @@ export default class BankService {
     }
   }
 
-  /** Every few hours. The managers are told when the agreement ends, only once. */
+  /** Every few hours. The managers are told when the agreement ends, or when a key is refused, only once. A refused key is tried again: it may have been replaced. */
   async synchronizeAll() {
-    if (!await this.getReader()) {
-      return;
-    }
+    const reader = await this.getReader();
+    const keys = (await this.container.get('module').getActive('bankaccount')).map(({ id: provider }) => provider);
     for (const account of await bankaccounts.collection.find({ sync: { $exists: true } })) {
       const condo = await condominiums.getById(account.condo);
-      if (!condo || condo.archived || account.sync.error === 'bank_sync_ended' || !await this.container.get('plan').isActive(condo)) {
+      const { provider, error: previous, validuntil: end } = account.sync;
+      if (!condo || condo.archived || previous === 'bank_sync_ended' || !(provider ? keys.includes(provider) : reader && await this.container.get('plan').isActive(condo))) {
         continue;
       }
       try {
-        if (account.sync.validuntil > new Date()) {
+        if (!end || end > new Date()) {
           await this.synchronize(condo, account._id);
         } else {
           await bankaccounts.set(condo._id, account._id, { 'sync.error': 'bank_sync_ended' });
@@ -305,8 +389,8 @@ export default class BankService {
       } catch (error) {
         this.logger.error(error);
       }
-      const { sync: { error, validuntil, noticed } } = await bankaccounts.getById(condo._id, account._id);
-      if (!noticed && (error === 'bank_sync_ended' || validuntil < addDays(new Date(), NOTICE_DAYS))) {
+      const { sync: { error, validuntil, noticed } = {} } = await bankaccounts.getById(condo._id, account._id) || {};
+      if (!noticed && (ENDED.includes(error) || validuntil < addDays(new Date(), NOTICE_DAYS))) {
         await bankaccounts.set(condo._id, account._id, { 'sync.noticed': new Date() });
         await this.container.get('notification').pushNotificationToUsers(await this.container.get('condominium').getManagers(condo), {
           title: 'notif.bankended', description: 'notif.bankended_descr', condo: condo._id, icon: 'bank-off', category: 'other', label: account.label, route: '/condominium/' + condo._id + '/bank'
@@ -369,7 +453,7 @@ export default class BankService {
       context.items = (await sci.operations.getAll(condo._id, { state: { $ne: 'dismissed' }, opening: { $exists: false }, online: { $exists: false }, paidby: null })).filter(({ _id }) => !used.has(_id.toString()))
         .map(({ _id, date, label, amount, category, state }) => ({ _id, date, label, state, amount: amount * CATEGORIES[category].sign }));
       context.people = (await this.container.get('rental').getAll(condo._id)).map((lease) => ({
-        target: lease._id, names: lease.tenants.flatMap(({ firstname, lastname }) => [firstname + ' ' + lastname, lastname]), due: lease.remaining, usual: lease.usual, active: lease.active
+        target: lease._id, names: lease.tenants.flatMap(({ firstname, lastname }) => [firstname + ' ' + lastname, lastname]), due: lease.remaining, usual: lease.usual, own: lease.own, active: lease.active, ...(lease.aid?.direct && lease.aid.amount > 0 && { aid: lease.aid })
       }));
       return context;
     }
@@ -412,13 +496,24 @@ export default class BankService {
       const words = new Set(normalize([item.label, item.counterparty, item.reference].join(' ')).split(' '));
       const full = context.people.filter(({ names }) => hasName(words, names[0]) || names.some((name) => name.trim().includes(' ') && hasName(words, name)));
       const named = full.length > 0 ? full : context.people.filter(({ names }) => names.some((name) => hasName(words, name)));
+      const aided = context.people.filter(({ aid, active }) => aid && active && words.has(aid.office));
       const give = (people, amounts, sure) => ({ choice: { type, parts: people.map(({ target }, index) => ({ target, amount: amounts[index] })) }, sure });
+      // One payment of the housing benefit office for all its tenants, or for one of them
+      if (aided.length > 0) {
+        const own = aided.filter((person) => named.includes(person));
+        const exact = aided.filter(({ aid }) => aid.amount === item.amount);
+        if (own.length !== 1 && exact.length !== 1 && sum(aided.map(({ aid }) => aid.amount)) === item.amount) {
+          return give(aided, aided.map(({ aid }) => aid.amount), true);
+        }
+        const [found] = [own, exact, aided].find(({ length }) => length === 1) || aided;
+        return give([found], [item.amount], own.length === 1 || exact.length === 1);
+      }
       if (new Set(named.map(({ owner, target }) => owner || target)).size === 1 || (named.length > 0 && type === 'lease')) {
         // One payment for several lots
         if (type === 'owner' && named.length > 1 && sum(named.map(({ due }) => due)) === item.amount) {
           return give(named.filter(({ due }) => due > 0), named.filter(({ due }) => due > 0).map(({ due }) => due), true);
         }
-        const exact = named.filter(({ due, usual }) => due === item.amount || usual === item.amount);
+        const exact = named.filter(({ due, usual, own }) => [due, usual, own].includes(item.amount));
         const [found] = exact.length > 0 ? exact : [...named].sort((a, b) => Number(b.active) - Number(a.active));
         return give([found], [item.amount], exact.length === 1 || named.length === 1);
       }
@@ -698,11 +793,16 @@ export default class BankService {
   async receiveRents(condo, account, item, { parts }) {
     const values = this.checkParts(item, parts);
     const links = [];
+    const words = new Set(normalize([item.label, item.counterparty, item.reference].join(' ')).split(' '));
+    let isAid = false;
     for (const { target, amount } of values) {
-      const { _id } = await this.container.get('scioperation').create(condo._id, { date: item.date, category: item.amount > 0 ? 'rent' : 'rent_refund', label: item.label.slice(0, 200), amount, lease: target });
+      const { aid } = await sci.leases.getById(condo._id, target) || {};
+      const payer = item.amount > 0 && aid?.direct && words.has(aid.office) ? 'aid' : undefined;
+      isAid ||= !!payer;
+      const { _id } = await this.container.get('scioperation').create(condo._id, { date: item.date, category: item.amount > 0 ? 'rent' : 'rent_refund', label: item.label.slice(0, 200), amount, lease: target, payer });
       links.push(_id);
     }
-    return { links, rule: values.length === 1 ? { type: 'lease', target: values[0].target } : undefined };
+    return { links, rule: values.length === 1 && !isAid ? { type: 'lease', target: values[0].target } : undefined };
   }
 
   async createOperation(condo, account, item, { values = {} }) {

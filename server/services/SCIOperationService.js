@@ -115,6 +115,9 @@ export default class SCIOperationService {
     }
     operation.date = toDay(operation.date);
     operation.amount = roundAmount(operation.amount);
+    if (operation.category !== 'rent') {
+      delete operation.payer;
+    }
     // The whole building can be bought, renovated or sold at once
     if (category.needs && !operation[category.needs] && !(category.needs === 'property' && operation.key)) {
       throw new RuleError('operation_' + category.needs, 'The operation needs its ' + category.needs + '.');

@@ -9,6 +9,7 @@
           <tr v-if="lease.kind"><th>{{ $t('sci.kind.title') }}</th><td>{{ $t('sci.kind.' + lease.kind) }}</td></tr>
           <tr v-if="lease.current"><th>{{ $t(isFarm ? 'sci.rural.rent' : 'sci.rent') }}</th><td><MoneyValue :value="lease.current.rent" nomark /><template v-if="isFarm"> ({{ $t('sci.rural.paid', { months: months }) }})</template></td></tr>
           <tr v-if="lease.current"><th>{{ $t(lease.flatcharges ? 'sci.kind.flat' : (isFarm ? 'sci.rural.charges' : 'sci.charges')) }}</th><td><MoneyValue :value="lease.current.charges" nomark /></td></tr>
+          <tr v-if="lease.aid"><th>{{ $t('sci.aid.title') }}</th><td>{{ [$t('sci.aid.' + lease.aid.office), lease.aid.amount > 0 && formatAmount(lease.aid.amount) + ' €', lease.aid.direct && $t('sci.aid.rest', { amount: formatAmount(lease.own) + ' €' })].filter(Boolean).join(' - ') }}</td></tr>
           <tr v-if="lease.vat"><th>{{ $t('sci.vat.rate') }}</th><td>{{ lease.vat }} %</td></tr>
           <tr><th>{{ $t('sci.deposit') }}</th><td><MoneyValue :value="lease.deposit" nomark /> ({{ $t('sci.deposit_paid') }}: <MoneyValue :value="lease.depositpaid" nomark />)</td></tr>
           <tr><th>{{ $t('sci.late') }}</th><td><span :class="{ 'text-red': lease.late > 0 }"><MoneyValue :value="lease.late" nomark /></span></td></tr>
@@ -32,6 +33,8 @@
       </v-card-actions>
     </v-card>
 
+    <LeaseAid v-if="canWrite && lease.aidstate" class="mb-6" :lease="lease" :sending="sending" @change="values => run(() => put('/aid', values))" />
+
     <LeaseDocuments v-if="canWrite" ref="documents" class="mb-6" :lease="lease" />
 
     <v-card>
@@ -47,14 +50,15 @@
             <td class="text-right"><MoneyValue :value="call.rent" nomark /></td>
             <td class="text-right"><MoneyValue :value="call.charges" nomark /></td>
             <td v-if="lease.vat" class="text-right"><MoneyValue :value="call.vat" nomark /></td>
-            <td class="text-right"><MoneyValue :value="call.paid" nomark /><div v-if="call.credited" class="text-medium-emphasis">{{ $t('sci.credited', { amount: formatAmount(call.credited.rent + call.credited.charges + call.credited.vat) + ' €' }) }}</div></td>
-            <td class="text-right"><MoneyValue :value="call.remaining" nomark /></td>
+            <td class="text-right"><MoneyValue :value="call.paid" nomark /><div v-if="call.aid" class="text-medium-emphasis">{{ $t('sci.aid.received', { amount: formatAmount(call.aid) + ' €' }) }}</div><div v-if="call.credited" class="text-medium-emphasis">{{ $t('sci.credited', { amount: formatAmount(call.credited.rent + call.credited.charges + call.credited.vat) + ' €' }) }}</div></td>
+            <td class="text-right"><MoneyValue :value="call.remaining" nomark /><div v-if="call.pending" class="text-medium-emphasis">{{ $t('sci.aid.pending', { amount: formatAmount(call.pending) + ' €' }) }}</div></td>
             <td class="text-right">
               <v-btn v-if="call.receipt" size="small" variant="text" @click="$router.push('/condominium/' + condoid + '/document/' + call.receipt)">{{ $t('sci.receipt') }}</v-btn>
-              <v-btn v-else-if="canWrite && call.type === 'rent' && call.remaining === 0 && call.paid > 0" size="small" variant="text" :disabled="sending" @click="createReceipt(call)">{{ $t('sci.receipt_create') }}</v-btn>
+              <v-btn v-else-if="canWrite && call.type === 'rent' && call.remaining === 0 && !call.awaiting && call.paid > 0" size="small" variant="text" :disabled="sending" @click="createReceipt(call)">{{ $t('sci.receipt_create') }}</v-btn>
               <v-btn v-if="canWrite && call.type !== 'fee'" size="small" variant="text" @click="$refs.documents.create({ rent: 'notice' }[call.type] || call.type, call._id)">{{ $t('sci.letters.' + getDocument(call)) }}</v-btn>
               <template v-if="canWrite && call.number">
-                <v-btn icon="mdi-file-code-outline" size="small" variant="text" :title="$t('einvoice.file')" :disabled="sending" @click="saveInvoice(call)"></v-btn>
+                <v-btn icon="mdi-file-pdf-box" size="small" variant="text" :title="$t('einvoice.pdf')" :disabled="sending" @click="saveInvoice(call, 'pdf')"></v-btn>
+                <v-btn icon="mdi-file-code-outline" size="small" variant="text" :title="$t('einvoice.file')" :disabled="sending" @click="saveInvoice(call, 'xml')"></v-btn>
                 <v-chip v-if="invoices[call._id]" size="small" :color="['failed', 'rejected', 'refused'].includes(invoices[call._id].state) ? 'error' : undefined" @click="$router.push('/condominium/' + condoid + '/einvoices?tab=out')">{{ $t('einvoice.states.' + invoices[call._id].state) }}</v-chip>
                 <v-btn v-if="platform && canSend(call)" icon="mdi-send" size="small" variant="text" :title="$t('einvoice.send')" :disabled="sending" @click="sendInvoice(call)"></v-btn>
               </template>
@@ -70,12 +74,13 @@
 
 <script>
 import FormDialog from '@/components/FormDialog.vue'
+import LeaseAid from '@/components/sci/LeaseAid.vue'
 import LeaseDocuments from '@/components/sci/LeaseDocuments.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import ConnectorService from '@/services/ConnectorService'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
-import { getIndexFields, getLeaseFields, getLeaseValues, getMonths, isRural } from '@/utils/lease'
+import { getAidValues, getIndexFields, getLeaseFields, getLeaseValues, getMonths, isRural } from '@/utils/lease'
 import sci, { getToday } from '@/utils/sci'
 
 export default {
@@ -83,6 +88,7 @@ export default {
   mixins: [sci],
   components: {
     FormDialog,
+    LeaseAid,
     LeaseDocuments,
     MoneyValue
   },
@@ -148,12 +154,13 @@ export default {
       const categories = ['rent', 'rent_refund', 'deposit_in', 'deposit_out'].map(value => ({ value, label: this.$t('sci.category.' + value) }))
       this.openForm({
         title: this.$t('sci.pay'),
-        fields: [
+        fields: ({ category }) => [
           { key: 'category', label: this.$t('sci.category.title'), type: 'select', items: categories, required: true },
+          ...(this.lease.aid?.direct && category === 'rent' ? [{ key: 'payer', label: this.$t('sci.aid.payer'), type: 'select', required: true, items: [{ value: 'tenant', label: this.$t('sci.aid.tenant') }, { value: 'aid', label: this.$t('sci.aid.' + this.lease.aid.office) }] }] : []),
           { key: 'date', label: this.$t('sci.date'), type: 'date', required: true },
           { key: 'amount', label: this.$t('sci.amount'), type: 'money', required: true }
         ],
-        values: { category: 'rent', date: getToday(), amount: this.lease.late || this.lease.usual },
+        values: { category: 'rent', payer: this.lease.aid?.direct ? 'tenant' : undefined, date: getToday(), amount: this.lease.late || this.lease.own },
         save: values => SCIService.post(this.condoid, '/operation', { ...values, lease: this.leaseid, label: this.$t('sci.category.' + values.category) + ' - ' + this.getTenantName(this.lease) })
       })
     },
@@ -168,11 +175,14 @@ export default {
         save: () => ConnectorService.call(this.condoid, 'post', '/einvoices/call/' + _id)
       })
     },
-    async saveInvoice ({ _id, number }) {
+    async saveInvoice ({ _id, number }, format) {
+      this.sending = true
       try {
-        await ConnectorService.save(this.condoid, '/einvoices/call/' + _id, number + '.xml', 'application/xml')
+        await ConnectorService.save(this.condoid, '/einvoices/call/' + _id + '?format=' + format, number + '.' + format, 'application/' + format)
       } catch (error) {
         this.showError(error)
+      } finally {
+        this.sending = false
       }
     },
     createReceipt ({ _id }) {
@@ -300,7 +310,7 @@ export default {
       this.openForm({
         title: this.$t('sci.lease'),
         fields: values => getLeaseFields(this.$t, values, { type: this.lease.refs.property?.type, regime: this.regime, invoiced: !!this.lease.vat, created: true }),
-        values: { kind, furnished, flatcharges, tenants, businessname: business?.name, businesssiren: business?.siren, paymentday, deposit, renewaldate, note, einvoice, ...emails, indextype: index?.type, indexquarter: index?.quarter, indexvalue: index?.value },
+        values: { kind, furnished, flatcharges, tenants, businessname: business?.name, businesssiren: business?.siren, paymentday, deposit, renewaldate, note, einvoice, ...emails, indextype: index?.type, indexquarter: index?.quarter, indexvalue: index?.value, ...getAidValues(this.lease) },
         save: values => this.put('', getLeaseValues(values))
       })
     },

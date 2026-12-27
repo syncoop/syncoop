@@ -8,6 +8,7 @@ import mail from './mail'
 import assembly from './assembly'
 import assistant from './assistant'
 import building from './building'
+import aid from './aid'
 import joint from './joint'
 import rural from './rural'
 import help from './help'
@@ -178,6 +179,8 @@ const messages = {
       overview: { title: 'Overview', balance: 'Bank balance', late: 'Late rents', exercise: 'Accounting year', todo: 'To do' },
       title: 'Organisation',
       name: 'Name of the organisation',
+      language: 'Language of the documents',
+      language_help: 'For the documents, the letters, the text messages and the emails to people without account. The contracts and the receipts of the rentals are always in French. The notifications follow the language of each user.',
       address: 'Address of the organisation',
       address_useprofile: 'Use address from my user profile',
       address_noprofile: 'There is no address in your profile yet.',
@@ -917,6 +920,8 @@ const messages = {
       overview: { title: 'Vue d\'ensemble', balance: 'Solde bancaire', late: 'Loyers en retard', exercise: 'Exercice', todo: 'À faire' },
       title: 'Organisation',
       name: 'Nom',
+      language: 'Langue des documents',
+      language_help: 'Pour les documents, les courriers, les SMS et les e-mails aux personnes sans compte. Les contrats et les quittances des locations sont toujours en français. Les notifications suivent la langue de chaque utilisateur.',
       address: 'Adresse de l\'organisation',
       address_useprofile: 'Utiliser l\'adresse de mon profil utilisateur',
       address_noprofile: 'Votre profil ne contient pas encore d\'adresse.',
@@ -1544,6 +1549,7 @@ for (const language of ['en', 'fr']) {
   merge(messages[language], sms[language])
   merge(messages[language], building[language])
   merge(messages[language], joint[language])
+  merge(messages[language], aid[language])
   merge(messages[language], rural[language])
   merge(messages[language], help[language])
 }

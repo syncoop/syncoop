@@ -13,7 +13,7 @@ const paging = {
 };
 
 // Not needed to answer a question: how to contact or to pay somebody, and the internal values
-const HIDDEN = new Set(['email', 'mobile', 'phone', 'address', 'iban', 'bic', 'code', 'user', 'guest', 'contact', 'sync', 'lastupdate', 'condo', 'region', 'refs', 'processing']);
+const HIDDEN = new Set(['email', 'mobile', 'phone', 'address', 'iban', 'bic', 'code', 'user', 'guest', 'contact', 'claimnumber', 'sync', 'lastupdate', 'condo', 'region', 'refs', 'processing']);
 
 /** Remove these values at every level. The ones of the accounting, such as `code`, have to be kept by the tools which need them. */
 export function clean(value, kept = []) {

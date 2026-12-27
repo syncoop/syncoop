@@ -1,4 +1,5 @@
 import { createHttp, refuse } from '../http.js';
+import { LIFECYCLE } from '../lifecycle.js';
 
 const service = { id: 'superpdp', domains: ['superpdp.tech'] };
 const { request } = createHttp(service);
@@ -8,9 +9,8 @@ const API = 'https://api.superpdp.tech';
 const PAGE = 100;
 const PAGES = 10;
 const STATES = {
-  'api:uploaded': 'sending', 'api:validated': 'sending', 'fr:200': 'sent', 'fr:201': 'sent', 'api:sent': 'sent', 'fr:202': 'delivered', 'fr:203': 'delivered', 'fr:204': 'delivered', 'api:received': 'delivered', 'api:acknowledged': 'delivered',
-  'api:accepted': 'accepted', 'fr:205': 'accepted', 'fr:209': 'accepted', 'fr:211': 'accepted', 'fr:212': 'accepted', 'fr:206': 'disputed', 'fr:207': 'disputed', 'fr:208': 'disputed', 'fr:210': 'refused',
-  'fr:213': 'rejected', 'fr:501': 'rejected', 'api:invalid': 'rejected', 'api:rejected': 'rejected'
+  ...Object.fromEntries(Object.entries(LIFECYCLE).map(([code, state]) => ['fr:' + code, state])),
+  'api:uploaded': 'sending', 'api:validated': 'sending', 'api:sent': 'sent', 'api:received': 'delivered', 'api:acknowledged': 'delivered', 'api:accepted': 'accepted', 'api:invalid': 'rejected', 'api:rejected': 'rejected'
 };
 
 async function getToken({ client, secret }) {

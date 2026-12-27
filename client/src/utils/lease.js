@@ -35,7 +35,7 @@ export function getIndexFields (t, type, prefix = '') {
 }
 
 /** Fields shared by the creation and the update of a lease. */
-export function getLeaseFields (t, { indextype, businessname, kind, tenants = [] }, { type = 'dwelling', regime, invoiced = false, created = false } = {}) {
+export function getLeaseFields (t, { indextype, businessname, kind, aided, aiddirect, tenants = [] }, { type = 'dwelling', regime, invoiced = false, created = false } = {}) {
   const isDwelling = type === 'dwelling'
   const isFarm = isRural({ kind })
   // A rural lease stays one: its rent is for a year
@@ -76,20 +76,32 @@ export function getLeaseFields (t, { indextype, businessname, kind, tenants = []
       { key: 'receipts', label: t('sci.emails.receipts'), type: 'checkbox', hint: t('sci.emails.receipts_help') }
     ] : []),
     ...(invoiced ? [{ key: 'einvoice', label: t('einvoice.auto'), type: 'checkbox', hint: t('einvoice.auto_help') }] : []),
+    ...(isDwelling ? [{ key: 'aided', label: t('sci.aid.has'), hint: t('sci.aid.has_help'), type: 'checkbox' }] : []),
+    ...(isDwelling && aided ? [
+      { key: 'aidoffice', label: t('sci.aid.office'), type: 'select', required: true, items: ['caf', 'msa'].map(value => ({ value, label: t('sci.aid.' + value) })) },
+      { key: 'aidnumber', label: t('sci.aid.claimnumber') },
+      { key: 'aiddirect', label: t('sci.aid.direct'), hint: t('sci.aid.direct_help'), type: 'checkbox' },
+      { key: 'aidamount', label: t('sci.aid.amount'), hint: t('sci.aid.amount_help'), type: 'money', required: !!aiddirect },
+      ...(aiddirect ? [{ key: 'aidfrom', label: t('sci.aid.fromdate'), hint: t('sci.aid.fromdate_help'), type: 'date' }] : [])
+    ] : []),
     { key: 'note', label: t('sci.note'), type: 'textarea' }
   ]
 }
+
+/** The fields of the housing benefit, from the lease. */
+export const getAidValues = ({ aid }) => aid ? { aided: true, aidoffice: aid.office, aidnumber: aid.claimnumber, aiddirect: aid.direct, aidamount: aid.amount, aidfrom: aid.fromdate?.slice(0, 10) } : { aidoffice: 'caf' }
 
 /** The rent of a dwelling has no VAT. */
 export function getVatField (t) {
   return { key: 'vat', label: t('sci.vat.rate'), type: 'select', items: [20, 10, 5.5].map(value => ({ value, label: value + ' %' })), hint: t('sci.vat.rate_help') }
 }
 
-export function getLeaseValues ({ indextype, indexquarter, indexvalue, notices, receipts, businessname, businesssiren, furnished, flatcharges, paymentmonths, ...values }) {
+export function getLeaseValues ({ indextype, indexquarter, indexvalue, notices, receipts, businessname, businesssiren, furnished, flatcharges, paymentmonths, aided, aidoffice, aidnumber, aiddirect, aidamount, aidfrom, ...values }) {
   const isMobility = values.kind === 'mobility'
   return {
     ...values, ...(isRural(values) && paymentmonths && { paymentmonths }), furnished: isFree(values) && !!furnished, flatcharges: isMobility || !!flatcharges, ...(isMobility && { deposit: 0 }),
     ...(businessname && { business: { name: businessname, siren: (businesssiren || '').replace(/\s/g, '') } }), emails: { notices: !!notices, receipts: !!receipts },
-    ...(indextype && !isMobility && { index: { type: indextype, quarter: indexquarter, value: indexvalue } })
+    ...(indextype && !isMobility && { index: { type: indextype, quarter: indexquarter, value: indexvalue } }),
+    ...(aided && { aid: { office: aidoffice, claimnumber: aidnumber || undefined, direct: !!aiddirect, amount: Number(aidamount) || 0, fromdate: (aiddirect && aidfrom) || undefined } })
   }
 }

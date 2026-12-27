@@ -26,6 +26,11 @@ class UserService extends BaseService {
       .then(this.returnResponse)
   }
 
+  /** The emails follow the language of the application. It is not important enough to tell about an error. */
+  saveLanguage () {
+    return this.api.post(API_URL + 'profile', { language: useLangStore().language }).catch(() => undefined)
+  }
+
   updatePassword (passwords) {
     return this.api
       .post(API_URL + 'password', passwords)

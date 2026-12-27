@@ -19,6 +19,7 @@
             <PeopleFields v-else-if="field.type === 'people'" v-model="values[field.key]" :label="field.label" :columns="field.columns" :empty="field.empty" :disabled="sending" />
             <v-file-input v-else-if="field.type === 'file'" v-model="files[field.key]" :label="field.label" :accept="field.accept" :multiple="field.multiple" :disabled="sending" :rules="getRules(field)" :hint="field.hint" :persistent-hint="!!field.hint"></v-file-input>
             <v-list-subheader v-else-if="field.type === 'title'">{{ field.label }}</v-list-subheader>
+            <p v-else-if="field.type === 'note'" class="text-body-medium text-medium-emphasis mb-4">{{ field.label }}</p>
             <v-text-field v-else v-model="values[field.key]" :label="field.label" :type="isNumber(field) ? 'number' : (['password', 'time'].includes(field.type) ? field.type : 'text')" :step="field.step || 0.01" :min="field.min === undefined ? 0 : field.min" :max="field.max"
               :disabled="sending" :rules="getRules(field)" :hint="field.hint" :persistent-hint="!!field.hint" :suffix="field.type === 'money' ? '€' : field.suffix"></v-text-field>
           </div>

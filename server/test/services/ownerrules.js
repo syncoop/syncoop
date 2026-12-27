@@ -37,6 +37,7 @@ describe('Rules of the owners in their own name', () => {
     expect(gain.taxes).to.deep.equal({ income: 10307.5, social: 12230.28, surtax: 797.5 });
     expect(rules.getCapitalGain({ price: 200000, purchase: 100000, years: 3, depreciation: 10000, purchasecosts: 9000, salecosts: 1000 })).to.include({ costs: 9000, works: 0, gain: 100000 });
     expect(rules.getCapitalGain({ price: 90000, purchase: 100000, years: 3 })).to.include({ gain: -17500, total: 0 });
+    expect(rules.getCapitalGain({ price: 200000, purchase: 100000, years: 10, exempted: 100 })).to.include({ gain: gain.gain, exempted: gain.gain, taxable: 0, total: 0 });
     expect(rules.getCapitalGain({ price: 15000, purchase: 1000, years: 3 })).to.include({ exempt: true, total: 0 });
   });
 });

@@ -19,6 +19,7 @@
         <tr><td>{{ $t('sci.charges') }}</td><td class="text-right">{{ formatAmount(call.charges) }} €</td></tr>
         <tr v-if="call.vat"><td>{{ $t('sci.vat.title') }}</td><td class="text-right">{{ formatAmount(call.vat) }} €</td></tr>
         <tr><td><strong>{{ $t('sci.total') }}</strong></td><td class="text-right"><strong>{{ formatAmount(call.total) }} €</strong></td></tr>
+        <tr v-if="call.aid"><td>{{ $t('sci.aid.receipt', { office: $t('sci.aid.' + (call.lease.office || 'caf')) }) }}</td><td class="text-right">{{ formatAmount(call.aid) }} €</td></tr>
         <tr v-if="call.lastpayment"><td>{{ $t('sci.receipt_date') }}</td><td class="text-right">{{ formatDay(call.lastpayment) }}</td></tr>
       </tbody>
     </v-table>

@@ -76,7 +76,7 @@ export default function (app, container) {
   route('delete', '/operation/:itemid', 'write', (condo, { itemid }) => operations.remove(condo._id, itemid), 'scioperation');
 
   // Only the managers write to the tenants: the associates and the accountants don't need how to contact them
-  const hideContacts = (req, lease) => (!lease || req.permissions.includes('write') ? lease : { ...lease, tenants: lease.tenants.map(({ firstname, lastname }) => ({ firstname, lastname })) });
+  const hideContacts = (req, lease) => (!lease || req.permissions.includes('write') ? lease : { ...lease, tenants: lease.tenants.map(({ firstname, lastname }) => ({ firstname, lastname })), ...(lease.aid && { aid: { ...lease.aid, claimnumber: undefined } }) });
   route('get', '/leases', 'read', async (condo, { req }) => (await rentals.getAll(condo._id)).map((lease) => hideContacts(req, lease)));
   route('get', '/lease/:itemid', 'read', async (condo, { req, itemid }) => hideContacts(req, await rentals.getById(condo._id, itemid)));
   route('post', '/lease', 'write', (condo, { body }) => rentals.create(condo._id, body), 'scilease');
@@ -84,6 +84,7 @@ export default function (app, container) {
   route('delete', '/lease/:itemid', 'write', (condo, { itemid }) => rentals.remove(condo._id, itemid), 'scilease');
   route('put', '/lease/:itemid/end', 'write', (condo, { body, itemid }) => rentals.end(condo._id, itemid, body.enddate), 'scilease');
   route('put', '/lease/:itemid/terms', 'write', (condo, { body, itemid }) => rentals.changeTerms(condo._id, itemid, body), 'scilease');
+  route('put', '/lease/:itemid/aid', 'write', (condo, { body, itemid }) => rentals.recordAidStep(condo._id, itemid, body), 'scilease');
   route('get', '/lease/:itemid/adjustment', 'write', (condo, { itemid }) => rentals.getAdjustment(condo._id, itemid));
   route('put', '/lease/:itemid/revision', 'write', (condo, { body, itemid }) => rentals.revise(condo._id, itemid, body), 'scilease');
   route('get', '/lease/:itemid/charges/:year', 'read', (condo, { itemid, req }) => rentals.getChargeStatement(condo._id, itemid, req.params.year));

@@ -494,6 +494,12 @@ async function useCondominium(user, call, hoa) {
     const date = (offset) => day(offset).split('-').reverse().join('/');
     writeFileSync(file, 'Date;Libellé;Montant\r\n' + date(-3) + ';VIR CLAUDE DUPONT CHARGES;300,00\r\n' + date(-2) + ';PRLV COMPAGNIE DES EAUX;-85,40\r\n');
     await user.go(base + '/bank');
+    await user.press('Lire le compte avec une clé de votre banque');
+    await user.expect('aucun paiement n\'est jamais effectué');
+    await user.press('Connecter');
+    await user.expect('La même clé peut servir aux factures électroniques');
+    await user.shot('bankkey');
+    await user.press('Annuler');
     await user.press('Importer un relevé');
     await user.upload('Relevé', file);
     await user.press('Enregistrer');
@@ -1271,7 +1277,7 @@ async function useCompany(user, call, hoa) {
     await call('POST', sci + '/sci/operation', { category: 'rent', label: 'Loyer', date: (YEAR - 1) + '-01-10', amount: 1320, lease: commercial._id });
     await user.go(sci + '/lease/' + commercial._id);
     await keepDocument(company, 'invoice', () => user.press('Facture'));
-    await user.press('Facture électronique (fichier)');
+    await user.press('Facture électronique (Factur-X, PDF)');
     await user.shot('lease-vat');
     await user.press('Modifier');
     await user.expect('Envoyer les factures à la plateforme automatiquement');
@@ -1405,6 +1411,18 @@ async function useCompany(user, call, hoa) {
     await user.press('Annuler');
     await user.expect('504,36');
     await user.shot('lease-adjusted');
+    await call('PUT', sci + '/sci/lease/' + _id, { kind: 'empty', tenants: [{ firstname: 'Ada', lastname: 'Locataire' }], paymentday: 1, deposit: 500, aid: { office: 'caf', claimnumber: '1234567', direct: true, amount: 200 } });
+    await user.go(sci + '/dashboard');
+    await user.go(sci + '/lease/' + _id);
+    await user.expect('Loyers impayés à signaler');
+    await user.shot('lease-aid');
+    await user.press('Marquer comme signalé');
+    await user.expect('Montants manquants à ce jour');
+    await user.press('Modifier');
+    await user.expect('Versée directement au propriétaire');
+    await user.shot('lease-aid-form');
+    await user.press('Annuler');
+    await keepDocument(company, 'notice-aid', () => user.press("Avis d'échéance"));
     await call('DELETE', sci + '/sci/lease/' + _id);
     await call('DELETE', sci + '/sci/operation/' + cost._id);
     await call('DELETE', sci + '/sci/property/' + place._id);
@@ -1469,6 +1487,7 @@ async function useCompany(user, call, hoa) {
     await user.shot('help-search');
     await user.go('/about');
     await user.expect('Pourquoi « Syncoop » ?');
+    await user.expect('saint coop');
     await user.shot('about');
   });
 
@@ -1650,6 +1669,7 @@ async function useOwner(user, call) {
     await user.press('Plus-values');
     await user.press('Simuler une vente'); // The last property
     await user.fill('Prix de vente', 250000);
+    await user.expect('Une exonération ne vaut que pour la part');
     await user.shot('owner-gain-form');
     await user.press('Enregistrer');
     await user.expect('Taxe sur les plus-values élevées');

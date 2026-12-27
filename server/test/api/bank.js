@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { createStatement } from '../services/bankpdf.js';
 import { expectCode, getBooks } from '../books.js';
 import { api, createCondominium, createUser, localDay } from '../helpers.js';
 import { YEAR, createSCI } from '../sci.js';
@@ -54,7 +55,11 @@ describe('Bank of a condominium', () => {
     expect((await bank.load(csv(...rows, [today(), 'NEW', '7,00']))).data).to.deep.equal({ created: 1, known: 4, old: 1 });
     const ofx = '<OFX><STMTRS><BANKTRANLIST><STMTTRN><DTPOSTED>' + today().replaceAll('-', '') + '<TRNAMT>300.00<NAME>M</STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>257.80<DTASOF>' + today().replaceAll('-', '') + '</LEDGERBAL></STMTRS></OFX>';
     expect((await bank.load(ofx)).data).to.deep.equal({ created: 0, known: 1, old: 0 });
-    expectCode(await bank.load('%PDF-'), 'bank_format');
+    expectCode(await bank.load('%PDF-'), 'invoice_pdf');
+    const french = today().split('-').reverse().join('/');
+    const page = (closing) => [[[[40, 'Date'], [130, 'Libellé'], [440, 'Débit'], [530, 'Crédit']], [[130, 'Ancien solde'], [560, '250,80', true]], [[40, french], [130, 'NEW'], [560, '7,00', true]], [[130, 'Nouveau solde au ' + french], [560, closing, true]]]];
+    expectCode(await bank.load(await createStatement(page('258,80'))), 'bank_pdf_check');
+    expect((await bank.load(await createStatement(page('257,80')))).data).to.deep.equal({ created: 0, known: 1, old: 0 });
     expect((await bank.ok('GET', '/tasks')).suggestions.map(({ type }) => type)).to.include('bank_transactions');
   });
 
@@ -157,7 +162,7 @@ describe('Bank of a condominium', () => {
     for (const path of ['/bank', '/debits/mandates', '/debits/creditor']) {
       expect((await api('GET', c.base + path, { token: owner.token })).status, path).to.equal(401);
     }
-    expect(await bank.ok('GET', '/bank/sync')).to.deep.equal({ enabled: false, allowed: true });
+    expect(await bank.ok('GET', '/bank/sync')).to.deep.equal({ enabled: false, allowed: true, keys: [{ provider: 'qontobank', name: 'Qonto', usable: false }] });
     expectCode(await bank.call('GET', '/bank/sync/banks'), 'bank_sync_off');
   });
 });

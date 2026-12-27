@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import AuthService from '@/services/AuthService'
 
+/** Loaded later, as the services need this store. */
+const saveLanguage = () => import('@/services/UserService').then(({ default: service }) => service.saveLanguage())
+
 function getStatus (user) {
   return {
     loggedIn: !!user,
@@ -47,6 +50,7 @@ export const useAuthStore = defineStore('auth', {
           return result
         }
         this.setUser(result)
+        saveLanguage()
       } catch (error) {
         this.setUser(null)
         throw error
@@ -54,6 +58,7 @@ export const useAuthStore = defineStore('auth', {
     },
     async loginPasskey () {
       this.setUser(await AuthService.loginPasskey())
+      saveLanguage()
     },
     logout () {
       AuthService.logout()

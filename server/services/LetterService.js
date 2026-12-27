@@ -20,18 +20,18 @@ export default class LetterService {
   }
 
   getLanguage(condo) {
-    return ['fr', 'fr-sci'].includes(condo.region) ? 'fr' : 'en';
+    return this.container.get('hoa').getLanguage(condo);
   }
 
   async getOptions(condo) {
     const people = (await this.container.get('mail').getPeople(condo)).filter(({ ended }) => !ended).map(({ key, name, group, address }) => ({ key, name, group, address: !!address }));
-    return { people, models: models[this.getLanguage(condo)], templates: await templates.getAll(condo._id, {}, { name: 1 }) };
+    return { people, models: models[await this.getLanguage(condo)], templates: await templates.getAll(condo._id, {}, { name: 1 }) };
   }
 
   /** The words between braces, in both languages. */
   async getValues(condo, person) {
     const places = await getPlaces(this.container, condo);
-    const language = this.getLanguage(condo);
+    const language = await this.getLanguage(condo);
     const texts = getTexts({ language });
     let own = [];
     if (person.lease) {
@@ -70,8 +70,8 @@ export default class LetterService {
   }
 
   /** The amounts are given one by one: the notice of a co-owner must say precisely what is claimed. */
-  createNotice(condo, person, { num, lines, total }) {
-    const texts = getTexts({ language: this.getLanguage(condo) });
+  async createNotice(condo, person, { num, lines, total }) {
+    const texts = getTexts({ language: await this.getLanguage(condo) });
     const french = condo.region === 'fr';
     return this.write(condo, person, {
       kind: 'formalnotice', subject: texts.formalnotice, mention: texts.formalnotice_registered, lines, total,
@@ -81,7 +81,7 @@ export default class LetterService {
   }
 
   async write(condo, person, { kind = 'other', subject, ...values }) {
-    const language = this.getLanguage(condo);
+    const language = await this.getLanguage(condo);
     const texts = getTexts({ language });
     const sender = await this.container.get('mail').getSender(condo);
     const documents = this.container.get('document');

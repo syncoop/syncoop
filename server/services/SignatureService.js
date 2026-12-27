@@ -183,7 +183,7 @@ export default class SignatureService {
     const documents = this.container.get('document');
     const content = await documents.readFile(condo._id, document._id);
     await openPDF(content);
-    const language = (await this.container.get('user').getById(id(user._id.toString())))?.language || (condo.region === 'fr' || condo.type === 'sci' ? 'fr' : 'en');
+    const language = await this.container.get('hoa').getLanguage(condo);
     const file = await documents.writeFile(condo._id, content);
     const isOwn = channel === 'own';
     const save = (paid = {}) => signatures.create({

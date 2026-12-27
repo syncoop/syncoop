@@ -5,7 +5,7 @@ const text = (max = 500) => Joi.string().trim().allow('').max(max);
 
 /** Accounts of a condominium or an SCI with external providers. For the letters, the signatures, the register and the drives, it is the one of the organisation: `condo` is its identifier, or the one of the user for their own drive. */
 export const connectors = new Store('connectors', {
-  kind: Joi.string().valid('letters', 'payment', 'einvoice', 'register', 'signature', 'drive', 'sms').required(),
+  kind: Joi.string().valid('letters', 'payment', 'einvoice', 'register', 'signature', 'drive', 'sms', 'bankaccount').required(),
   provider: text(50).required(),
   credentials: Joi.string().required(), // Encrypted
   test: Joi.boolean().required(),

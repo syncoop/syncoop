@@ -47,7 +47,7 @@ describe('Plan of the service', () => {
     expect(config.plan).to.equal(undefined);
     expect((await f('GET')).data).to.eql({ enabled: false });
     expectCode(await f('POST', '/order', { accept: true }), 'plan_off');
-    expect((await api('GET', c.base + '/bank/sync', { token: c.admin.token })).data).to.eql({ enabled: false, allowed: true });
+    expect((await api('GET', c.base + '/bank/sync', { token: c.admin.token })).data).to.include({ enabled: false, allowed: true });
   });
 
   it('Should check the configuration of the operator', async () => {

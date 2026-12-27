@@ -9,12 +9,14 @@
 <script>
 import { mapStores } from 'pinia'
 import { useLangStore } from '@/store/lang'
+import { useAuthStore } from '@/store/auth'
+import UserService from '@/services/UserService'
 import LangService from '@/services/LangService.js'
 
 export default {
   name: 'locale-changer',
   computed: {
-    ...mapStores(useLangStore)
+    ...mapStores(useAuthStore, useLangStore)
   },
   methods: {
     langs () {
@@ -27,6 +29,9 @@ export default {
     },
     changeLanguage (language) {
       this.langStore.change(language)
+      if (this.authStore.status.loggedIn) {
+        UserService.saveLanguage()
+      }
       this.$forceUpdate()
     }
   }

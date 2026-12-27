@@ -16,8 +16,8 @@ export async function usePDF(content, task) {
   }
 }
 
-/** The text of a page, with what is at the same height on the same line. */
-function toLines(items) {
+/** What is at the same height, from left to right. */
+function toRows(items) {
   const rows = [];
   for (const item of items.filter(({ str }) => str.trim()).sort((a, b) => b.y - a.y)) {
     const row = rows.at(-1);
@@ -27,9 +27,13 @@ function toLines(items) {
       rows.push({ y: item.y, size: item.fontSize, items: [item] });
     }
   }
-  return rows.map((row) => {
+  return rows.map((row) => ({ ...row, items: row.items.sort((a, b) => a.x - b.x) }));
+}
+
+function toLines(items) {
+  return toRows(items).map((row) => {
     let end;
-    return row.items.sort((a, b) => a.x - b.x).reduce((line, { str, x, width, fontSize }) => {
+    return row.items.reduce((line, { str, x, width, fontSize }) => {
       const gap = end === undefined ? 0 : x - end;
       end = x + width;
       return line + (gap > 2 * fontSize ? '    ' : (gap > 0.15 * fontSize ? ' ' : '')) + str;
@@ -37,10 +41,16 @@ function toLines(items) {
   }).join('\n');
 }
 
-export async function readPages(pdf) {
-  const { items } = await extractTextItems(pdf, { pages: Array.from({ length: Math.min(pdf.numPages, MAX_PAGES) }, (_, index) => index + 1) });
-  return items.map(toLines).join('\n');
+async function readItems(pdf, max) {
+  return (await extractTextItems(pdf, { pages: Array.from({ length: Math.min(pdf.numPages, max) }, (_, index) => index + 1) })).items;
 }
+
+export async function readPages(pdf) {
+  return (await readItems(pdf, MAX_PAGES)).map(toLines).join('\n');
+}
+
+/** The rows of each page, with the place of their words: [{ y, size, items: [{ str, x, width, fontSize }] }]. */
+export const readRows = async (pdf, max) => (await readItems(pdf, max)).map(toRows);
 
 /** The totals are often on the last page. */
 export async function drawPages(pdf) {

@@ -3,9 +3,18 @@ const en = {
   notice: {
     paper_fr: 'Notifications are sent electronically, to the last email address given by the co-owner. The co-owner can however ask to receive the notifications and the formal notices by post, in a general assembly or by any means which proves the date of reception.'
   },
+  bankaccount: {
+    title: 'Read the account with a key of your bank',
+    known: '{name} (key already filled in)',
+    providers: {
+      help: 'Some banks give a key to their customer. The accounts with the same IBAN are then read several times a day, without any agreement to renew.',
+      remove: 'The accounts of this bank will not be read anymore. The transactions already read stay. Remove this key?',
+      qontobank: { help: 'Only the transactions and the balance are read here, and no payment is ever made.', account: 'In Qonto: Integrations and partnerships, API key. The same key can be used for the electronic invoices.', login: 'Identifier', key: 'Secret key' }
+    }
+  },
   bank: {
     title: 'Bank',
-    help: 'Import the statements downloaded from the website of the bank (CAMT.053, OFX, CFONB 120 or CSV): each transaction is then matched with a call, an expense or an operation.',
+    help: 'Import the statements downloaded from the website of the bank (CAMT.053, OFX, CFONB 120, CSV or PDF): each transaction is then matched with a call, an expense or an operation.',
     account: 'Bank account',
     add: 'Add a bank account',
     remove: 'Remove the bank account',
@@ -16,7 +25,7 @@ const en = {
     waiting: '{count} transaction(s) to match',
     validuntil: 'agreement valid until {date}',
     import: 'Import a statement',
-    import_help: 'What was already imported is recognized: the periods can overlap.',
+    import_help: 'What was already imported is recognized: the periods can overlap. Prefer the CSV, OFX or CAMT file of your bank. A PDF statement is read on this server, and only accepted when its lines match its balances.',
     imported: '{created} new transaction(s), {known} already known, {old} before the opened accounting years.',
     file: 'Statement',
     sync: 'Read now',
@@ -203,6 +212,8 @@ const en = {
       duplicate: 'This value is already used.',
       bank_accounts: 'The file contains several bank accounts: export only one.',
       bank_columns: 'The columns of the file are not recognized: the date, the label and the amount are needed.',
+      bank_pdf: 'The transactions of this PDF are not recognized. If it is a scan, or if its layout is unusual, use the CSV or OFX file of your bank.',
+      bank_pdf_check: 'The transactions read in this PDF do not match its balances: nothing was imported. Use the CSV or OFX file of your bank.',
       bank_format: 'The format of the file is not recognized.',
       bank_other: 'This is about another bank account.',
       bank_empty: 'The file has no transaction.',
@@ -213,6 +224,7 @@ const en = {
       bank_sync_off: 'The connection to the banks is not configured.',
       bank_sync_failed: 'The bank does not answer. Try again later.',
       bank_sync_ended: 'The agreement given to the bank ended: renew it.',
+      bank_key: 'The bank refused the key: fill in a new one.',
       bank_matched: 'The transaction is already done.',
       bank_amount: 'The total is not the amount of the transaction.',
       bank_mixed: 'Choose either recorded entries, or expected ones, not both.',
@@ -246,9 +258,18 @@ const fr = {
   notice: {
     paper_fr: 'Le copropriétaire reçoit ses notifications par voie électronique et doit communiquer sa dernière adresse électronique. Il a toutefois la possibilité de recevoir les notifications et les mises en demeure par voie postale s\'il en fait la demande, soit en assemblée générale, soit par tout moyen permettant d\'établir avec certitude la date de réception.'
   },
+  bankaccount: {
+    title: 'Lire le compte avec une clé de votre banque',
+    known: '{name} (clé déjà renseignée)',
+    providers: {
+      help: 'Certaines banques donnent une clé à leur client. Les comptes avec le même IBAN sont alors lus plusieurs fois par jour, sans accord à renouveler.',
+      remove: 'Les comptes de cette banque ne seront plus lus. Les mouvements déjà lus restent. Supprimer cette clé ?',
+      qontobank: { help: 'Seuls les mouvements et le solde sont lus ici, et aucun paiement n\'est jamais effectué.', account: 'Dans Qonto : Intégrations et partenariats, Clé API. La même clé peut servir aux factures électroniques.', login: 'Identifiant', key: 'Clé secrète' }
+    }
+  },
   bank: {
     title: 'Banque',
-    help: 'Importez les relevés téléchargés sur le site de la banque (CAMT.053, OFX, CFONB 120 ou CSV) : chaque mouvement est ensuite rapproché d\'un appel, d\'une dépense ou d\'une opération.',
+    help: 'Importez les relevés téléchargés sur le site de la banque (CAMT.053, OFX, CFONB 120, CSV ou PDF) : chaque mouvement est ensuite rapproché d\'un appel, d\'une dépense ou d\'une opération.',
     account: 'Compte bancaire',
     add: 'Ajouter un compte bancaire',
     remove: 'Supprimer le compte bancaire',
@@ -259,7 +280,7 @@ const fr = {
     waiting: '{count} mouvement(s) à rapprocher',
     validuntil: 'accord valable jusqu\'au {date}',
     import: 'Importer un relevé',
-    import_help: 'Ce qui a déjà été importé est reconnu : les périodes peuvent se chevaucher.',
+    import_help: 'Ce qui a déjà été importé est reconnu : les périodes peuvent se chevaucher. Préférez le fichier CSV, OFX ou CAMT de votre banque. Un relevé PDF est lu sur ce serveur, et accepté seulement si ses lignes correspondent à ses soldes.',
     imported: '{created} nouveau(x) mouvement(s), {known} déjà connu(s), {old} antérieur(s) aux exercices ouverts.',
     file: 'Relevé',
     sync: 'Lire maintenant',
@@ -446,6 +467,8 @@ const fr = {
       duplicate: 'Cette valeur est déjà utilisée.',
       bank_accounts: 'Le fichier contient plusieurs comptes bancaires : n\'en exportez qu\'un.',
       bank_columns: 'Les colonnes du fichier ne sont pas reconnues : il faut la date, le libellé et le montant.',
+      bank_pdf: 'Les mouvements de ce PDF ne sont pas reconnus. S\'il est numérisé, ou si sa mise en page est inhabituelle, utilisez le fichier CSV ou OFX de votre banque.',
+      bank_pdf_check: 'Les mouvements lus dans ce PDF ne correspondent pas à ses soldes : rien n\'a été importé. Utilisez le fichier CSV ou OFX de votre banque.',
       bank_format: 'Le format du fichier n\'est pas reconnu.',
       bank_other: 'Il s\'agit d\'un autre compte bancaire.',
       bank_empty: 'Le fichier n\'a aucun mouvement.',
@@ -456,6 +479,7 @@ const fr = {
       bank_sync_off: 'La connexion aux banques n\'est pas configurée.',
       bank_sync_failed: 'La banque ne répond pas. Réessayez plus tard.',
       bank_sync_ended: 'L\'accord donné à la banque a expiré : renouvelez-le.',
+      bank_key: 'La banque a refusé la clé : renseignez-en une nouvelle.',
       bank_matched: 'Le mouvement est déjà traité.',
       bank_amount: 'Le total ne correspond pas au montant du mouvement.',
       bank_mixed: 'Choisissez soit des écritures enregistrées, soit des écritures attendues, pas les deux.',

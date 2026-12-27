@@ -42,7 +42,7 @@ describe('Text messages', () => {
       }
       return { body: { creditsLeft: 10 } };
     });
-    c = await createCondominium(new Date(Date.now() - 60 * DAY));
+    c = await createCondominium(new Date(Date.now() - 60 * DAY), 'fr');
     token = c.admin.token;
     owner = await createUser();
     await api('POST', c.base + '/estate/' + c.estates[0]._id + '/owner', { token, body: { type: 'user', user: { email: owner.email } } });

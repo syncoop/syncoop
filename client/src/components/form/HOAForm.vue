@@ -17,6 +17,8 @@
           <v-text-field v-model="form.name" :disabled="sending || !isOwner" :label="$t('hoa.name')"
             :rules="$rules('required', $t('hoa.name'))" required></v-text-field>
 
+          <v-select v-model="form.language" :disabled="sending || !isOwner" :label="$t('hoa.language')" :items="languages" item-title="label" item-value="value" :hint="$t('hoa.language_help')" persistent-hint></v-select>
+
           <v-list-subheader>{{ $t("hoa.address") }}</v-list-subheader>
           <Address :address="form.address" :sending="sending || !isOwner" />
           <v-switch v-if="isOwner" :model-value="!!form.twofactor" color="primary" :disabled="sending" :label="$t('twofactor.required')" :hint="$t('twofactor.required_help')" persistent-hint @update:model-value="requireTwoFactor"></v-switch>
@@ -64,6 +66,7 @@ export default {
         country: config.VITE_DEFAULT_COUNTRY
       }
     },
+    languages: [{ value: 'fr', label: 'Français' }, { value: 'en', label: 'English' }],
     processing: undefined,
     showSuccess: false,
     sending: false

@@ -1,4 +1,5 @@
 import config from '../config'
+import { useLangStore } from '@/store/lang'
 import BaseService from './BaseService'
 
 const API_URL = config.VITE_API_BASE + '/hoa/'
@@ -26,9 +27,10 @@ class HOAService extends BaseService {
       .then(this.returnResponse)
   }
 
+  /** Its documents are in the language of this page, unless another one is chosen. */
   createHOA (hoa) {
     return this.api
-      .post(API_URL, hoa)
+      .post(API_URL, { language: useLangStore().language, ...hoa })
       .then(this.returnResponse)
   }
 

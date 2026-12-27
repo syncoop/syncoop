@@ -95,8 +95,9 @@ export function getGainAllowances(years) {
  * - salecosts: paid by the seller
  * - purchasecosts, works: actual amounts. The flat ones are used when they are better
  * - depreciation: deducted before from the furnished rental income
+ * - exempted: part of the gain without any tax, in percents, such as the one of a main home
  */
-export function getCapitalGain({ price, salecosts = 0, purchase, purchasecosts = 0, works = 0, depreciation = 0, years }) {
+export function getCapitalGain({ price, salecosts = 0, purchase, purchasecosts = 0, works = 0, depreciation = 0, years, exempted = 0 }) {
   const costs = Math.max(purchasecosts, roundAmount(purchase * FLAT_COSTS));
   const improvement = years > 5 ? Math.max(works, roundAmount(purchase * FLAT_WORKS)) : works;
   const netprice = roundAmount(price - salecosts);
@@ -104,11 +105,11 @@ export function getCapitalGain({ price, salecosts = 0, purchase, purchasecosts =
   const gain = roundAmount(netprice - cost);
   const allowances = getGainAllowances(years);
   const exempt = price <= EXEMPT_PRICE;
-  const getTaxable = (allowance) => (exempt ? 0 : roundAmount(Math.max(0, gain) * (100 - allowance) / 100));
+  const getTaxable = (allowance) => (exempt ? 0 : roundAmount(Math.max(0, gain) * (100 - exempted) / 100 * (100 - allowance) / 100));
   const [taxable, socialbase] = [getTaxable(allowances.income), getTaxable(allowances.social)];
   const taxes = { income: roundAmount(taxable * GAIN_RATE / 100), social: roundAmount(socialbase * SOCIAL_RATE / 100), surtax: getSurtax(taxable) };
   return {
-    years, price, netprice, purchase, costs, flatcosts: costs > purchasecosts, works: improvement, flatworks: improvement > works, depreciation, cost, gain, exempt, allowances, taxable, socialbase, taxes, total: sum(Object.values(taxes))
+    years, price, netprice, purchase, costs, flatcosts: costs > purchasecosts, works: improvement, flatworks: improvement > works, depreciation, cost, gain, exempt, exempted: exempt ? 0 : roundAmount(Math.max(0, gain) * exempted / 100), allowances, taxable, socialbase, taxes, total: sum(Object.values(taxes))
   };
 }
 

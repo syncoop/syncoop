@@ -57,13 +57,13 @@ export async function waitFor(callback, message = 'Condition not reached', timeo
 const addresses = { street: '1 rue du Test', city: 'Strasbourg', postalcode: '67000', country: 'FR' };
 
 /** Create the default accounting numbers once, then an HOA and a condominium with two estates. */
-export async function createCondominium(fromdate = new Date()) {
+export async function createCondominium(fromdate = new Date(), language = undefined) {
   const admin = await createUser({ admin: true });
   if (await context.db.collection('accountingnumbers').countDocuments({ code: '450', region: 'fr' }) === 0) {
     await api('POST', '/accounting/number/defaults', { token: admin.token });
     await waitFor(async () => await context.db.collection('accountingnumbers').countDocuments({ region: 'fr', code: { $in: ['12', '103', '105', '131', '401', '441', '443', '450', '512', '601', '602', '603', '661', '662', '701', '702', '704', '711', '712', '713', '714', '715'] } }) === 22);
   }
-  const hoa = await api('POST', '/hoa', { token: admin.token, body: { name: 'My HOA', address: addresses, processing: config.legal.processing } });
+  const hoa = await api('POST', '/hoa', { token: admin.token, body: { name: 'My HOA', language, address: addresses, processing: config.legal.processing } });
   const condo = await api('POST', '/hoa/' + hoa.data._id + '/condominium', {
     token: admin.token,
     body: {

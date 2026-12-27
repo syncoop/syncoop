@@ -323,10 +323,10 @@ export default class FundraisingService {
     return fundraisings.unsetDocument(id(condoid.toString()), id(docid.toString()));
   }
 
-  /** The documents and the accounting entries are in the language of the owner of the association. */
+  /** The documents are created for the owner of the association, in its language. */
   async getManagerUser(condo) {
     const hoa = await this.container.get('hoa').getById(condo.hoa);
-    return this.container.get('user').getById(hoa.owner);
+    return { ...await this.container.get('user').getById(hoa.owner), language: await this.container.get('hoa').getLanguage(condo) };
   }
 
   getCallLabel(fundraising, splitindex) {

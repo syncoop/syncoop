@@ -43,7 +43,7 @@ const GROUPS = {
   ],
   rentals: [
     { key: 'lease', kinds: RENTALS, link: 'rentals' }, { key: 'revision', kinds: RENTALS, link: 'rentals' }, { key: 'building', kinds: RENTALS, link: 'details?tab=properties' }, { key: 'joint', kinds: ['owner'], link: 'details?tab=associates' },
-    { key: 'rural', kinds: RENTALS, link: 'rentals' }
+    { key: 'aid', kinds: RENTALS, link: 'rentals' }, { key: 'rural', kinds: RENTALS, link: 'rentals' }
   ],
   life: [
     { key: 'assembly', kinds: ['condo'], link: 'meeting' }, { key: 'sciassembly', kinds: ['sci'], link: 'meeting' }, { key: 'late', link: 'late', audit: true }, { key: 'matters', link: 'matters' },

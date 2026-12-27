@@ -20,7 +20,7 @@ describe('Late payments', () => {
     sent = [];
     contact.canSend = () => true;
     contact.sendPaymentReminder = async (person, values, language) => sent.push({ to: person.email, language, ...values });
-    c = await createCondominium(new Date(Date.now() - 60 * DAY));
+    c = await createCondominium(new Date(Date.now() - 60 * DAY), 'fr');
     books = getBooks(c);
     owner = await createUser();
     await api('POST', c.base + '/estate/' + c.estates[0]._id + '/owner', { token: c.admin.token, body: { type: 'user', user: { email: owner.email } } });
@@ -97,7 +97,7 @@ describe('Late payments', () => {
   });
 
   it('Should use the same follow-up for the tenants of an SCI', async () => {
-    const s = await createSCI();
+    const s = await createSCI({ language: 'fr' });
     const created = await s.f('POST', '/lease', { property: s.property._id, tenants: [{ firstname: 'Tina', lastname: 'Tenant', email: 'tina@example.com' }], startdate: YEAR + '-01-01', rent: 500, charges: 50, deposit: 0, dueday: 5 });
     expect(created.status, JSON.stringify(created.data)).to.equal(200);
     const get = async () => (await api('GET', s.base + '/late', { token: s.admin.token })).data[0];

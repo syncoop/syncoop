@@ -11,17 +11,15 @@
             <div v-if="item.bank">{{ $t('bank.balance', { date: formatDay(item.bank.date) }) }}: <MoneyValue :value="item.bank.balance" nomark /></div>
             <div v-if="item.waiting > 0" class="text-warning">{{ $t('bank.waiting', { count: item.waiting }) }}</div>
             <template v-if="item.sync">
-              <div>{{ item.sync.bank }} - {{ $t('bank.validuntil', { date: formatDay(item.sync.validuntil) }) }}</div>
+              <div>{{ item.sync.bank }}<template v-if="item.sync.validuntil"> - {{ $t('bank.validuntil', { date: formatDay(item.sync.validuntil) }) }}</template></div>
               <v-alert v-if="item.sync.error" type="warning" variant="tonal" density="compact">{{ $te('error.codes.' + item.sync.error) ? $t('error.codes.' + item.sync.error) : item.sync.error }}</v-alert>
             </template>
           </v-card-text>
           <v-card-actions v-if="canWrite" class="flex-wrap">
             <v-btn color="primary" variant="text" @click.stop="importFile(item)">{{ $t('bank.import') }}</v-btn>
-            <template v-if="syncing">
-              <v-btn v-if="item.sync && allowed" variant="text" :disabled="sending" @click.stop="synchronize(item)">{{ $t('bank.sync') }}</v-btn>
-              <v-btn v-if="allowed" variant="text" :disabled="sending" @click.stop="connect(item)">{{ $t(item.sync ? 'bank.renew' : 'bank.connect') }}</v-btn>
-              <v-btn v-if="item.sync" variant="text" @click.stop="ask('bank.disconnect', 'delete', '/bank/account/' + item._id + '/connection')">{{ $t('bank.disconnect') }}</v-btn>
-            </template>
+            <v-btn v-if="item.sync && (item.sync.provider || reading)" variant="text" :disabled="sending" @click.stop="synchronize(item)">{{ $t('bank.sync') }}</v-btn>
+            <v-btn v-if="!item.sync?.provider && (reading || usable.length > 0)" variant="text" :disabled="sending" @click.stop="connect(item)">{{ $t(item.sync ? 'bank.renew' : 'bank.connect') }}</v-btn>
+            <v-btn v-if="item.sync" variant="text" @click.stop="ask('bank.disconnect', 'delete', '/bank/account/' + item._id + '/connection')">{{ $t('bank.disconnect') }}</v-btn>
             <v-btn icon="mdi-pencil" size="small" variant="text" :title="$t('form.edit')" @click.stop="edit(item)"></v-btn>
             <v-btn v-if="!item.main" icon="mdi-delete" size="small" variant="text" :title="$t('form.remove')" @click.stop="ask('bank.remove', 'delete', '/bank/account/' + item._id)"></v-btn>
           </v-card-actions>
@@ -31,6 +29,11 @@
     <v-btn v-if="canWrite && !condoStore.isSCI" class="mt-4" variant="text" prepend-icon="mdi-plus" @click="edit()">{{ $t('bank.add') }}</v-btn>
     <p class="my-4 text-medium-emphasis">{{ $t('bank.help') }}</p>
     <p v-if="syncing && !allowed" class="my-4">{{ $t('bank.plan') }} <router-link :to="'/condominium/' + condoid + '/plan'">{{ $t('plan.title') }}</router-link></p>
+    <v-expansion-panels v-if="canWrite && keys.length > 0" class="mb-6">
+      <v-expansion-panel :title="$t('bankaccount.title')">
+        <v-expansion-panel-text><ConnectorAccounts :condoid="condoid" kind="bankaccount" @change="reload" /></v-expansion-panel-text>
+      </v-expansion-panel>
+    </v-expansion-panels>
 
     <v-tabs v-model="tab">
       <v-tab value="transactions">{{ $t('bank.transactions') }}</v-tab>
@@ -97,6 +100,7 @@
 </template>
 
 <script>
+import ConnectorAccounts from '@/components/ConnectorAccounts.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import BankService from '@/services/BankService'
@@ -111,6 +115,7 @@ export default {
   name: 'BankPage',
   mixins: [sci],
   components: {
+    ConnectorAccounts,
     FormDialog,
     MoneyValue
   },
@@ -120,6 +125,7 @@ export default {
     transactions: [],
     reconciliation: undefined,
     syncing: false,
+    keys: [], // Banks which give a key to their customer
     online: false,
     allowed: true, // Not when it needs the plan of the service
     tab: 'transactions',
@@ -129,6 +135,12 @@ export default {
     lists: {}
   }),
   computed: {
+    reading () {
+      return this.syncing && this.allowed
+    },
+    usable () {
+      return this.keys.filter(({ usable }) => usable)
+    },
     states () {
       return ['new', 'matched', 'ignored'].map(value => ({ value, label: this.$t('bank.state_' + value) }))
     },
@@ -146,8 +158,8 @@ export default {
   },
   mounted: async function () {
     try {
-      const [{ enabled, allowed }, { online }, targets, lists] = await Promise.all([this.call('get', '/bank/sync'), this.call('get', '/payments/options'), this.call('get', '/debits/targets'), this.loadLists()])
-      Object.assign(this, { syncing: enabled, allowed, online, targets, lists })
+      const [{ enabled, allowed, keys }, { online }, targets, lists] = await Promise.all([this.call('get', '/bank/sync'), this.call('get', '/payments/options'), this.call('get', '/debits/targets'), this.loadLists()])
+      Object.assign(this, { syncing: enabled, allowed, keys, online, targets, lists })
     } catch (error) {
       this.showError(error)
     }
@@ -183,6 +195,15 @@ export default {
         this.showError(error)
       }
     },
+    /** The key of a bank was added or removed: its accounts too. */
+    async reload () {
+      try {
+        this.keys = (await this.call('get', '/bank/sync')).keys
+      } catch (error) {
+        this.showError(error)
+      }
+      await this.refresh()
+    },
     select (accountid) {
       this.accountid = accountid
       this.refresh()
@@ -206,7 +227,7 @@ export default {
       this.$refs.dialog.open({
         title: this.$t('bank.import'),
         text: this.$t('bank.import_help'),
-        fields: [{ key: 'file', label: this.$t('bank.file'), type: 'file', required: true, accept: '.xml,.ofx,.csv,.txt,.cfo,.cfonb,.120' }],
+        fields: [{ key: 'file', label: this.$t('bank.file'), type: 'file', required: true, accept: '.pdf,.xml,.ofx,.csv,.txt,.cfo,.cfonb,.120' }],
         save: ({ file }) => BankService.upload(this.condoid, '/bank/account/' + _id + '/import', file),
         saved: result => this.showResult(result)
       })
@@ -224,18 +245,18 @@ export default {
     async connect ({ _id }) {
       let banks
       try {
-        banks = await this.call('get', '/bank/sync/banks')
+        banks = this.reading ? await this.call('get', '/bank/sync/banks') : []
       } catch (error) {
         this.showError(error)
         return
       }
       this.$refs.dialog.open({
         title: this.$t('bank.connect'),
-        text: this.$t('bank.connect_help'),
-        fields: [{ key: 'bank', label: this.$t('bank.bank'), type: 'select', required: true, items: banks.map(bank => ({ value: bank.name ?? bank, label: bank.name ?? bank })) }],
-        save: values => this.call('post', '/bank/account/' + _id + '/connection', values),
-        // The bank sends the user back to the callback page
-        saved: ({ url }) => window.location.assign(url)
+        text: this.reading ? this.$t('bank.connect_help') : undefined,
+        fields: [{ key: 'bank', label: this.$t('bank.bank'), type: 'select', required: true, items: [...this.usable.map(({ provider, name }) => ({ value: 'key ' + provider, label: this.$t('bankaccount.known', { name }) })), ...banks.map(bank => ({ value: bank.name ?? bank, label: bank.name ?? bank }))] }],
+        save: ({ bank }) => this.call('post', '/bank/account/' + _id + '/connection', bank.startsWith('key ') ? { provider: bank.slice(4) } : { bank }),
+        // The bank sends the user back to the callback page, unless its key is already here
+        saved: result => result.url ? window.location.assign(result.url) : this.showResult(result)
       })
     },
     getTargetName (target) {

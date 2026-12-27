@@ -111,9 +111,8 @@ export default class EmailExternalContactService {
     return !!this.smtp || process.env.NODE_ENV !== 'production';
   }
 
-  /** The representatives have no account, so no language: use the one of the region of the condominium. */
-  sendRepresentative(guest, { token, date, ...locals }, region) {
-    const language = LANGUAGES.includes(region) ? region : DEFAULT_LANGUAGE;
+  /** The representatives have no account, so no language: use the one of the organisation. */
+  sendRepresentative(guest, { token, date, ...locals }, language) {
     return this.send(guest.contact.email, 'representative', {
       ...locals,
       user: guest,

@@ -315,13 +315,14 @@ export default class MailService {
     const batch = id();
     const createAll = async (funds = [], units = undefined) => {
       const created = [];
+      const language = await this.container.get('hoa').getLanguage(condo);
       for (const [index, { key, firstname, lastname, company, email, address, owner }] of chosen.entries()) {
         // Each convening letter is made just before it is sent
         const own = kind === 'convocation';
         const file = own ? undefined : await documents.writeFile(condo._id, content);
         created.push(await mailings.create({
           condo: condo._id, batch, kind, subject: document.name.slice(0, 200), document: document._id, ...(assembly && { assembly: assembly._id, owner }), sender,
-          recipient: { key, firstname, lastname, company, email, address }, channel: target.provider || channel, method, language: condo.region === 'fr' || condo.type === 'sci' ? 'fr' : 'en',
+          recipient: { key, firstname, lastname, company, email, address }, channel: target.provider || channel, method, language,
           state: channel === 'manual' ? 'prepared' : 'queued', events: [], proofs: [], ...(auth && { auth }), ...(REGISTERED.includes(kind) && !registered && { acknowledged: true }), ...(target.test && { test: true }), ...(funds[index] && { fund: funds[index], units }),
           ...(channel === 'tracked' && { number: 'S' + new Date().toISOString().slice(0, 10).replaceAll('-', '') + '-' + randomBytes(6).toString('hex').toUpperCase() }), ...(file && { file, hash: hash(content) })
         }));

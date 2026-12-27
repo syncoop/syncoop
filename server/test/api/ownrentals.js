@@ -151,6 +151,13 @@ describe('Capital gains', () => {
     expect(done.sold).to.equal(true);
     expect(done.result).to.include({ years: 9, price: 180000, netprice: 178000, gain: 55500 });
     expect((await s.call(s.associate.token)('PUT', '/gain/' + s.property._id, { price: 1 })).status).to.equal(401);
+    // An associate who lives there: 60% of the shares, for half of the building
+    const exempt = (type) => s.f('PUT', '/gain/' + s.property._id, { salecosts: 2000, exemptions: [{ associate: s.associates[0]._id, type, rate: 50 }] });
+    expect((await exempt('home')).status).to.equal(200);
+    const { result: free } = await getGain();
+    expect(free.exempted).to.equal(16650);
+    expect(free.taxable).to.equal(Math.round(done.result.taxable * 70) / 100);
+    expect((await exempt('modest')).status).to.equal(400);
     const is = await createSCI({ regime: 'is' });
     expectCode(await is.f('GET', '/gains'), 'sci_regime');
   });
@@ -173,6 +180,17 @@ describe('Capital gains', () => {
     expect(owners.map(({ gain }) => gain)).to.deep.equal([33300, 22200]);
     await s.f('PUT', '/gain/' + s.property._id, { price: 160000, saledate: YEAR + '-12-31', residence: true });
     expect((await getGain()).result.gain).to.equal(52500);
+    // Each owner has their own exemptions, on their share
+    const exempt = (exemptions) => s.f('PUT', '/gain/' + s.property._id, { price: 160000, saledate: YEAR + '-12-31', exemptions });
+    const [one, two] = s.associates.map(({ _id }) => _id);
+    expect((await exempt([{ associate: one, type: 'home', rate: 100 }, { associate: two, type: 'modest', rate: 50 }])).status).to.equal(200);
+    const free = await getGain();
+    expect(free.owners.map(({ exempted, taxable }) => [exempted, taxable])).to.deep.equal([[33300, 0], [11100, 11100]]);
+    expect(free.result).to.include({ gain: 55500, exempted: 44400, taxable: 11100 });
+    for (const wrong of [[{ associate: s.property._id, type: 'home', rate: 100 }], [{ associate: one, type: 'home', rate: 100 }, { associate: one, type: 'first', rate: 10 }], [{ associate: one, type: 'home', rate: 101 }]]) {
+      expect((await exempt(wrong)).status).to.equal(400);
+    }
+    await exempt([]);
     const setProfessional = async ({ _id, name }) => {
       const [firstname, lastname] = name.split(' ');
       const { status, data } = await s.f('PUT', '/associate/' + _id, { firstname, lastname, email: '', professional: true });

@@ -15,6 +15,7 @@ const schema = Joi.object().keys({
   owner: Joi.objectId().mongoid().required(),
   users: Joi.array().items(Joi.objectId().mongoid()),
   accountants: Joi.array().items(Joi.objectId().mongoid()), // They see everything, and change nothing
+  language: Joi.string().valid('en', 'fr'), // Of its documents, and of the messages to people without account
   twofactor: Joi.boolean(), // The managers and the accountants need the two-step sign-in
   look,
   processing: Joi.object().keys({ version: Joi.string().required(), date: Joi.date().required(), user: Joi.objectId().mongoid().required() }) // Accepted data processing agreement

@@ -4,6 +4,7 @@ import { latefees, reminders } from '../db/management.js';
 import * as fundraisings from '../db/fundraisings.js';
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
+import { getAidDate, getAidPart } from './aidrules.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { isCurrentOwner } from './owners.js';
 import { runAlone } from './lock.js';
@@ -51,14 +52,19 @@ export default class LateService {
     const list = [];
     for (const lease of (await sci.leases.getAll(condo._id, {}, { num: 1 })).filter(isWanted)) {
       const { calls, received, payments, advance } = await rentals.getAccount(lease);
-      const all = calls.map(({ type, label, period, date, duedate, total, remaining, credited }) => ({
-        type: type === 'fee' ? 'fee' : (isSettlement({ period }) ? 'settlement' : 'rent'), label: type === 'fee' ? label : period, date: date || duedate, duedate: toDay(duedate), amount: total, remaining, credited: sum(Object.values(credited || {})), ...(type === 'fee' && { fee: true })
+      const all = calls.map(({ type, label, period, date, duedate, total, remaining, pending = 0, credited }) => ({
+        type: type === 'fee' ? 'fee' : (isSettlement({ period }) ? 'settlement' : 'rent'), label: type === 'fee' ? label : period, date: date || duedate, duedate: toDay(duedate), amount: total, remaining: roundAmount(remaining - pending), credited: sum(Object.values(credited || {})), ...(type === 'fee' && { fee: true })
       }));
       list.push({
         target: lease._id, label: rentals.getTenantName(lease), payer: 'lease', credit: advance || 0,
         lines: all.filter(({ remaining }) => remaining > 0).map(({ credited, ...line }) => line),
         // What a credit note cancels was never due. Only the rest of it is used as a payment
-        all: all.map(({ credited, ...line }) => ({ ...line, amount: roundAmount(line.amount - credited) })).filter(({ amount }) => amount > 0),
+        // The part of the housing benefit office is only due when it pays
+        all: all.flatMap(({ credited, ...line }, index) => {
+          const amount = roundAmount(line.amount - credited);
+          const part = Math.min(getAidPart(lease, calls[index]), Math.max(0, amount));
+          return [{ ...line, amount: roundAmount(amount - part) }, { ...line, amount: part, duedate: getAidDate(calls[index]) }];
+        }).filter(({ amount }) => amount > 0),
         payments: [...received, ...payments.filter(({ credit }) => credit).map(({ date, amount }) => ({ date, amount }))]
       });
     }
@@ -271,13 +277,9 @@ export default class LateService {
     return used;
   }
 
-  getLanguage(condo, { payer }) {
-    return payer === 'lease' || condo.region === 'fr' ? 'fr' : 'en';
-  }
-
   async sendSms(condo, item, { kind, lines, total }) {
     const sms = this.container.get('sms');
-    const language = this.getLanguage(condo, item);
+    const language = await this.container.get('hoa').getLanguage(condo);
     const text = sms.getText(condo, 'sms_' + kind, language, {
       amount: total.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', { minimumFractionDigits: 2 }), date: lines[0].duedate, what: sms.getText(condo, item.payer === 'lease' ? 'sms_rent' : 'sms_estate', language, { num: item.num })
     });
@@ -292,7 +294,7 @@ export default class LateService {
     }
     const isLease = item.payer === 'lease';
     const link = isLease ? await this.container.get('payment').getLeaseLink(condo, item.target) : undefined;
-    const language = this.getLanguage(condo, item);
+    const language = await this.container.get('hoa').getLanguage(condo);
     const sent = await Promise.all(people.map((person) => contact.sendPaymentReminder(person, { ...values, isLease, condoname: condo.name, num: item.num, link }, language)));
     if (!sent.some(Boolean)) {
       throw new RuleError('reminder_unsent', 'The email cannot be sent.');

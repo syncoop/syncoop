@@ -5,7 +5,7 @@ Management of French condominiums, property companies (SCI) and rentals in one's
 - **Condominiums**: accounting and its five statements, budgets, calls for funds, works fund and plan, assemblies with votes in the room, by correspondence or by a representative, sales of estates (figures before the promise, statement for the notary, opposition to the price), national register
 - **SCI**, with income tax (IR) or corporate tax (IS): leases, rents, receipts, revisions, associates, figures of the declarations 2072, 2065 and 2033, VAT
 - **Rentals in one's own name**, furnished (LMNP, LMP) or not: the same leases and accounts, flat rate and real expenses compared, depreciation and its limit, deficits, figures of the declarations 2031, 2033 and 2044
-- **Sales of properties**, for an SCI with income tax or an owner: estimate of the taxes on the capital gain
+- **Sales of properties**, for an SCI with income tax or an owner: estimate of the taxes on the capital gain, with the common exemptions of each owner, such as the main home
 - **Tourist rentals**, for an SCI or an owner: income by platform, commissions, nights, tourist tax, VAT of the hotel services and of the foreign platforms. Only the management and the accounts: no bookings, no contact with the guests
 - **All of them**: bank statements and direct debits, reading of the invoices, late payments with interest, letters with proof, electronic invoices, incidents, meters, calendar, documents, messages, AI assistants
 
@@ -51,7 +51,7 @@ docker compose up -d --build
 
 `scripts/check-hosting.sh` tries the whole installation, a backup and its restore, in separate containers which it removes.
 
-**Bank accounts**: the statements are imported from files (CAMT.053, OFX, CFONB 120, CSV). To read them automatically, create an application on [Enable Banking](https://enablebanking.com), with `https://<address>/bank/callback` as redirect address, then set `BANK_SYNC_APPLICATION` and `BANK_SYNC_KEY`. Check its price and its contract first. Each manager gives their agreement to their bank, for up to 180 days.
+**Bank accounts**: the statements are imported from files (CAMT.053, OFX, CFONB 120, CSV, or PDF when its lines match its balances). To read them automatically, create an application on [Enable Banking](https://enablebanking.com), with `https://<address>/bank/callback` as redirect address, then set `BANK_SYNC_APPLICATION` and `BANK_SYNC_KEY`. Check its price and its contract first. Each manager gives their agreement to their bank, for up to 180 days. The customers of [Qonto](https://qonto.com/fr) need none of this: they fill in the key of their own account in the page "Bank", the same one as for the electronic invoices.
 
 **Letters**: every letter is followed with its dates and proofs. There are three ways to send one:
 
@@ -117,7 +117,7 @@ The server asks the providers for the result of a payment: there is no webhook t
 
 > The invoices of the plan are PDF files. A French company also has to send them through a registered platform once it is concerned (September 2027 for the small ones).
 
-**Electronic invoices**: optional. Each condominium or SCI connects its own account of a French registered platform, [SUPER PDP](https://www.superpdp.tech) or [B2Brouter](https://www.b2brouter.net), in its page "Electronic invoices". The server asks it every hour. Without one, the file of an invoice (CII, EN 16931) can be downloaded.
+**Electronic invoices**: optional. Each condominium or SCI connects its own account of a French registered platform, [SUPER PDP](https://www.superpdp.tech), [B2Brouter](https://www.b2brouter.net) or [Qonto](https://qonto.com/fr), in its page "Electronic invoices". The server asks it every hour. Without one, an invoice can be downloaded, as a Factur-X file (a PDF with the data inside, PDF/A-3) or as its data only (CII, EN 16931).
 
 **Reading of the invoices**: a manager gives the PDF or the photo of an invoice, and the expense (or the operation of an SCI) is filled in. They check it before anything is saved. The file stays attached, only for the managers, and an invoice which looks like a known one is reported.
 
@@ -126,6 +126,8 @@ The server asks the providers for the result of a payment: there is no webhook t
 - Another service is another module, see below.
 
 > Before using an external service, check your contract with it, and add it to your processors (`VITE_LEGAL_STORAGE`): it can process the documents outside the European Union.
+
+**Languages**: each organisation has a language for its documents, letters, text messages and emails to people without account. It is the one of the application when the organisation is created, and its owner can change it. The contracts and the receipts of the rentals are always in French. The notifications follow the language of each user.
 
 **Joint ownership**: the owners of a rental in one's own name have shares, with a date for each change. What each one paid or received personally is compared to their part, and the page of the owners tells who owes what. The contracts name all of them. The deficits, the limit of 23,000 € and the professional status are followed by owner. The shares are the same for all the properties of an activity: create another one for other shares. A lot of a condominium can also have several owners: all of them can read, and their common representative is called to the assemblies and votes. Without a designated one, the convening letter goes to each owner.
 

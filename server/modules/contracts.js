@@ -5,7 +5,8 @@ export const DATA = ['identity', 'email', 'phone', 'address', 'letter', 'documen
 
 /**
  * What a module of each kind gives. With `account`, a customer connects its own account: the module also describes the `fields` of this account
- * ({ key, secret, optional, live, max }), and has `check(credentials, reference)`, which fails when they are wrong.
+ * ({ key, secret, optional, live, max }), and has `check(credentials, reference)`, which fails when they are wrong. With `shares: { kind, id }`, another module has the
+ * same fields for the same account: what is filled in for one is proposed for the other one.
 
  *
  * With `settings`, the administrators configure the module on the website: { key, type, secret, optional, value, max, pattern, boundTo, label, help }. A
@@ -33,8 +34,10 @@ export const CONTRACTS = {
     fromServer: (config, id) => ({ charges: config.chargePayments || !config.plan?.providers[id] })
   },
   /**
-   * Registered platforms ("plateformes agréées"): `send(credentials, { id, xml })` which returns { reference }, `getStatus(credentials, reference)` which
-   * returns { state, reason, events }, `getReceived(credentials, known)`, `getPDF`, `refuse` and `collect`. They all receive the file made by `cii.js`.
+   * Registered platforms ("plateformes agréées"): `send(credentials, { id, xml, createPDF, reference })` which returns { reference }, `getStatus(credentials, reference)` which
+   * returns { state, reason, events }, `getReceived(credentials, known)`, `getPDF(credentials, reference, isSent)`, `refuse` and `collect(credentials, reference, { amount, date, rate, complete })`,
+   * where `complete` tells that nothing remains to pay. They receive the file made by `cii.js`, or the Factur-X one of `createPDF()`. When an invoice is added, then not sent, the
+   * error has its `reference`, which is given back to `send` the next time.
    */
   einvoice: { account: true, functions: ['send', 'getStatus', 'getReceived', 'getPDF', 'refuse', 'collect'] },
   /** Declaration of a condominium: `download` what is known, make a declaration with it (`toUpdate`), and `update`. */
@@ -76,6 +79,11 @@ export const CONTRACTS = {
   registersearch: { single: true, functions: ['search'] },
   /** Agreement of the user on the site of the bank (`connect`, then `open`), and reading of the accounts. */
   bank: { single: true, functions: ['getBanks', 'connect', 'open', 'close', 'getTransactions', 'getBalance'] },
+  /**
+   * Banks which give a key to their customer, for their own accounts: `getAccounts(credentials)` returns { account, iban, name }. The two others are the ones of `bank`, with the `credentials`
+   * first. The error `bank_key` ends the reading.
+   */
+  bankaccount: { account: true, functions: ['getAccounts', 'getTransactions', 'getBalance'] },
   /** `read({ content, type }, own, settings)` returns { source, fields }, with the fields of `cleanFields`. The managers are told who (`company`) gets the document. */
   invoice: {
     single: true, functions: ['read'], texts: ['company'],

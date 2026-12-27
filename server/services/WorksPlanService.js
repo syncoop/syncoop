@@ -164,7 +164,7 @@ export default class WorksPlanService {
       if (!work && !works.some(isOpen)) {
         throw new RuleError('plan_empty', 'There are no planned works.');
       }
-      const { language, texts, money } = this.getTools(condo);
+      const { language, texts, money } = await this.getTools(condo);
       const describe = ({ title, year, cost }) => [year, title, cost !== undefined && money(cost)].filter(Boolean).join(' - ');
       const { _id: agendaitem } = await this.container.get('assembly').createAgendaItem(condo._id, assembly._id, {
         level: 0, state: 'opened', majority: majority || 'absolute',
@@ -227,14 +227,14 @@ export default class WorksPlanService {
     });
   }
 
-  getTools(condo) {
-    const language = condo.region?.startsWith('fr') ? 'fr' : 'en';
+  async getTools(condo) {
+    const language = await this.container.get('hoa').getLanguage(condo);
     return { language, texts: getTexts({ language }), money: (amount) => amount.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', { style: 'currency', currency: 'EUR' }) };
   }
 
   /** The plan as a document, for the assembly: everybody can read it. */
   async createDocument(condo) {
-    const { language, texts, money } = this.getTools(condo);
+    const { language, texts, money } = await this.getTools(condo);
     const today = getToday();
     const plan = await this.getPlan(condo, false);
     const html = render({

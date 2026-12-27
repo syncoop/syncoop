@@ -146,8 +146,8 @@ export default class PrivacyService {
     const before = (days) => new Date(now.getTime() - days * DAY);
     const leases = db.get('scileases');
     let tenants = 0;
-    for (const { _id, tenants: list } of await leases.find({ enddate: { $lt: before(tenantContact) }, $or: [{ 'tenants.email': { $exists: true } }, { 'tenants.phone': { $exists: true } }] })) {
-      await leases.update({ _id }, { $set: { tenants: list.map(({ firstname, lastname }) => ({ firstname, lastname })) } });
+    for (const { _id, tenants: list } of await leases.find({ enddate: { $lt: before(tenantContact) }, $or: [{ 'tenants.email': { $exists: true } }, { 'tenants.phone': { $exists: true } }, { 'aid.claimnumber': { $exists: true } }] })) {
+      await leases.update({ _id }, { $set: { tenants: list.map(({ firstname, lastname }) => ({ firstname, lastname })) }, $unset: { 'aid.claimnumber': '' } });
       tenants++;
     }
     const documents = this.container.get('document');

@@ -96,6 +96,7 @@ export default class HOAService {
   }
 
   async create(userid, hoa) {
+    hoa.language ??= (await this.container.get('user').getById(id(userid.toString())))?.language === 'fr' ? 'fr' : 'en';
     hoa.processing = this.getProcessing(userid, hoa.processing);
     // The managers are added afterwards, from their email address
     delete hoa.users;
@@ -105,6 +106,15 @@ export default class HOAService {
 
     this.logger.info('Creating new HOA for user #' + userid);
     return hoas.create(id(userid.toString()), hoa);
+  }
+
+  /**
+   * One rule for the documents, the letters, the text messages and the emails to people without account: the language of the organisation, or else
+   * the one of the law of the condominium. The users have their own one for their notifications.
+   */
+  async getLanguage(condo) {
+    const { language } = (condo.hoa && await this.getById(condo.hoa)) || {};
+    return language || (condo.type === 'sci' || condo.region?.startsWith('fr') ? 'fr' : 'en');
   }
 
   update(hoaid, hoa) {

@@ -20,7 +20,7 @@ export default function (app, container) {
     const track = tracked && ((req, objectid) => container.get('track').create({ user: req.user._id, condo: req.params.condoid, action: tracked[1], objecttype: tracked[0], objectid: objectid || req.params.itemid || req.params.condoid }));
     app[method]('/condominium/:condoid' + path, authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, method === 'get' ? 'read' : 'write'), checkReader, ...before, async (req, res) => {
       try {
-        const result = await task(req.condo, { itemid: req.params.itemid, body: req.body ?? {}, query: req.query, user: req.user, file: req.file });
+        const result = await task(req.condo, { itemid: req.params.itemid, provider: req.params.provider, body: req.body ?? {}, query: req.query, user: req.user, file: req.file });
         if (result === null || result === undefined || result.matched === 0 || result.deleted === 0) {
           return res.sendStatus(404);
         }
@@ -52,6 +52,10 @@ export default function (app, container) {
 
   route('get', '/bank/sync', (condo) => bank.getSync(condo));
   route('get', '/bank/sync/banks', () => bank.getBanks());
+  // Banks which give a key to their customer
+  route('get', '/bank/providers', (condo) => bank.connectors.getAll(condo._id));
+  route('put', '/bank/providers/:provider', (condo, { provider, body }) => bank.saveKey(condo, provider, body), ['bankaccount', 'connected']);
+  route('delete', '/bank/providers/:provider', (condo, { provider }) => bank.removeKey(condo, provider), ['bankaccount', 'disconnected']);
   route('post', '/bank/account/:itemid/connection', (condo, { itemid, body, user }) => bank.connect(condo, itemid, body, user), ['bankaccount', 'updated']);
   route('post', '/bank/connection', (condo, { body, user }) => bank.finishConnection(condo, body, user), ['bankaccount', 'connected']);
   route('delete', '/bank/account/:itemid/connection', (condo, { itemid }) => bank.disconnect(condo, itemid), ['bankaccount', 'disconnected']);

@@ -1,5 +1,7 @@
 import * as sci from '../db/sci.js';
+import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
+import { getAidPart } from './aidrules.js';
 import { getLeaseTerms, getToday, isSettlement } from './scirules.js';
 
 const isSame = (a, b) => String(a) === String(b);
@@ -56,7 +58,8 @@ export default class LeaseLetterService {
     const pick = ({ type, period, label, fromdate, todate, covers, duedate, rent, charges, vat, number, total, remaining }) => ({ type, period, label, fromdate, todate, duedate, rent, charges, vat, number, total, remaining, ...covers });
     if (kind === 'notice') {
       const call = find('rent');
-      return { call: call._id, figures: { ...pick(call), vatrate: lease.vat, late: lease.late, advance: lease.advance } };
+      const aid = getAidPart(lease, call);
+      return { call: call._id, figures: { ...pick(call), vatrate: lease.vat, late: lease.late, advance: lease.advance, ...(aid > 0 && { aid, office: lease.aid.office }) } };
     }
     if (kind === 'settlement') {
       const call = find('settlement');
@@ -81,7 +84,7 @@ export default class LeaseLetterService {
       if (late.length === 0) {
         throw new RuleError('reminder_none', 'Nothing is late.');
       }
-      return { figures: { total: lease.late, calls: late.map((call) => ({ ...pick(call), type: call.type === 'fee' ? 'fee' : (isSettlement(call) ? 'settlement' : 'rent') })) } };
+      return { figures: { total: lease.late, calls: late.map((call) => ({ ...pick(call), remaining: roundAmount(call.remaining - (call.pending || 0)), type: call.type === 'fee' ? 'fee' : (isSettlement(call) ? 'settlement' : 'rent') })) } };
     }
     return { figures: { ...(current || getLeaseTerms(lease, new Date())), deposit: lease.deposit } };
   }

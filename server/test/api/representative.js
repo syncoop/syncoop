@@ -10,11 +10,11 @@ describe('Representatives and convening letters', () => {
     ({ default: container } = await import('../../container.js'));
     externalcontact = container.get('externalcontact');
     sendRepresentative = externalcontact.sendRepresentative;
-    externalcontact.sendRepresentative = async (guest, values, region) => {
-      emails.push({ to: guest.contact.email, region, ...values });
+    externalcontact.sendRepresentative = async (guest, values, language) => {
+      emails.push({ to: guest.contact.email, language, ...values });
       return {};
     };
-    c = await createCondominium();
+    c = await createCondominium(undefined, 'fr');
     token = c.admin.token;
     users = [await createUser(), await createUser()];
     for (const [index, user] of users.entries()) {
@@ -54,7 +54,7 @@ describe('Representatives and convening letters', () => {
     await received(1);
     expect((await a.attend(1, guest('paul', 'Paul@test.com'))).status).to.equal(200);
     await received(2);
-    expect(emails[1]).to.include({ to: 'paul@test.com', key: 'representative', region: 'fr', place: 'Town hall', token: emails[0].token });
+    expect(emails[1]).to.include({ to: 'paul@test.com', key: 'representative', language: 'fr', place: 'Town hall', token: emails[0].token });
     expect(emails[1].owners).to.have.length(2);
     const votetoken = emails[0].token;
 
@@ -158,7 +158,7 @@ describe('Representatives and convening letters', () => {
     expect((await resend(users[0])).data.code).to.equal('link_unsent');
   });
 
-  it('Should write the email in the language of the region', async () => {
+  it('Should write the email in the language of the organisation', async () => {
     const values = { key: 'voteopened', owners: ['Ann & Bob'], label: 'AG', date: new Date('2030-06-01T12:00:00Z'), place: 'Mairie', condoname: 'Lilas', token: 'abc' };
     const recipient = { contact: { firstname: 'Paul', email: 'paul@test.com' } };
     const { subject, html, text } = await sendRepresentative.call(externalcontact, recipient, values, 'fr');
@@ -185,7 +185,7 @@ describe('Representatives and convening letters', () => {
       const { data: assembly } = await api('GET', a.url, { token });
       expect(assembly).to.include({ place: 'School', organizer: c.admin.email });
       const list = async (as) => (await api('GET', c.base + '/document', { token: as.token })).data.filter(({ _id }) => _id === assembly.convocation);
-      expect((await list(c.admin))[0].name).to.equal('Convening letters - Yearly');
+      expect((await list(c.admin))[0].name).to.equal('Convocations - Yearly');
       expect(await list(users[0])).to.deep.equal([]);
       expect((await update('Elsewhere')).data.code).to.equal('convocation_exists');
       await api('DELETE', c.base + '/document/' + assembly.convocation, { token });
@@ -201,7 +201,7 @@ describe('Representatives and convening letters', () => {
     const generatePDF = documents.generatePDF;
     const a = await create([]);
     const generate = (as = c.admin) => api('POST', a.url + '/attendancesheet', { token: as.token });
-    const list = async (as) => (await api('GET', c.base + '/document', { token: as.token })).data.filter(({ name }) => name === 'Attendance sheet - Yearly').map(({ _id }) => _id);
+    const list = async (as) => (await api('GET', c.base + '/document', { token: as.token })).data.filter(({ name }) => name === 'Feuille de présence - Yearly').map(({ _id }) => _id);
     try {
       documents.generatePDF = async () => ({ _id: new ObjectId(), filetype: 'pdf' });
       expect((await generate()).data.code).to.equal('attendancesheet_refused');

@@ -70,7 +70,7 @@ export default class LogbookService {
 
   /** The book as a document, seen by everybody: each co-owner can read it. */
   async createDocument(condo) {
-    const language = condo.region?.startsWith('fr') ? 'fr' : 'en';
+    const language = await this.container.get('hoa').getLanguage(condo);
     const texts = getTexts({ language });
     const { entries, contracts: running } = await this.getAll(condo);
     const places = await this.getPlaceNames(condo, texts);

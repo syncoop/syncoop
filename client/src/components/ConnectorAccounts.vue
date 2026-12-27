@@ -44,7 +44,7 @@ export default {
     condoid: { type: String, default: undefined },
     hoaid: { type: String, default: undefined }, // Instead of `condoid`, for the letters, the signatures, the text messages and the drive
     own: { type: Boolean, default: false }, // The ones of the user
-    kind: { type: String, required: true } // Texts: `mail`, `sign`, `online`, `einvoice`, `register`, `drive` or `sms`
+    kind: { type: String, required: true } // Texts: `mail`, `sign`, `online`, `einvoice`, `register`, `drive`, `sms` or `bankaccount`
   },
   emits: ['change'],
   data: () => ({
@@ -56,7 +56,7 @@ export default {
       return this.$i18n.locale
     },
     path () {
-      return { mail: '/mail', sign: '/signature', online: '/payments/accounts', einvoice: '/einvoices/accounts', register: '/register/accounts', drive: '/drive', sms: '/sms' }[this.kind]
+      return { mail: '/mail', sign: '/signature', online: '/payments/accounts', einvoice: '/einvoices/accounts', register: '/register/accounts', drive: '/drive', sms: '/sms', bankaccount: '/bank/providers' }[this.kind]
     }
   },
   mounted: function () {
@@ -98,14 +98,14 @@ export default {
       })
     },
     /** Some accounts tell by themselves whether they are test ones. */
-    edit ({ provider, name, private: isPrivate, fields, connected, test, values, choice, connect, drive }) {
+    edit ({ provider, name, private: isPrivate, fields, connected, shared, test, values, choice, connect, drive }) {
       const hasChoice = choice && provider !== 'superpdp'
       this.$refs.dialog.open({
         title: name, text: isPrivate || connect ? undefined : this.$t(this.kind + '.providers.' + provider + '.account'), values: { test: connected ? test : hasChoice, ...values, ...this.getChoices(drive) },
         fields: ({ test: isTest }) => [
           ...(hasChoice ? [{ key: 'test', type: 'checkbox', label: this.$t('connector.test_choice') }] : []),
           ...fields.filter(({ live }) => !live || !isTest).map(({ key, label, secret, optional }) => ({
-            key, type: key === 'pem' ? 'textarea' : (secret ? 'password' : 'text'), required: !optional && !(secret && connected), label: isPrivate ? getText(label, this.locale) || key : this.$t(this.kind + '.providers.' + provider + '.' + (key === 'account' ? 'account_label' : key)), hint: secret && connected ? this.$t('connector.keep') : undefined
+            key, type: key === 'pem' ? 'textarea' : (secret ? 'password' : 'text'), required: !optional && !(secret && (connected || shared)), label: isPrivate ? getText(label, this.locale) || key : this.$t(this.kind + '.providers.' + provider + '.' + (key === 'account' ? 'account_label' : key)), hint: secret && (connected || shared) ? this.$t(connected ? 'connector.keep' : 'connector.shared') : undefined
           })),
           ...this.getChoiceFields()
         ],

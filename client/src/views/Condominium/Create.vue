@@ -65,6 +65,7 @@ import Estateset from '../../components/form/Estateset.vue'
 import RegionSelection from '../../components/form/RegionSelection.vue'
 import HOAService from '../../services/HOAService'
 import UIService from '@/services/UIService'
+import { useLangStore } from '@/store/lang'
 
 export default {
   name: 'CondoCreate',
@@ -77,7 +78,7 @@ export default {
     form: {
       condo: {
         name: null,
-        region: 'en'
+        region: useLangStore().language // The law and the chart of accounts
       },
       estatesets: [
         {

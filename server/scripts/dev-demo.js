@@ -47,7 +47,7 @@ export async function createDemo({ container, db, config }) {
       }
       people.push({ email, firstname, lastname });
     }
-    const hoa = await call('POST', '/hoa', { name: 'Syndic de démonstration', address, processing: config.legal.processing });
+    const hoa = await call('POST', '/hoa', { name: 'Syndic de démonstration', address, language: 'fr', processing: config.legal.processing });
     await createCondominium({ call, invoice, people, hoa });
     await createCompany({ call, invoice, people, hoa });
     await createOwner({ call, people, hoa });

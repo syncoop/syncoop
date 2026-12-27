@@ -44,6 +44,10 @@
             <tr><td>TVA {{ figures.vatrate }} %</td><td class="text-right">{{ formatAmount(figures.vat) }} €</td></tr>
           </template>
           <tr><td><strong>{{ figures.total < 0 ? 'En votre faveur' : 'Total' }}</strong></td><td class="text-right"><strong>{{ formatAmount(Math.abs(figures.total)) }} €</strong></td></tr>
+          <template v-if="figures.aid">
+            <tr><td>Aide au logement versée par la {{ figures.office === 'msa' ? 'MSA' : 'Caf' }} au bailleur</td><td class="text-right">- {{ formatAmount(figures.aid) }} €</td></tr>
+            <tr><td><strong>Reste à votre charge</strong></td><td class="text-right"><strong>{{ formatAmount(figures.total - figures.aid) }} €</strong></td></tr>
+          </template>
         </tbody>
       </v-table>
       <p>{{ figures.total < 0 ? (kind === 'correction' ? 'Cette somme est déduite de ce que vous devez, ou de vos prochaines échéances.' : 'Cette somme sera déduite de vos prochaines échéances.') : 'À payer au plus tard le ' + formatDay(figures.duedate) + '.' }}</p>

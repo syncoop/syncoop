@@ -6,6 +6,7 @@ import { roundAmount } from './AccountingService.js';
 import { Connectors } from './connectors.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { buildInvoice } from './einvoice/cii.js';
+import { embedInvoice, renderInvoice } from './einvoice/facturx.js';
 import { change, runAlone } from './lock.js';
 import { isVatLiable } from './ownerrules.js';
 import { addDays, getToday, isSettlement, toDay } from './scirules.js';
@@ -89,7 +90,7 @@ export default class EInvoiceService {
     const period = !isSettlement(call) ? call.period : 'année ' + call.period;
     const where = property?.label ? ' - ' + property.label : '';
     return {
-      call, lease, date: getToday(),
+      call, lease,
       invoice: {
         number: call.number, date: getToday(), duedate: call.duedate, from: call.covers?.fromdate || call.fromdate, to: call.covers?.todate || call.todate, rate: lease.vat, vat: call.vat || 0, iban: account?.iban, preceding,
         seller: { name: condo.name, siren, address }, buyer: { name: lease.business.name, siren: lease.business.siren, address: property?.address },
@@ -98,9 +99,14 @@ export default class EInvoiceService {
     };
   }
 
-  /** To check it, or to send it by hand to another platform. */
-  async getFile(condo, callid) {
-    return Buffer.from(buildInvoice((await this.prepareCall(condo, callid)).invoice), 'utf8');
+  /** To check it, or to send it by hand to another platform: only the data, or a PDF with the data inside (Factur-X). */
+  async getFile(condo, callid, format = undefined) {
+    const { invoice } = await this.prepareCall(condo, callid);
+    return format === 'pdf' ? this.createPDF(invoice) : Buffer.from(buildInvoice(invoice), 'utf8');
+  }
+
+  async createPDF(invoice) {
+    return embedInvoice(await this.container.get('document').renderPDF(renderInvoice(invoice)), invoice);
   }
 
   send(condo, callid) {
@@ -109,12 +115,18 @@ export default class EInvoiceService {
       if (!platform) {
         throw new RuleError('connector_missing', 'This provider is not connected.');
       }
-      const { call, lease, date, invoice } = await this.prepareCall(condo, callid);
+      const { call, lease, invoice } = await this.prepareCall(condo, callid);
       const [previous] = await einvoices.getAll(condo._id, { call: call._id });
       // What was sent to the test platform can be sent again for real
       if (previous && !RETRY.includes(previous.state) && !(previous.test && !platform.test)) {
         throw new RuleError('einvoice_sent', 'This invoice was already sent.');
       }
+      // The platform already has it, with its date, but could not send it
+      const known = previous?.state === 'failed' && previous.reference && previous.provider === platform.provider && previous.test === platform.test ? previous : undefined;
+      if (known) {
+        invoice.date = known.date;
+      }
+      const { date } = invoice;
       await einvoices.remove(condo._id, { call: call._id });
       const amount = roundAmount(call.rent + call.charges);
       const created = await einvoices.create({
@@ -122,14 +134,16 @@ export default class EInvoiceService {
         partner: { name: lease.business.name, siren: lease.business.siren }, total: Math.abs(roundAmount(amount + (call.vat || 0))), vat: Math.abs(call.vat || 0), call: call._id, lease: lease._id, collected: 0, checked: new Date()
       });
       try {
-        const { reference, state, reason } = await this.getProvider(platform.provider).send(await this.connectors.getCredentials(condo._id, platform.provider), { id: created._id.toString(), xml: buildInvoice(invoice) });
+        const { reference, state, reason } = await this.getProvider(platform.provider).send(await this.connectors.getCredentials(condo._id, platform.provider), {
+          id: created._id.toString(), xml: buildInvoice(invoice), createPDF: () => this.createPDF(invoice), reference: known?.reference
+        });
         await einvoices.set(condo._id, created._id, { reference, ...(state && { state }), ...(reason && { reason: cut(reason, 500) }) });
       } catch (error) {
         if (!error.code) {
           this.logger.error(error);
         }
         // Without any answer, it may have arrived: the manager checks it on the platform before sending it again
-        await einvoices.set(condo._id, created._id, { state: 'failed', error: typeof error.code === 'string' ? error.code : 'mail_unreachable', ...(error.details?.reason && { reason: cut(error.details.reason, 500) }) });
+        await einvoices.set(condo._id, created._id, { state: 'failed', error: typeof error.code === 'string' ? error.code : 'mail_unreachable', ...(error.reference && { reference: error.reference }), ...(error.details?.reason && { reason: cut(error.details.reason, 500) }) });
       }
       return einvoices.getById(condo._id, created._id);
     });
@@ -171,7 +185,7 @@ export default class EInvoiceService {
     const call = lease && (await this.container.get('rental').getAccount(lease)).calls.find((item) => isSame(item._id, callid));
     const amount = roundAmount((call?.paid || 0) - collected);
     if (amount > 0) {
-      await platform.collect(credentials, (await einvoices.getById(condo._id, _id)).reference, { amount, date: toDay(call.lastpayment), rate: lease.vat });
+      await platform.collect(credentials, (await einvoices.getById(condo._id, _id)).reference, { amount, date: toDay(call.lastpayment), rate: lease.vat, complete: call.remaining <= 0 });
       await einvoices.set(condo._id, _id, { collected: call.paid });
     }
   }
@@ -228,7 +242,7 @@ export default class EInvoiceService {
   }
 
   async readFile(condo, einvoiceid) {
-    const { document, provider, reference } = await this.getOne(condo, einvoiceid);
+    const { document, provider, reference, direction } = await this.getOne(condo, einvoiceid);
     const documents = this.container.get('document');
     if (document && await documents.getById(condo._id, document, { manager: true })) {
       return documents.readFile(condo._id, document);
@@ -236,7 +250,7 @@ export default class EInvoiceService {
     if (!reference) {
       return null;
     }
-    const content = await this.getProvider(provider).getPDF(await this.connectors.getCredentials(condo._id, provider), reference);
+    const content = await this.getProvider(provider).getPDF(await this.connectors.getCredentials(condo._id, provider), reference, direction === 'out');
     if (content.subarray(0, 5).toString('latin1') !== '%PDF-') {
       throw new RuleError('file_type', 'The platform did not give a PDF file.');
     }

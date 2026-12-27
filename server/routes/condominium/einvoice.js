@@ -10,7 +10,7 @@ export default function (app, container) {
   route('put', '/accounts/:provider', (condo, { provider, body }) => einvoices.saveAccount(condo, provider, body), { action: 'connected' });
   route('delete', '/accounts/:provider', (condo, { provider }) => einvoices.removeAccount(condo, provider), { action: 'disconnected' });
   route('post', '/read', (condo) => einvoices.readNow(condo));
-  route('get', '/call/:itemid', (condo, { itemid }) => einvoices.getFile(condo, itemid));
+  route('get', '/call/:itemid', (condo, { itemid, query }) => einvoices.getFile(condo, itemid, query.format));
   route('post', '/call/:itemid', (condo, { itemid }) => einvoices.send(condo, itemid), { action: 'sent' });
   route('get', '/:itemid/file', (condo, { itemid }) => einvoices.readFile(condo, itemid));
   route('post', '/:itemid/record', (condo, { itemid, body }) => einvoices.record(condo, itemid, body), { action: 'recorded' });

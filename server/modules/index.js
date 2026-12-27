@@ -24,6 +24,8 @@ import panoramax from './panoramax/index.js';
 import paypal from './paypal/index.js';
 import { loadPrivate } from './private.js';
 import insee from './insee/index.js';
+import qonto from './qonto/index.js';
+import qontobank from './qontobank/index.js';
 import registersearch from './registersearch/index.js';
 import servicepublic from './servicepublic/index.js';
 import { known } from './settings.js';
@@ -42,7 +44,7 @@ import yousign from './yousign/index.js';
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
-  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, claude, enablebanking, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp
+  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp
 ].map(checkModule);
 
 for (const module of modules) {

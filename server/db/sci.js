@@ -188,6 +188,10 @@ export const leases = new Store('scileases', {
   emails: Joi.object().keys({ notices: Joi.boolean(), receipts: Joi.boolean() }), // Sent by themselves. A receipt needs the agreement of the tenant
   einvoice: Joi.boolean(), // The invoices are sent by themselves to the platform
   renewaldate: Joi.date(), // Last renewal, even tacit
+  // Housing benefit of the tenant: paid by the office to the owner when it is `direct`
+  aid: Joi.object().keys({ office: Joi.string().valid('caf', 'msa').required(), claimnumber: text(40), direct: Joi.boolean(), amount: amount(), fromdate: Joi.date() }),
+  // What was declared to the office: last year of a rent of July, unpaid rents, departure. `noticed`: the managers know about these unpaid rents
+  aidsteps: Joi.object().keys({ rent: Joi.number().integer(), arrears: Joi.date(), departure: Joi.date(), noticed: Joi.date() }),
   index: Joi.object().keys({
     type: Joi.string().valid('IRL', 'ILC', 'ILAT', 'INF').required(), quarter: Joi.string().pattern(/^\d{4}(-T[1-4])?$/).required(), value: Joi.number().greater(0).required()
   }),
@@ -234,6 +238,7 @@ export const operations = new Store('scioperations', {
   key: oid(), // Shared between several properties
   lease: oid(),
   associate: oid(),
+  payer: Joi.string().valid('tenant', 'aid'), // Of a rent: the tenant, or the office which pays the housing benefit
   paidby: oid(), // An associate or an owner paid it, or received it, on their own account
   loan: oid(),
   recoverable: amount(), // Part paid by the tenants with their charges
@@ -347,6 +352,8 @@ export const gains = new Store('scigains', {
   purchasecosts: amount(),
   works: amount(),
   depreciation: amount(), // Deducted before
+  // Of an owner or an associate, on their share only: `rate` is the part of the property where they live, or of the price which pays for their home
+  exemptions: Joi.array().max(100).unique('associate').items(Joi.object().keys({ associate: oid().required(), type: Joi.string().valid('home', 'first', 'care', 'modest', 'other').required(), rate: Joi.number().greater(0).max(100).required() })),
   residence: Joi.boolean() // For students, older people or care: the depreciation is not added back
 });
 gains.collection.createIndex({ condo: 1, property: 1 }, { unique: true });

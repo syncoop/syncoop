@@ -87,7 +87,7 @@ const en = {
     },
     gains: {
       title: 'Capital gains', estimate: 'Estimate', simulate: 'Simulate a sale', empty: 'Add a property first.',
-      help: 'Estimate of the taxes on the sale of each property. The notary calculates the real ones, declares them and pays them with the price. Some exemptions, such as the main home, are not included.',
+      help: 'Estimate of the taxes on the sale of each property. The notary calculates the real ones, declares them and pays them with the price. The common exemptions, such as the main home, are chosen for each owner: check their conditions with the notary.',
       simulate_help: 'What is left empty comes from the accounts.',
       professional: 'A professional owner (LMP) has other rules for the gains, with their own exemptions. They are not estimated here: ask an accountant before a sale.',
       missing: 'Fill in: {list}.', purchasedate: 'date of purchase', proposal: 'In the accounts: {amount} €.',
@@ -97,7 +97,14 @@ const en = {
       depreciation: 'Depreciation already deducted', depreciation_help: 'Added back to the gain since February 15th, 2025, without the one of the furniture.', flat: 'flat amount',
       residence: 'In a residence for students, older people or care', residence_help: 'The depreciation is then not added back. The conditions have to be checked with the notary.',
       gain: 'Gross gain', taxable: 'Taxable for the income tax, after {years} years (−{rate}%)', income: 'Income tax (19%)', socialbase: 'Taxable for the social levies (−{rate}%)', social: 'Social levies (17.2%)', surtax: 'Tax on the high gains', total: 'Total',
-      exempt: 'No tax: the price does not exceed 15,000 € by owner.', loss: 'No tax: there is no gain. A loss is not deducted from anything.'
+      exempt: 'No tax: the price does not exceed 15,000 € by owner.', loss: 'No tax: there is no gain. A loss is not deducted from anything.',
+      exempted: 'Exempted part of the gain', exemptions: 'Exemptions', exemption: 'Exemption', exemption_person: 'Owner or associate', exemption_rate: 'Part (%), all if empty',
+      exemption_help: 'An exemption is only for the share of the person who has a right to it, such as a main home, a first sale or a low income.',
+      exemption_home: 'Main home', exemption_home_help: 'they live there on the day of the sale, or left less than about a year ago without letting it. An associate lives there for free. When it is only a part of the property, fill in this part.',
+      exemption_first: 'First sale of a home', exemption_first_help: 'they did not own their main home in the last four years, and the price pays for it within two years. Fill in the part of the price used for this. Only once.',
+      exemption_care: 'Moved to a nursing home', exemption_care_help: 'former main home, sold within two years without being let, with a limit of income (30,024 € for one tax share, for a sale in 2026).',
+      exemption_modest: 'Pension or disability, low income', exemption_modest_help: 'reference income of the year before last under a limit (12,793 € for one tax share, for a sale in 2026), and no wealth tax.',
+      exemption_other: 'Other', exemption_other_help: 'such as an expropriation, a sale to a social housing body or an owner who lives abroad, once checked with the notary.'
     },
     seasonal: {
       title: 'Tourist rentals', help: 'The income, the nights and the tourist tax, for the accounts and the declarations. The bookings and the guests stay on your platforms.',
@@ -241,7 +248,7 @@ const fr = {
     },
     gains: {
       title: 'Plus-values', estimate: 'Estimation', simulate: 'Simuler une vente', empty: 'Ajoutez d\'abord un bien.',
-      help: 'Estimation de l\'impôt sur la vente de chaque bien. Le notaire calcule l\'impôt réel, le déclare et le paie avec le prix. Certaines exonérations, comme la résidence principale, ne sont pas prises en compte.',
+      help: 'Estimation de l\'impôt sur la vente de chaque bien. Le notaire calcule l\'impôt réel, le déclare et le paie avec le prix. Les exonérations courantes, comme la résidence principale, se choisissent pour chaque propriétaire : leurs conditions sont à vérifier avec le notaire.',
       simulate_help: 'Ce qui reste vide vient des comptes.',
       professional: 'Un loueur professionnel (LMP) a d\'autres règles pour les plus-values, avec leurs propres exonérations. Elles ne sont pas estimées ici : consultez un expert-comptable avant une vente.',
       missing: 'À compléter : {list}.', purchasedate: 'date d\'achat', proposal: 'Dans les comptes : {amount} €.',
@@ -251,7 +258,14 @@ const fr = {
       depreciation: 'Amortissements déjà déduits', depreciation_help: 'Réintégrés dans la plus-value depuis le 15 février 2025, sans ceux du mobilier.', flat: 'forfait',
       residence: 'Dans une résidence pour étudiants, personnes âgées ou de soins', residence_help: 'Les amortissements ne sont alors pas réintégrés. Les conditions sont à vérifier avec le notaire.',
       gain: 'Plus-value brute', taxable: 'Imposable à l\'impôt sur le revenu, après {years} ans (−{rate} %)', income: 'Impôt sur le revenu (19 %)', socialbase: 'Imposable aux prélèvements sociaux (−{rate} %)', social: 'Prélèvements sociaux (17,2 %)', surtax: 'Taxe sur les plus-values élevées', total: 'Total',
-      exempt: 'Pas d\'impôt : le prix ne dépasse pas 15 000 € par propriétaire.', loss: 'Pas d\'impôt : il n\'y a pas de plus-value. Une moins-value ne se déduit de rien.'
+      exempt: 'Pas d\'impôt : le prix ne dépasse pas 15 000 € par propriétaire.', loss: 'Pas d\'impôt : il n\'y a pas de plus-value. Une moins-value ne se déduit de rien.',
+      exempted: 'Part exonérée de la plus-value', exemptions: 'Exonérations', exemption: 'Exonération', exemption_person: 'Propriétaire ou associé', exemption_rate: 'Part (%), tout si vide',
+      exemption_help: 'Une exonération ne vaut que pour la part de la personne qui y a droit, par exemple pour sa résidence principale, une première vente ou des revenus modestes.',
+      exemption_home: 'Résidence principale', exemption_home_help: 'la personne y habite le jour de la vente, ou l\'a quittée depuis moins d\'un an environ sans la louer. Un associé y habite gratuitement. Si la résidence principale n\'est qu\'une partie du bien, indiquez cette part.',
+      exemption_first: 'Première vente d\'un logement', exemption_first_help: 'la personne n\'était pas propriétaire de sa résidence principale depuis quatre ans, et le prix sert à l\'acheter dans les deux ans. Indiquez la part du prix utilisée pour cela. Une seule fois.',
+      exemption_care: 'Entrée en maison de retraite', exemption_care_help: 'ancienne résidence principale, vendue dans les deux ans sans avoir été louée, sous une limite de revenus (30 024 € pour une part fiscale, pour une vente en 2026).',
+      exemption_modest: 'Retraite ou invalidité, revenus modestes', exemption_modest_help: 'revenu fiscal de référence de l\'avant-dernière année sous une limite (12 793 € pour une part fiscale, pour une vente en 2026), et pas d\'impôt sur la fortune immobilière.',
+      exemption_other: 'Autre', exemption_other_help: 'par exemple une expropriation, une vente à un organisme de logement social ou un propriétaire qui vit à l\'étranger, une fois vérifiée avec le notaire.'
     },
     seasonal: {
       title: 'Locations saisonnières', help: 'Les revenus, les nuits et la taxe de séjour, pour les comptes et les déclarations. Les réservations et les voyageurs restent sur vos plateformes.',

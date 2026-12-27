@@ -54,6 +54,10 @@ const TYPES = {
   sci_allocate: { icon: 'mdi-cash-multiple', link: () => 'result?tab=accounts' },
   rent_revision: { icon: 'mdi-trending-up', link: suggestion => LEASE(suggestion) + '?action=adjust' },
   rent_charges: { icon: 'mdi-calculator', link: suggestion => LEASE(suggestion) + '?action=settle' },
+  aid_rent: { icon: 'mdi-home-heart', link: LEASE },
+  aid_arrears: { icon: 'mdi-home-heart', link: LEASE },
+  aid_settled: { icon: 'mdi-home-heart', link: LEASE },
+  aid_departure: { icon: 'mdi-home-heart', link: LEASE },
   rent_deposit: { icon: 'mdi-cash-refund', link: LEASE }
 }
 

@@ -13,7 +13,7 @@ const CREDIT_NOTE = '381';
 const SERVICES = 'S1';
 const TRANSFER = '30';
 const VAT_ON_PAYMENT = '72';
-const NOTES = {
+export const NOTES = {
   PMT: 'Indemnité forfaitaire pour frais de recouvrement en cas de retard de paiement : 40 €.',
   PMD: 'Pénalités de retard : taux de refinancement de la Banque centrale européenne majoré de 10 points.',
   AAB: 'Pas d\'escompte pour paiement anticipé.'
@@ -34,17 +34,21 @@ const getParty = ({ name, siren, vat, address = {} }) => ({
   ...(vat && { 'ram:SpecifiedTaxRegistration': { 'ram:ID': { '@schemeID': 'VA', '#text': vat } } })
 });
 
-/**
- * The lines are without the VAT. When their total is negative the document is a credit note, with positive amounts.
- * @param {object} invoice number, date, duedate, from, to, seller, buyer, lines: [{ label, amount }], rate, vat, iban, preceding: { number, date } of the invoice it corrects
- */
-export function buildInvoice({ number, date, duedate, from, to, seller, buyer, lines, rate, vat, iban, preceding }) {
+/** The lines are without the VAT. When their total is negative the document is a credit note, with positive amounts. */
+export function getAmounts({ lines, vat }) {
   const isCredit = sum(lines.map(({ amount }) => amount)) < 0;
   const sign = isCredit ? -1 : 1;
   const used = lines.map(({ label, amount }) => ({ label, amount: roundAmount(sign * amount) })).filter(({ amount }) => amount !== 0);
   const net = sum(used.map(({ amount }) => amount));
   const tax = roundAmount(sign * vat);
-  const total = toMoney(net + tax);
+  return { isCredit, used, net, tax, total: roundAmount(net + tax) };
+}
+
+/**
+ * @param {object} invoice number, date, duedate, from, to, seller, buyer, lines: [{ label, amount }], rate, vat, iban, preceding: { number, date } of the invoice it corrects
+ */
+export function buildInvoice({ number, date, duedate, from, to, seller, buyer, lines, rate, vat, iban, preceding }) {
+  const { isCredit, used, net, tax, total } = getAmounts({ lines, vat });
   const category = { 'ram:TypeCode': 'VAT', 'ram:CategoryCode': 'S', 'ram:RateApplicablePercent': rate };
   const period = { 'ram:BillingSpecifiedPeriod': { 'ram:StartDateTime': toDate(from), 'ram:EndDateTime': toDate(to) } };
   const document = {
@@ -82,7 +86,7 @@ export function buildInvoice({ number, date, duedate, from, to, seller, buyer, l
           ...period,
           'ram:SpecifiedTradePaymentTerms': { 'ram:DueDateDateTime': toDate(duedate) },
           'ram:SpecifiedTradeSettlementHeaderMonetarySummation': {
-            'ram:LineTotalAmount': toMoney(net), 'ram:TaxBasisTotalAmount': toMoney(net), 'ram:TaxTotalAmount': { '@currencyID': 'EUR', '#text': toMoney(tax) }, 'ram:GrandTotalAmount': total, 'ram:DuePayableAmount': total
+            'ram:LineTotalAmount': toMoney(net), 'ram:TaxBasisTotalAmount': toMoney(net), 'ram:TaxTotalAmount': { '@currencyID': 'EUR', '#text': toMoney(tax) }, 'ram:GrandTotalAmount': toMoney(total), 'ram:DuePayableAmount': toMoney(total)
           },
           ...(preceding && { 'ram:InvoiceReferencedDocument': { 'ram:IssuerAssignedID': preceding.number, 'ram:FormattedIssueDateTime': {
             'qdt:DateTimeString': { '@xmlns:qdt': 'urn:un:unece:uncefact:data:standard:QualifiedDataType:100', ...toDate(preceding.date)['udt:DateTimeString'] }

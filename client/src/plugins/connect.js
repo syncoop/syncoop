@@ -9,6 +9,7 @@ const en = {
     validto: 'The certificate is valid until {date}.',
     test_choice: 'Test account (nothing is real)',
     keep: 'Leave it empty to keep the current one.',
+    shared: 'Already filled in for the same account: leave it empty to use it here too.',
     off: 'Turned off by the administrator'
   },
   online: {
@@ -82,7 +83,8 @@ const en = {
       TX_TVA_ERR: 'Wrong VAT rate', MONTANTTOTAL_ERR: 'Wrong total', CALCUL_ERR: 'Wrong calculation', NON_CONFORME: 'Missing legal information', DOUBLON: 'Already received', DEST_ERR: 'Not for us', TRANSAC_INC: 'Unknown transaction', EMMET_INC: 'Unknown supplier', CONTRAT_TERM: 'The contract is over', DOUBLE_FACT: 'Already invoiced', CMD_ERR: 'Wrong order number', ADR_ERR: 'Wrong billing address', REF_CT_ABSENT: 'Missing contract reference'
     },
     states: { sending: 'Being sent', sent: 'Sent', delivered: 'Delivered', accepted: 'Accepted', disputed: 'Contested', refused: 'Refused', rejected: 'Rejected by the platform', failed: 'Not sent', received: 'To check', recorded: 'Recorded' },
-    file: 'Electronic invoice (file)',
+    file: 'Electronic invoice (data only, XML)',
+    pdf: 'Electronic invoice (Factur-X, PDF)',
     send: 'Send the electronic invoice',
     send_help: 'The invoice {number} will be sent to the customer and to the administration, through your platform. It cannot be changed or removed afterwards, only corrected by a credit note. Send it?',
     auto: 'Send the invoices to the platform by themselves',
@@ -91,7 +93,8 @@ const en = {
       help: 'A registered platform sends and receives your invoices, and tells the administration. It charges you directly. Connect the account of the condominium or of the company itself, with one platform only: the one which is declared for it in the national directory.',
       remove: 'The invoices already here remain, but are not followed anymore. Remove this account?',
       superpdp: { help: 'French platform, registered by the administration. An account of its test environment is recognised by itself.', account: 'Create an application in your SUPER PDP account to get these values.', client: 'Client ID', secret: 'Client secret' },
-      b2brouter: { help: 'European platform, registered by the French administration.', account: 'The key is in your B2Brouter account (Developers, API Keys), with the number of the account.', key: 'API key', account_label: 'Account number' }
+      b2brouter: { help: 'European platform, registered by the French administration.', account: 'The key is in your B2Brouter account (Developers, API Keys), with the number of the account.', key: 'API key', account_label: 'Account number' },
+      qonto: { help: 'Business bank account, whose company is also a registered platform. Turn on the electronic invoices in your Qonto account first.', account: 'In Qonto: Integrations and partnerships, API key. The same key can be used to read the bank account.', login: 'Identifier', key: 'Secret key' }
     }
   },
   register: {
@@ -272,6 +275,7 @@ const fr = {
     validto: 'Le certificat est valable jusqu\'au {date}.',
     test_choice: 'Compte de test (rien n\'est réel)',
     keep: 'Laissez vide pour garder l\'actuel.',
+    shared: 'Déjà renseignée pour le même compte : laissez vide pour l\'utiliser ici aussi.',
     off: 'Désactivé par l\'administrateur'
   },
   online: {
@@ -345,7 +349,8 @@ const fr = {
       TX_TVA_ERR: 'Taux de TVA erroné', MONTANTTOTAL_ERR: 'Montant total erroné', CALCUL_ERR: 'Erreur de calcul', NON_CONFORME: 'Mention légale manquante', DOUBLON: 'Déjà reçue', DEST_ERR: 'Erreur de destinataire', TRANSAC_INC: 'Transaction inconnue', EMMET_INC: 'Émetteur inconnu', CONTRAT_TERM: 'Contrat terminé', DOUBLE_FACT: 'Déjà facturé', CMD_ERR: 'Numéro de commande erroné', ADR_ERR: 'Adresse de facturation erronée', REF_CT_ABSENT: 'Référence de contrat manquante'
     },
     states: { sending: 'En cours d\'envoi', sent: 'Envoyée', delivered: 'Remise', accepted: 'Acceptée', disputed: 'Contestée', refused: 'Refusée', rejected: 'Rejetée par la plateforme', failed: 'Non envoyée', received: 'À vérifier', recorded: 'Enregistrée' },
-    file: 'Facture électronique (fichier)',
+    file: 'Facture électronique (données seules, XML)',
+    pdf: 'Facture électronique (Factur-X, PDF)',
     send: 'Envoyer la facture électronique',
     send_help: 'La facture {number} sera envoyée au client et à l\'administration, par votre plateforme. Elle ne pourra plus être modifiée ni supprimée, seulement corrigée par un avoir. L\'envoyer ?',
     auto: 'Envoyer les factures à la plateforme automatiquement',
@@ -354,7 +359,8 @@ const fr = {
       help: 'Une plateforme agréée envoie et reçoit vos factures, et informe l\'administration. Elle vous facture directement. Connectez le compte de la copropriété ou de la société elle-même, chez une seule plateforme : celle qui est déclarée pour elle dans l\'annuaire national.',
       remove: 'Les factures déjà présentes restent, mais ne seront plus suivies. Retirer ce compte ?',
       superpdp: { help: 'Plateforme française, immatriculée par l\'administration. Un compte de son environnement de test est reconnu automatiquement.', account: 'Créez une application dans votre compte SUPER PDP pour obtenir ces valeurs.', client: 'Client ID', secret: 'Client secret' },
-      b2brouter: { help: 'Plateforme européenne, immatriculée par l\'administration française.', account: 'La clé se trouve dans votre compte B2Brouter (Développeurs, Clés API), avec le numéro du compte.', key: 'Clé API', account_label: 'Numéro du compte' }
+      b2brouter: { help: 'Plateforme européenne, immatriculée par l\'administration française.', account: 'La clé se trouve dans votre compte B2Brouter (Développeurs, Clés API), avec le numéro du compte.', key: 'Clé API', account_label: 'Numéro du compte' },
+      qonto: { help: 'Compte bancaire professionnel, dont la société est aussi une plateforme agréée. Activez d\'abord la facturation électronique dans votre compte Qonto.', account: 'Dans Qonto : Intégrations et partenariats, Clé API. La même clé peut servir à lire le compte bancaire.', login: 'Identifiant', key: 'Clé secrète' }
     }
   },
   register: {

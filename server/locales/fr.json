@@ -50,6 +50,8 @@
   "votelink": "Voter",
   "personallink": "Ce lien est personnel : toute personne qui le possède peut voter à votre place. Ne transférez pas cet e-mail.",
   "representativefooter": "Vous recevez cet e-mail car un copropriétaire vous a choisi comme représentant sur Syncoop.",
+  "notif.aidarrears": "Loyers impayés à signaler",
+  "notif.aidarrears_descr": "Le locataire reçoit une aide au logement, et la dette a atteint le seuil",
   "notif.laterent": "Loyer en retard",
   "notif.laterent_descr": "Un loyer n'est pas entièrement payé",
   "taxsummary": "Revenus fonciers",

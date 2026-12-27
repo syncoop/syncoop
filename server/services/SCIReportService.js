@@ -389,6 +389,10 @@ export default class SCIReportService {
     }
     for (const lease of await this.container.get('rental').getAll(condo._id)) {
       const values = { label: this.container.get('rental').getTenantName(lease), target: lease._id };
+      const declaration = [lease.aidstate?.rent, lease.aidstate?.next].find((item) => item && !item.done);
+      if (declaration && declaration.limit <= end) {
+        result.push({ type: 'aid_rent', date: declaration.limit, ...values });
+      }
       if (lease.renewal && lease.active) {
         add('rural_notice', lease.renewal.notice, values);
       }

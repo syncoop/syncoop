@@ -90,7 +90,7 @@ export default {
           ...(isVatLiable(this.condoStore.properties.company) && getType(values) !== 'dwelling' ? [getVatField(this.$t)] : []),
           ...getLeaseFields(this.$t, values, { type: getType(values), regime: this.regime })
         ],
-        values: { tenants: [{}], paymentday: 1, startdate: getToday(), property: only?._id, kind: only && getLeaseKinds(only.type, this.regime)[0] },
+        values: { tenants: [{}], aidoffice: 'caf', paymentday: 1, startdate: getToday(), property: only?._id, kind: only && getLeaseKinds(only.type, this.regime)[0] },
         save: ({ vat, enddate, ...values }) => {
           return SCIService.post(this.condoid, '/lease', { ...getLeaseValues(values), ...(isLimited(values) && { enddate }), ...(vat && getType(values) !== 'dwelling' && { vat }) })
         },

@@ -23,7 +23,7 @@ export const en = {
     calm: 'All is well, breathe.',
     read_all: 'Mark all as read',
     title: 'Manage your condominium, your SCI or your rentals yourselves',
-    catchMsg: 'Accounts, assemblies, rents, letters and taxes in one place, with the French rules built in. For volunteers, families and professionals who like transparency.',
+    catchMsg: 'Accounts, assemblies, rents, letters and taxes in one place, with the French rules built in. For volunteers, families and professionals who like transparency. Freely.',
     action_button: 'Create an account',
     login_button: 'Sign in',
     dashboard_button: 'Open my dashboard',
@@ -94,7 +94,8 @@ export const en = {
     limits: 'It prepares the accounts, the documents and the figures of the declarations, but does not replace the advice of an accountant or a lawyer.',
     name: {
       title: 'Why "Syncoop"?', word: 'syncope (noun)', faint: 'Short faint, common when opening a call for funds.',
-      letters: 'Loss of letters in the middle of a word, as in the French "syn(dicat) coop(ératif)": a condominium managed by its own co-owners.', cure: '(own name): the cure for the first one, thanks to the second one.'
+      letters: 'Loss of letters in the middle of a word, as in the French "syn(dicat) coop(ératif)": a condominium managed by its own co-owners.', saint: 'In French, sounds like "saint coop", the patron saint of the condominiums. Hence the halo above the house.',
+      cure: '(own name): the cure for the first one, thanks to the second one, with the blessing of the third one.'
     }
   },
   notfound: {
@@ -152,7 +153,7 @@ export const fr = {
     calm: 'Tout va bien, respirez.',
     read_all: 'Tout marquer comme lu',
     title: 'Gérez vous-mêmes votre copropriété, votre SCI ou vos locations',
-    catchMsg: 'Comptes, assemblées, loyers, courriers et fiscalité au même endroit, avec les règles françaises intégrées. Pour les bénévoles, les familles et les professionnels qui aiment la transparence.',
+    catchMsg: 'Comptes, assemblées, loyers, courriers et fiscalité au même endroit, avec les règles françaises intégrées. Pour les bénévoles, les familles et les professionnels qui aiment la transparence. Libre et gratuit.',
     action_button: 'Créer un compte',
     login_button: 'Se connecter',
     dashboard_button: 'Ouvrir mon tableau de bord',
@@ -223,7 +224,8 @@ export const fr = {
     limits: 'Il prépare les comptes, les documents et les montants des déclarations, mais ne remplace pas les conseils d\'un comptable ou d\'un avocat.',
     name: {
       title: 'Pourquoi « Syncoop » ?', word: 'syncope (n. f.)', faint: 'Malaise bref, fréquent à l\'ouverture d\'un appel de fonds.',
-      letters: 'Disparition de lettres au milieu d\'un mot : syn(dicat) coop(ératif), une copropriété gérée par ses propres copropriétaires.', cure: '(n. pr.) : le remède à la première, grâce à la seconde.'
+      letters: 'Disparition de lettres au milieu d\'un mot : syn(dicat) coop(ératif), une copropriété gérée par ses propres copropriétaires.', saint: 'Se prononce presque « saint coop », patron des copropriétés. D\'où l\'auréole au-dessus de la maison.',
+      cure: '(n. pr.) : le remède à la première, grâce à la deuxième, avec la bénédiction de la troisième.'
     }
   },
   notfound: {

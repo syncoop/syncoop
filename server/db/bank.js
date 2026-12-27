@@ -10,7 +10,8 @@ export const bankaccounts = new Store('bankaccounts', {
   iban: text(34),
   // Read from the bank by a provider, instead of the files
   sync: Joi.object().keys({
-    session: Joi.string().required(), account: Joi.string().required(), hash: Joi.string().allow(''), bank: text(100), validuntil: Joi.date().required(),
+    provider: text(50), // Bank which gave a key to its customer. Otherwise there is a session, until the end of the agreement
+    session: Joi.string(), account: Joi.string().required(), hash: Joi.string().allow(''), bank: text(100), validuntil: Joi.date(),
     last: Joi.date(), error: text(200), noticed: Joi.date()
   })
 });
@@ -26,7 +27,7 @@ export const transactions = new Store('banktransactions', {
   counterparty: text(200),
   iban: text(34),
   reference: text(200),
-  source: Joi.string().valid('camt', 'ofx', 'cfonb', 'csv', 'sync').required(),
+  source: Joi.string().valid('camt', 'ofx', 'cfonb', 'csv', 'pdf', 'sync').required(),
   fingerprint: Joi.string().required(),
   state: Joi.string().valid('new', 'matched', 'ignored').required(),
   links: Joi.array().items(oid()), // Entries of a condominium, or operations of an SCI
