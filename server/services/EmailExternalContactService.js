@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url';
-import Email from 'email-templates';
 import nodemailer from 'nodemailer';
 import config from '../config.js';
 import { getEmailSettings } from '../modules/smtp/index.js';
+import { preview, render } from './email/render.js';
 import { getTexts } from './texts.js';
 
 const DEFAULT_LANGUAGE = 'en';
@@ -43,20 +43,7 @@ export default class EmailExternalContactService {
     this.key = key;
     this.smtp?.close();
     this.smtp = settings.smtp ? nodemailer.createTransport({ ...SMTP_OPTIONS, ...settings.smtp }) : undefined;
-    const options = this.smtp ? { transport: this.smtp, send: true, preview: false } : { transport: { jsonTransport: true } };
-    // One instance by language, as the current language is shared by all the emails of an instance
-    this.emails = Object.fromEntries(LANGUAGES.map((language) => [language, new Email({
-      ...options,
-      message: {
-        from: settings.from
-      },
-      i18n: {
-        locales: [language],
-        defaultLocale: language,
-        updateFiles: false,
-        logger: this.logger
-      }
-    })]));
+    this.from = settings.from;
   }
 
   /** Check the SMTP settings, to know about a mistake before the first email. */
@@ -210,26 +197,30 @@ export default class EmailExternalContactService {
   send(toemail, model, locals, language = DEFAULT_LANGUAGE, files = []) {
     this.prepare();
     const locale = LANGUAGES.includes(language) ? language : DEFAULT_LANGUAGE;
-    const sending = this.emails[locale].send({
-      template: model,
-      message: {
-        to: toemail,
-        attachments: [LOGO, ...files]
-      },
-      locals: {
-        ...locals,
-        locale,
-        website: config.websiteRoot,
-        logo: LOGO.cid,
-        // The routes are relative to the website
-        link: locals.link || (locals.route ? config.websiteRoot + locals.route : config.websiteRoot)
-      }
-    }).catch((error) => {
+    const sending = this.deliver(toemail, model, {
+      ...locals,
+      locale,
+      website: config.websiteRoot,
+      logo: LOGO.cid,
+      // The routes are relative to the website
+      link: locals.link || (locals.route ? config.websiteRoot + locals.route : config.websiteRoot)
+    }, files).catch((error) => {
       this.logger.error('Cannot send the email `' + model + '`: ' + error.message);
     }).finally(() => {
       this.pending.delete(sending);
     });
     this.pending.add(sending);
     return sending;
+  }
+
+  async deliver(to, model, locals, files) {
+    const email = { from: this.from, to, ...render(model, locals), attachments: [LOGO, ...files] };
+    if (this.smtp) {
+      return this.smtp.sendMail(email);
+    }
+    if (process.env.NODE_ENV === 'development') {
+      await preview(email);
+    }
+    return email;
   }
 }

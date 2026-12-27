@@ -5,11 +5,14 @@ import claude from './claude/index.js';
 import consoapi from './consoapi/index.js';
 import config from '../config.js';
 import { checkModule } from './contracts.js';
+import docage from './docage/index.js';
+import docusign from './docusign/index.js';
 import enablebanking from './enablebanking/index.js';
 import geoplateforme from './geoplateforme/index.js';
 import grdf from './grdf/index.js';
 import ign from './ign/index.js';
 import maileva from './maileva/index.js';
+import mcp from './mcp/index.js';
 import mollie from './mollie/index.js';
 import mysendingbox from './mysendingbox/index.js';
 import panoramax from './panoramax/index.js';
@@ -27,13 +30,13 @@ import webdav from './webdav/index.js';
 import yousign from './yousign/index.js';
 
 /**
- * Everything which talks to an outside service, in the order shown to the users: the private ones of this server first, as
+ * Everything which talks to an outside service, or which one can connect to, in the order shown to the users: the private ones of this server first, as
  * only the first active one of some kinds is used. Each one is a folder with its description: see README.md. The rest
  * of the application asks the service `module` for the ones of a kind, and never names them.
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
-  ar24, mysendingbox, maileva, yousign, webdav, grdf, consoapi, mollie, stripe, paypal, superpdp, b2brouter, claude, enablebanking, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, timestamp, smtp
+  ar24, mysendingbox, maileva, yousign, docage, docusign, webdav, grdf, consoapi, mollie, stripe, paypal, superpdp, b2brouter, claude, enablebanking, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, timestamp, smtp, mcp
 ].map(checkModule);
 
 for (const module of modules) {

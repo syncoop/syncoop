@@ -51,8 +51,9 @@ describe('Signatures included in the plans', () => {
     const { getPlan } = await import('../../config.js');
     const env = { PLAN_PRICE: '50', PLAN_SELLER_NAME: 'a', PLAN_SELLER_ADDRESS: 'b', PLAN_SELLER_SIREN: 'c', PLAN_SELLER_VAT: 'd', PLAN_IBAN: 'x', PLAN_SIGN_PROVIDER: 'yousign', PLAN_SIGN_KEY: 'k' };
     expect(getPlan(env).signatures).to.eql({ provider: 'yousign', credentials: { key: 'k', test: false }, count: 5, people: 10 });
+    expect(getPlan({ ...env, PLAN_SIGN_PROVIDER: 'docage', PLAN_SIGN_USERNAME: 'a@test.com' }).signatures.credentials).to.eql({ username: 'a@test.com', key: 'k', test: false });
     // An organisation without a price for each condominium would get signatures without a limit
-    for (const values of [{ PLAN_SIGN_KEY: '' }, { PLAN_SIGN_PROVIDER: 'other' }, { PLAN_SIGNATURES: '0' }, { PLAN_SIGNATURE_PEOPLE: 'x' }, { PLAN_PRO_PRICE: '200' }]) {
+    for (const values of [{ PLAN_SIGN_KEY: '' }, { PLAN_SIGN_PROVIDER: 'other' }, { PLAN_SIGN_PROVIDER: 'docage' }, { PLAN_SIGNATURES: '0' }, { PLAN_SIGNATURE_PEOPLE: 'x' }, { PLAN_PRO_PRICE: '200' }]) {
       expect(() => getPlan({ ...env, ...values }), JSON.stringify(values)).to.throw(/PLAN_/);
     }
   });

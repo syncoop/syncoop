@@ -71,10 +71,10 @@ describe('Emails', () => {
   describe('Without SMTP server', () => {
     it('Should render the registration email without sending it', async () => {
       const email = await container.get('externalcontact').sendRegisterConfirmation(bob);
-      expect(email.envelope.to).to.deep.equal(['bob@test.com']);
-      expect(email.originalMessage.subject).to.equal('Welcome to Syncoop');
-      expect(email.originalMessage.html).to.include('/confirm/bob/a%2Fb');
-      expect(email.originalMessage.text).to.include('/confirm/bob/a%2Fb');
+      expect(email.to).to.equal('bob@test.com');
+      expect(email.subject).to.equal('Welcome to Syncoop');
+      expect(email.html).to.include('/confirm/bob/a%2Fb');
+      expect(email.text).to.include('/confirm/bob/a%2Fb');
       expect(await container.get('externalcontact').check()).to.equal(false);
     });
 
@@ -82,8 +82,8 @@ describe('Emails', () => {
       const languages = ['fr', 'en', 'fr', undefined, 'de', 'fr'];
       const emails = await Promise.all(languages.map((language) => container.get('externalcontact').sendRegisterConfirmation({ ...bob, language })));
       const [en, fr] = ['Welcome to Syncoop', 'Bienvenue sur Syncoop'];
-      expect(emails.map((email) => email.originalMessage.subject)).to.deep.equal([fr, en, fr, en, en, fr]);
-      expect(emails[0].originalMessage.html).to.include('Bonjour Bob').and.to.include('Confirmer mon compte');
+      expect(emails.map((email) => email.subject)).to.deep.equal([fr, en, fr, en, en, fr]);
+      expect(emails[0].html).to.include('Bonjour Bob').and.to.include('Confirmer mon compte');
     });
 
     it('Should translate the notifications and link to the website', async () => {
@@ -91,8 +91,8 @@ describe('Emails', () => {
       const { default: config } = await import('../../config.js');
       for (const [title, subject] of [['notif.newdoc', 'New document available'], ['notif.newmsg', 'New message']]) {
         const email = await container.get('externalcontact').sendToUser(bob, 'notification', { ...notif, title, description: title + '_descr' });
-        expect(email.originalMessage.subject).to.include(subject);
-        expect(email.originalMessage.html).to.include('href="' + config.websiteRoot + '/condominium/1/document/2"').and.to.not.include('notif.');
+        expect(email.subject).to.include(subject);
+        expect(email.html).to.include('href="' + config.websiteRoot + '/condominium/1/document/2"').and.to.not.include('notif.');
       }
     });
 
@@ -100,7 +100,7 @@ describe('Emails', () => {
       const email = await container.get('externalcontact').sendToUser({ ...bob, language: 'fr' }, 'notification', {
         title: 'notif.newmsg', description: 'notif.newmsg_descr', label: 'L\'eau & <b>le "gaz"</b>', condoname: 'Tom & Co', route: '/x'
       });
-      const { subject, html, text } = email.originalMessage;
+      const { subject, html, text } = email;
       expect(subject).to.equal('Nouveau message: L\'eau & <b>le "gaz"</b>');
       expect(html).to.include('&lt;b&gt;').and.to.include('Tom &amp; Co').and.to.include('/user/profile');
       expect(text).to.include('L\'eau & <b>le "gaz"</b>').and.to.include('Tom & Co');

@@ -30,11 +30,13 @@
         <span class="text-body-medium">{{ $t(searching ? 'module.pictures_started' : 'module.pictures_help') }}</span>
       </v-card-actions>
     </v-card>
+    <Applications all :key="String(modules.find(item => item.kind === 'assistant')?.active)" class="mb-6" />
     <ProofDialog ref="proof" />
   </div>
 </template>
 
 <script>
+import Applications from '@/components/Applications.vue'
 import ProofDialog from '@/components/ProofDialog.vue'
 import ConnectorService from '@/services/ConnectorService'
 import UIService from '@/services/UIService'
@@ -45,6 +47,7 @@ import { getText } from '@/utils/module'
 export default {
   name: 'AdminModules',
   components: {
+    Applications,
     ProofDialog
   },
   data: () => ({

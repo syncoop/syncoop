@@ -250,15 +250,20 @@ export default class OAuthService {
     }
   }
 
-  /* ---- Applications of a user ---- */
+  /* ---- Connected applications ---- */
 
-  async getGrants(userid) {
-    const list = await grants.find({ user: id(userid) }, { sort: { created: -1 } });
-    return list.map(({ _id, name, client, scopes, created, used }) => ({ _id, name, host: isMetadataUrl(client) ? new URL(client).hostname : undefined, scopes, created, used }));
+  /** The ones of a user, or all of them with who connected each one. */
+  async getGrants(userid = undefined) {
+    const list = await grants.find(userid ? { user: id(userid) } : {}, { sort: { created: -1 } });
+    const owners = new Map(userid ? [] : await Promise.all([...new Set(list.map(({ user }) => String(user)))].map(async (user) => [user, await users.getById(id(user))])));
+    return list.map(({ _id, user, name, client, scopes, created, used }) => {
+      const contact = owners.get(String(user))?.contact;
+      return { _id, name, host: isMetadataUrl(client) ? new URL(client).hostname : undefined, scopes, created, used, ...(contact && { user: { name: contact.firstname + ' ' + contact.lastname, email: contact.email } }) };
+    });
   }
 
-  removeGrant(userid, grantid) {
-    return this.removeGrants({ _id: id(grantid), user: id(userid) });
+  removeGrant(grantid, userid = undefined) {
+    return this.removeGrants({ _id: id(grantid), ...(userid && { user: id(userid) }) });
   }
 
   /** Also with an access which does not exist yet: its code could still be used. */

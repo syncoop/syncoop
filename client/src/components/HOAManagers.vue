@@ -11,7 +11,9 @@
           </template>
           <template v-slot:append>
             <v-chip v-if="manager.owner" size="small">{{ $t('hoa.managers.owner') }}</v-chip>
-            <v-chip v-else-if="manager.accountant" size="small">{{ $t('hoa.managers.role_accountant') }}</v-chip>
+            <v-select v-else-if="isOwner" :model-value="getRole(manager)" :items="roles" item-title="label" item-value="value" :aria-label="$t('hoa.managers.role')" density="compact" hide-details width="270"
+              :disabled="sending" @update:model-value="setRole(manager, $event)"></v-select>
+            <v-chip v-else size="small">{{ $t('hoa.managers.role_' + getRole(manager)) }}</v-chip>
             <v-btn v-if="isOwner && !manager.owner" @click="askRemoval(manager)" :disabled="sending" :title="$t('form.remove')" icon variant="text">
               <v-icon>mdi-delete</v-icon>
             </v-btn>
@@ -95,6 +97,15 @@ export default {
         this.$nextTick(() => {
           this.role = 'manager'
         })
+      }
+    },
+    getRole ({ accountant }) {
+      return accountant ? 'accountant' : 'manager'
+    },
+    async setRole (manager, role) {
+      if (!await this.change(HOAService.setManagerRole(this.hoaid, manager._id, role))) {
+        // The choice goes back to what is saved
+        this.managers = this.managers.map(item => ({ ...item }))
       }
     },
     askRemoval (manager) {

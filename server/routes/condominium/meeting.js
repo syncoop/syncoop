@@ -65,6 +65,10 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
+  app.get('/condominium/:condoid/meeting/templates', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    assemblies.getTemplates(req.params.condoid).then((list) => res.json(list)).catch((error) => sendError(res, error));
+  });
+
   app.post('/condominium/:condoid/meeting/assembly', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     assemblies.create(req.params.condoid, req.body, req.query.createfrom).then((assembly) => {
       res.json(assembly);

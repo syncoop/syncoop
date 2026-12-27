@@ -62,6 +62,11 @@ function addUser(hoaid, userid, role = 'users') {
   return hoas.update({ _id: hoaid, users: { $ne: userid }, accountants: { $ne: userid } }, { $addToSet: { [role]: userid } });
 }
 
+function setUserRole(hoaid, userid, role) {
+  const previous = role === 'users' ? 'accountants' : 'users';
+  return hoas.update({ _id: hoaid, [previous]: userid }, { $pull: { [previous]: userid }, $addToSet: { [role]: userid } });
+}
+
 function removeUser(hoaid, userid) {
   return hoas.update({ _id: hoaid }, { $pull: { users: userid, accountants: userid } });
 }
@@ -94,6 +99,7 @@ export {
   getAllByUser,
   update,
   addUser,
+  setUserRole,
   removeUser,
   setProcessing,
   setTwoFactor,

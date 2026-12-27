@@ -223,6 +223,10 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  getAssemblyTemplates (condoid) {
+    return this.api.get(API_URL + condoid + '/meeting/templates').then(this.returnResponse)
+  }
+
   createAssembly (condoid, assembly, createfrom = 'blank') {
     return this.api
       .post(API_URL + condoid + '/meeting/assembly?createfrom=' + createfrom, assembly)

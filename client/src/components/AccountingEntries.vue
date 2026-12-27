@@ -5,7 +5,8 @@
         {{ $t('accounting.create') }}
       </v-btn>
     </div>
-    <v-data-table :headers="headers" :items="entries" item-value="_id" :sort-by="[{ key: 'date' }]" v-model:expanded="expanded" expand-strategy="single" show-expand>
+    <ListFilter v-model="shown" :items="rows" :texts="getTexts" />
+    <v-data-table :headers="headers" :items="shown" :items-per-page="25" item-value="_id" :sort-by="[{ key: 'date' }]" v-model:expanded="expanded" expand-strategy="single" show-expand>
       <template v-slot:item.date="{ item }">
         <label>{{ $date(item.date) }}</label>
       </template>
@@ -16,7 +17,7 @@
         <v-chip size="x-small" class="ml-1" v-if="item.reversal">{{ $t('books.reversal') }}</v-chip>
       </template>
       <template v-slot:item.value="{ item }">
-        <label><MoneyValue :value="getEntrySum(item)" nomark /></label>
+        <label><MoneyValue :value="item.value" nomark /></label>
       </template>
       <template v-slot:expanded-row="{ columns, item }">
         <tr>
@@ -55,22 +56,29 @@
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import CondominiumService from '@/services/CondominiumService'
+import ListFilter from '@/components/ListFilter.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import UIService from '@/services/UIService'
 
 export default {
+  name: 'AccountingEntries',
   components: {
+    ListFilter,
     MoneyValue
   },
   props: ['condoid', 'exerciseid', 'readOnly'],
   data: () => ({
     headers: [],
     entries: [],
+    shown: [],
     numbers: [],
     expanded: []
   }),
   computed: {
-    ...mapStores(useCondoStore)
+    ...mapStores(useCondoStore),
+    rows () {
+      return this.entries.map(entry => ({ ...entry, value: this.getEntrySum(entry) }))
+    }
   },
   mounted: function () {
     this.headers = [{
@@ -108,6 +116,10 @@ export default {
     )
   },
   methods: {
+    getTexts ({ num, label, value, splits }) {
+      const numbers = splits.map(({ accountnumber }) => this.getAccountingNumber(accountnumber))
+      return [num, label, value, ...splits.flatMap(({ debit, credit }) => [debit, credit]), ...numbers.flatMap(number => [number?.code, number?.label])]
+    },
     getAccountingNumbers () {
       const locale = this.condoStore.locale
       CondominiumService.getAccountingNumbers(this.$route.params.condoid, undefined, locale.region).then(

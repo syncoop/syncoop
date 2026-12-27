@@ -20,6 +20,7 @@ import { getTexts } from './texts.js';
 const DAY = 86400000;
 const DAYS = 30; // To sign
 const REMINDER_DAYS = 5; // Before the end
+const RECORD_HOURS = 24; // During which the record of a provider is waited for
 const ACCESS_DAYS = 365; // During which the signers can read the signed document with their link
 const STUCK_MINUTES = 10;
 const CHECK_HOURS = 1;
@@ -474,7 +475,7 @@ export default class SignatureService {
       return null;
     }
     const provider = request.reference && request.state === 'waiting' && this.getProvider(request.channel);
-    if (provider) {
+    if (provider && !(request.checked > new Date(Date.now() - (provider.interval || 0) * 60000))) {
       const credentials = await this.getCredentials(condo, request);
       await this.applyStatus(request, await provider.getStatus(credentials, request.reference), provider, credentials);
     }
@@ -492,7 +493,16 @@ export default class SignatureService {
     await signatures.collection.update({ _id: request._id, state: 'waiting' }, { $set: { signers: list, checked: new Date() } });
     if (state === 'signed') {
       const content = await provider.getFile(credentials, request.reference);
-      const record = await provider.getProof?.(credentials, request.reference).catch((error) => void this.logger.warn(error.message));
+      const recent = list.some(({ date }) => date > new Date(Date.now() - RECORD_HOURS * 3600000));
+      let isLater = false;
+      const record = await provider.getProof?.(credentials, request.reference).catch((error) => {
+        isLater = !!error.later && recent;
+        this.logger.warn(error.message);
+      });
+      if (isLater) {
+        // Tried again at the next check
+        return;
+      }
       await this.finish(request, 'waiting', content, record && await this.container.get('document').writeFile(request.condo, record));
     } else if (['refused', 'expired', 'canceled'].includes(state)) {
       await this.end(request, 'waiting', state);

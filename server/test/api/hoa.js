@@ -35,6 +35,25 @@ describe('Association', () => {
     expect((await remove(manager._id)).status).to.equal(404);
   });
 
+  it('Should let the owner change the role of a manager', async () => {
+    const setRole = (role, userid = manager._id, token = c.admin.token) => api('PUT', base + '/manager/' + userid, { token, body: { role } });
+    const canWrite = async () => (await api('POST', c.base + '/budget', { token: manager.token, body: { label: 'B', type: 'regular', amount: 1, division: { type: 'fraction' } } })).status === 200;
+    await add(manager.email);
+    expect(await canWrite()).to.equal(true);
+    expect((await setRole('accountant')).data[1]).to.include({ _id: manager._id, accountant: true });
+    // From the next request, with the same session
+    expect(await canWrite()).to.equal(false);
+    expect((await api('GET', c.base + '/properties', { token: manager.token })).status).to.equal(200);
+    expect((await setRole('accountant')).data).to.have.length(2);
+    expect((await setRole('manager', manager._id, manager.token)).status).to.equal(401);
+    expect((await setRole('manager')).data[1]).not.to.have.any.keys('accountant');
+    expect(await canWrite()).to.equal(true);
+    for (const role of [undefined, 'owner', 'constructor', ['manager']]) {
+      expect((await setRole(role)).status, String(role)).to.equal(400);
+    }
+    expect((await setRole('accountant', c.admin._id)).status).to.equal(404);
+  });
+
   it('Should only let the owner change the managers', async () => {
     const other = await createUser();
     await add(manager.email);

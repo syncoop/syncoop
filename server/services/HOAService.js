@@ -8,6 +8,14 @@ import { getType, prepareImage } from './invoice/image.js';
 
 const LOGO_SIDE = 128;
 const MAX_ESTATES = 2000;
+const ROLES = { manager: 'users', accountant: 'accountants' }; // Where they are in the organisation
+
+function getRole(role) {
+  if (typeof role !== 'string' || !Object.hasOwn(ROLES, role)) {
+    throw new InvalidRequestError('Unknown role.');
+  }
+  return ROLES[role];
+}
 
 export default class HOAService {
   constructor(container) {
@@ -134,9 +142,7 @@ export default class HOAService {
     if (typeof email !== 'string' || !email.includes('@')) {
       throw new InvalidRequestError('An email address is required.');
     }
-    if (!['manager', 'accountant'].includes(role)) {
-      throw new InvalidRequestError('Unknown role.');
-    }
+    const list = getRole(role);
     const user = await this.container.get('user').getByEmail(email);
     if (!user || user.state !== 'active') {
       throw new RuleError('manager_unknown', 'No active user has this email address.');
@@ -145,12 +151,28 @@ export default class HOAService {
       throw new RuleError('manager_exists', 'This user is already a manager.');
     }
     this.logger.info('Adding ' + role + ' #' + user._id + ' to HOA #' + hoa._id);
-    await hoas.addUser(hoa._id, user._id, role === 'accountant' ? 'accountants' : 'users');
+    await hoas.addUser(hoa._id, user._id, list);
+    return this.getManagers(hoa._id);
+  }
+
+  findManager(hoa, userid) {
+    return [...(hoa.users || []), ...(hoa.accountants || [])].find((user) => user.toString() === userid);
+  }
+
+  /** It counts from their next action, without a new sign-in. */
+  async setManagerRole(hoa, userid, role) {
+    const list = getRole(role);
+    const manager = this.findManager(hoa, userid);
+    if (!manager) {
+      return null;
+    }
+    this.logger.info('Changing manager #' + userid + ' of HOA #' + hoa._id + ' to ' + role);
+    await hoas.setUserRole(hoa._id, manager, list);
     return this.getManagers(hoa._id);
   }
 
   async removeManager(hoa, userid) {
-    const manager = [...(hoa.users || []), ...(hoa.accountants || [])].find((user) => user.toString() === userid);
+    const manager = this.findManager(hoa, userid);
     if (!manager) {
       return null;
     }

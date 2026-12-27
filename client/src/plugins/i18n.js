@@ -5,6 +5,7 @@ import books from './books'
 import funding from './funding'
 import legal from './legal'
 import mail from './mail'
+import assembly from './assembly'
 import assistant from './assistant'
 import connect from './connect'
 import drive from './drive'
@@ -93,6 +94,8 @@ const messages = {
       },
       manage: 'Manage',
       search: 'Search',
+      year: 'Year',
+      filtered: '{count} of {total}',
       pagesize: 'Page Size',
       show: 'Show',
       unknown: 'Unknown',
@@ -175,7 +178,7 @@ const messages = {
       address_noprofile: 'There is no address in your profile yet.',
       managers: {
         title: 'Managers',
-        description: 'The managers have full access to all the condominiums and SCI of the organisation. The accountants see everything, without changing anything. Only the owner can add or remove them, change the organisation or create condominiums and SCI.',
+        description: 'The managers have full access to all the condominiums and SCI of the organisation. The accountants see everything, without changing anything. Only the owner can add or remove them, change their role, change the organisation or create condominiums and SCI.',
         owner: 'Owner',
         role: 'Role',
         role_manager: 'Manager',
@@ -829,6 +832,8 @@ const messages = {
       },
       manage: 'Gérer',
       search: 'Rechercher',
+      year: 'Année',
+      filtered: '{count} sur {total}',
       pagesize: 'Taille de page',
       show: 'Afficher',
       unknown: 'Inconnu',
@@ -911,7 +916,7 @@ const messages = {
       address_noprofile: 'Votre profil ne contient pas encore d\'adresse.',
       managers: {
         title: 'Gestionnaires',
-        description: 'Les gestionnaires ont un accès complet à toutes les copropriétés et SCI de l\'organisation. Les comptables voient tout, sans rien modifier. Seul le propriétaire peut les ajouter ou les retirer, modifier l\'organisation ou créer des copropriétés et des SCI.',
+        description: 'Les gestionnaires ont un accès complet à toutes les copropriétés et SCI de l\'organisation. Les comptables voient tout, sans rien modifier. Seul le propriétaire peut les ajouter ou les retirer, changer leur rôle, modifier l\'organisation ou créer des copropriétés et des SCI.',
         owner: 'Propriétaire',
         role: 'Rôle',
         role_manager: 'Gestionnaire',
@@ -1520,6 +1525,7 @@ for (const language of ['en', 'fr']) {
   merge(messages[language], furnished[language])
   merge(messages[language], mail[language])
   merge(messages[language], connect[language])
+  merge(messages[language], assembly[language])
   merge(messages[language], drive[language])
   merge(messages[language], invoice[language])
   merge(messages[language], assistant[language])

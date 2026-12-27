@@ -94,6 +94,14 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
+  app.put('/hoa/:hoaid/manager/:userid', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
+    hoas.setManagerRole(req.hoa, req.params.userid, req.body?.role).then((managers) => {
+      if (managers == null) return res.sendStatus(404);
+      res.json(managers);
+      trackHOA(req, req.params.hoaid, 'managerchanged');
+    }).catch((error) => sendError(res, error));
+  });
+
   app.delete('/hoa/:hoaid/manager/:userid', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
     hoas.removeManager(req.hoa, req.params.userid).then((managers) => {
       if (managers == null) return res.sendStatus(404);

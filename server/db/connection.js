@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { MongoClient, ObjectId } from 'mongodb';
 import { InvalidRequestError } from '../services/errors.js';
+import { migrate } from '../services/migrations.js';
 
 const connectionString = process.env.MONGODB_URI || 'mongodb://localhost/syncoop';
 const client = new MongoClient(connectionString);
@@ -8,6 +9,7 @@ const database = client.db();
 const transactions = new AsyncLocalStorage();
 const PING_TIMEOUT = 3000;
 let connection;
+let prepared;
 
 /**
  * Everything waits for the same connection. Without it, a first operation which fails closes the driver for good: a slow start would need a restart.
@@ -19,6 +21,15 @@ function connect() {
     throw error;
   });
   return connection;
+}
+
+/** An index can need the new format of the data: the migrations come first. */
+function prepare() {
+  prepared ??= connect().then(() => migrate(db, database), (error) => {
+    prepared = undefined;
+    throw error;
+  });
+  return prepared;
 }
 
 /** Use the current transaction. It only accepts one operation at a time, even when they are started together. */
@@ -73,8 +84,9 @@ function inTransaction() {
 const indexes = [];
 const failures = [];
 
-/** Without them, a value which must be unique could be written twice. */
+/** The database is ready: in the format of this version, and with its indexes. Without them, a value which must be unique could be written twice. */
 async function checkIndexes() {
+  await prepare();
   await Promise.all(indexes);
   if (failures.length > 0) {
     throw new Error('Some indexes cannot be created: ' + [...new Set(failures)].join(', ') + '.');
@@ -168,7 +180,7 @@ class Collection {
   }
 
   createIndex(fields, options = undefined) {
-    const created = connect().then(() => this.collection.createIndex(fields, options)).catch((error) => {
+    const created = prepare().then(() => this.collection.createIndex(fields, options)).catch((error) => {
       console.error('Cannot create index on collection `' + this.collection.collectionName + '`', error);
       failures.push(this.collection.collectionName);
     });
@@ -191,7 +203,7 @@ async function ping() {
   }
 }
 
-export default {
+const db = {
   ping,
   get: (name) => new Collection(name),
   getNames: async () => connect().then(async () => (await database.listCollections({ type: 'collection' }, { nameOnly: true }).toArray()).map(({ name }) => name).filter((name) => !name.startsWith('system.'))),
@@ -205,3 +217,5 @@ export default {
     await client.close();
   }
 };
+
+export default db;

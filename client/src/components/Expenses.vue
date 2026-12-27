@@ -9,7 +9,9 @@
           {{ $t('expense.create') }}
         </v-btn>
       </div>
-      <v-data-table :headers="headers" :items="expenses" :sort-by="[{ key: 'nextdate' }]">
+      <ListFilter v-model="shown" :items="expenses" :texts="getTexts" :selects="selects" />
+      <v-data-table :headers="headers" :items="shown" :items-per-page="25" :sort-by="[{ key: 'nextdate' }]">
+        <template v-slot:item.fromdate="{ item }">{{ $date(item.fromdate) }}</template>
         <template v-slot:item.nextdate="{ item }">
           <label v-if="item.nextdate">{{ $date(item.nextdate) }}</label>
         </template>
@@ -32,13 +34,17 @@
 <script>
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
+import ListFilter from '@/components/ListFilter.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import ExpenseService from '@/services/ExpenseService'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
+import { getYears } from '@/utils/filter'
 
 export default {
+  name: 'Expenses',
   components: {
+    ListFilter,
     MoneyValue
   },
   props: ['condoid', 'readOnly'],
@@ -46,13 +52,33 @@ export default {
     fromdate: undefined,
     headers: [],
     expenses: [],
+    shown: [],
     categories: []
   }),
   computed: {
-    ...mapStores(useCondoStore)
+    ...mapStores(useCondoStore),
+    selects () {
+      const today = new Date()
+      const used = new Set(this.expenses.map(({ category }) => category))
+      return [
+        { key: 'category', label: this.$t('expense.category.title'), items: this.categories.filter(({ _id }) => used.has(_id)).map(({ _id, label }) => ({ value: _id, label })), test: ({ category }, value) => category === value },
+        {
+          // A recurrent expense is in each of its years
+          key: 'year', label: this.$t('form.year'), items: getYears([...this.expenses.flatMap(({ fromdate, todate }) => [fromdate, todate]), today]).map(year => ({ value: year, label: String(year) })),
+          test: ({ fromdate, todate, frequency }, value) => {
+            const last = frequency?.type === 'once' || !frequency ? fromdate : todate
+            return new Date(fromdate).getFullYear() <= value && (!last || new Date(last).getFullYear() >= value)
+          }
+        }
+      ]
+    }
   },
   mounted: function () {
     this.headers = [{
+      title: this.$t('accounting.date'),
+      key: 'fromdate',
+      sortable: true
+    }, {
       title: this.$t('expense.nextdate'),
       key: 'nextdate',
       sortable: true
@@ -78,6 +104,9 @@ export default {
     this.refreshExpenses()
   },
   methods: {
+    getTexts ({ label, category, amount, note, invoice }) {
+      return [label, this.getCategoryLabel(category), amount, note, invoice?.number, invoice?.supplier]
+    },
     getCategories () {
       const locale = this.condoStore.locale
       ExpenseService.getCategories(locale.region).then(

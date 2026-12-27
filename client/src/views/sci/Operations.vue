@@ -3,7 +3,7 @@
     <h3 class="text-headline-large mb-5">{{ $t('sci.operations') }}</h3>
     <v-card>
       <div class="d-flex flex-wrap ga-4 pa-4 align-center">
-        <v-select v-model="year" :items="years" :label="$t('sci.year')" density="compact" hide-details max-width="140" @update:model-value="refresh"></v-select>
+        <v-select v-model="year" :items="years" item-title="label" item-value="value" :label="$t('sci.year')" density="compact" hide-details min-width="200" max-width="200" @update:model-value="refresh"></v-select>
         <v-select v-model="state" :items="states" item-title="label" item-value="value" :label="$t('sci.state')" density="compact" hide-details max-width="220" @update:model-value="refresh"></v-select>
         <v-spacer></v-spacer>
         <v-btn v-if="canWrite && due.length > 1" variant="text" @click="confirmAll">{{ $t('sci.confirm_all', { count: due.length }) }}</v-btn>
@@ -11,26 +11,26 @@
         <v-btn v-if="canWrite" variant="tonal" color="primary" @click="readInvoice">{{ $t('invoice.from') }}</v-btn>
         <v-btn v-if="canWrite" color="primary" @click="edit()">{{ $t('form.add') }}</v-btn>
       </div>
-      <v-table density="compact" v-if="operations.length > 0">
-        <thead><tr><th>{{ $t('sci.date') }}</th><th>{{ $t('sci.label') }}</th><th>{{ $t('sci.property') }}</th><th class="text-right">{{ $t('sci.amount') }}</th><th></th></tr></thead>
-        <tbody>
-          <tr v-for="operation in operations" :key="operation._id">
-            <td>{{ formatDay(operation.date) }}</td>
-            <td>{{ operation.label }}<div class="text-medium-emphasis">{{ $t('sci.category.' + operation.category) }}<template v-if="operation.vat"> - {{ $t('sci.vat.included') }}: <MoneyValue :value="operation.vat" nomark /></template><template v-if="operation.recoverable"> - {{ $t('sci.recoverable') }}: <MoneyValue :value="operation.recoverable" nomark /></template></div></td>
-            <td>{{ getTarget(operation) }}</td>
-            <td class="text-right text-no-wrap"><MoneyValue :value="operation.amount * getSign(operation)" colored /></td>
-            <td class="text-right text-no-wrap">
-              <v-chip v-if="operation.state === 'draft'" size="small" color="warning" class="mr-2">{{ $t('sci.draft') }}</v-chip>
-              <v-btn v-if="operation.document" icon="mdi-paperclip" size="small" variant="text" :title="$t('sci.document')" @click="$router.push('/condominium/' + condoid + '/document/' + operation.document)"></v-btn>
-              <template v-if="canWrite && !operation.opening && !operation.online">
-                <v-btn v-if="operation.state === 'draft'" icon="mdi-check" size="small" variant="text" color="success" :title="$t('sci.confirm')" :disabled="sending || operation.date.slice(0, 10) > today" @click="run(() => confirm(operation))"></v-btn>
-                <v-btn icon="mdi-pencil" size="small" variant="text" :title="$t('form.edit')" @click="edit(operation)"></v-btn>
-                <v-btn icon="mdi-delete" size="small" variant="text" :title="$t('form.remove')" @click="askRemoval(operation.label, '/operation/' + operation._id)"></v-btn>
-              </template>
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
+      <ListFilter v-model="shown" :items="operations" :texts="getTexts" :selects="selects" />
+      <v-data-table v-if="operations.length > 0" density="compact" :headers="headers" :items="shown" item-value="_id" :items-per-page="25" :no-data-text="$t('form.nodata')">
+        <template v-slot:item.date="{ item }">{{ formatDay(item.date) }}</template>
+        <template v-slot:item.label="{ item }">
+          {{ item.label }}<div class="text-medium-emphasis">{{ $t('sci.category.' + item.category) }}<template v-if="item.vat"> - {{ $t('sci.vat.included') }}: <MoneyValue :value="item.vat" nomark /></template><template v-if="item.recoverable"> - {{ $t('sci.recoverable') }}: <MoneyValue :value="item.recoverable" nomark /></template></div>
+        </template>
+        <template v-slot:item.target="{ item }">{{ getTarget(item) }}</template>
+        <template v-slot:item.amount="{ item }"><span class="text-no-wrap"><MoneyValue :value="item.amount * getSign(item)" colored /></span></template>
+        <template v-slot:item.actions="{ item }">
+          <div class="text-no-wrap">
+            <v-chip v-if="item.state === 'draft'" size="small" color="warning" class="mr-2">{{ $t('sci.draft') }}</v-chip>
+            <v-btn v-if="item.document" icon="mdi-paperclip" size="small" variant="text" :title="$t('sci.document')" @click="$router.push('/condominium/' + condoid + '/document/' + item.document)"></v-btn>
+            <template v-if="canWrite && !item.opening && !item.online">
+              <v-btn v-if="item.state === 'draft'" icon="mdi-check" size="small" variant="text" color="success" :title="$t('sci.confirm')" :disabled="sending || item.date.slice(0, 10) > today" @click="run(() => confirm(item))"></v-btn>
+              <v-btn icon="mdi-pencil" size="small" variant="text" :title="$t('form.edit')" @click="edit(item)"></v-btn>
+              <v-btn icon="mdi-delete" size="small" variant="text" :title="$t('form.remove')" @click="askRemoval(item.label, '/operation/' + item._id)"></v-btn>
+            </template>
+          </div>
+        </template>
+      </v-data-table>
       <v-card-text v-else-if="loaded">{{ $t('sci.operations_empty') }}</v-card-text>
     </v-card>
     <FormDialog ref="dialog" />
@@ -39,6 +39,7 @@
 
 <script>
 import FormDialog from '@/components/FormDialog.vue'
+import ListFilter from '@/components/ListFilter.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import SCIService from '@/services/SCIService'
 import InvoiceService from '@/services/InvoiceService'
@@ -52,10 +53,12 @@ export default {
   mixins: [sci],
   components: {
     FormDialog,
+    ListFilter,
     MoneyValue
   },
   data: () => ({
     operations: [],
+    shown: [],
     categories: [],
     properties: [],
     associates: [],
@@ -75,13 +78,29 @@ export default {
     },
     years () {
       const year = new Date().getFullYear()
-      return Array.from({ length: 6 }, (_, index) => year + 1 - index)
+      return [...Array.from({ length: 6 }, (_, index) => year + 1 - index).map(value => ({ value, label: String(value) })), { value: 'all', label: this.$t('sci.year_all') }]
     },
     states () {
       return ['all', 'draft', 'confirmed'].map(value => ({ value, label: this.$t('sci.state_' + value) }))
     },
+    headers () {
+      return [
+        { title: this.$t('sci.date'), key: 'date' }, { title: this.$t('sci.label'), key: 'label' }, { title: this.$t('sci.property'), key: 'target', sortable: false },
+        { title: this.$t('sci.amount'), key: 'amount', align: 'end', sortRaw: (a, b) => a.amount * this.getSign(a) - b.amount * this.getSign(b) }, { title: '', key: 'actions', sortable: false, align: 'end' }
+      ]
+    },
+    selects () {
+      const used = [...new Set(this.operations.map(({ category }) => category))]
+      const targets = new Set(this.operations.map(({ property }) => property))
+      const properties = this.properties.filter(({ _id }) => targets.has(_id))
+      return [
+        { key: 'category', label: this.$t('docs.category'), items: used.map(value => ({ value, label: this.$t('sci.category.' + value) })).sort((a, b) => a.label.localeCompare(b.label)), test: ({ category }, value) => category === value },
+        ...(properties.length > 1 ? [{ key: 'property', label: this.$t('sci.property'), items: properties.map(({ _id, label }) => ({ value: _id, label })), test: ({ property }, value) => property === value }] : [])
+      ]
+    },
+    /** Only the ones which are shown: the button confirms what is seen. */
     due () {
-      return this.operations.filter(({ state, date }) => state === 'draft' && date.slice(0, 10) <= this.today)
+      return this.shown.filter(({ state, date }) => state === 'draft' && date.slice(0, 10) <= this.today)
     }
   },
   mounted: async function () {
@@ -106,6 +125,9 @@ export default {
       } catch (error) {
         this.showError(error)
       }
+    },
+    getTexts (operation) {
+      return [operation.label, this.$t('sci.category.' + operation.category), this.getTarget(operation), operation.amount, operation.invoice?.number, operation.invoice?.supplier]
     },
     getSign ({ category }) {
       return this.categories.find(({ key }) => key === category)?.sign || 1

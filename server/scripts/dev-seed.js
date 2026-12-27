@@ -22,6 +22,7 @@ if (!createAdmin && !createDefaults && !withDemo) process.exit();
 const { default: container } = await import('../container.js');
 const { default: db } = await import('../db/connection.js');
 const { default: config } = await import('../config.js');
+await db.checkIndexes();
 
 if (createAdmin) {
   await container.get('user').create({

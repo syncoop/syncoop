@@ -4,6 +4,7 @@ import { id } from '../db/connection.js';
 import * as assemblies from '../db/assemblies.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { getDay, getRules } from './assemblyrules.js';
+import { findIncomplete, getAgenda, getTemplates } from './assemblytemplates.js';
 import { SCI_REGION } from './scirules.js';
 import { getTexts } from './texts.js';
 import { isCurrentOwner } from './owners.js';
@@ -150,6 +151,12 @@ export default class AssemblyService {
     return { estates, ...getRules(region).getWeights([...participants.values()], total) };
   }
 
+  /** Agendas ready to complete, by the law of the condominium. */
+  async getTemplates(condoid) {
+    const { region } = await this.container.get('condominium').getById(condoid);
+    return getTemplates(region);
+  }
+
   async create(condoid, { label, type, date, place, consultation }, createfrom = undefined) {
     const { region = 'en' } = await this.container.get('condominium').getById(condoid);
     const assembly = {
@@ -179,8 +186,13 @@ export default class AssemblyService {
         ...(item.profits && { profits: true }),
         state: 'opened'
       }));
+    } else if (createfrom && createfrom !== 'blank') {
+      const agenda = getAgenda(region, type, createfrom);
+      if (!agenda) {
+        throw new InvalidRequestError('This template does not exist.');
+      }
+      assembly.agenda = agenda.map((item) => ({ _id: id(), ...item }));
     }
-    // TODO: populate default list of agenda items based on local regulation (using HOA country?)
     this.logger.info('Creating new assembly for condominium #' + condoid);
     const { participants, totalweight } = await this.buildParticipants(condoid, region);
     return assemblies.create({ ...assembly, participants, totalweight });
@@ -255,6 +267,10 @@ export default class AssemblyService {
     if (state === 'published' || state === 'opened') {
       if (assembly.agenda.length === 0) {
         throw new RuleError('assembly_agenda', 'The agenda is empty.');
+      }
+      const incomplete = state === 'published' && findIncomplete(assembly.agenda);
+      if (incomplete) {
+        throw Object.assign(new RuleError('assembly_incomplete', 'An item of the agenda is not complete.'), { details: { label: incomplete.label } });
       }
       const { region = 'en' } = await this.container.get('condominium').getById(condoid);
       // The estates can be sold and their fractions completed until the votes start

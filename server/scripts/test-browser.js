@@ -521,6 +521,43 @@ async function useCondominium(user, call, hoa) {
     await user.shot('debits');
   });
 
+  // Only in the database, so that the accounts of the next steps do not change
+  await step('long lists', async () => {
+    const { _id: category } = await db.collection('expensecategories').findOne({ code: { $exists: true } });
+    const known = { condo: new ObjectId(condo._id), long: true };
+    const getDate = (index) => new Date(Date.now() - index * 5 * DAY);
+    await db.collection('expenses').insertMany(Array.from({ length: 400 }, (_, index) => ({ ...known, label: 'Dépense ' + index, category, fromdate: getDate(index), frequency: { type: 'once' }, amount: 10.5 + index, division: { type: 'fraction' }, lastupdate: new Date() })));
+    await db.collection('documents').insertMany(Array.from({ length: 3000 }, (_, index) => ({ ...known, name: 'Pièce ' + index, category: 'misc', filetype: 'pdf', created: getDate(index / 5) })));
+    const measure = async (page, limit) => {
+      const time = Date.now();
+      await user.go(base + page);
+      if (Date.now() - time > limit) {
+        throw new Error(page + ' took ' + (Date.now() - time) + ' ms');
+      }
+    };
+    await measure('/expenses', 5000);
+    await user.fill('Rechercher', 'depense 309,50');
+    await user.expect('1 sur ');
+    await user.expect('Dépense 299');
+    await user.shot('expenses-filter');
+    // The search is still there when the user comes back
+    await user.go(base + '/dashboard');
+    await user.go(base + '/expenses');
+    await user.expect('1 sur ');
+    await user.fill('Rechercher', 'depense');
+    await user.pick('Année', String(new Date().getFullYear() - 2));
+    await user.expect(' sur 4');
+    await measure('/document', 5000);
+    await user.fill('Rechercher', 'PIECE 2999');
+    await user.expect('1 sur 3');
+    await user.shot('documents-filter');
+    for (const name of ['expenses', 'documents']) {
+      await db.collection(name).deleteMany({ long: true });
+    }
+    // Forget the search
+    await user.page.reload({ waitUntil: 'networkidle0' });
+  });
+
   await step('works fund, call for funds and approval', async () => {
     const works = await call('POST', base + '/budget', { label: 'Toiture', type: 'exceptional', amount: 2000, division: { type: 'fraction' } });
     await user.go(base + '/expenses');
@@ -564,6 +601,14 @@ async function useCondominium(user, call, hoa) {
         writeFileSync(path.join(output, name + '.pdf'), content);
       }
     };
+    await user.go(base + '/meeting/create/extraordinary');
+    await user.pick('Créer à partir de', 'Rénovation énergétique');
+    await user.expect('emprunt collectif et aides. Complétez ce qui est entre crochets');
+    await user.shot('assembly-template');
+    await user.press('Créer');
+    await user.expect("Travaux d'économies d'énergie");
+    await user.expect('Emprunt collectif');
+    await user.shot('assembly-template-agenda');
     const assembly = base + '/meeting/assembly';
     const { _id } = await call('POST', assembly, { label: 'Assemblée annuelle', type: 'ordinary', date: day(40) + 'T18:00:00Z', place: 'Salle des fêtes', consultation: 'Sur rendez-vous' });
     await call('POST', assembly + '/' + _id + '/agenda/create', { level: 0, label: 'Approbation des comptes', description: 'Comptes de l\'exercice', majority: 'simple', state: 'opened' });
@@ -1142,6 +1187,20 @@ async function useCompany(user, call, hoa) {
     await user.shot('lease');
   });
 
+  await step('long list of operations', async () => {
+    const { key: category } = (await call('GET', sci + '/sci/categories')).find(({ sign, needs }) => sign < 0 && !needs);
+    // Only in the database, so that the accounts of the next steps do not change
+    await db.collection('scioperations').insertMany(Array.from({ length: 300 }, (_, index) => ({ condo: new ObjectId(company), long: true, label: 'Opération ' + index, category, amount: 20 + index, state: 'confirmed', date: new Date(Date.now() - index * 10 * DAY) })));
+    await user.go(sci + '/operations');
+    await user.pick('Année', 'Toutes les années');
+    await user.fill('Rechercher', 'operation 319,00');
+    await user.expect('1 sur 3');
+    await user.expect('Opération 299');
+    await user.shot('operations-filter');
+    await db.collection('scioperations').deleteMany({ long: true });
+    await user.page.reload({ waitUntil: 'networkidle0' });
+  });
+
   await step('operation of an invoice', async () => {
     await user.go(sci + '/operations');
     await user.press('Depuis une facture');
@@ -1586,11 +1645,32 @@ try {
     await user.go('/user/security');
     await user.expect('Assistant de test');
     await user.shot('assistant-list');
+    await user.go('/admin/modules');
+    await user.expect('Assistants connectés');
+    await user.expect('Assistant de test');
+    await user.page.evaluate(() => [...document.querySelectorAll('.v-card-title')].find((item) => item.innerText.includes('Assistants connectés')).scrollIntoView());
+    await user.shot('assistant-all');
+    await user.go('/user/security');
     await user.press('Déconnecter');
     await user.expect("Aucun assistant n'est connecté");
   });
 
   const hoa = await call('POST', '/hoa', { name: 'Syndicat des Lilas', address, processing });
+  await step('role of a manager', async () => {
+    await call('POST', '/hoa/' + hoa._id + '/manager', { email: 'modern@example.com' });
+    await user.go('/hoa/' + hoa._id + '/settings');
+    await user.expect('modern@example.com');
+    await user.page.click('.v-list-item .v-select');
+    await wait(500);
+    await user.page.evaluate(() => [...document.querySelectorAll('.v-overlay .v-list-item')].find((item) => item.innerText.includes('Comptable')).click());
+    await user.expect('Comptable (lecture seule)');
+    await user.shot('managers');
+    const { accountants, users } = await db.collection('hoas').findOne({ _id: new ObjectId(hoa._id) });
+    if (accountants?.length !== 1 || users.length > 0) {
+      throw new Error('The role did not change');
+    }
+    await call('DELETE', '/hoa/' + hoa._id + '/manager/' + accountants[0]);
+  });
   await step('look of an organisation', async () => {
     await user.go('/hoa/' + hoa._id + '/settings');
     await user.press('Propriétés');

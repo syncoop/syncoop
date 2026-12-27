@@ -43,15 +43,22 @@ function getPlanLetters(env) {
   return letters;
 }
 
+const PLAN_SIGN = {
+  yousign: ({ PLAN_SIGN_KEY: key }) => ({ key }),
+  docage: ({ PLAN_SIGN_USERNAME: username, PLAN_SIGN_KEY: key }) => ({ username, key }),
+  docusign: ({ PLAN_SIGN_CLIENT: client, PLAN_SIGN_USERNAME: user, PLAN_SIGN_KEY: pem }) => ({ client, user, pem: pem?.replaceAll('\\n', '\n') })
+};
+
 /** Electronic signatures sent with the account of the operator: a number of documents for each condominium or SCI. */
 function getPlanSignatures(env) {
   if (!env.PLAN_SIGN_PROVIDER) {
     return undefined;
   }
-  if (env.PLAN_SIGN_PROVIDER !== 'yousign' || !env.PLAN_SIGN_KEY) {
-    throw new Error('PLAN_SIGN_PROVIDER is `yousign`, with its key PLAN_SIGN_KEY, see .env.example.');
+  const credentials = Object.hasOwn(PLAN_SIGN, env.PLAN_SIGN_PROVIDER) && PLAN_SIGN[env.PLAN_SIGN_PROVIDER](env);
+  if (!credentials || Object.values(credentials).some((value) => !value)) {
+    throw new Error('PLAN_SIGN_PROVIDER is `yousign`, `docage` or `docusign`, with all the details of the account, see .env.example.');
   }
-  const signatures = { provider: env.PLAN_SIGN_PROVIDER, credentials: { key: env.PLAN_SIGN_KEY, test: isOn(env.PLAN_SIGN_TEST) }, count: getNumber(env.PLAN_SIGNATURES, 5), people: getNumber(env.PLAN_SIGNATURE_PEOPLE, 10) };
+  const signatures = { provider: env.PLAN_SIGN_PROVIDER, credentials: { ...credentials, test: isOn(env.PLAN_SIGN_TEST) }, count: getNumber(env.PLAN_SIGNATURES, 5), people: getNumber(env.PLAN_SIGNATURE_PEOPLE, 10) };
   if (![signatures.count, signatures.people].every((value) => Number.isInteger(value) && value > 0)) {
     throw new Error('PLAN_SIGNATURES and PLAN_SIGNATURE_PEOPLE must be numbers, see .env.example.');
   }
@@ -100,17 +107,15 @@ export function getPlan(env) {
 
 /** Server for the AI assistants, optional. They reach it at the address of the website, which gives access to the data: it has to be encrypted. */
 export function getMcp(env, root) {
-  if (!isOn(env.MCP)) {
-    return undefined;
-  }
+  const enabled = isOn(env.MCP);
   const { protocol, hostname, origin, pathname } = new URL(root);
-  if (protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(hostname)) {
-    throw new Error('MCP needs HTTPS: WEBSITE_ROOT must start with https://, see .env.example.');
+  const problem = (protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(hostname) && 'MCP needs HTTPS: WEBSITE_ROOT must start with https://, see .env.example.')
+    || (pathname !== '/' && 'MCP needs a website at the root of its address, see WEBSITE_ROOT.');
+  if (problem && enabled) {
+    throw new Error(problem);
   }
-  if (pathname !== '/') {
-    throw new Error('MCP needs a website at the root of its address, see WEBSITE_ROOT.');
-  }
-  return { resource: root + '/mcp', origins: [origin, ...(env.MCP_ORIGINS || '').split(/[\s,]+/).filter(Boolean)] };
+  // Without it, the address of the website does not allow it: an administrator cannot turn it on either
+  return problem ? undefined : { enabled, resource: root + '/mcp', origin, origins: env.MCP_ORIGINS || undefined };
 }
 
 /** How the invoices of the suppliers are read. The local reader is free and sends nothing; another one has a cost for the operator, hence its limits. */

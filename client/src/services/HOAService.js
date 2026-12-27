@@ -81,6 +81,12 @@ class HOAService extends BaseService {
       .then(this.returnResponse)
   }
 
+  setManagerRole (hoaid, userid, role) {
+    return this.api
+      .put(API_URL + hoaid + '/manager/' + userid, { role })
+      .then(this.returnResponse)
+  }
+
   removeManager (hoaid, userid) {
     return this.api
       .delete(API_URL + hoaid + '/manager/' + userid)

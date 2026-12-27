@@ -7,7 +7,8 @@ import { InvalidRequestError, RuleError } from './errors.js';
 import { encrypt } from './mail/secrets.js';
 
 const isEmpty = (value) => value === undefined || value === null || value === '';
-const isAllowed = (module) => canConfigure() || isDefault(module);
+const isPossible = (module) => module.isPossible?.(config) !== false;
+const isAllowed = (module) => isPossible(module) && (canConfigure() || isDefault(module));
 
 /** On without any choice of an administrator. A private module has to be turned on, unless it says something else. */
 function isDefault(module) {
@@ -23,7 +24,7 @@ function isReady(module) {
 
 function isOn(module) {
   const { on, off } = getState(module.id);
-  return module.fixed || (!off && ((canConfigure() && !!on) || isDefault(module)));
+  return module.fixed || (isPossible(module) && !off && ((canConfigure() && !!on) || isDefault(module)));
 }
 
 const isUsed = ({ kind }) => !CONTRACTS[kind].usedBy || modules.some((module) => module.kind === CONTRACTS[kind].usedBy && isActive(module));
@@ -184,7 +185,7 @@ export default class ModuleService {
     try {
       await module.checkSettings?.(all);
     } catch (error) {
-      if (error.code === 'module_refused') {
+      if (['module_refused', 'module_field'].includes(error.code)) {
         throw error;
       }
       throw Object.assign(new RuleError('module_refused', 'The service refused these settings.'), { details: { reason: String(error.details?.reason ?? error.message).slice(0, 300) } });

@@ -274,7 +274,60 @@ describe('Assistants', () => {
   it('Should need HTTPS', async () => {
     const { getMcp } = await import('../../config.js');
     expect(getMcp({}, 'http://a.example')).to.equal(undefined);
+    expect(getMcp({}, 'https://a.example').enabled).to.equal(false);
     expect(() => getMcp({ MCP: 'true' }, 'http://a.example')).to.throw('HTTPS');
-    expect(getMcp({ MCP: 'true', MCP_ORIGINS: 'https://b.example' }, 'https://a.example')).to.deep.equal({ resource: 'https://a.example/mcp', origins: ['https://a.example', 'https://b.example'] });
+    expect(getMcp({ MCP: 'true', MCP_ORIGINS: 'https://b.example' }, 'https://a.example')).to.deep.equal({ enabled: true, resource: 'https://a.example/mcp', origin: 'https://a.example', origins: 'https://b.example' });
+  });
+
+  it('Should be turned on and off by an administrator, without a restart', async () => {
+    const { default: config } = await import('../../config.js');
+    const admin = c.admin.token;
+    const turn = (active) => api('PUT', '/modules/mcp', { token: admin, body: { active } });
+    const save = (origins) => api('PUT', '/modules/mcp/settings', { token: admin, body: { proof: { password: 'long-secret-1' }, values: { origins } } });
+    const { access_token: token } = await connect(owner);
+    try {
+      expect((await turn(false)).data.find(({ id }) => id === 'mcp')).to.include({ active: false, state: 'off' });
+      expect((await list(token)).status).to.equal(404);
+      expect((await fetch(context.baseUrl + '/MCP/', { method: 'POST' })).status).to.equal(404);
+      expect((await register()).status).to.equal(404);
+      expect((await api('GET', '/.well-known/oauth-authorization-server')).status).to.equal(404);
+      // What is connected can still be seen and removed
+      const { data } = await api('GET', '/user/applications', { token: owner.token });
+      expect(data).to.include({ enabled: false }).and.not.have.any.keys('address');
+      expect(data.applications).to.have.length(1);
+      expect((await turn(true)).status).to.equal(200);
+      expect((await list(token)).status).to.equal(200);
+
+      expectCode(await save('https://b.example/path'), 'module_field');
+      expect((await list(token, { Origin: 'https://b.example' })).status).to.equal(403);
+      expect((await save('https://b.example, https://c.example')).status).to.equal(200);
+      expect((await list(token, { Origin: 'https://b.example' })).status).to.equal(200);
+      expect((await list(token, { Origin: 'https://d.example' })).status).to.equal(403);
+    } finally {
+      await context.db.collection('modules').deleteMany({});
+    }
+    // The address of the website does not allow it
+    const { mcp } = config;
+    config.mcp = undefined;
+    try {
+      expectCode(await turn(true), 'module_forbidden');
+    } finally {
+      config.mcp = mcp;
+    }
+  });
+
+  it('Should show all the applications to an administrator only', async () => {
+    const { access_token: token } = await connect(owner);
+    expect((await api('GET', '/applications', { token: owner.token })).status).to.equal(401);
+    const { data } = await api('GET', '/applications', { token: c.admin.token });
+    const item = data.applications.find(({ user }) => user.email === owner.email);
+    expect(item).to.deep.include({ name: 'Assistant', user: { name: 'John Doe', email: owner.email } });
+    expect((await api('DELETE', '/application/' + item._id, { token: owner.token })).status).to.equal(401);
+    // Nobody removes the one of another user
+    expect((await api('DELETE', '/user/application/' + item._id, { token: c.admin.token })).status).to.equal(404);
+    for (const { _id } of data.applications) {
+      expect((await api('DELETE', '/application/' + _id, { token: c.admin.token })).status).to.equal(200);
+    }
+    expect((await list(token)).status).to.equal(401);
   });
 });

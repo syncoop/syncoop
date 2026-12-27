@@ -1,11 +1,12 @@
 <template>
   <div>
-    <v-data-table :headers="headers" :items="documents" :sort-by="[{ key: 'name' }]">
-      <template v-slot:item.date="{ item }">
+    <ListFilter v-model="shown" :items="rows" :texts="getTexts" :selects="selects" />
+    <v-data-table :headers="headers" :items="shown" :items-per-page="25" :sort-by="[{ key: 'created', order: 'desc' }]">
+      <template v-slot:item.created="{ item }">
         <label>{{ $datetime(item.created) }}</label>
       </template>
       <template v-slot:item.fullcategory="{ item }">
-        <label>{{ $t('docs.categories.' + item.category) }}</label>
+        <label>{{ item.fullcategory }}</label>
         <v-icon v-if="item.uploaded && item.forusers && condoStore.canAudit" size="small" class="ml-1" :title="$t('docs.readers_some')">mdi-lock</v-icon>
       </template>
       <template v-slot:item.name="{ item }">
@@ -34,26 +35,40 @@
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import FormDialog from './FormDialog.vue'
+import ListFilter from './ListFilter.vue'
 import MailDialog from './MailDialog.vue'
 import SignatureDialog from './SignatureDialog.vue'
 import BankService from '../services/BankService'
 import CondominiumService from '../services/CondominiumService'
 import UIService from '@/services/UIService'
+import { getYears } from '@/utils/filter'
 
 export default {
   name: 'Documents',
   components: {
     FormDialog,
+    ListFilter,
     MailDialog,
     SignatureDialog
   },
   props: ['documents'],
   emits: ['changed', 'signing'],
   computed: {
-    ...mapStores(useCondoStore)
+    ...mapStores(useCondoStore),
+    rows () {
+      return (this.documents || []).map(item => ({ ...item, fullcategory: this.$t('docs.categories.' + item.category) }))
+    },
+    selects () {
+      const categories = new Map(this.rows.map(({ category, fullcategory }) => [category, fullcategory]))
+      return [
+        { key: 'category', label: this.$t('docs.category'), items: [...categories].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label)), test: ({ category }, value) => category === value },
+        { key: 'year', label: this.$t('form.year'), items: getYears(this.rows.map(({ created }) => created)).map(year => ({ value: year, label: String(year) })), test: ({ created }, value) => new Date(created).getFullYear() === value }
+      ]
+    }
   },
   data: () => ({
     sending: false,
+    shown: [],
     headers: []
   }),
   mounted: function () {
@@ -63,7 +78,7 @@ export default {
       sortable: true
     }, {
       title: this.$t('docs.date'),
-      key: 'date',
+      key: 'created',
       sortable: true
     }, {
       title: this.$t('docs.category'),
@@ -76,6 +91,9 @@ export default {
     }]
   },
   methods: {
+    getTexts ({ name, fullcategory }) {
+      return [name, fullcategory]
+    },
     async edit (item) {
       const condoid = this.$route.params.condoid
       try {

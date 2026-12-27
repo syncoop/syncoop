@@ -9,6 +9,7 @@
     "backup": "node --env-file-if-exists=.env scripts/backup.js",
     "restore": "node --env-file-if-exists=.env scripts/restore.js",
     "seed": "node --env-file-if-exists=.env scripts/dev-seed.js",
+    "migration": "node scripts/migration.js",
     "admin": "node --env-file-if-exists=.env scripts/admin.js",
     "test": "node scripts/test.js",
     "test:browser": "node scripts/test-browser.js"
@@ -39,12 +40,9 @@
     "@simplewebauthn/server": "^14.2.1",
     "@tesseract.js-data/fra": "^1.0.0",
     "asn1js": "^4.1.0",
-    "axe": "^14.0.0",
     "bcrypt": "^6.0.0",
     "bree": "^9.2.9",
-    "cabin": "^14.0.0",
     "cors": "^2.8.6",
-    "email-templates": "^13.0.1",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "fast-xml-parser": "^5.12.2",
@@ -81,6 +79,8 @@
     "nodemailer": "$nodemailer",
     "parse5": "^8.1.1",
     "cookie": "^0.7.2",
-    "minimatch": "^11.0.8"
+    "minimatch": "^11.0.8",
+    "crypto-js": "^4.2.0",
+    "glob": "^15.0.16"
   }
 }

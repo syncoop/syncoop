@@ -1,22 +1,10 @@
-import Axe from 'axe';
-import Cabin from 'cabin';
+const isSilent = process.env.NODE_ENV === 'test';
 
-const cabin = new Cabin({
-  logger: new Axe({
-    appInfo: false,
-    silent: process.env.NODE_ENV === 'test'
-  })
-});
-
-// Cabin adds its own properties to the logged objects: always give it a copy
-function log(level) {
-  return (message, meta) => cabin[level](message, (meta !== null && typeof meta === 'object') ? { ...meta } : meta);
-}
-
-export default {
-  middleware: cabin.middleware,
-  debug: log('debug'),
-  info: log('info'),
-  warn: log('warn'),
-  error: log('error')
+/** On the console, which the hosting keeps: the errors and the warnings on its error output. An error is shown with its stack. */
+const log = (level) => (message, ...details) => {
+  if (!isSilent) {
+    console[level](new Date().toISOString(), level.toUpperCase(), message, ...details.filter((detail) => detail !== undefined));
+  }
 };
+
+export default { debug: log('debug'), info: log('info'), warn: log('warn'), error: log('error') };

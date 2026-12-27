@@ -161,11 +161,11 @@ describe('Representatives and convening letters', () => {
   it('Should write the email in the language of the region', async () => {
     const values = { key: 'voteopened', owners: ['Ann & Bob'], label: 'AG', date: new Date('2030-06-01T12:00:00Z'), place: 'Mairie', condoname: 'Lilas', token: 'abc' };
     const recipient = { contact: { firstname: 'Paul', email: 'paul@test.com' } };
-    const { originalMessage: { subject, html, text } } = await sendRepresentative.call(externalcontact, recipient, values, 'fr');
+    const { subject, html, text } = await sendRepresentative.call(externalcontact, recipient, values, 'fr');
     expect(subject).to.equal('Votes ouverts: AG');
     expect(html).to.include('/vote/abc"').and.to.include('Ann &amp; Bob').and.to.not.include('vous avez un compte');
     expect(text).to.include('juin 2030').and.to.include('14:00').and.to.include('Mairie');
-    const { originalMessage: en } = await sendRepresentative.call(externalcontact, recipient, { ...values, key: 'representative' }, 'en');
+    const en = await sendRepresentative.call(externalcontact, recipient, { ...values, key: 'representative' }, 'en');
     expect(en.subject).to.equal('You represent a co-owner: AG');
   });
 

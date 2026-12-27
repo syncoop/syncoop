@@ -35,7 +35,7 @@ Everything runs on one Linux machine with Docker: the database, the server, and 
 4. Register on the website, then become administrator: `docker compose exec server node scripts/admin.js <username>`
 5. Sign in again, and create the default accounting numbers and expense categories in Administration.
 
-To update: get the new version, then run `docker compose up -d --build` again.
+To update: get the new version, then run `docker compose up -d --build` again. When the format of the database changed, the server first makes a backup, then changes it before it starts (see "Releases"). If that fails, it does not start and its logs say why: nothing is half changed.
 
 **Monitoring**: `https://<address>/api/health` answers 200 when the database, the scheduled tasks and the backups are fine. Give it to a monitoring service. A task which fails is `failed` there until it works again. An unexpected error shows a reference to the user: search it in the logs.
 
@@ -61,7 +61,18 @@ docker compose up -d --build
 
 > The digital delivery is **not** a "lettre recommandée électronique". In France this name, or any name which could be confused with it, is only for the providers qualified by the ANSSI, with a fine of up to 375 000 € for a company (articles L. 100 and L. 101 of the code des postes et des communications électroniques). Keep the notices of the application.
 
-**Electronic signatures**: a PDF document is signed on the device of a manager, or with a personal link and a code sent by email. Each person draws their signature. A page with the signatures is added, the document is sealed like the proofs of the letters, and the original is kept. The attendance sheet of an assembly is signed on paper or on a screen, never both. An organisation can also connect its [Yousign](https://yousign.com) account in its settings.
+**Electronic signatures**: a PDF document is signed on the device of a manager, or with a personal link and a code sent by email. Each person draws their signature. A page with the signatures is added, the document is sealed like the proofs of the letters, and the original is kept. The attendance sheet of an assembly is signed on paper or on a screen, never both. An organisation can also connect its account of a provider in its settings:
+
+| | [Yousign](https://yousign.com) | [Docage](https://www.docage.com) | [DocuSign](https://www.docusign.com) |
+|---|---|---|---|
+| Company | French | French | American |
+| Price | Subscription, with the API | Mostly by use: see its page of prices | Subscription |
+| Trust | Qualified provider, on the French list | Not on this list by itself. Advanced signature by default | Not checked. Simple signature by default |
+| Tests | A key of the test environment | A new account only makes tests, until its subscription | A free developer account, apart from the real one |
+
+The people receive the emails of the provider. They confirm with a code sent by email, except with DocuSign, where the link of the email is enough. Docage needs another address for each person.
+
+DocuSign needs an application of its "Apps and Keys" page: its integration key, an RSA key, the user ID, and `WEBSITE_ROOT` followed by `/` as redirect URI. The first connection answers with an address where this user agrees once. DocuSign has to approve the application before it works with a real account ("Go-Live").
 
 > These are **simple** electronic signatures (article 1367 of the French civil code): valid, but who relies on one may have to prove who signed. Only a qualified provider gives more. The deed of a guarantor stays on paper, as they write a mention themselves.
 
@@ -90,12 +101,12 @@ Conso API belongs to an individual and has no commitment. Its rule is one call a
 |---|---|---|
 | Ordered by | A condominium or an SCI, on its page "Plan" | The owner of an organisation, for everything it manages |
 | Price | Fixed part + `PLAN_PRICE_PERSON` for each co-owner (or associate and tenant) | The same, + `PLAN_PRO_PRICE_ENTITY` for each condominium or SCI |
-| Adds | Reading of the bank, registered letters, signatures with Yousign | The same, for all of them. The letters and the signatures are shared |
+| Adds | Reading of the bank, registered letters, signatures with a provider | The same, for all of them. The letters and the signatures are shared |
 | Invoice | In the documents and the books of the customer | On the page of the plan: an organisation has no books |
 
 The registered letters are sent on paper with **your** account ([MySendingBox](https://www.mysendingbox.fr) or [Maileva](https://www.maileva.com), `PLAN_MAIL_PROVIDER`), and you pay them. Check first that its contract allows you to send for your customers. Each plan includes `PLAN_LETTERS_PERSON` letters for each person (1.5 by default), and `PLAN_LETTER_PRICE` sells more of them. A letter over `PLAN_LETTER_PAGES` pages counts for several ones. Nothing is sent beyond what is paid, a letter which fails before it leaves is given back, and "Administration" compares what the letters of each order cost you. The server refuses to start with included letters but no price for each person: a large condominium would make you lose money.
 
-The electronic signatures work the same way with **your** [Yousign](https://yousign.com) account (`PLAN_SIGN_PROVIDER=yousign`): `PLAN_SIGNATURES` documents for each condominium or SCI. When none is left, the signature made by this server and the own account of an organisation still work.
+The electronic signatures work the same way with **your** account (`PLAN_SIGN_PROVIDER` is `yousign`, `docage` or `docusign`): `PLAN_SIGNATURES` documents for each condominium or SCI. When none is left, the signature made by this server and the own account of an organisation still work.
 
 A plan is paid with a bank transfer (`PLAN_IBAN`), that an administrator confirms in "Administration", or with a provider (`PLAN_STRIPE_KEY`, `PLAN_MOLLIE_KEY` or `PLAN_PAYPAL_CLIENT`). Nothing is renewed by itself. Without a plan, nothing else is limited.
 
@@ -123,7 +134,7 @@ The server asks the providers for the result of a payment: there is no webhook t
 
 To try it without certificate, ask the register for a code of its test environment.
 
-**AI assistants**: off by default. With `MCP=true`, a user can connect an assistant which supports the [Model Context Protocol](https://modelcontextprotocol.io) with the address `https://<address>/mcp`, and see or remove it in "Security". The website needs HTTPS.
+**AI assistants**: off by default. An administrator turns them on in Administration > Modules, without a restart, or `MCP=true` does it on the server. The same page lists the connected assistants of all the users, and can disconnect them. A user can connect an assistant which supports the [Model Context Protocol](https://modelcontextprotocol.io) with the address `https://<address>/mcp`, and see or remove it in "Security". The website needs HTTPS.
 
 - The assistant signs in with OAuth 2.1, made by this server (`server/services/OAuthService.js`): the user accepts on a page of the website, and chooses if it can also add data. Its tokens are not valid for the API. They end when the user changes their password.
 - It has the rights of the user, at most. The tools are in `server/services/assistant/tools.js`. They read, add a task or an expense, and prepare operations as drafts. None deletes, pays, votes or sends.
@@ -261,6 +272,23 @@ npm run restore -- D:\backups\syncoop-20260101-030000
 The backup saves the database and the uploaded files in a new folder, while the server is running. It uses `MONGODB_URI` and `UPLOAD_DIRECTORY`. The server does it every day when `BACKUP_DIRECTORY` is set, and then removes the old ones: it keeps the latest one of each of the last 7 days, 5 weeks and 12 months (`BACKUP_DAYS`, `BACKUP_WEEKS`, `BACKUP_MONTHS`). Copy the folders to another place, and try a restore from time to time.
 
 The restore checks each file, and only writes in an empty database and an empty upload folder: stop the server and set `MONGODB_URI` and `UPLOAD_DIRECTORY` to new ones.
+
+## Agendas of the assemblies
+
+A new assembly of a French condominium can start from an agenda ready to complete: annual assembly (general case, small one with a volunteer, cooperative, old building, new building), works, energy renovation, change of manager, rules, sale, lawsuit... They are in `server/services/assemblytemplates.js`, with the majority of each item, and their titles in `client/src/plugins/assembly.js`. An assembly cannot be published while something between brackets is not completed.
+
+## Releases
+
+A release is a tag such as `v1.0.0`:
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Before the first one, the models change freely and an old development database is thrown away. After it, a change of the format of the saved data needs a migration: `npm run migration` lists the models changed since the last release, and `npm run migration -- add <short-name>` creates the file. The rules are in `server/migrations/README.md`, and `npm test` checks them with the tags.
+
+An older version refuses to start on a database changed by a newer one: to go back, restore the backup made before the update.
 
 ## Personal data
 

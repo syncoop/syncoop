@@ -11,6 +11,7 @@ export const DATA = ['identity', 'email', 'address', 'letter', 'document', 'mess
  * With `settings`, the administrators configure the module on the website: { key, type, secret, optional, value, max, pattern, boundTo, label, help }. A
  * secret is asked again when the field `boundTo` changes, and removed when the field `only` is empty. `fromServer(config)` gives the values of the server, `checkSettings(values)` fails when the
  * service refuses them, and `isDefault(config)` tells if the module is on before any choice of an administrator. The module reads them with `getSettings(id)`.
+ * `isPossible(config)` is false when nothing can turn it on with the configuration of this server.
  * Only the first active module of a `single` kind is used, and the ones of a kind `usedBy` another one are off without it.
  */
 export const CONTRACTS = {
@@ -41,7 +42,9 @@ export const CONTRACTS = {
   /**
    * Electronic signature: `send(credentials, { id, name, file, filename, deadline, language, signers })` which returns { reference }. Each signer has { firstname, lastname, email, place },
    * where the `place` of the signature is { page, x, y, width, height } from the top left corner. `getStatus(credentials, reference)` returns { state, signers }, with the states waiting,
-   * signed, refused, expired or canceled, and `getFile` the signed PDF. `getProof` is optional: the record of what happened.
+   * signed, refused, expired or canceled, and `getFile` the signed PDF. `getProof` is optional: the record of what happened. Its error has
+   * `later` when the record is not made yet. `check` returns { test } when the account tells it.
+   * `interval` is the least number of minutes between two calls of `getStatus` for the same request.
    */
   signature: { account: true, functions: ['send', 'getStatus', 'getFile', 'cancel'] },
   /**
@@ -79,12 +82,14 @@ export const CONTRACTS = {
   picture: { functions: ['find'] }, // With `show`, a setting `limit` is the largest number of views of a month
   legalrates: { single: true, functions: ['fetchPage'] },
   timestamp: { single: true, functions: ['stamp'] },
-  email: { functions: [] }
+  email: { functions: [] },
+  /** What the users connect to this server: `accepts(origin)` tells if a page of this website can use it. */
+  assistant: { single: true, functions: ['accepts'] }
 };
 
 /** Fails when a module does not respect its contract: the server does not start. */
 export function checkModule(module) {
-  const { id, kind, name, data, domains, fields, settings = [], isDefault, fromServer, checkSettings } = module;
+  const { id, kind, name, data, domains, fields, settings = [], isDefault, isPossible, fromServer, checkSettings } = module;
   const contract = CONTRACTS[kind];
   const errors = [
     [/^[a-z][a-z0-9]*$/.test(id), 'id'],
@@ -92,7 +97,7 @@ export function checkModule(module) {
     [!!name, 'name'],
     [Array.isArray(data) && data.every((item) => DATA.includes(item)), 'data'],
     [typeof domains === 'function' || (Array.isArray(domains) && domains.length > 0), 'domains'],
-    ...Object.entries({ isDefault, fromServer, checkSettings }).map(([key, value]) => [value === undefined || typeof value === 'function', key]),
+    ...Object.entries({ isDefault, isPossible, fromServer, checkSettings }).map(([key, value]) => [value === undefined || typeof value === 'function', key]),
     [Array.isArray(settings) && settings.every(({ key, type = 'text' }) => /^[a-z][a-zA-Z0-9]*$/.test(key) && TYPES.includes(type)), 'settings'],
     ...((typeof contract?.functions === 'function' ? contract.functions(module) : contract?.functions) || []).map((key) => [typeof module[key] === 'function', key]),
     ...(contract?.texts || []).map((key) => [typeof module[key] === 'string', key]),

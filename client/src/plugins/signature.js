@@ -49,7 +49,9 @@ const en = {
       title: 'Electronic signature',
       help: 'Syncoop can collect signatures by itself. You can also connect the account of your organisation with a provider: it charges you directly.',
       remove: 'The documents already signed stay, but the current requests will not be followed anymore. Remove this account?',
-      yousign: { help: 'French provider of electronic signatures. Each person receives an email, then confirms with a code.', account: 'Create the key in your Yousign account, in the API settings. The keys of the test environment are different.', key: 'API key' }
+      yousign: { help: 'French provider of electronic signatures. Each person receives an email, then confirms with a code.', account: 'Create the key in your Yousign account, in the API settings. The keys of the test environment are different.', key: 'API key' },
+      docusign: { help: 'American provider of electronic signatures. Each person receives an email, whose link is enough to sign.', account: 'In DocuSign, page “Apps and Keys”: create an application with an RSA key, and add the address of this site, ended by “/”, as redirect URI. At the first connection, an address is shown here: open it to agree, then connect again. A developer account is a test account.', client: 'Integration key', user: 'User ID', pem: 'Private RSA key' },
+      docage: { help: 'French provider of electronic signatures, mostly paid by use. Each person receives an email, then confirms with a code. They all need their own address.', account: 'Create the API key in your user record in Docage, tab “Clé API”. A new account only makes tests until you subscribe.', username: 'Email address of the account', key: 'API key' }
     }
   },
   meeting: {
@@ -95,6 +97,10 @@ const en = {
       signature_document: 'This document is not signed this way: see the page of the assembly.',
       signature_guarantee: 'The guarantor has to write a mention themselves: print this document and have it signed by hand.',
       signature_signers: 'Choose who signs.',
+      signature_key: 'The private RSA key cannot be read: paste it whole, with its first and last lines.',
+      signature_consent: 'Open this address with your account of the provider to agree, then connect again:',
+      signature_same_email: 'This provider needs another email address for each signer.',
+      signature_demo: 'This account of the provider only makes tests: subscribe there first, or connect it as a test account.',
       signature_people: 'The name or the email address of a signer is missing.',
       signature_channel: 'This way to sign is not configured.',
       signature_closed: 'It is too late to sign, or it is already signed.',
@@ -166,7 +172,9 @@ const fr = {
       title: 'Signature électronique',
       help: 'Syncoop peut recueillir les signatures lui-même. Vous pouvez aussi connecter le compte de votre organisation chez un prestataire : il vous facture directement.',
       remove: 'Les documents déjà signés restent, mais les demandes en cours ne seront plus suivies. Retirer ce compte ?',
-      yousign: { help: 'Prestataire français de signature électronique. Chaque personne reçoit un e-mail, puis confirme avec un code.', account: 'Créez la clé dans votre compte Yousign, dans les réglages de l\'API. Les clés de l\'environnement de test sont différentes.', key: 'Clé API' }
+      yousign: { help: 'Prestataire français de signature électronique. Chaque personne reçoit un e-mail, puis confirme avec un code.', account: 'Créez la clé dans votre compte Yousign, dans les réglages de l\'API. Les clés de l\'environnement de test sont différentes.', key: 'Clé API' },
+      docusign: { help: 'Prestataire américain de signature électronique. Chaque personne reçoit un e-mail, dont le lien suffit pour signer.', account: 'Dans DocuSign, page « Apps and Keys » : créez une application avec une clé RSA, et ajoutez l\'adresse de ce site, terminée par « / », comme URI de redirection. À la première connexion, une adresse s\'affiche ici : ouvrez-la pour donner votre accord, puis connectez à nouveau. Un compte développeur est un compte de test.', client: 'Clé d\'intégration (integration key)', user: 'Identifiant utilisateur (user ID)', pem: 'Clé privée RSA' },
+      docage: { help: 'Prestataire français de signature électronique, payé surtout à l\'usage. Chaque personne reçoit un e-mail, puis confirme avec un code. Chacune doit avoir sa propre adresse.', account: 'Créez la clé API dans votre fiche d\'utilisateur Docage, onglet « Clé API ». Un nouveau compte ne fait que des essais jusqu\'à la souscription.', username: 'Adresse e-mail du compte', key: 'Clé API' }
     }
   },
   meeting: {
@@ -212,6 +220,10 @@ const fr = {
       signature_document: 'Ce document ne se signe pas ainsi : voir la page de l\'assemblée.',
       signature_guarantee: 'La caution doit écrire elle-même une mention : imprimez ce document et faites-le signer à la main.',
       signature_signers: 'Choisissez les signataires.',
+      signature_key: 'La clé privée RSA est illisible : collez-la entière, avec sa première et sa dernière ligne.',
+      signature_consent: 'Ouvrez cette adresse avec votre compte chez le prestataire pour donner votre accord, puis connectez à nouveau :',
+      signature_same_email: 'Ce prestataire a besoin d\'une adresse e-mail différente pour chaque signataire.',
+      signature_demo: 'Ce compte du prestataire ne fait que des essais : souscrivez d\'abord chez lui, ou connectez-le comme compte de test.',
       signature_people: 'Le nom ou l\'adresse e-mail d\'un signataire manque.',
       signature_channel: 'Ce mode de signature n\'est pas configuré.',
       signature_closed: 'Il est trop tard pour signer, ou c\'est déjà signé.',

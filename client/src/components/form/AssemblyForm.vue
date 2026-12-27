@@ -20,7 +20,8 @@
           <v-textarea v-model="form.consultation" maxlength="1000" rows="2" auto-grow :disabled="sending" :label="$t('meeting.assembly.consultation')"
             :hint="$t('meeting.assembly.consultation_descr')" persistent-hint prepend-icon="mdi-folder-eye" class="mb-4"></v-textarea>
           <v-select v-if="!assembly" v-model="createfrom" :label="$t('meeting.assembly.createfrom')"
-            :items="createOptions" item-title="label" item-value="value" :rules="$rules('required', $t('meeting.assembly.createfrom'))"></v-select>
+            :items="createOptions" item-title="label" item-value="value" :rules="$rules('required', $t('meeting.assembly.createfrom'))"
+            :hint="templateHelp" persistent-hint></v-select>
         </v-card-text>
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -77,14 +78,27 @@ export default {
         type: this.$route.params.type,
         label: this.$t('meeting.assembly.' + this.$route.params.type) + ' ' + new Date().getFullYear()
       }
+      this.loadTemplates()
     }
   },
   computed: {
     form () {
       return this.assembly || this.newAssembly
+    },
+    templateHelp () {
+      return ['blank', 'previous'].includes(this.createfrom) ? undefined : this.$t('meeting.templates.' + this.createfrom + '.help') + ' ' + this.$t('meeting.templates.complete')
     }
   },
   methods: {
+    async loadTemplates () {
+      try {
+        const templates = await CondominiumService.getAssemblyTemplates(this.condoid)
+        const options = templates.filter(({ type }) => type === this.newAssembly.type).map(({ id }) => ({ label: this.$t('meeting.templates.' + id + '.label'), value: id }))
+        this.createOptions.push(...options)
+      } catch (error) {
+        UIService.showRestError(error)
+      }
+    },
     onSubmit () {
       this.showSuccess = false
       this.sending = true

@@ -76,12 +76,13 @@ class UserService extends BaseService {
       .then(this.returnResponse)
   }
 
-  getApplications () {
-    return this.api.get(API_URL + 'applications').then(this.returnResponse)
+  /** The ones of the user, or of everybody for an administrator. */
+  getApplications (all = false) {
+    return this.api.get(all ? config.VITE_API_BASE + '/applications' : API_URL + 'applications').then(this.returnResponse)
   }
 
-  removeApplication (id) {
-    return this.api.delete(API_URL + 'application/' + id).then(this.returnResponse)
+  removeApplication (id, all = false) {
+    return this.api.delete((all ? config.VITE_API_BASE + '/' : API_URL) + 'application/' + id).then(this.returnResponse)
   }
 
   /** What an application asks, from the address of its request. */

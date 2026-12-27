@@ -8,7 +8,8 @@
     </v-tabs>
     <v-tabs-window v-model="tab">
       <v-tabs-window-item value="letters">
-        <v-data-table :headers="headers" :items="mailings" :no-data-text="$t('mail.empty')">
+        <ListFilter v-model="found" :items="mailings" :texts="getTexts" :selects="selects" />
+        <v-data-table :headers="headers" :items="found" :items-per-page="25" :no-data-text="$t('mail.empty')">
           <template v-slot:item.created="{ item }">{{ $date(item.created) }}</template>
           <template v-slot:item.subject="{ item }">
             {{ item.subject }}
@@ -86,7 +87,9 @@
 
 <script>
 import FormDialog from '@/components/FormDialog.vue'
+import ListFilter from '@/components/ListFilter.vue'
 import MailService from '@/services/MailService'
+import { getYears } from '@/utils/filter'
 import sci, { getToday } from '@/utils/sci'
 
 const NEXT = { prepared: ['deposited'], deposited: ['presented', 'received', 'refused', 'unclaimed', 'undeliverable'], presented: ['received', 'refused', 'unclaimed', 'undeliverable'] }
@@ -97,11 +100,13 @@ export default {
   name: 'MailPage',
   mixins: [sci],
   components: {
-    FormDialog
+    FormDialog,
+    ListFilter
   },
   data: () => ({
     tab: 'letters',
     mailings: [],
+    found: [],
     people: [],
     channels: [],
     services: {},
@@ -114,6 +119,13 @@ export default {
       return [
         { title: this.$t('mail.date'), key: 'created' }, { title: this.$t('mail.letter'), key: 'subject' }, { title: this.$t('mail.recipient'), key: 'recipient', sortable: false },
         { title: this.$t('mail.way'), key: 'way', sortable: false }, { title: this.$t('mail.state'), key: 'state' }, { title: this.$t('form.actions'), key: 'actions', sortable: false }
+      ]
+    },
+    selects () {
+      const states = [...new Set(this.mailings.map(({ state }) => state))]
+      return [
+        { key: 'state', label: this.$t('mail.state'), items: states.map(value => ({ value, label: this.$t('mail.states.' + value) })), test: ({ state }, value) => state === value },
+        { key: 'year', label: this.$t('form.year'), items: getYears(this.mailings.map(({ created }) => created)).map(year => ({ value: year, label: String(year) })), test: ({ created }, value) => new Date(created).getFullYear() === value }
       ]
     },
     current () {
@@ -140,6 +152,9 @@ export default {
       } catch (error) {
         this.showError(error)
       }
+    },
+    getTexts ({ subject, recipient, number }) {
+      return [subject, this.getName(recipient), number]
     },
     getName ({ firstname, lastname, company }) {
       return company || [firstname, lastname].filter(Boolean).join(' ')
