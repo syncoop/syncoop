@@ -1,0 +1,15 @@
+# Use with compose.yaml when Caddy terminates public HTTPS.
+services:
+  web:
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.https", "--adapter", "caddyfile"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}
+    ports: !override
+      - "80:8081"
+      - "443:8443"
+    volumes:
+      - certificates:/data
+
+volumes:
+  certificates:

@@ -27,10 +27,50 @@ docker exec syncoop-mongo mongosh --eval "rs.initiate({ _id: 'rs0', members: [{ 
 
 ## Hosting
 
-Everything runs on one Linux machine with Docker: the database, the server, and the website with its HTTPS certificate.
+Docker runs MongoDB, the backend and the frontend. Choose one HTTPS configuration. Both use the same public domain and API routes.
+
+**Host reverse proxy (default)**
+
+Only the frontend publishes a port, on 127.0.0.1. Nginx on the host handles TLS. Add this location to the HTTPS server block for your domain and redirect public HTTP requests to HTTPS. If you change `HTTP_PORT`, update `proxy_pass` to match.
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+}
+```
+
+**Caddy-managed HTTPS**
+
+With Docker Compose 2.24.4 or newer, set the following in .env on Linux, using your own email address. On Windows, separate the file names with a semicolon.
+
+```dotenv
+COMPOSE_FILE=compose.yaml:compose.caddy.yaml
+ACME_EMAIL=admin@example.com
+```
+
+Free ports 80 and 443 on the host. Caddy publishes both ports, redirects HTTP to HTTPS and stores certificates in the certificates volume. Port 8080 stays internal for PDF generation. To switch back, remove COMPOSE_FILE and run `docker compose up -d --build` before starting the host proxy.
+
+**Container permissions**
+
+All three services start without root, drop all Linux capabilities and disable privilege escalation. MongoDB runs as UID 999, Node as UID 1000 and Caddy as UID 10001. Docker initializes new named volumes with the image permissions. For bind mounts, grant the corresponding user write access to its data directories. Caddy listens on 8081 and 8443 inside the container for public HTTP and HTTPS.
+
+If upgrading an existing Caddy installation with root-owned certificates, back up the certificate volume and stop the stack first. With Caddy mode enabled, run this one-time ownership repair from the project directory before starting the new version. It uses a temporary container with root access to the certificate volume.
+
+```sh
+docker compose stop
+docker compose build web
+docker compose run --rm --no-deps --user 0:0 --cap-add CHOWN --cap-add DAC_OVERRIDE --entrypoint chown web -R 10001:10001 /data
+```
+
+**Installation for either mode**
 
 1. Make the DNS record of your address lead to the machine, and open the ports 80 and 443.
-2. `cp .env.example .env`, then set at least `SITE_ADDRESS`, `ACME_EMAIL`, `TOKEN_SECRET`, `SECRETS_KEY` and the `SMTP_*` settings. The address in the example is a placeholder.
+2. `cp .env.example .env`, apply your HTTPS settings above, then set at least `SITE_ADDRESS`, `TOKEN_SECRET`, `SECRETS_KEY` and the `SMTP_*` settings. The address in the example is a placeholder.
 3. `docker compose up -d --build`
 4. Register on the website, then become administrator: `docker compose exec server node scripts/admin.js <username>`
 5. Sign in again, and create the default accounting numbers and expense categories in Administration.

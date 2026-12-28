@@ -10,5 +10,10 @@ ARG VITE_TITLE VITE_API_BASE=/api VITE_DEFAULT_COUNTRY VITE_LEGAL_SERVICE VITE_L
 RUN npm run build
 
 FROM caddy:2-alpine
-COPY Caddyfile /etc/caddy/Caddyfile
+RUN addgroup -S -g 10001 caddy \
+  && adduser -S -D -H -u 10001 -G caddy -h /data caddy \
+  && setcap -r /usr/bin/caddy \
+  && chown -R caddy:caddy /data /config
+COPY Caddyfile Caddyfile.https routes.caddy /etc/caddy/
 COPY --from=build /app/dist /srv
+USER caddy

@@ -1,0 +1,26 @@
+{
+	admin off
+	http_port 8081
+	https_port 8443
+	auto_https disable_redirects
+	email {$ACME_EMAIL}
+}
+
+(backend) {
+	reverse_proxy server:4000
+}
+
+import routes.caddy
+
+http://{$SITE_ADDRESS}:8081 {
+	redir https://{$SITE_ADDRESS}{uri} 308
+}
+
+https://{$SITE_ADDRESS}:8443 {
+	import site
+}
+
+# Internal HTTP endpoint for PDF generation.
+:8080 {
+	import site
+}

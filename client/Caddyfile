@@ -1,51 +1,20 @@
 {
-	# Told by the authority when a certificate cannot be renewed
-	email {$ACME_EMAIL:admin@example.com}
 	admin off
-}
-
-(site) {
-	encode zstd gzip
-	header {
-		-Server
-		X-Content-Type-Options nosniff
-		X-Frame-Options DENY
-		Referrer-Policy no-referrer
-		Permissions-Policy "camera=(), geolocation=(), microphone=()"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-	}
-	# The API is on the same address as the website
-	handle_path /api/* {
-		reverse_proxy server:4000
-	}
-	# The assistants, when the server allows them
-	@assistants path /mcp /oauth/* /.well-known/oauth-*
-	handle @assistants {
-		reverse_proxy server:4000
-	}
-	# The calendar applications of the users, when the server allows them
-	@calendars path /caldav /caldav/* /.well-known/caldav
-	handle @calendars {
-		reverse_proxy server:4000
-	}
-	handle {
-		root * /srv
-		@assets path /assets/*
-		header @assets Cache-Control "public, max-age=31536000, immutable"
-		@pages not path /assets/*
-		header @pages Cache-Control no-cache
-		try_files {path} /index.html
-		file_server
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers X-Real-IP
 	}
 }
 
-# The certificate is requested, renewed and used automatically for a public address
-{$SITE_ADDRESS:localhost} {
-	header Strict-Transport-Security "max-age=31536000"
-	import site
+(backend) {
+	reverse_proxy server:4000 {
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-For {client_ip}
+	}
 }
 
-# Only for the server, to generate the documents: this port is not published
+import routes.caddy
+
 :8080 {
 	import site
 }
