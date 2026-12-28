@@ -223,6 +223,9 @@ const messages = {
     },
     estateset: {
       title: 'Real estate set',
+      numbered: 'Real estate set {number}',
+      add: 'Add a real estate set',
+      remove: 'Remove real estate set {number}',
       address: 'Address of real estate set',
       type: 'Type',
       type_house: 'House',
@@ -964,6 +967,9 @@ const messages = {
     },
     estateset: {
       title: 'Ensemble de biens de copropriété',
+      numbered: 'Ensemble immobilier {number}',
+      add: 'Ajouter un ensemble immobilier',
+      remove: 'Supprimer l’ensemble immobilier {number}',
       address: 'Adresse de l\'ensemble de biens',
       type: 'Type',
       type_house: 'Maison',

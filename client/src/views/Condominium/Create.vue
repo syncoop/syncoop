@@ -26,20 +26,22 @@
 
             <v-stepper-window-item :value="2">
               <v-form ref="obs_2" @submit.prevent="setDone">
-                <div>
-                  <div class="text-title-large">{{ $t("estateset.title") }}</div>
-                  <div v-for="(item, index) in form.estatesets" :key="index" class="d-flex flex-wrap justify-space-between">
-                    <Estateset :estateset="item" />
-                    <div>
-                      <v-btn color="error" @click="removeEstateset(index)">{{ $t("form.remove") }}</v-btn>
-                      <ProfileAddress :disabled="sending" @load="item.address = $event" />
-                    </div>
+                <section v-for="(item, index) in form.estatesets" :key="index" :aria-labelledby="'set-' + index">
+                  <v-divider v-if="index" class="mb-4"></v-divider>
+                  <div class="d-flex align-center ga-2 mb-3">
+                    <h3 :id="'set-' + index" class="text-title-medium">{{ $t('estateset.numbered', { number: index + 1 }) }}</h3>
+                    <ProfileAddress compact class="ms-auto" :disabled="sending" @load="item.address = $event" />
+                    <v-btn type="button" variant="text" color="error" icon="mdi-delete-outline" size="small"
+                      :title="$t('form.remove')" :aria-label="$t('estateset.remove', { number: index + 1 })" @click="removeEstateset(index)"></v-btn>
                   </div>
-                  <div>
-                    <v-btn color="primary" @click="createEstateset">{{ $t("form.add") }}</v-btn>
-                  </div>
+                  <Estateset :estateset="item" />
+                </section>
+                <v-btn type="button" variant="outlined" color="primary" prepend-icon="mdi-plus" class="text-wrap" height="auto" min-height="40"
+                  @click="createEstateset">{{ $t('estateset.add') }}</v-btn>
+                <v-divider class="my-5"></v-divider>
+                <div class="d-flex justify-end">
+                  <v-btn type="submit" color="primary" append-icon="mdi-arrow-right" :block="$vuetify.display.xs">{{ $t('form.continue') }}</v-btn>
                 </div>
-                <v-btn type="submit" color="primary">{{ $t('form.continue') }}</v-btn>
               </v-form>
             </v-stepper-window-item>
 
@@ -61,11 +63,14 @@
 
 <script>
 import ProfileAddress from '@/components/form/ProfileAddress.vue'
+import config from '@/config'
 import Estateset from '../../components/form/Estateset.vue'
 import RegionSelection from '../../components/form/RegionSelection.vue'
 import HOAService from '../../services/HOAService'
 import UIService from '@/services/UIService'
 import { useLangStore } from '@/store/lang'
+
+const newEstateset = () => ({ type: 'building', address: { country: config.VITE_DEFAULT_COUNTRY } })
 
 export default {
   name: 'CondoCreate',
@@ -80,12 +85,7 @@ export default {
         name: null,
         region: useLangStore().language // The law and the chart of accounts
       },
-      estatesets: [
-        {
-          type: 'building',
-          address: {}
-        }
-      ],
+      estatesets: [newEstateset()],
       exercise: {},
       nbestates: null
     },
@@ -117,10 +117,7 @@ export default {
       }
     },
     createEstateset () {
-      this.form.estatesets.push({
-        type: 'building',
-        address: {}
-      })
+      this.form.estatesets.push(newEstateset())
     },
     removeEstateset (index) {
       this.form.estatesets.splice(index, 1)

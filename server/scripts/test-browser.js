@@ -473,6 +473,41 @@ async function useExample() {
 async function useCondominium(user, call, hoa) {
   let condo;
   let base;
+  await step('real estate sets in an existing organisation', async () => {
+    await user.go('/hoa/' + hoa._id + '/create');
+    await user.fill('Nom de la copropriété', 'Résidence du Parc');
+    await user.fill('Nombre de lots', '5');
+    await user.press('Continuer');
+    await user.expect('Ensemble immobilier 1');
+    const checkWidth = async () => {
+      const fits = await user.page.$eval('#set-0', title => {
+        const section = title.closest('section');
+        return section.querySelector('.v-input').clientWidth >= section.clientWidth - 2;
+      });
+      if (!fits) throw new Error('The estate set fields do not fill the form');
+    };
+    await checkWidth();
+    await user.shot('real-estate-set');
+    try {
+      await user.page.setViewport({ width: 390, height: 844 });
+      await wait(500);
+      await checkWidth();
+      await user.shot('real-estate-set-mobile');
+    } finally {
+      await user.page.setViewport({ width: 1400, height: 1000 });
+    }
+    await user.fill('Rue', '10 rue du Parc');
+    await user.fill('Code Postal', '75001');
+    await user.fill('Ville', 'Paris');
+    await user.press('Ajouter un ensemble immobilier');
+    await user.expect('Ensemble immobilier 2');
+    await user.press('Continuer');
+    await user.expect('Ensemble immobilier 2');
+    await user.press('Supprimer');
+    await user.press('Continuer');
+    await user.expect("Début de l'exercice");
+  });
+
   await step('import of a condominium', async () => {
     condo = await call('POST', '/hoa/' + hoa._id + '/condominium', { condo: { name: 'Résidence des Lilas', region: 'fr', unit_surface: 'meter', unit_money: 'euro' }, estatesets: [{ type: 'building', address }], nbestates: 0, exercise: { fromdate: new Date(YEAR, 0, 1).toISOString() } });
     base = '/condominium/' + condo._id;

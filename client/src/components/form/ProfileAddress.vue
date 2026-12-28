@@ -1,5 +1,10 @@
 <template>
-  <v-btn variant="text" color="primary" class="text-wrap" height="auto" min-height="36" :disabled="disabled" @click="load">{{ $t('hoa.address_useprofile') }}</v-btn>
+  <v-btn v-if="compact" type="button" variant="text" class="text-medium-emphasis" icon size="small"
+    :aria-label="$t('hoa.address_useprofile')" :disabled="disabled" @click="load">
+    <v-tooltip activator="parent" location="top">{{ $t('hoa.address_useprofile') }}</v-tooltip>
+    <v-icon icon="mdi-map-marker-account-outline"></v-icon>
+  </v-btn>
+  <v-btn v-else type="button" variant="text" color="primary" class="text-wrap" height="auto" min-height="36" :disabled="disabled" @click="load">{{ $t('hoa.address_useprofile') }}</v-btn>
 </template>
 
 <script>
@@ -10,7 +15,8 @@ import UserService from '@/services/UserService'
 export default {
   name: 'ProfileAddress',
   props: {
-    disabled: Boolean
+    disabled: Boolean,
+    compact: Boolean
   },
   emits: ['load'],
   methods: {
