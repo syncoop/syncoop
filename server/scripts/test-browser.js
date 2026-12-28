@@ -171,10 +171,10 @@ async function openPage(session = undefined) {
       await settle();
       await checkLayout();
     },
-    press: async (text) => {
+    press: async (text, ready = settle) => {
       const element = await find((text) => [...document.querySelectorAll('button, .v-btn, .v-tab')].filter((item) => (item.innerText.trim().toLowerCase() === text.toLowerCase() || item.title === text) && item.offsetParent && !item.disabled).pop(), 'the button ' + text, text);
       await element.evaluate((item) => item.click());
-      await settle();
+      await ready();
     },
     fill: async (label, value) => {
       const element = await find((label) => [...document.querySelectorAll('.v-input')].filter((item) => item.offsetParent && [...item.querySelectorAll('label')].some((other) => other.innerText.trim() === label)).pop()?.querySelector('input, textarea'), 'the field ' + label, label);
@@ -562,7 +562,9 @@ async function useCondominium(user, call, hoa) {
     await breakBricks(4, 5);
     await guest.expect('Vous avez cassé le mur');
     await guest.shot('game-start');
-    await guest.press('Défendre la maison');
+    // The game changes locally. Network activity on the home page does not tell us when it is playable.
+    const playing = () => guest.page.waitForSelector('.wall-game:not(:has(.panel)) canvas', { visible: true });
+    await guest.press('Défendre la maison', playing);
     await guest.page.keyboard.down('Space');
     for (let move = 0; move < 6; move++) {
       const key = move % 2 ? 'ArrowLeft' : 'ArrowRight';
@@ -574,12 +576,10 @@ async function useCondominium(user, call, hoa) {
     await guest.page.keyboard.up('Space');
     await guest.page.keyboard.press('KeyP');
     await guest.expect('Séance suspendue');
-    await guest.press('Reprendre');
-    await guest.press('Fermer');
-    await wait(600);
-    if (await guest.page.$('.wall-game') || await guest.page.$('.broken')) {
-      throw new Error('The wall is not built again');
-    }
+    await guest.press('Reprendre', playing);
+    await guest.press('Fermer', () => guest.page.waitForFunction(() =>
+      document.querySelector('.hero-wall .brick') && !document.querySelector('.wall-game, .hero-wall .broken')
+    ));
     await guest.page.close();
   });
 
