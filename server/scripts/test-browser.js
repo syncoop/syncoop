@@ -1649,8 +1649,8 @@ async function useOwner(user, call) {
     const { hoa } = await db.collection('condominiums').findOne({ name: 'Meublés du Test' });
     await user.go('/user/dashboard');
     for (const path of ['/hoa/' + hoa + '/dashboard', base]) {
-      const icon = await user.page.waitForSelector(`a.link-card-icon[href="${path}"]`);
-      await icon.click();
+      // Wait for the dashboard transition to finish moving the icon before clicking.
+      await user.page.locator(`a.link-card-icon[href="${path}"]`).click();
       await user.page.waitForFunction((path) => location.pathname.startsWith(path), {}, path);
     }
     await user.shot('owner-from-icon');
