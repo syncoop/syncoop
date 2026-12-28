@@ -44,6 +44,8 @@ class BaseService {
               // The other ones are about a right: the session goes on
               if (error.response.headers?.['x-session-token'] === 'ended') {
                 useAuthStore().expire(error.config?.headers?.Authorization)
+                // The sign-in page explains the expiry once, even for concurrent requests.
+                return Promise.reject(Object.assign(new Error('Session ended'), { code: 'SESSION_ENDED' }))
               }
               return Promise.reject(new Error('Unauthorized request'))
             case 404:

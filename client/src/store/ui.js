@@ -76,6 +76,7 @@ export const useUIStore = defineStore('ui', {
       this.theme = theme
     },
     showError (error, title = undefined) {
+      if (error?.code === 'SESSION_ENDED') return
       this.error = { show: true, title, message: getMessage(error) }
     },
     closeError () {

@@ -1935,6 +1935,16 @@ try {
     problems.splice(known);
     await modern.press("Se connecter avec une clé d'accès");
     await modern.expect('Mon téléphone');
+    // Both dashboard lists can fail together. Only the sign-in prompt should remain.
+    const beforeDashboard = problems.length;
+    await db.collection('users').updateOne({ username: 'modern' }, { $inc: { sessionversion: 1 } });
+    await modern.go('/user/dashboard');
+    await modern.expect('Votre session est terminée');
+    if (await modern.page.$('.v-snackbar--active') || new URL(modern.page.url()).searchParams.get('redirect') !== '/user/dashboard') {
+      throw new Error('Unexpected error or missing redirect after the dashboard session ended');
+    }
+    const failures = problems.splice(beforeDashboard);
+    problems.push(...failures.filter(message => !/HTTP 401 \S+\/(condominium\/list|hoa\/list\?options=true)$/.test(message)));
     await modern.page.browserContext().close();
   });
 

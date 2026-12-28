@@ -73,7 +73,7 @@ export default class PictureService {
     const list = await pictures.find({ condo: { $in: condos.map(({ _id }) => _id) }, file: { $exists: true }, ...SHOWN }, { sort: { target: 1 } });
     return condos.map((condo) => {
       const found = list.find((picture) => String(picture.condo) === String(condo._id));
-      return found ? { ...condo, cover: { target: found.target, credit: found.credit, license: found.license, link: found.link, checked: found.checked } } : condo;
+      return found ? { ...condo, cover: { target: found.target, credit: found.credit, license: found.license, link: found.link, taken: found.taken, checked: found.checked } } : condo;
     });
   }
 

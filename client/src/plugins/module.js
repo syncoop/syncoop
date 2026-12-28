@@ -2,6 +2,9 @@
 const en = {
   picture: {
     title: 'Picture of the building',
+    details: 'Photo credits and details',
+    source: 'View source',
+    adapted: 'Reformatted',
     add: 'Add a picture',
     replace: 'Replace',
     search: 'Search a picture',
@@ -76,6 +79,9 @@ const en = {
 const fr = {
   picture: {
     title: 'Photo de l\'immeuble',
+    details: 'Crédits et détails de la photo',
+    source: 'Voir la source',
+    adapted: 'Image adaptée',
     add: 'Ajouter une photo',
     replace: 'Remplacer',
     search: 'Chercher une photo',
