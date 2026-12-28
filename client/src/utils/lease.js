@@ -27,10 +27,18 @@ export const getMonths = () => Array.from({ length: 12 }, (_, index) => ({ value
 /** The index of the farms has one value for each year, and the other ones for each quarter. */
 export function getIndexFields (t, type, prefix = '') {
   const isYearly = type === 'INF'
+  const series = { IRL: '001515333', ILC: '001532540', ILAT: '001617112' }[type]
   const keys = prefix ? [prefix + 'quarter', prefix + 'value'] : ['quarter', 'value']
   return [
     { key: keys[0], label: t(isYearly ? 'sci.rural.index_year' : 'sci.index_quarter'), required: true, hint: t(isYearly ? 'sci.rural.index_year_help' : 'sci.index_quarter_help') },
-    { key: keys[1], label: t('sci.index_value'), type: 'number', required: true, hint: t(isYearly ? 'sci.rural.index_value_help' : 'sci.index_value_help') }
+    {
+      key: keys[1],
+      label: t('sci.index_value'),
+      type: 'number',
+      required: true,
+      hint: t(isYearly ? 'sci.rural.index_value_help' : 'sci.index_value_help'),
+      hintLink: series && { href: 'https://www.insee.fr/fr/statistiques/serie/' + series, label: t('sci.index_source', { type }) }
+    }
   ]
 }
 

@@ -21,7 +21,12 @@
             <v-list-subheader v-else-if="field.type === 'title'">{{ field.label }}</v-list-subheader>
             <p v-else-if="field.type === 'note'" class="text-body-medium text-medium-emphasis mb-4">{{ field.label }}</p>
             <v-text-field v-else v-model="values[field.key]" :label="field.label" :type="isNumber(field) ? 'number' : (['password', 'time'].includes(field.type) ? field.type : 'text')" :step="field.step || 0.01" :min="field.min === undefined ? 0 : field.min" :max="field.max"
-              :disabled="sending" :rules="getRules(field)" :hint="field.hint" :persistent-hint="!!field.hint" :suffix="field.type === 'money' ? '€' : field.suffix"></v-text-field>
+              :disabled="sending" :rules="getRules(field)" :hint="field.hint" :persistent-hint="!!field.hint" :suffix="field.type === 'money' ? '€' : field.suffix">
+              <template v-if="field.hintLink" #message="{ message }">
+                {{ message }}
+                <a v-if="message === field.hint" :href="field.hintLink.href" target="_blank" rel="noopener noreferrer" @click.stop>{{ field.hintLink.label }}</a>
+              </template>
+            </v-text-field>
           </div>
           <DuplicateWarning v-if="shown && options.invoice" :condoid="options.invoice.condoid" :values="options.invoice.get(values)" />
         </v-card-text>
