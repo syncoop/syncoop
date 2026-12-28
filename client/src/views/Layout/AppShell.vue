@@ -1,6 +1,6 @@
 <template>
   <v-app id="syncoop">
-    <v-app-bar color="primary" flat extension-height="40">
+    <v-app-bar color="primary" flat :extended="mobileBreadcrumbs" extension-height="40">
       <v-app-bar-nav-icon v-if="$slots.sidebar" class="d-lg-none" :title="$t('menu.open')" @click="drawer = !drawer"></v-app-bar-nav-icon>
       <div class="app-bar" :class="{ 'app-bar-page': !$slots.sidebar }">
         <TopLogo />
@@ -10,7 +10,7 @@
         <TopNavbar v-else />
       </div>
       <v-progress-linear v-if="uiStore.loading" class="app-loading" indeterminate color="white" height="4" aria-hidden="true"></v-progress-linear>
-      <template v-if="$slots.sidebar && $vuetify.display.smAndDown" #extension>
+      <template v-if="mobileBreadcrumbs" #extension>
         <Breadcrumbs />
       </template>
     </v-app-bar>
@@ -57,6 +57,9 @@ export default {
   }),
   computed: {
     ...mapStores(useAuthStore, useUIStore),
+    mobileBreadcrumbs () {
+      return !!this.$slots.sidebar && this.$vuetify.display.smAndDown
+    },
     isOpening () {
       return this.uiStore.loading && this.uiStore.opening
     }

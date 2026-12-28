@@ -1289,11 +1289,13 @@ async function useManagement(user, call, base, condoid, { place, prefix }) {
     // On a phone, the menu is behind a button
     await user.page.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true });
     await user.go(base + '/matters');
+    await user.page.waitForSelector('.v-toolbar__extension .trail', { visible: true });
     await user.press('Ouvrir le menu');
     await user.expect('Quotidien');
     await user.shot(prefix + '-phone');
     await user.page.setViewport({ width: 1400, height: 1000 });
     await user.go(base + '/dashboard');
+    await user.page.waitForSelector('.app-bar .trail', { visible: true });
   });
 }
 

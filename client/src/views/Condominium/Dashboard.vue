@@ -2,7 +2,7 @@
   <div class="d-flex flex-column">
     <h3 class="text-headline-large mb-5">{{ condoStore.getCondo?.name }}</h3>
 
-    <GuideCard :condoid="$route.params.condoid" />
+    <GuideCard ref="guide" :condoid="$route.params.condoid" />
     <PayNow :condoid="$route.params.condoid" />
     <ContactSharing />
     <h4 class="text-headline-small mt-8 mb-4">{{ $t('condo.overview') }}</h4>
@@ -22,6 +22,7 @@
         </LinkCard>
       </div>
     </template>
+    <ReferenceDocuments v-if="!condoStore.isOwner" @uploaded="$refs.guide.refresh()" />
   </div>
 </template>
 
@@ -35,12 +36,14 @@ import MoneyValue from '@/components/MoneyValue.vue'
 import GuideCard from '@/components/GuideCard.vue'
 import PayNow from '@/components/PayNow.vue'
 import ContactSharing from '@/components/ContactSharing.vue'
+import ReferenceDocuments from '@/components/ReferenceDocuments.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'CondoDashboard',
   components: {
+    ReferenceDocuments,
     LinkCard,
     ContactSharing,
     GuideCard,

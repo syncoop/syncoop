@@ -1,6 +1,6 @@
 <template>
   <div>
-    <ListFilter v-model="shown" :items="rows" :texts="getTexts" :selects="selects" />
+    <ListFilter v-model="shown" :items="rows" :texts="getTexts" :selects="selects" :min="1" />
     <v-data-table :headers="headers" :items="shown" :items-per-page="25" :sort-by="[{ key: 'created', order: 'desc' }]">
       <template v-slot:item.created="{ item }">
         <label>{{ $datetime(item.created) }}</label>
@@ -11,10 +11,14 @@
       </template>
       <template v-slot:item.name="{ item }">
         {{ item.name }}
+        <div v-if="item.tags.length || item.effective">
+          <v-chip v-for="tag in item.tags" :key="tag" size="x-small" class="me-1">{{ tagLabel(tag) }}</v-chip>
+          <small v-if="item.effective">{{ $t('docs.effective') }} · {{ $date(item.effective + 'T12:00') }}</small>
+        </div>
         <v-chip v-if="item.signed" size="x-small" color="success" prepend-icon="mdi-check-decagram" class="ml-1">{{ $t('sign.done') }}</v-chip>
       </template>
       <template v-slot:item.actions="{ item }">
-        <v-btn color="primary" @click="downloadDocument(item._id, item.name + '.' + item.filetype)" icon variant="text">
+        <v-btn color="primary" @click="downloadDocument(item)" icon variant="text">
           <v-icon class="mr-2">{{ item.filetype === 'pdf' ? 'mdi-eye' : 'mdi-download' }}</v-icon>
         </v-btn>
         <v-btn v-if="condoStore.hasWritePermission && item.uploaded" icon="mdi-pencil" color="primary" variant="text" :title="$t('form.edit')" @click="edit(item)"></v-btn>
@@ -42,6 +46,7 @@ import BankService from '../services/BankService'
 import CondominiumService from '../services/CondominiumService'
 import UIService from '@/services/UIService'
 import { getYears } from '@/utils/filter'
+import { tagOptions, tagsOf } from '@/utils/documentTags'
 
 export default {
   name: 'Documents',
@@ -56,11 +61,15 @@ export default {
   computed: {
     ...mapStores(useCondoStore),
     rows () {
-      return (this.documents || []).map(item => ({ ...item, fullcategory: this.$t('docs.categories.' + item.category) }))
+      return (this.documents || []).map(item => ({ ...item, tags: tagsOf(item), fullcategory: this.$t('docs.categories.' + item.category) }))
+    },
+    options () {
+      return tagOptions(this.condoStore, this.documents || [], this.$t)
     },
     selects () {
       const categories = new Map(this.rows.map(({ category, fullcategory }) => [category, fullcategory]))
       return [
+        { key: 'tag', label: this.$t('docs.tags'), items: [...new Set(this.rows.flatMap(tagsOf))].map(value => ({ value, label: this.tagLabel(value) })), test: ({ tags }, value) => tags.includes(value) },
         { key: 'category', label: this.$t('docs.category'), items: [...categories].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label)), test: ({ category }, value) => category === value },
         { key: 'year', label: this.$t('form.year'), items: getYears(this.rows.map(({ created }) => created)).map(year => ({ value: year, label: String(year) })), test: ({ created }, value) => new Date(created).getFullYear() === value }
       ]
@@ -91,8 +100,11 @@ export default {
     }]
   },
   methods: {
-    getTexts ({ name, fullcategory }) {
-      return [name, fullcategory]
+    tagLabel (tag) {
+      return this.options.find(option => option.value === tag)?.title || tag
+    },
+    getTexts ({ name, fullcategory, tags }) {
+      return [name, fullcategory, ...tags.map(this.tagLabel)]
     },
     async edit (item) {
       const condoid = this.$route.params.condoid
@@ -103,29 +115,20 @@ export default {
           fields: ({ limited }) => [
             { key: 'name', label: this.$t('docs.name'), required: true },
             { key: 'category', label: this.$t('docs.category'), type: 'select', required: true, items: [...new Set([...categories, 'misc', item.category])].map(value => ({ value, label: this.$t('docs.categories.' + value) })) },
+            { key: 'tags', label: this.$t('docs.tags'), type: 'combobox', multiple: true, items: this.options, hint: this.$t('docs.tags_help') },
+            { key: 'effective', label: this.$t('docs.effective'), type: 'date' },
             { key: 'limited', label: this.$t('docs.readers_limited'), type: 'checkbox' },
             ...(limited ? [{ key: 'readers', label: this.$t('docs.readers'), type: 'select', multiple: true, hint: this.$t('docs.readers_help'), items: members.map(({ _id, name }) => ({ value: _id, label: name })) }] : [])
           ],
-          values: { name: item.name, category: item.category, limited: !!item.forusers, readers: item.forusers || [] },
-          save: ({ limited, readers, ...values }) => BankService.call(condoid, 'put', '/document/' + item._id, { ...values, readers: limited ? readers || [] : null }), saved: () => this.$emit('changed')
+          values: { name: item.name, category: item.category, tags: item.tags, effective: item.effective, limited: !!item.forusers, readers: item.forusers || [] },
+          save: ({ limited, readers, effective, ...values }) => BankService.call(condoid, 'put', '/document/' + item._id, { ...values, effective: effective || null, readers: limited ? readers || [] : null }), saved: () => this.$emit('changed')
         })
       } catch (error) {
         UIService.showRestError(error)
       }
     },
-    downloadDocument (docid, filename) {
-      CondominiumService.downloadDocument(this.$route.params.condoid, docid).then(
-        (data) => {
-          const fileURL = window.URL.createObjectURL(new Blob([data]))
-          const fileLink = document.createElement('a')
-          fileLink.href = fileURL
-          fileLink.setAttribute('download', filename)
-          document.body.appendChild(fileLink)
-          fileLink.click()
-        },
-        UIService.showRestError
-      )
-      return '/condominium/' + this.$route.params.condoid + '/documents/' + docid
+    downloadDocument (item) {
+      CondominiumService.saveDocument(this.$route.params.condoid, item).catch(UIService.showRestError)
     }
   }
 }

@@ -33,6 +33,7 @@
         <Address :address="form.company.address" :sending="sending" :optional="!!($route.params.hoaid || selected)" />
         <OrganisationTarget v-if="!$route.params.hoaid" ref="target" :agreement="$t(isOwner ? 'legal.accept_processing_owner' : 'legal.accept_processing_sci')"
           :disabled="sending" @ready="ready = true" @selected="selected = $event" />
+        <v-switch v-if="!isOwner" v-model="reference" :label="$t('docs.after_articles')" hide-details density="compact" />
       </v-card-text>
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
       <v-card-actions>
@@ -67,6 +68,7 @@ export default {
     },
     ready: false,
     selected: undefined,
+    reference: false,
     sending: false
   }),
   computed: {
@@ -112,7 +114,7 @@ export default {
         const { address, ...company } = this.form.company
         const hoaid = this.$route.params.hoaid || await this.$refs.target.resolve(this.form.name, address)
         const { _id } = await SCIService.create(hoaid, { ...this.form, company: { ...company, ...(address.street && { address }) } })
-        this.$router.push('/condominium/' + _id + '/dashboard')
+        this.$router.push('/condominium/' + _id + '/dashboard' + (this.reference ? '?reference=articles_of_association' : ''))
       } catch (error) {
         UIService.showRestError(error, this.$t('error.creation'))
       } finally {

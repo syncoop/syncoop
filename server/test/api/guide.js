@@ -29,8 +29,49 @@ describe('Guides', () => {
     const s = await createSCI();
     expect(await get(s.base, s.admin.token)).to.include({ associates: true, properties: true, leases: false });
     const steps = (await api('GET', s.base + '/guide', { token: s.admin.token })).data;
-    expect(steps.filter(({ optional }) => optional).map(({ key }) => key)).to.deep.equal(['contracts']);
+    expect(steps.filter(({ optional }) => optional).map(({ key }) => key)).to.deep.equal(['kbis', 'shareholders_agreement', 'contracts']);
     expect((await api('GET', s.base + '/tasks', { token: s.admin.token })).data.waiting).to.equal(true);
+  });
+
+  it('Tracks reference uploads and removals, including legacy rules', async () => {
+    const company = await createSCI();
+    for (const [entity, key, extra] of [[c, 'condominium_rules', 'division_statement'], [company, 'articles_of_association', 'kbis']]) {
+      const request = (method, path, body) => api(method, entity.base + path, { token: entity.admin.token, body });
+      const steps = async () => Object.fromEntries((await request('GET', '/guide')).data.map(step => [step.key, step]));
+      const before = await steps();
+      expect(before[key]).to.include({ done: false, optional: false, link: 'dashboard?reference=' + key });
+      expect(before[extra]).to.include({ done: false, optional: true });
+      const body = new FormData();
+      body.append('name', 'Reference');
+      body.append('category', entity === c ? key : 'misc');
+      if (entity === company) body.append('tags', JSON.stringify([key, extra]));
+      body.append('file', new Blob(['%PDF-1.4 test']), 'reference.pdf');
+      const doc = (await request('POST', '/document/upload', body)).data;
+      const after = await steps();
+      expect(after[key]).to.include({ done: true, link: 'document' });
+      expect(after[extra].done).to.equal(entity === company);
+      await request('DELETE', '/document/' + doc._id);
+      expect((await steps())[key].done).to.equal(false);
+    }
+  });
+
+  it('Tracks a restricted shareholders’ agreement independently of the articles', async () => {
+    const company = await createSCI();
+    const token = company.admin.token;
+    const body = new FormData();
+    body.append('name', 'Agreement');
+    body.append('category', 'misc');
+    body.append('tags', JSON.stringify(['shareholders_agreement']));
+    body.append('readers', '[]');
+    body.append('file', new Blob(['%PDF-1.4 test']), 'agreement.pdf');
+    const uploaded = await api('POST', company.base + '/document/upload', { token, body });
+    expect(uploaded.status).to.equal(200);
+    const steps = (await api('GET', company.base + '/guide', { token })).data;
+    expect(steps.find(step => step.key === 'shareholders_agreement')).to.include({ optional: true, done: true });
+    expect(steps.find(step => step.key === 'articles_of_association')).to.include({ optional: false, done: false });
+    const files = await api('GET', company.base + '/document', { token: company.associate.token });
+    expect(files.status).to.equal(200);
+    expect(files.data.map(file => file._id)).not.to.include(uploaded.data._id);
   });
 
   it('Should give the dates of the French law', async () => {

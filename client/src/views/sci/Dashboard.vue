@@ -1,7 +1,7 @@
 <template>
   <div>
     <h3 class="text-headline-large mb-5">{{ condoStore.properties.name }}</h3>
-    <GuideCard :condoid="condoid" />
+    <GuideCard ref="guide" :condoid="condoid" />
     <ContactSharing class="mb-5" />
     <v-row>
       <v-col cols="12" sm="6" md="3" v-for="tile in tiles" :key="tile.key">
@@ -22,12 +22,14 @@
       <v-card-title>{{ $t('sci.associates') }}</v-card-title>
       <AssociatesTable :associates="associates" />
     </v-card>
+    <ReferenceDocuments v-if="!condoStore.isOwner" @uploaded="$refs.guide.refresh()" />
   </div>
 </template>
 
 <script>
 import AssociatesTable from '@/components/sci/AssociatesTable.vue'
 import ContactSharing from '@/components/ContactSharing.vue'
+import ReferenceDocuments from '@/components/ReferenceDocuments.vue'
 import GuideCard from '@/components/GuideCard.vue'
 import Suggestions from '@/components/Suggestions.vue'
 import { useUIStore } from '@/store/ui'
@@ -39,6 +41,7 @@ export default {
   name: 'SCIDashboard',
   mixins: [sci],
   components: {
+    ReferenceDocuments,
     ContactSharing,
     AssociatesTable,
     GuideCard,

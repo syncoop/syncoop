@@ -1,5 +1,6 @@
 import config from '../config'
 import BaseService from './BaseService'
+import { download } from '@/utils/download'
 
 const API_URL = config.VITE_API_BASE + '/condominium/'
 
@@ -150,6 +151,12 @@ class CondominiumService extends BaseService {
     return this.api
       .get(API_URL + condoid + '/document/' + docid)
       .then(this.returnResponse)
+  }
+
+  async saveDocument (condoid, file) {
+    const extension = '.' + file.filetype
+    const filename = file.name.toLowerCase().endsWith(extension) ? file.name : file.name + extension
+    download(filename, await this.downloadDocument(condoid, file._id), 'application/octet-stream')
   }
 
   downloadDocument (condoid, docid) {

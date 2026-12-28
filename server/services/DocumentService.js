@@ -9,6 +9,27 @@ import puppeteer from 'puppeteer';
 import { InvalidRequestError } from './errors.js';
 import { prepareFile } from './files.js';
 
+function metadata(tags, effective) {
+  const values = {};
+  if (tags !== undefined) {
+    if (typeof tags === 'string') {
+      try { tags = JSON.parse(tags); } catch { throw new InvalidRequestError('Invalid tags.'); }
+    }
+    if (!Array.isArray(tags) || tags.length > 20 || tags.some(tag => typeof tag !== 'string' || !tag.trim() || tag.length > 60)) {
+      throw new InvalidRequestError('Invalid tags.');
+    }
+    values.tags = [...new Map(tags.map(tag => [tag.trim().toLowerCase(), tag.trim()])).values()];
+  }
+  if (effective !== undefined) {
+    if (effective !== null && (typeof effective !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(effective) ||
+      !Number.isFinite(Date.parse(effective)) || new Date(effective).toISOString().slice(0, 10) !== effective)) {
+      throw new InvalidRequestError('Invalid effective date.');
+    }
+    values.effective = effective;
+  }
+  return values;
+}
+
 function getUploadDirectory(condoid) {
   const dir = path.join(config.upload.directory, condoid.toString());
   fs.mkdirSync(dir, { recursive: true });
@@ -88,7 +109,8 @@ export default class DocumentService {
   }
 
   /** A file chosen by a manager. */
-  async upload(condo, content, { name, category, readers }) {
+  async upload(condo, content, { name, category, readers, tags, effective }) {
+    const fields = metadata(tags, effective);
     if (!content) {
       throw new InvalidRequestError('A file is required.');
     }
@@ -96,7 +118,7 @@ export default class DocumentService {
     const file = await prepareFile(content);
     const _id = await this.writeFile(condo._id, file.content, file.filetype);
     try {
-      return await this.create(condo._id, _id, { name, category, filetype: file.filetype, uploaded: true, ...(forusers && { forusers }) });
+      return await this.create(condo._id, _id, { name, category, ...fields, filetype: file.filetype, uploaded: true, ...(forusers && { forusers }) });
     } catch (error) {
       await this.removeFile(condo._id, _id, file.filetype);
       throw error;
@@ -104,9 +126,9 @@ export default class DocumentService {
   }
 
   /** Only for the files that the managers added: the other ones can contain what is not for everybody. */
-  async update(condo, docid, { name, category, readers }) {
+  async update(condo, docid, { name, category, readers, tags, effective }) {
     const forusers = await this.getReaders(condo, readers);
-    return documents.update(condo._id, id(docid.toString()), { name, category }, forusers);
+    return documents.update(condo._id, id(docid.toString()), { name, category, ...metadata(tags, effective) }, forusers);
   }
 
   getAll(condoid, reader) {

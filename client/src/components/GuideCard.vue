@@ -48,14 +48,16 @@ export default {
       return 'guide-' + this.condoid
     }
   },
-  mounted: async function () {
+  mounted () {
     this.hidden = localStorage.getItem(this.storage) === 'hidden'
-    if (this.condoStore.hasWritePermission && !this.hidden) {
-      // Only a help: the page works without it
-      this.steps = await ConnectorService.call(this.condoid, 'get', '/guide').catch(() => [])
-    }
+    this.refresh()
   },
   methods: {
+    async refresh () {
+      if (this.condoStore.hasWritePermission && !this.hidden) {
+        this.steps = await ConnectorService.call(this.condoid, 'get', '/guide').catch(() => [])
+      }
+    },
     hide () {
       localStorage.setItem(this.storage, 'hidden')
       this.hidden = true

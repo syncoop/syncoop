@@ -321,6 +321,9 @@ const en = {
     progress: '{done} of {total} done',
     optional: 'Optional',
     steps: {
+      condominium_rules: 'Upload the condominium rules', division_statement: 'Upload the statement of division',
+      shareholders_agreement: 'Upload the shareholders’ agreement',
+      articles_of_association: 'Upload the articles of association', kbis: 'Upload the Kbis extract',
       estates: 'Add the estates', shares: 'Fill in their shares', owners: 'Set their owners', exercise: 'Open the accounting year', budget: 'Write the budget', fundraising: 'Publish the first call for funds', bank: 'Fill in the IBAN of the account',
       contracts: 'Add the suppliers and the contracts', associates: 'Add the associates', properties: 'Add the properties', leases: 'Add the leases'
     },
@@ -767,6 +770,9 @@ const fr = {
     progress: '{done} sur {total} faits',
     optional: 'Facultatif',
     steps: {
+      condominium_rules: 'Déposer le règlement de copropriété', division_statement: 'Déposer l’état descriptif de division',
+      shareholders_agreement: 'Déposer le pacte d’associés',
+      articles_of_association: 'Déposer les statuts de la SCI', kbis: 'Déposer l’extrait Kbis',
       estates: 'Ajouter les lots', shares: 'Compléter leurs tantièmes', owners: 'Définir leurs propriétaires', exercise: 'Ouvrir l\'exercice comptable', budget: 'Écrire le budget', fundraising: 'Publier le premier appel de fonds', bank: 'Renseigner l\'IBAN du compte',
       contracts: 'Ajouter les fournisseurs et les contrats', associates: 'Ajouter les associés', properties: 'Ajouter les biens', leases: 'Ajouter les baux'
     },

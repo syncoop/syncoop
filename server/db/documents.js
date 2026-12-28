@@ -8,6 +8,8 @@ const schema = Joi.object().keys({
   name: Joi.string().required(),
   filetype: Joi.string().valid('pdf', 'jpg', 'docx', 'xlsx', 'odt', 'ods').required(),
   category: Joi.string(),
+  tags: Joi.array().max(20).items(Joi.string().max(60)),
+  effective: Joi.string().isoDate().allow(null),
   condo: Joi.objectId().mongoid().required(),
   // The managers and only these users can see the document, or every co-owner without it
   signed: Joi.date(), // Replaced by its signed version
@@ -36,6 +38,14 @@ function create(docid, doc) {
   } else {
       return Promise.reject(result.error);
   }
+}
+
+/** Only the guide for managers needs to know which reference files exist. */
+export function getReferenceTags(condo, tags) {
+  const filters = [{ tags: { $in: tags } }];
+  if (tags.includes('condominium_rules')) filters.push({ tags: { $exists: false }, category: 'condominium_rules' });
+  return documents.find({ condo, $or: filters }, { projection: { tags: 1, category: 1 } })
+    .then(files => new Set(files.flatMap(file => file.tags ?? [file.category])));
 }
 
 function getAll(condoid, reader) {

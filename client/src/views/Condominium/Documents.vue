@@ -14,7 +14,7 @@
         <Documents :documents="documents" @changed="refresh" />
       </v-tabs-window-item>
       <v-tabs-window-item value="upload" v-if="condoStore.hasWritePermission">
-        <UploadDocumentForm :condoid="$route.params.condoid" @uploaded="tab = 'summary'; refresh()" />
+        <UploadDocumentForm :condoid="$route.params.condoid" :documents="documents" @uploaded="tab = 'summary'; refresh()" />
       </v-tabs-window-item>
     </v-tabs-window>
   </div>

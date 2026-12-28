@@ -1,4 +1,5 @@
 import * as assemblies from '../db/assemblies.js';
+import { getReferenceTags } from '../db/documents.js';
 import { mailings } from '../db/mail.js';
 import { contracts, suppliers } from '../db/management.js';
 import { id } from '../db/connection.js';
@@ -27,8 +28,15 @@ export default class GuideService {
   /** The optional ones are only ideas: the first steps are over without them. */
   async getFirstSteps(condo) {
     const steps = condo.type === 'sci' ? await this.getCompanySteps(condo) : await this.getCondominiumSteps(condo);
+    const tags = condo.type !== 'sci' ? ['condominium_rules', 'division_statement']
+      : condo.company?.regime === 'bic' ? [] : ['articles_of_association', 'kbis', 'shareholders_agreement'];
+    const present = tags.length ? await getReferenceTags(condo._id, tags) : new Set();
     const accounts = await this.container.get('bank').getAccounts(condo);
     return [
+      ...tags.map((key, index) => ({
+        key, done: present.has(key), optional: index > 0,
+        link: present.has(key) ? 'document' : 'dashboard?reference=' + key
+      })),
       ...steps, { key: 'bank', done: accounts.some(({ iban }) => iban), link: 'bank' },
       { key: 'contracts', done: await contracts.count(condo._id) + await suppliers.count(condo._id) > 0, link: 'suppliers', optional: true }
     ];

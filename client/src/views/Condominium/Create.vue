@@ -50,6 +50,7 @@
                 <DateField v-model="form.exercise.fromdate" :disabled="sending" :label="$t('accounting.exercise.fromdate')" :rules="$rules('required', $t('accounting.exercise.fromdate'))"></DateField>
                 <RegionSelection :region="form.condo.region" @change="regionChanged" />
                 <OrganisationTarget v-if="!$route.params.hoaid" ref="target" condominium :disabled="sending" @ready="ready = true" />
+                <v-switch v-model="reference" :label="$t('docs.after_rules')" hide-details density="compact" class="mb-3" />
                 <v-btn type="submit" color="primary" :disabled="sending || !ready">{{ $t("form.done") }}</v-btn>
               </v-form>
             </v-stepper-window-item>
@@ -83,6 +84,7 @@ export default {
     RegionSelection
   },
   data: () => ({
+    reference: false,
     form: {
       condo: {
         name: null,
@@ -110,7 +112,7 @@ export default {
           try {
             const hoaid = this.$route.params.hoaid || await this.$refs.target.resolve(this.form.condo.name, this.form.estatesets[0]?.address)
             const condo = await HOAService.createCondo(hoaid, this.form)
-            this.$router.push('/condominium/' + condo._id + '/dashboard')
+            this.$router.push('/condominium/' + condo._id + '/dashboard' + (this.reference ? '?reference=condominium_rules' : ''))
           } catch (error) {
             UIService.showRestError(error, this.$t('error.creation'))
           } finally {
