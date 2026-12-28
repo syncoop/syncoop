@@ -7,11 +7,12 @@ export MSYS_NO_PATHCONV=1 # Git Bash would change the paths of the containers
 
 host_path() { cygpath -m "$1" 2>/dev/null || echo "$1"; }
 settings=$(host_path "$(mktemp)")
+archive=$(mktemp)
 printf 'SITE_ADDRESS=localhost\nTOKEN_SECRET=only-for-this-check\nSECRETS_KEY=another-one-for-this-check\nHTTP_PORT=18080\nMCP=true\n' > "$settings"
 # Only these projects are created, and removed
 first() { docker compose -p syncoop-check --env-file "$settings" "$@"; }
 second() { docker compose -p syncoop-check-restored --env-file "$settings" "$@"; }
-clean() { status=$?; [ $status -eq 0 ] || first logs --tail 60 || true; first down -v >/dev/null 2>&1 || true; second down -v >/dev/null 2>&1 || true; rm -f "$settings"; exit $status; }
+clean() { status=$?; [ $status -eq 0 ] || first logs --tail 60 || true; first down -v >/dev/null 2>&1 || true; second down -v >/dev/null 2>&1 || true; rm -f "$settings" "$archive"; exit $status; }
 trap clean EXIT
 token=''
 api() { curl -sS --fail-with-body -X "$1" "http://127.0.0.1:18080/api$2" -H 'Content-Type: application/json' ${token:+-H "Authorization: Bearer $token"} ${3:+-d "$3"}; }
@@ -70,13 +71,17 @@ echo 'calendars: ready'
 
 first exec -T server node scripts/backup.js /data/backups
 backup=$(first exec -T server ls /data/backups | tr -d '\r' | sort | tail -1)
-copy=$(host_path "$(mktemp -d)")
-first cp "server:/data/backups/$backup" "$copy/" > /dev/null
+# The runner owns the private temporary file. Only the shell opens it, so the
+# container's node user need not share the runner's UID or access its folders.
+first exec -T server tar -C /data/backups -cf - "$backup" > "$archive"
 first down > /dev/null 2>&1
 
 # An empty installation: the backup is restored before its server starts
+# Build before streaming the archive so restore uses the same revision even on a reused runner.
+second build server web
 second up -d --wait database > /dev/null 2>&1
-second run --rm -T --no-deps -v "$copy:/restore:ro" server node scripts/restore.js "/restore/$backup"
+second run --rm -T --no-deps server tar -C /data/backups --no-same-owner -xf - < "$archive"
+second run --rm -T --no-deps server node scripts/restore.js "/data/backups/$backup"
 second up -d --wait || { second logs --tail 40; exit 1; }
 curl -sS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:18080/
 login
@@ -85,5 +90,4 @@ echo "restored condominium: $name"
 [ "$(api GET "/condominium/$condo/properties" | field name)" = 'Residence du Test' ]
 restored=$(curl -sS "http://127.0.0.1:18080/api/condominium/$condo/document/$document/download" -H "Authorization: Bearer $token" | wc -c)
 [ "$restored" = "$size" ]
-rm -rf "$copy"
 echo 'The installation, its backup and its restoration work.'
