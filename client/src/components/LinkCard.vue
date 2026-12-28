@@ -1,6 +1,6 @@
 <template>
   <v-card class="link-card">
-    <slot name="media"></slot>
+    <slot name="media" :to="to"></slot>
     <div class="link-card-content">
       <div class="link-card-text">
         <v-card-title class="text-wrap"><slot name="title">{{ title }}</slot></v-card-title>

@@ -1,7 +1,9 @@
 <template>
   <div v-if="picture || canWrite" class="building-picture">
     <div v-if="picture && url" class="photo" @keydown.esc="closeDetails">
-      <v-img :src="url" :alt="$t('picture.title')" :height="height" :cover="!attributed || !!licenseUrl" />
+      <component :is="to ? 'router-link' : 'div'" :to="to" class="photo-image">
+        <v-img :src="url" :alt="$t('picture.title')" :height="height" :cover="!attributed || !!licenseUrl" />
+      </component>
       <div v-if="attributed" class="photo-footer text-body-small" :class="{ 'photo-footer-overlay': licenseUrl }">
         <div class="photo-credit">
           <button v-if="picture.link" ref="toggle" type="button" class="photo-toggle"
@@ -50,6 +52,7 @@ export default {
     FormDialog
   },
   props: {
+    to: { type: [String, Object], default: undefined },
     condoid: { type: String, required: true },
     target: { type: String, required: true },
     picture: { type: Object, default: undefined },
@@ -155,11 +158,12 @@ export default {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.photo > .v-img {
+.photo-image {
   grid-area: 1 / 1;
 }
 
 .photo-footer {
+  position: relative;
   color: rgb(var(--v-theme-on-secondary));
   background: rgba(var(--v-theme-secondary), 0.84);
   isolation: isolate;
