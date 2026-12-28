@@ -946,6 +946,9 @@ async function useCondominium(user, call, hoa) {
     await owner.expect('Ampoule grillée');
     await owner.shot('coowner-matter');
     await owner.go(base + '/dashboard');
+    if (await owner.page.$('.v-navigation-drawer a[href^="/hoa/"], .v-app-bar a[href^="/hoa/"]')) {
+      throw new Error('The co-owner has a link to the private organisation');
+    }
     await owner.shot('coowner-sharing');
     await owner.press('Les montrer aux membres');
     await owner.expect('Les membres voient vos numéros de téléphone');
@@ -2177,7 +2180,10 @@ try {
     if ((await db.collection('hoas').findOne({ _id: new ObjectId(hoa._id) })).look?.colour !== 'green') {
       throw new Error('The look is not saved');
     }
-    await user.go('/user/dashboard');
+    await user.page.click('.v-app-bar nav a[href="/hoa/' + hoa._id + '/dashboard"]');
+    await user.page.waitForFunction(() => document.querySelector('main h3')?.innerText === 'Syndicat des Lilas');
+    await user.page.click('.v-navigation-drawer a[href="/user/dashboard"]');
+    await user.page.waitForSelector('a.link-card-icon[href="/hoa/' + hoa._id + '/dashboard"]');
     await user.shot('dashboard-look');
   });
 

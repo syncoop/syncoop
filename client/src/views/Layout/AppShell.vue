@@ -1,14 +1,18 @@
 <template>
   <v-app id="syncoop">
-    <v-app-bar color="primary" flat>
+    <v-app-bar color="primary" flat extension-height="40">
       <v-app-bar-nav-icon v-if="$slots.sidebar" class="d-lg-none" :title="$t('menu.open')" @click="drawer = !drawer"></v-app-bar-nav-icon>
       <div class="app-bar" :class="{ 'app-bar-page': !$slots.sidebar }">
         <TopLogo />
+        <Breadcrumbs v-if="$vuetify.display.mdAndUp || (!$slots.sidebar && !$vuetify.display.xs)" class="me-3" />
         <v-spacer></v-spacer>
         <UserTopNavbar v-if="authStore.status.loggedIn" />
         <TopNavbar v-else />
       </div>
       <v-progress-linear v-if="uiStore.loading" class="app-loading" indeterminate color="white" height="4" aria-hidden="true"></v-progress-linear>
+      <template v-if="$slots.sidebar && $vuetify.display.smAndDown" #extension>
+        <Breadcrumbs />
+      </template>
     </v-app-bar>
     <slot name="sidebar" :opened="drawer" :toggle="value => { drawer = value }"></slot>
     <v-main class="bg-grey-lighten-4">
@@ -33,6 +37,7 @@ import { useUIStore } from '@/store/ui'
 import ErrorDisplay from '@/components/ErrorDisplay.vue'
 import ContentFooter from './ContentFooter.vue'
 import TopLogo from './TopLogo.vue'
+import Breadcrumbs from './Breadcrumbs.vue'
 import TopNavbar from './TopNavbar.vue'
 import UserTopNavbar from './UserTopNavbar.vue'
 
@@ -41,6 +46,7 @@ export default {
   name: 'AppShell',
   components: {
     ContentFooter,
+    Breadcrumbs,
     ErrorDisplay,
     TopLogo,
     TopNavbar,

@@ -70,6 +70,7 @@ export default {
 
       CondominiumService.updateCondo(this.condoid, this.form).then(
         () => {
+          if (this.condoStore.id === this.condoid) this.condoStore.properties.name = this.form.name
           this.showSuccess = true
           this.sending = false
         },

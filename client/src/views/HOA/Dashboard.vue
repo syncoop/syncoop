@@ -1,8 +1,8 @@
 <template>
   <div>
-    <h3 class="text-headline-large mb-5">{{ $t('hoa.title') }}</h3>
+    <h3 class="text-headline-large text-break mb-5">{{ organisation.name }}</h3>
     <Overview :hoaid="$route.params.hoaid" />
-    <Condominiums class="mt-6" :hoaid="$route.params.hoaid" />
+    <Condominiums class="mt-6" :hoa="organisation" />
   </div>
 </template>
 <script>
@@ -10,6 +10,7 @@ import Condominiums from '../../components/Condominiums.vue'
 import Overview from '../../components/Overview.vue'
 
 export default {
+  inject: ['organisation'],
   components: {
     Condominiums,
     Overview

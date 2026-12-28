@@ -30,7 +30,7 @@ import { useAuthStore } from '@/store/auth'
 import HOAService from '../services/HOAService'
 import CondominiumService from '../services/CondominiumService'
 import UIService from '@/services/UIService'
-import { getEntityLabel } from '@/utils/sci'
+import { getEntityIcon, getEntityLabel } from '@/utils/sci'
 
 export default {
   components: {
@@ -38,14 +38,16 @@ export default {
     LinkCard
   },
   name: 'Condominiums',
-  props: ['hoaid'],
+  props: { hoa: Object },
   data: () => ({
     condos: [],
-    archives: [],
-    hoa: null
+    archives: []
   }),
   computed: {
     ...mapStores(useAuthStore),
+    hoaid () {
+      return this.hoa?._id
+    },
     // Only the owner of the association can add a condominium
     isOwner () {
       return !!this.hoa && this.hoa.owner === this.authStore.user?._id
@@ -53,9 +55,7 @@ export default {
   },
   methods: {
     getEntityLabel,
-    getIcon ({ type, company }) {
-      return type === 'sci' ? (company?.regime === 'bic' ? 'mdi-sofa' : 'mdi-domain') : 'mdi-home-city'
-    },
+    getIcon: getEntityIcon,
     async loadArchives () {
       if (this.isOwner) {
         try {
@@ -77,15 +77,7 @@ export default {
   },
   mounted: function () {
     if (this.hoaid) {
-      HOAService.getHOA(this.hoaid).then(
-        (hoa) => {
-          this.hoa = hoa
-          this.loadArchives()
-        },
-        error => {
-          UIService.showRestError(error, this.$t('error.dataloading'))
-        }
-      )
+      this.loadArchives()
       HOAService.getCondos(this.hoaid).then(
         (condos) => {
           this.condos = condos

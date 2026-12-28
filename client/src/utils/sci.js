@@ -29,6 +29,10 @@ export function getLessorName ({ name, company = {} }) {
   return (company.regime === 'bic' && company.manager) || name
 }
 
+export function getEntityIcon ({ type, company }) {
+  return type === 'sci' ? (company?.regime === 'bic' ? 'mdi-sofa' : 'mdi-domain') : 'mdi-home-city'
+}
+
 /** What an entity is, for the lists. */
 export function getEntityLabel (t, { type, regime, company }) {
   if (type !== 'sci') {

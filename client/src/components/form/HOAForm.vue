@@ -33,7 +33,7 @@
 
       <v-snackbar v-model="showSuccess">{{ $t('form.updated') }}</v-snackbar>
     </v-form>
-    <LookForm v-if="isOwner" :hoa="form" @change="form.look = $event" />
+    <LookForm v-if="isOwner" :hoa="form" @change="form.look = organisation.look = $event" />
     <GenericDeleteButton v-if="isOwner" @delete="onDelete" />
   </div>
 </template>
@@ -59,6 +59,7 @@ export default {
     LookForm
   },
   props: ['hoaid'],
+  inject: ['organisation'],
   data: () => ({
     form: {
       name: null,
@@ -82,12 +83,7 @@ export default {
     }
   },
   mounted: function () {
-    HOAService.getHOA(this.hoaid).then(
-      (hoa) => {
-        this.form = hoa
-      },
-      UIService.showRestError
-    )
+    this.form = JSON.parse(JSON.stringify(this.organisation))
   },
   methods: {
     async accept () {
@@ -95,6 +91,7 @@ export default {
       try {
         await HOAService.acceptProcessing(this.hoaid, this.processing)
         this.form.processing = { version: this.processing, date: new Date().toISOString() }
+        this.organisation.processing = this.form.processing
       } catch (error) {
         UIService.showRestError(error)
       }
@@ -106,6 +103,7 @@ export default {
       this.form.twofactor = required
       try {
         await HOAService.requireTwoFactor(this.hoaid, required)
+        this.organisation.twofactor = required
         this.showSuccess = true
       } catch (error) {
         this.form.twofactor = previous
@@ -119,6 +117,7 @@ export default {
 
       HOAService.updateHOA(this.hoaid, this.form).then(
         () => {
+          if (this.organisation?._id === this.hoaid) Object.assign(this.organisation, JSON.parse(JSON.stringify(this.form)))
           this.showSuccess = true
           this.sending = false
         },

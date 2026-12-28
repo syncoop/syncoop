@@ -3,11 +3,13 @@
     <template v-slot:sidebar="{ opened, toggle }">
       <Sidebar :model-value="opened" @update:model-value="toggle" />
     </template>
-    <DashboardContent v-if="condo" />
+    <DashboardContent v-if="section" />
   </AppShell>
 </template>
 
 <script>
+import { computed } from 'vue'
+import { getEntityIcon, getEntityLabel } from '@/utils/sci'
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import CondominiumService from '@/services/CondominiumService'
@@ -22,20 +24,50 @@ export default {
     DashboardContent,
     Sidebar
   },
-  data: () => ({
-    condo: undefined
-  }),
-  computed: {
-    ...mapStores(useCondoStore)
+  data: () => ({ loaded: false, parent: null }),
+  provide () {
+    return { section: computed(() => this.section) }
   },
-  mounted: function () {
-    CondominiumService.getCondo(this.$route.params.condoid, true).then(
-      (condo) => {
-        this.condo = condo
-        this.condoStore.changeCondo(condo)
-      },
-      UIService.showRestError
-    )
+  computed: {
+    ...mapStores(useCondoStore),
+    section () {
+      const store = this.condoStore
+      if (!this.loaded || store.id !== this.$route.params.condoid) return null
+      return {
+        name: store.properties.name,
+        type: getEntityLabel(this.$t, store.properties),
+        icon: getEntityIcon(store.properties),
+        to: '/condominium/' + store.id + '/dashboard',
+        parent: this.parent && {
+          title: this.parent.name === store.properties.name ? this.$t('hoa.title') : this.parent.name,
+          to: '/hoa/' + this.parent._id + '/dashboard'
+        }
+      }
+    }
+  },
+  watch: {
+    '$route.params.condoid': {
+      immediate: true,
+      async handler (id, previous, onCleanup) {
+        this.loaded = false
+        this.parent = null
+        if (!id) return
+        let cancelled = false
+        onCleanup(() => { cancelled = true })
+        try {
+          const condo = await CondominiumService.getCondo(id, true)
+          if (cancelled) return
+          this.condoStore.changeCondo(condo)
+          this.loaded = true
+          if (this.condoStore.canAudit) {
+            const hoa = await CondominiumService.getCondoHOA(id)
+            if (!cancelled) this.parent = hoa
+          }
+        } catch (error) {
+          if (!cancelled) UIService.showRestError(error)
+        }
+      }
+    }
   }
 }
 </script>

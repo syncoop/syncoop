@@ -3,11 +3,14 @@
     <template v-slot:sidebar="{ opened, toggle }">
       <Sidebar :model-value="opened" @update:model-value="toggle" />
     </template>
-    <DashboardContent />
+    <DashboardContent v-if="hoa" />
   </AppShell>
 </template>
 
 <script>
+import { computed } from 'vue'
+import HOAService from '@/services/HOAService'
+import UIService from '@/services/UIService'
 import AppShell from './AppShell.vue'
 import DashboardContent from './Content.vue'
 import Sidebar from './HOASidebar.vue'
@@ -17,6 +20,33 @@ export default {
     AppShell,
     DashboardContent,
     Sidebar
+  },
+  data: () => ({ hoa: null }),
+  provide () {
+    return {
+      organisation: computed(() => this.hoa),
+      section: computed(() => this.hoa && ({
+        name: this.hoa.name, type: this.$t('hoa.title'), icon: 'mdi-account-group',
+        to: '/hoa/' + this.hoa._id + '/dashboard', hoa: this.hoa
+      }))
+    }
+  },
+  watch: {
+    '$route.params.hoaid': {
+      immediate: true,
+      async handler (id, previous, onCleanup) {
+        this.hoa = null
+        if (!id) return
+        let cancelled = false
+        onCleanup(() => { cancelled = true })
+        try {
+          const hoa = await HOAService.getHOA(id)
+          if (!cancelled) this.hoa = hoa
+        } catch (error) {
+          if (!cancelled) UIService.showRestError(error)
+        }
+      }
+    }
   }
 }
 </script>

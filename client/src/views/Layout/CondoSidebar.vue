@@ -1,53 +1,55 @@
 <template>
   <v-navigation-drawer width="280">
-    <v-list-item :title="$t('condo.title')"></v-list-item>
+    <SectionHeader />
 
     <v-divider></v-divider>
 
-    <v-list density="compact" v-if="condoStore.id === $route.params.condoid">
-      <v-list-item @click="$router.push(getCondoLink('dashboard'))" prepend-icon="mdi-view-dashboard" :title="$t('menu.dashboard')"></v-list-item>
-      <v-list-item @click="$router.push(getCondoLink('details'))" prepend-icon="mdi-details" :title="$t('menu.condodetails')"></v-list-item>
-      <v-list-item @click="$router.push(getCondoLink('task'))" prepend-icon="mdi-content-paste" :title="$t('menu.tasks')"></v-list-item>
+    <v-list density="compact" color="primary" v-if="condoStore.id === $route.params.condoid">
+      <v-list-item :to="getCondoLink('dashboard')" prepend-icon="mdi-view-dashboard" :title="$t('menu.dashboard')"></v-list-item>
+      <v-list-item :to="getCondoLink('details')" prepend-icon="mdi-details" :title="$t('menu.condodetails')"></v-list-item>
+      <v-list-item :to="getCondoLink('task')" prepend-icon="mdi-content-paste" :title="$t('menu.tasks')"></v-list-item>
       <template v-if="condoStore.isSCI">
-        <v-list-item v-for="item in sciMenu.filter(({ audit }) => !audit || condoStore.canAudit)" :key="item.link" @click="$router.push(getCondoLink(item.link))" :prepend-icon="item.icon" :title="$t(item.title)"></v-list-item>
+        <v-list-item v-for="item in sciMenu.filter(({ audit }) => !audit || condoStore.canAudit)" :key="item.link" :to="getCondoLink(item.link)" :prepend-icon="item.icon" :title="$t(item.title)"></v-list-item>
       </template>
       <v-list-group v-else value="finance">
         <template v-slot:activator="{ props }">
           <v-list-item v-bind="props" prepend-icon="mdi-currency-eur" :title="$t('menu.finance')"></v-list-item>
         </template>
-        <v-list-item v-if="condoStore.properties.simplified" @click="$router.push(getCondoLink('accounting/cashbook'))" :title="$t('cashbook.title')"></v-list-item>
-        <v-list-item @click="$router.push(getCondoLink('expenses'))" :title="$t('menu.expenses')"></v-list-item>
-        <v-list-item @click="$router.push(getCondoLink('accounting'))" :title="$t('menu.accounting')"></v-list-item>
-        <v-list-item @click="$router.push(getCondoLink('fundraisings'))" :title="$t('menu.fundraising')"></v-list-item>
+        <v-list-item v-if="condoStore.properties.simplified" :to="getCondoLink('accounting/cashbook')" :title="$t('cashbook.title')"></v-list-item>
+        <v-list-item :to="getCondoLink('expenses')" :title="$t('menu.expenses')"></v-list-item>
+        <v-list-item :to="getCondoLink('accounting')" :title="$t('menu.accounting')"></v-list-item>
+        <v-list-item :to="getCondoLink('fundraisings')" :title="$t('menu.fundraising')"></v-list-item>
         <template v-if="condoStore.canAudit">
-          <v-list-item @click="$router.push(getCondoLink('bank'))" :title="$t('bank.title')"></v-list-item>
-          <v-list-item @click="$router.push(getCondoLink('debits'))" :title="$t('debits.title')"></v-list-item>
-          <v-list-item @click="$router.push(getCondoLink('payments'))" :title="$t('online.title')"></v-list-item>
-          <v-list-item @click="$router.push(getCondoLink('einvoices'))" :title="$t('einvoice.title')"></v-list-item>
+          <v-list-item :to="getCondoLink('bank')" :title="$t('bank.title')"></v-list-item>
+          <v-list-item :to="getCondoLink('debits')" :title="$t('debits.title')"></v-list-item>
+          <v-list-item :to="getCondoLink('payments')" :title="$t('online.title')"></v-list-item>
+          <v-list-item :to="getCondoLink('einvoices')" :title="$t('einvoice.title')"></v-list-item>
         </template>
       </v-list-group>
       <v-list-group value="management">
         <template v-slot:activator="{ props }">
           <v-list-item v-bind="props" prepend-icon="mdi-home-city" :title="$t('manage.title')"></v-list-item>
         </template>
-        <v-list-item v-for="item in managementMenu.filter(({ audit }) => !audit || condoStore.canAudit)" :key="item.link" @click="$router.push(getCondoLink(item.link))" :title="$t(item.title)"></v-list-item>
+        <v-list-item v-for="item in managementMenu.filter(({ audit }) => !audit || condoStore.canAudit)" :key="item.link" :to="getCondoLink(item.link)" :title="$t(item.title)"></v-list-item>
       </v-list-group>
-      <v-list-item v-if="!condoStore.isOwner" @click="$router.push(getCondoLink('meeting'))" prepend-icon="mdi-gavel" :title="$t('menu.meetings')"></v-list-item>
-      <v-list-item @click="$router.push(getCondoLink('document'))" prepend-icon="mdi-file-document-multiple" :title="$t('menu.documents')"></v-list-item>
-      <v-list-item v-if="condoStore.canAudit" @click="$router.push(getCondoLink('mail'))" prepend-icon="mdi-email-seal" :title="$t('mail.title')"></v-list-item>
-      <v-list-item v-if="hasPlan" @click="$router.push(getCondoLink('plan'))" prepend-icon="mdi-star-circle" :title="$t('plan.title')"></v-list-item>
-      <v-list-item @click="$router.push(getCondoLink('message'))" prepend-icon="mdi-message" :title="$t('menu.messages')"></v-list-item>
-      <v-list-item @click="$router.push(getCondoLink('notification'))" prepend-icon="mdi-bell" :title="$t('menu.notifications')"></v-list-item>
-      <v-list-item @click="$router.push('/help')" prepend-icon="mdi-help-circle" :title="$t('menu.help')"></v-list-item>
+      <v-list-item v-if="!condoStore.isOwner" :to="getCondoLink('meeting')" prepend-icon="mdi-gavel" :title="$t('menu.meetings')"></v-list-item>
+      <v-list-item :to="getCondoLink('document')" prepend-icon="mdi-file-document-multiple" :title="$t('menu.documents')"></v-list-item>
+      <v-list-item v-if="condoStore.canAudit" :to="getCondoLink('mail')" prepend-icon="mdi-email-seal" :title="$t('mail.title')"></v-list-item>
+      <v-list-item v-if="hasPlan" :to="getCondoLink('plan')" prepend-icon="mdi-star-circle" :title="$t('plan.title')"></v-list-item>
+      <v-list-item :to="getCondoLink('message')" prepend-icon="mdi-message" :title="$t('menu.messages')"></v-list-item>
+      <v-list-item :to="getCondoLink('notification')" prepend-icon="mdi-bell" :title="$t('menu.notifications')"></v-list-item>
+      <v-list-item :to="'/help'" prepend-icon="mdi-help-circle" :title="$t('menu.help')"></v-list-item>
     </v-list>
   </v-navigation-drawer>
 </template>
 <script>
 import { mapStores } from 'pinia'
+import SectionHeader from './SectionHeader.vue'
 import { useCondoStore } from '@/store/condo'
 import ConnectorService from '@/services/ConnectorService'
 
 export default {
+  components: { SectionHeader },
   data: () => ({
     hasPlan: false,
     // The same pages for a condominium and an SCI
