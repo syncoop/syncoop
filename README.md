@@ -1,4 +1,6 @@
-# Syncoop
+# <img src="client/src/assets/img/logo_icon.png" height="36" align="center" alt=""> Syncoop
+
+[![Build on main](https://github.com/syncoop/syncoop/actions/workflows/checks.yml/badge.svg?branch=main&event=push)](https://github.com/syncoop/syncoop/actions/workflows/checks.yml?query=branch%3Amain)
 
 Management of French condominiums, property companies (SCI) and rentals in one's own name, with the French rules built in.
 
@@ -280,7 +282,7 @@ The same pages and services are used by a condominium and an SCI: late payments,
 
 ## Automatic checks
 
-`.github/workflows/checks.yml` runs the server tests, the lint, the texts, the build, a browser test and the hosting check. It is off by default: create the variable `RUN_CHECKS` with the value `true` in the settings of the repository (Actions > Variables) to run them at each push. They can always be started by hand. GitHub Actions reads it, and so do Gitea and Forgejo Actions when they are enabled with a runner. The hosting check needs a runner with Docker.
+The [Build workflow](.github/workflows/checks.yml) runs on pushes to `main` and pull requests. You can also start it manually from GitHub Actions. It tests the server, checks client lint and translations, builds the client, runs browser tests, validates both Compose configurations and tests a Docker installation, backup and restore. The README badge shows the result of the latest push to `main`.
 
 ## Quick start (Windows)
 

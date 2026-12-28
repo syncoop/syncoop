@@ -1,10 +1,8 @@
-# Automatic checks, off by default. Read by GitHub Actions, and by Gitea or Forgejo Actions.
-# To run them on every push, create the variable RUN_CHECKS with the value true in the settings of the repository (Actions > Variables).
-# They can always be started by hand.
-name: Checks
+name: Build
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -17,7 +15,7 @@ concurrency:
 
 jobs:
   server:
-    if: vars.RUN_CHECKS == 'true' || github.event_name == 'workflow_dispatch'
+    name: Server tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -43,7 +41,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   client:
-    if: vars.RUN_CHECKS == 'true' || github.event_name == 'workflow_dispatch'
+    name: Client checks and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -63,7 +61,7 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
 
   browser:
-    if: vars.RUN_CHECKS == 'true' || github.event_name == 'workflow_dispatch'
+    name: Browser tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -91,8 +89,23 @@ jobs:
           name: screenshots
           path: screenshots
 
+  compose:
+    name: Validate Compose configurations
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE_ADDRESS: syncoop.example.com
+      ACME_EMAIL: admin@example.com
+      TOKEN_SECRET: ci-config-check
+      SECRETS_KEY: ci-config-check-only
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f compose.yaml config --quiet
+      - run: docker compose -f compose.yaml -f compose.caddy.yaml config --quiet
+
   hosting:
-    if: vars.RUN_CHECKS == 'true' || github.event_name == 'workflow_dispatch'
+    name: Docker installation and restore
+    needs: compose
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
