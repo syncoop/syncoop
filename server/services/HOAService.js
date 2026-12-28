@@ -47,6 +47,9 @@ export default class HOAService {
         });
       }
 
+      if (permission === 'read' && req.method === 'GET' && req.user.roles?.includes('ROLE_ADMIN')) {
+        authorized = true;
+      }
       if (authorized && hoa.twofactor && !req.user.secured) {
         throw new RuleError('twofactor_required', 'The two-step sign-in is required to manage this organisation.');
       }
@@ -66,6 +69,10 @@ export default class HOAService {
 
   checkHOAWritePermissions(req, res, next) {
     return this.checkHOAPermissions(req, res, next, 'write');
+  }
+
+  listOrganisations() {
+    return hoas.listOrganisations();
   }
 
   getAllByUser(userid) {

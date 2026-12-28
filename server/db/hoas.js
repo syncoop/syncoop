@@ -108,6 +108,11 @@ function removeById(hoaid) {
   return hoas.remove({ _id: hoaid });
 }
 
+export async function listOrganisations() {
+  const organisations = await hoas.find({});
+  return organisations.map(({ _id, name, personal, address }) => ({ _id, name, personal, city: address?.city }));
+}
+
 function getAllByUser(userid) {
   return hoas.find({ $or: [ { 'owner': userid }, { 'users': userid }, { 'accountants': userid } ] });
 }

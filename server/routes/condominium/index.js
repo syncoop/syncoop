@@ -42,7 +42,7 @@ export default function (app, container) {
 
   app.get('/condominium/:condoid/properties', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     if (req.query.withRefs) {
-      condominiums.getCondoExtendedInfo(req.condo, req.user._id).then(() => {
+      condominiums.getCondoExtendedInfo(req.condo, req.user._id, req.permissions).then(() => {
         res.json(req.condo);
       }).catch((error) => sendError(res, error));
     } else {

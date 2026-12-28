@@ -26,6 +26,10 @@ export default function (app, container) {
     });
   }
 
+  app.get('/hoa/all', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
+    hoas.listOrganisations().then((items) => res.json(items)).catch((error) => sendError(res, error));
+  });
+
   app.get('/hoa/list', authService.authenticateAccessToken, (req, res) => {
     hoas.getAllByUser(req.user._id).then((hoas) => {
       res.json(req.query.options === 'true' ? { hoas, personalEnabled: config.personalOrganization } : hoas);

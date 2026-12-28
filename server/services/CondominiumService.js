@@ -24,7 +24,8 @@ export default class CondominiumService {
     const condoid = id(req.params.condoid.toString());
     return condominiums.getById(condoid).then((condo) => {
       if (condo != null) {
-        return this.getCondoPermissionsForUser(condo, req.user._id).then(permissions => {
+        const adminRead = req.method === 'GET' && permission === 'read' && req.user.roles?.includes('ROLE_ADMIN');
+        return this.getCondoPermissionsForUser(condo, req.user._id, adminRead).then(permissions => {
           if (permissions.includes('twofactor') && !req.user.secured) {
             throw new RuleError('twofactor_required', 'The two-step sign-in is required to manage this organisation.');
           }
@@ -44,7 +45,7 @@ export default class CondominiumService {
     });
   }
 
-  getCondoPermissionsForUser(condo, userid) {
+  getCondoPermissionsForUser(condo, userid, adminRead = false) {
     const condoid = id(condo._id.toString());
     userid = id(userid.toString());
     return hoas.getById(id(condo.hoa)).then(async (hoa) => {
@@ -66,7 +67,7 @@ export default class CondominiumService {
       }
 
       // The accountants see everything, unlike the co-owners, but cannot change anything
-      if (!authorized && (hoa.accountants || []).some((u) => u.toString() === userid.toString())) {
+      if (!authorized && (adminRead || (hoa.accountants || []).some((u) => u.toString() === userid.toString()))) {
         permissions.push('read');
         permissions.push('audit');
         authorized = true;
@@ -118,7 +119,7 @@ export default class CondominiumService {
     return [...found.values()].map((condo) => (isLocked(condo) ? { _id: condo._id, name: condo.name, type: condo.type } : condo)).sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  async getCondoExtendedInfo (condo, userid = undefined) {
+  async getCondoExtendedInfo (condo, userid = undefined, permissions) {
     let accounting = this.container.get('accounting');
     const exercise = await accounting.getCurrentExercise(condo._id);
     condo.refs = {};
@@ -129,7 +130,7 @@ export default class CondominiumService {
       }
     }
     if (userid) {
-      condo.refs.permissions = await this.getCondoPermissionsForUser(condo, userid);
+      condo.refs.permissions = permissions ?? await this.getCondoPermissionsForUser(condo, userid);
       if (await this.isKnown(condo, 'user', userid)) {
         const users = this.container.get('user');
         condo.refs.sharing = users.isSharing(await users.getById(userid), condo._id);

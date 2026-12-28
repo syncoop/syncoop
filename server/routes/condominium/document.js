@@ -20,7 +20,7 @@ export default function (app, container) {
   }
 
   const getReader = async function (req) {
-    const permissions = await condominiums.getCondoPermissionsForUser(req.condo, req.user._id);
+    const permissions = req.permissions ?? await condominiums.getCondoPermissionsForUser(req.condo, req.user._id);
     return { userid: id(req.user._id.toString()), manager: permissions.includes('write') || permissions.includes('audit') };
   }
 

@@ -14,7 +14,8 @@
       <v-list>
         <v-list-item v-for="condo in archives" :key="condo._id" :title="condo.name" :subtitle="getEntityLabel($t, condo)">
           <template v-slot:append>
-            <v-btn variant="text" color="primary" @click="restore(condo)">{{ $t('books.restore') }}</v-btn>
+            <v-btn v-if="authStore.status.isAdmin" variant="text" :to="'/condominium/' + condo._id">{{ $t('form.view') }}</v-btn>
+            <v-btn v-if="isOwner" variant="text" color="primary" @click="restore(condo)">{{ $t('books.restore') }}</v-btn>
           </template>
         </v-list-item>
       </v-list>
@@ -57,7 +58,7 @@ export default {
     getEntityLabel,
     getIcon: getEntityIcon,
     async loadArchives () {
-      if (this.isOwner) {
+      if (this.isOwner || this.authStore.status.isAdmin) {
         try {
           this.archives = await HOAService.getCondos(this.hoaid, true)
         } catch (error) {

@@ -9,14 +9,43 @@
       <LinkCard :title="$t('legalrate.title')" :text="$t('legalrate.description')" icon="mdi-percent" to="/admin/legalrates" :action="$t('form.manage')" />
       <LinkCard :title="$t('module.title')" :text="$t('module.description')" icon="mdi-puzzle" to="/admin/modules" :action="$t('form.manage')" />
     </div>
+    <h3 class="text-headline-large mt-8 mb-5">{{ $t('hoa.title') }}</h3>
+    <v-text-field v-model="search" :label="$t('form.search')" prepend-inner-icon="mdi-magnify" clearable density="compact" />
+    <v-data-table :headers="headers" :items="organisations" :search="search" :loading="loading">
+      <template v-slot:item.name="{ item }">
+        <router-link :to="'/hoa/' + item._id + '/dashboard'">{{ item.name }}</router-link>
+        <span v-if="item.personal" class="ml-2 text-medium-emphasis">{{ $t('hoa.personal_label') }}</span>
+      </template>
+    </v-data-table>
   </div>
 </template>
 
 <script>
 import LinkCard from '@/components/LinkCard.vue'
+import HOAService from '@/services/HOAService'
+import UIService from '@/services/UIService'
 
 export default {
   name: 'AdminDashboard',
+  data: () => ({ organisations: [], search: '', loading: true }),
+  computed: {
+    headers () {
+      return [
+        { key: 'name', title: this.$t('hoa.title') },
+        { key: 'city', title: this.$t('address.city') },
+        { key: '_id', title: 'ID' }
+      ]
+    }
+  },
+  async mounted () {
+    try {
+      this.organisations = await HOAService.listOrganisations()
+    } catch (error) {
+      UIService.showRestError(error, this.$t('error.dataloading'))
+    } finally {
+      this.loading = false
+    }
+  },
   components: {
     LinkCard
   }

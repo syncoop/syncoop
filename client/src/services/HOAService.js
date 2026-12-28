@@ -9,6 +9,10 @@ class HOAService extends BaseService {
     super(API_URL)
   }
 
+  listOrganisations () {
+    return this.api.get(API_URL + 'all').then(this.returnResponse)
+  }
+
   getHOAs () {
     return this.api
       .get(API_URL + 'list?options=true')
