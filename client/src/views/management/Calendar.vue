@@ -112,7 +112,8 @@ export default {
         this.showError(error)
       }
     },
-    getStay ({ nights, amount }) {
+    getStay ({ nights, amount, status }) {
+      if (status) return this.$t('sci.seasonal.' + status)
       return this.$t('calendar.stay', { nights, amount: formatAmount(amount) })
     },
     /** Its page, or its form for what was added here. */

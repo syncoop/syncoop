@@ -7,6 +7,8 @@
           <p v-if="text" class="mb-4 text-pre-line">{{ text }}</p>
           <div v-for="field in fields" :key="field.key" class="mb-2">
             <DateField v-if="field.type === 'date'" v-model="values[field.key]" :label="field.label" :disabled="sending" :rules="getRules(field)" :clearable="!field.required"></DateField>
+            <v-combobox v-else-if="field.type === 'combobox'" v-model="values[field.key]" :items="field.items" :label="field.label" :return-object="false"
+              :disabled="sending" :rules="getRules(field)" clearable :hint="field.hint" :persistent-hint="!!field.hint" />
             <v-select v-else-if="field.type === 'select'" v-model="values[field.key]" :label="field.label" :items="field.items" item-title="label" item-value="value"
               :multiple="field.multiple" :chips="field.multiple" :disabled="sending" :rules="getRules(field)" :clearable="!field.required" :hint="field.hint" :persistent-hint="!!field.hint"></v-select>
             <v-checkbox v-else-if="field.type === 'checkbox'" v-model="values[field.key]" :label="field.label" :disabled="sending" :hint="field.hint" :persistent-hint="!!field.hint" density="compact"></v-checkbox>

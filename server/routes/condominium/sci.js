@@ -1,3 +1,4 @@
+import { connectFeed, listFeeds, refreshFeed } from '../../services/seasonconnections.js';
 import * as sci from '../../db/sci.js';
 import { change } from '../../services/lock.js';
 import { sendError } from '../errors.js';
@@ -98,6 +99,10 @@ export default function (app, container) {
   route('delete', '/call/:itemid', 'write', (condo, { itemid }) => rentals.removeSettlement(condo._id, itemid), 'scirentcall');
 
   const seasonal = container.get('seasonal');
+  route('get', '/seasonfeeds', 'read', async condo => ({ feeds: await listFeeds(condo._id), pending: await seasonal.pending(condo) }));
+  route('post', '/seasonfeeds', 'write', (condo, { body }) => connectFeed(condo._id, body), undefined, true);
+  route('post', '/seasonfeeds/:itemid', 'write', (condo, { itemid }) => refreshFeed(condo._id, itemid), undefined, true);
+  route('delete', '/seasonfeeds/:itemid', 'write', (condo, { itemid }) => sci.seasonfeeds.remove(condo._id, { _id: itemid }));
   route('get', '/seasons/:year', 'read', (condo, { req }) => seasonal.getYear(condo, req.params.year));
   route('post', '/season', 'write', (condo, { body }) => seasonal.save(condo, body), 'sciseason');
   route('put', '/season/:itemid', 'write', (condo, { body, itemid }) => seasonal.save(condo, body, itemid), 'sciseason');

@@ -51,7 +51,10 @@ export default class SCIForecastService {
    */
   async getUsual(condo, { fromdate, todate }, operations, isIn) {
     const sold = new Set((await sci.properties.getAll(condo._id)).filter(({ saledate }) => saledate).map(({ _id }) => String(_id)));
-    const seasons = (await sci.seasons.getAll(condo._id)).flatMap((season) => [
+    const recorded = await sci.seasons.getAll(condo._id);
+    const pending = await this.container.get('seasonal').pending(condo, recorded);
+    const expected = pending.filter(s => !s.conflict && s.gross > 0 && isIn(s.todate) && !sold.has(String(s.property)));
+    const seasons = [...recorded, ...expected].flatMap((season) => [
       { key: 'receipts', code: '7061', date: season.todate, property: season.property, amount: getSeasonReceipts(season) },
       { key: 'commissions', code: '6222', date: season.todate, property: season.property, amount: -getSeasonCommission(season) }
     ]);
@@ -63,7 +66,9 @@ export default class SCIForecastService {
       const total = (test) => Math.abs(sum(list.filter(test).map(({ amount }) => amount)));
       const missing = Math.max(0, total(isPrevious) - total(({ date }) => isIn(date)));
       const same = total((item) => isPrevious(item) && toDay(item.date) >= addDays(today, 1));
-      return { code: list[0].code, amount: roundAmount(Math.sign(list[0].amount) * Math.min(missing, same)) };
+      const booked = key => sum(expected.map(key));
+      const known = list[0].key === 'receipts' ? booked(getSeasonReceipts) : list[0].key === 'commissions' ? -booked(getSeasonCommission) : 0;
+      return { code: list[0].code, amount: roundAmount(known + Math.sign(list[0].amount) * Math.min(missing, Math.max(0, same - Math.abs(known)))) };
     });
   }
 }

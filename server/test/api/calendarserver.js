@@ -23,7 +23,7 @@ describe('Calendar server', () => {
     await add('Party <&>', 3);
     await add('Secret', 40, { managers: true });
   });
-  after(() => api('PUT', '/modules/caldavserver', { token: c.admin.token, body: { on: true } }));
+  after(() => api('PUT', '/modules/caldavserver', { token: c.admin.token, body: { active: true } }));
 
   it('Should only open with its own password, shown once', async () => {
     expect((await api('GET', PATH, { token: c.admin.token })).data).to.have.all.keys('address', 'username');
@@ -109,12 +109,12 @@ describe('Calendar server', () => {
     expect(await isOpen()).to.equal(401);
     ({ password } = data);
     expect(await isOpen()).to.equal(207);
-    const off = await api('PUT', '/modules/caldavserver', { token: c.admin.token, body: { on: false } });
+    const off = await api('PUT', '/modules/caldavserver', { token: c.admin.token, body: { active: false } });
     expect(off.status, JSON.stringify(off.data)).to.equal(200);
     expect(await isOpen()).to.equal(404);
     expect((await call('GET', '/.well-known/caldav')).status).to.equal(404);
     expect((await api('GET', PATH, { token: c.admin.token })).status).to.equal(404);
-    await api('PUT', '/modules/caldavserver', { token: c.admin.token, body: { on: true } });
+    await api('PUT', '/modules/caldavserver', { token: c.admin.token, body: { active: true } });
     expect((await api('DELETE', PATH, { token: c.admin.token })).status).to.equal(200);
     expect(await isOpen()).to.equal(401);
   });

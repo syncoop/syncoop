@@ -107,7 +107,18 @@ const en = {
       exemption_other: 'Other', exemption_other_help: 'such as an expropriation, a sale to a social housing body or an owner who lives abroad, once checked with the notary.'
     },
     seasonal: {
-      title: 'Tourist rentals', help: 'The income, the nights and the tourist tax, for the accounts and the declarations. The bookings and the guests stay on your platforms.',
+      title: 'Tourist rentals', help: 'Only recorded income counts towards the totals. Dates include the last occupied night.',
+      feeds: 'Platform connections', connect: 'Connect a calendar or import income', sync: 'Refresh now', failed: 'Sync failed. Last successful calendar retained.',
+      feed_help: 'To sync dates, paste the private calendar link for your listing. To import income only, leave the link blank.',
+      choose: 'Select a suggestion or enter another platform name.', link: 'Private calendar link', guide: 'View guide',
+      export_airbnb: 'Open your listing’s calendar, then Availability → Connect calendars → Connect to another website. Copy the Airbnb link.',
+      export_booking: 'In the extranet, open Rates & Availability → Calendar → Sync calendars. If available, copy the export link for the listing.',
+      export_gites: 'In the owner area, open Planning → Synchronisation Plannings iCal. Select the property and generate the export link. Menus vary by region.',
+      export_vrbo: 'In the owner dashboard, select your listing and open Calendar. Look for Import/Export or availability settings, then export the calendar and copy its link.',
+      export_other: 'In your listing’s calendar, look for Export or Sync. Copy the HTTPS link labelled iCal or ICS.',
+      csv_help: 'Income (optional) · Upload or paste the full CSV with its header. Use YYYY-MM-DD and exclude the departure day. It replaces the previous statement for this property and platform.',
+      overlap: 'Overlapping dates. Check the original calendars and recorded income before entering the stay.',
+      conflict: 'Overlap', reserved: 'Booking', blocked: 'Unavailable or unconfirmed',
       add: 'Add an income', add_help: 'One line by stay, or by statement of a platform, such as one for each month. The income counts for the year of its last day.',
       calendar: 'Calendar of the stays', finished: 'Ended in this period - nights: {nights}, received: {amount} €',
       list: 'Income of the year', empty: 'There is no income for this year.', noproperty: 'Add a dwelling to the properties first.',
@@ -156,6 +167,8 @@ const en = {
       lease_duration: 'The length is not possible: nine months at most for a student, and from one to ten months for a mobility lease.', lease_mobility: 'The rent of a mobility lease is not revised.',
       charges_flat: 'The charges of a mobility lease have a fixed amount. For an unfurnished dwelling, it is only possible with several tenants.', settlement_flat: 'The charges with a fixed amount are not settled.',
       season_property: 'Only a dwelling is rented to tourists.', season_dates: 'There are more nights than days, or the period is not over.', season_amounts: 'The price is missing, or the commission is higher than it.',
+      season_feed: 'Check the HTTPS calendar URL or CSV format.',
+      season_changed: 'Check the booking, its dates and any overlaps before recording the income.',
       season_used: 'The payment of this income is already confirmed: remove it from the operations first.'
     }
   }
@@ -269,7 +282,18 @@ const fr = {
       exemption_other: 'Autre', exemption_other_help: 'par exemple une expropriation, une vente à un organisme de logement social ou un propriétaire qui vit à l\'étranger, une fois vérifiée avec le notaire.'
     },
     seasonal: {
-      title: 'Locations saisonnières', help: 'Les revenus, les nuits et la taxe de séjour, pour les comptes et les déclarations. Les réservations et les voyageurs restent sur vos plateformes.',
+      title: 'Locations saisonnières', help: 'Seuls les revenus enregistrés alimentent les totaux. Les dates incluent la dernière nuit occupée.',
+      feeds: 'Connexions aux plateformes', connect: 'Connecter un calendrier ou importer des revenus', sync: 'Actualiser maintenant', failed: 'Échec de la synchronisation. Dernier calendrier conservé.',
+      feed_help: 'Pour synchroniser les dates, collez le lien privé du calendrier de votre annonce. Si vous importez uniquement des revenus, laissez ce champ vide.',
+      choose: 'Choisissez une suggestion ou saisissez le nom d’une autre plateforme.', link: 'Lien privé du calendrier', guide: 'Voir le guide',
+      export_airbnb: 'Dans le calendrier de l’annonce, ouvrez Disponibilités → Associer des calendriers → Me connecter à un autre site web. Copiez le lien Airbnb.',
+      export_booking: 'Dans l’extranet, ouvrez Tarifs et disponibilités → Calendrier → Synchroniser les calendriers. Si l’option est disponible, copiez le lien d’export de l’hébergement.',
+      export_gites: 'Dans votre espace propriétaire, ouvrez Planning → Synchronisation Plannings iCal. Choisissez le gîte et générez le lien d’export. Les menus varient selon le relais.',
+      export_vrbo: 'Dans votre espace propriétaire, ouvrez le calendrier de l’annonce. Cherchez Importer/exporter ou les paramètres de disponibilité, puis exportez le calendrier et copiez le lien.',
+      export_other: 'Dans le calendrier de l’annonce, cherchez Exporter ou Synchroniser. Copiez le lien HTTPS indiqué sous iCal ou ICS.',
+      csv_help: 'Revenus (facultatif) · Chargez ou collez le relevé CSV complet avec son en-tête. Dates au format AAAA-MM-JJ, jour de départ exclu. Il remplace le relevé précédent pour ce logement et cette plateforme.',
+      overlap: 'Des dates se chevauchent. Vérifiez les calendriers d’origine et les revenus enregistrés avant de saisir le séjour.',
+      conflict: 'Chevauchement', reserved: 'Réservation', blocked: 'Indisponibilité ou séjour à confirmer',
       add: 'Ajouter un revenu', add_help: 'Une ligne par séjour, ou par relevé de plateforme, par exemple un par mois. Le revenu compte pour l\'année de son dernier jour.',
       calendar: 'Calendrier des séjours', finished: 'Terminés sur la période - nuits : {nights}, reçu : {amount} €',
       list: 'Revenus de l\'année', empty: 'Il n\'y a pas de revenu pour cette année.', noproperty: 'Ajoutez d\'abord un logement dans les biens.',
@@ -318,6 +342,8 @@ const fr = {
       lease_duration: 'La durée n\'est pas possible : neuf mois au plus pour un étudiant, et d\'un à dix mois pour un bail mobilité.', lease_mobility: 'Le loyer d\'un bail mobilité n\'est pas révisé.',
       charges_flat: 'Les charges d\'un bail mobilité sont au forfait. Pour un logement vide, c\'est seulement possible avec plusieurs locataires.', settlement_flat: 'Les charges au forfait ne sont pas régularisées.',
       season_property: 'Seul un logement se loue à des touristes.', season_dates: 'Il y a plus de nuits que de jours, ou la période n\'est pas terminée.', season_amounts: 'Il manque le prix, ou la commission est plus élevée que lui.',
+      season_feed: 'Vérifiez le lien HTTPS du calendrier ou le format du relevé CSV.',
+      season_changed: 'Vérifiez la réservation, ses dates et les chevauchements avant de saisir le revenu.',
       season_used: 'Le versement de ce revenu est déjà confirmé : retirez-le d\'abord des opérations.'
     }
   }

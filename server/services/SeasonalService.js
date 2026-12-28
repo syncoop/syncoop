@@ -1,4 +1,5 @@
 import * as sci from '../db/sci.js';
+import { pendingStays } from './seasonfeeds.js';
 import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { getYearNights, NIGHTS_LIMIT } from './furnishedrules.js';
@@ -16,7 +17,7 @@ export const getSeasonReceipts = ({ gross, cleaning, vat = 0 }) => roundAmount(g
 /** The commission, with its VAT when it is not deducted. */
 export const getSeasonCommission = ({ commission, commissionvat = 0, commissiondeducted }) => roundAmount(commission + (commissiondeducted ? 0 : commissionvat));
 
-/** Income of the tourist rentals and their nights, for the accounts and the declarations. The bookings and the guests are somewhere else. */
+/** Income of the tourist rentals and their nights, for the accounts and the declarations. */
 export default class SeasonalService {
   constructor(container) {
     this.container = container;
@@ -91,7 +92,16 @@ export default class SeasonalService {
       if (seasonid && !previous) {
         return null;
       }
-      const { season, property } = await this.prepare(condo, values);
+      const { season, property } = await this.prepare(condo, { ...values, booking: previous?.booking, reference: previous?.reference });
+      if (!previous && values.booking) {
+        const stay = (await this.pending(condo)).find(item => item.booking === values.booking);
+        if (!stay || stay.conflict || !stay.reserved || !isSame(stay.property, season.property) || stay.source !== season.source ||
+          +stay.fromdate !== +season.fromdate || +stay.todate !== +season.todate || stay.nights !== season.nights || stay.todate >= getToday()) {
+          throw new RuleError('season_changed', 'Check the booking and its dates first.');
+        }
+        season.booking = stay.booking;
+        if (stay.reference) season.reference = stay.reference;
+      }
       const operations = this.container.get('scioperation');
       if (previous) {
         await operations.getExercise(condo._id, previous.todate);
@@ -138,12 +148,18 @@ export default class SeasonalService {
     return { nights, limit, over: !!limit && nights > limit };
   }
 
+  async pending(condo, seasons) {
+    return pendingStays(await sci.seasonfeeds.getAll(condo._id), seasons || await sci.seasons.getAll(condo._id));
+  }
+
   /** For the calendar. */
   async getStays(condo) {
     const labels = new Map((await sci.properties.getAll(condo._id)).map(({ _id, label }) => [String(_id), label]));
-    return (await sci.seasons.getAll(condo._id)).map((season) => ({
-      type: 'stay', target: season._id, property: season.property, label: season.source + ' - ' + (labels.get(String(season.property)) || ''), date: season.fromdate, enddate: season.todate, allday: true,
-      nights: season.nights, amount: this.getNet(season)
+    const seasons = await sci.seasons.getAll(condo._id);
+    return [...seasons, ...await this.pending(condo, seasons)].map((season) => ({
+      type: 'stay', target: season._id || season.booking, property: season.property, label: season.source + ' - ' + (labels.get(String(season.property)) || ''), date: season.fromdate, enddate: season.todate, allday: true,
+      booking: season.booking, nights: season.nights, amount: season._id ? this.getNet(season) : undefined,
+      status: season._id ? undefined : season.conflict ? 'conflict' : season.reserved ? 'reserved' : 'blocked'
     }));
   }
 

@@ -18,8 +18,9 @@ function fold(line) {
 }
 
 /** What the date is about, as on the pages. */
-export function getTitle({ type, kind, label = '' }, texts) {
-  const text = texts['calendar.' + (type === 'deadline' ? 'deadline_' + kind : type)];
+export function getTitle({ type, kind, label = '', status }, texts) {
+  const key = type === 'stay' && status ? 'stay_' + status : type === 'deadline' ? 'deadline_' + kind : type;
+  const text = texts['calendar.' + key];
   return text ? text.replace('{label}', () => label) : label || type;
 }
 
@@ -27,7 +28,7 @@ export function getTitle({ type, kind, label = '' }, texts) {
 export function identify(condo, list) {
   const counts = new Map();
   return list.map((item) => {
-    const base = [condo._id, item.type, item.target || [item.kind, item.label, getDay(item.date)]].flat().join('/');
+    const base = [condo._id, item.type, item.booking || item.target || [item.kind, item.label, getDay(item.date)]].flat().join('/');
     counts.set(base, (counts.get(base) || 0) + 1);
     return { ...item, key: createHash('sha256').update(base + '/' + counts.get(base)).digest('hex').slice(0, 32) };
   });

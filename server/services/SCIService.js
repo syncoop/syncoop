@@ -365,7 +365,7 @@ export default class SCIService {
   }
 
   async removeProperty(condoid, propertyid) {
-    for (const store of [sci.leases, sci.operations, sci.loans, sci.assets, sci.seasons]) {
+    for (const store of [sci.leases, sci.operations, sci.loans, sci.assets, sci.seasons, sci.seasonfeeds]) {
       if (await store.count(condoid, { property: propertyid }) > 0) {
         throw new RuleError('property_used', 'The property has leases, operations, loans or fixed assets.');
       }

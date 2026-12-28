@@ -2,6 +2,25 @@
   <div>
     <h3 class="text-headline-large mb-2">{{ $t('sci.seasonal.title') }}</h3>
     <p class="text-medium-emphasis mb-5">{{ $t('sci.seasonal.help') }}</p>
+    <v-expansion-panels v-if="canWrite && dwellings.length" class="mb-4">
+      <v-expansion-panel>
+        <v-expansion-panel-title>
+          {{ $t('sci.seasonal.feeds') }} ({{ feeds.length }})
+          <v-icon v-if="feeds.some(feed => feed.failed)" color="warning" class="ml-2">mdi-alert</v-icon>
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <v-list-item v-for="feed in feeds" :key="feed._id" :title="feed.source + ' · ' + dwellings.find(p => p._id === feed.property)?.label"
+            :subtitle="feed.synced ? $datetime(feed.synced) : 'CSV'">
+            <span v-if="feed.failed" class="text-warning">{{ $t('sci.seasonal.failed') }}</span>
+            <template #append>
+              <v-btn v-if="feed.connected" icon="mdi-sync" :loading="sending" :title="$t('sci.seasonal.sync')" variant="text" @click="sync(feed)"></v-btn>
+              <v-btn icon="mdi-delete" :title="$t('form.remove')" variant="text" @click="askRemoval(feed.source, '/seasonfeeds/' + feed._id)"></v-btn>
+            </template>
+          </v-list-item>
+          <v-btn prepend-icon="mdi-calendar-import" variant="tonal" @click="connect">{{ $t('sci.seasonal.connect') }}</v-btn>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+    </v-expansion-panels>
     <v-card class="mb-6">
       <div class="d-flex flex-wrap ga-4 pa-4 align-center">
         <v-select v-model="year" :items="years" :label="$t('sci.year')" density="compact" hide-details max-width="140" @update:model-value="refresh"></v-select>
@@ -40,6 +59,16 @@
         </v-table>
       </v-card>
 
+      <v-alert v-if="pending.some(item => item.conflict)" type="warning" variant="tonal" class="mb-3">{{ $t('sci.seasonal.overlap') }}</v-alert>
+      <v-list v-if="pending.length" max-height="300" class="mb-4">
+        <v-list-item v-for="item in pending" :key="item.booking" :title="item.source + ' · ' + properties.find(p => p._id === item.property)?.label"
+          :subtitle="formatDay(item.fromdate) + ' – ' + formatDay(item.todate) + ' · ' + $t('sci.seasonal.' + (item.conflict ? 'conflict' : item.reserved ? 'reserved' : 'blocked'))">
+          <template #append>
+            <MoneyValue v-if="item.gross !== undefined" :value="item.gross" class="mr-3" />
+            <v-btn v-if="canRecord(item)" variant="tonal" size="small" @click="edit(undefined, item)">{{ $t('sci.seasonal.add') }}</v-btn>
+          </template>
+        </v-list-item>
+      </v-list>
       <template v-if="stays.length > 0">
         <div class="d-flex flex-wrap align-center ga-3 mb-3">
           <h4 class="text-title-large">{{ $t('sci.seasonal.calendar') }}</h4>
@@ -90,7 +119,16 @@ import sci, { getToday } from '@/utils/sci'
 
 const COLOURS = ['teal-darken-2', 'indigo', 'deep-orange-darken-3', 'purple', 'brown', 'blue-grey-darken-1', 'green-darken-3', 'pink-darken-2']
 
-/** Income of the tourist rentals, for the accounts. The bookings and the guests stay on the platforms. */
+const PLATFORMS = [
+  { name: 'Airbnb', key: 'airbnb', guide: 'https://www.airbnb.fr/help/article/99' },
+  { name: 'Booking.com', key: 'booking', aliases: ['Booking'], guide: 'https://www.issoire-tourisme.com/app/uploads/2025/05/tuto-liens-ical.pdf#page=2' },
+  { name: 'Gîtes de France', key: 'gites', guide: 'https://gites-de-france-bfc.com/wp-content/uploads/2024/12/TUTO-CS-Synchroniser-mes-plannings.pdf' },
+  { name: 'Abritel / Vrbo', key: 'vrbo', aliases: ['Abritel', 'Vrbo'], guide: 'https://help.vrbo.com/articles/Export-your-reservation-calendar' }
+]
+const normalize = value => (value || '').trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+const platformFor = source => PLATFORMS.find(({ name, aliases = [] }) => [name, ...aliases].some(label => normalize(label) === normalize(source)))
+
+/** Bookings and income share the calendar, only recorded income counts here. */
 export default {
   name: 'SCISeasonal',
   mixins: [sci],
@@ -104,6 +142,8 @@ export default {
     data: undefined,
     properties: [],
     stays: [],
+    feeds: [],
+    pending: [],
     day: getToday(),
     view: 'month',
     loaded: false,
@@ -123,7 +163,7 @@ export default {
     },
     bars () {
       return this.stays.map(stay => ({
-        ...stay, key: stay.target, from: stay.date.slice(0, 10), until: stay.enddate.slice(0, 10), title: stay.label, detail: this.$t('calendar.stay', { nights: stay.nights, amount: formatAmount(stay.amount) }),
+        ...stay, key: stay.target, from: stay.date.slice(0, 10), until: stay.enddate.slice(0, 10), title: stay.label, detail: stay.status ? this.$t('sci.seasonal.' + stay.status) : this.$t('calendar.stay', { nights: stay.nights, amount: formatAmount(stay.amount) }),
         colour: this.legend.find(({ _id }) => _id === stay.property)?.colour || COLOURS[0]
       }))
     },
@@ -148,19 +188,61 @@ export default {
     },
     async refresh () {
       try {
-        const [data, properties, dates] = await Promise.all([this.get('/seasons/' + this.year), this.get('/properties'), ConnectorService.call(this.condoid, 'get', '/calendar')])
-        Object.assign(this, { data, properties, stays: dates.filter(({ type }) => type === 'stay'), loaded: true })
+        const [data, properties, dates, { feeds, pending }] = await Promise.all([this.get('/seasons/' + this.year), this.get('/properties'), ConnectorService.call(this.condoid, 'get', '/calendar'), this.get('/seasonfeeds')])
+        Object.assign(this, { data, properties, feeds, pending, stays: dates.filter(({ type }) => type === 'stay'), loaded: true })
       } catch (error) {
         this.showError(error)
       }
     },
     /** The income counts for the day of its end, as in the accounts. */
     getFinished ({ from, until }) {
-      const ended = this.bars.filter(stay => stay.until >= from && stay.until <= until)
+      const ended = this.bars.filter(stay => !stay.status && stay.until >= from && stay.until <= until)
       const sum = key => ended.reduce((total, stay) => total + stay[key], 0)
       return this.$t('sci.seasonal.finished', { nights: sum('nights'), amount: formatAmount(sum('amount')) })
     },
+    sync (feed) {
+      return this.run(() => SCIService.post(this.condoid, '/seasonfeeds/' + feed._id, {}))
+    },
+    connect () {
+      this.openForm({
+        title: this.$t('sci.seasonal.connect'),
+        text: this.$t('sci.seasonal.feed_help'),
+        fields: ({ source, property }) => {
+          const platform = platformFor(source)
+          const existing = this.feeds.filter(feed => feed.property === property).map(feed => feed.source)
+          const suggestions = PLATFORMS.filter(item => !existing.some(name => platformFor(name) === item)).map(item => item.name)
+          return [
+            ...this.sourceFields([...existing, ...suggestions]),
+            { key: 'url', label: this.$t('sci.seasonal.link'), type: 'password',
+              hint: this.$t('sci.seasonal.export_' + (platform?.key || 'other')),
+              hintLink: platform && { href: platform.guide, label: this.$t('sci.seasonal.guide') } },
+            { key: 'csvHelp', type: 'note', label: this.$t('sci.seasonal.csv_help') },
+            { key: 'file', label: 'CSV', type: 'file', accept: '.csv,text/csv' },
+            { key: 'csv', label: 'CSV · id;arrivee;depart;brut;menage;commission;taxe', type: 'textarea' }
+          ]
+        },
+        values: { property: this.dwellings.length === 1 ? this.dwellings[0]._id : undefined },
+        save: async ({ file, csv, ...values }) => {
+          const statement = Array.isArray(file) ? file[0] : file
+          return SCIService.post(this.condoid, '/seasonfeeds', { ...values, csv: statement ? await statement.text() : csv })
+        }
+      })
+    },
+    sourceFields (items) {
+      return [
+        { key: 'property', label: this.$t('sci.property'), type: 'select', required: true, items: this.dwellings.map(({ _id, label }) => ({ value: _id, label })) },
+        { key: 'source', label: this.$t('sci.seasonal.source'), type: items ? 'combobox' : 'text', items, hint: this.$t(items ? 'sci.seasonal.choose' : 'sci.seasonal.source_help'), required: true }
+      ]
+    },
+    canRecord (item) {
+      return this.canWrite && item?.reserved && !item.conflict && item.todate.slice(0, 10) < getToday()
+    },
     async open ({ target, until }) {
+      const booking = this.pending.find(item => item.booking === target)
+      if (booking) {
+        if (this.canRecord(booking)) this.edit(undefined, booking)
+        return
+      }
       const year = Number(until.slice(0, 4))
       if (year !== this.year) {
         this.year = year
@@ -171,15 +253,15 @@ export default {
         this.edit(season)
       }
     },
-    edit (season = undefined) {
+    edit (season = undefined, booking = undefined) {
+      const initial = season || booking
       const money = (key, required = false) => ({ key, label: this.$t('sci.seasonal.' + key), type: 'money', required, hint: ['commission', 'touristtax'].includes(key) ? this.$t('sci.seasonal.' + key + '_help') : undefined })
       const day = value => value?.slice(0, 10)
       this.openForm({
         title: this.$t('sci.seasonal.add'),
         text: this.$t('sci.seasonal.add_help'),
         fields: [
-          { key: 'property', label: this.$t('sci.property'), type: 'select', required: true, items: this.dwellings.map(({ _id, label }) => ({ value: _id, label })) },
-          { key: 'source', label: this.$t('sci.seasonal.source'), hint: this.$t('sci.seasonal.source_help'), required: true },
+          ...this.sourceFields(),
           { key: 'fromdate', label: this.$t('sci.startdate'), type: 'date', required: true },
           { key: 'todate', label: this.$t('sci.enddate'), type: 'date', required: true },
           { key: 'nights', label: this.$t('sci.seasonal.nights'), type: 'number', step: 1, required: true },
@@ -189,11 +271,12 @@ export default {
           { key: 'paydate', label: this.$t('sci.seasonal.paydate'), type: 'date' },
           { key: 'note', label: this.$t('sci.note'), type: 'textarea' }
         ],
-        values: season
-          ? { ...season, fromdate: day(season.fromdate), todate: day(season.todate), paydate: day(season.paydate) }
+        values: initial
+          ? { ...initial, fromdate: day(initial.fromdate), todate: day(initial.todate), paydate: day(initial.paydate) }
           : { property: this.dwellings.length === 1 ? this.dwellings[0]._id : undefined, source: this.data.seasons[0]?.source, foreign: !!this.data.seasons[0]?.foreign, fromdate: getToday().slice(0, 8) + '01', todate: getToday() },
         save: ({ property, source, fromdate, todate, nights, gross, cleaning, commission, foreign, touristtax, paydate, note }) => {
           const body = { property, source, fromdate, todate, nights: Number(nights), gross: Number(gross), cleaning: Number(cleaning) || 0, commission: Number(commission) || 0, foreign: !!foreign, touristtax: Number(touristtax) || 0, paydate: paydate || undefined, note }
+          if (booking) body.booking = booking.booking
           return season ? SCIService.put(this.condoid, '/season/' + season._id, body) : SCIService.post(this.condoid, '/season', body)
         }
       })

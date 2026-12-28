@@ -195,7 +195,7 @@ export default class CalendarServerService {
     }
     let root;
     try {
-      root = body && readXml(body);
+      root = body ? readXml(body) : undefined;
     } catch {
       return { status: 400 };
     }

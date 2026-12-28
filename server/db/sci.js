@@ -298,8 +298,20 @@ export const inspections = new Store('sciinspections', {
   note: text(5000)
 });
 
-/** What a tourist rental brought, for one stay or a whole month. The bookings and the guests are not managed here. */
+/** Last successful snapshots, one per property and platform. */
+export const seasonfeeds = new Store('sciseasonfeeds', {
+  property: oid().required(),
+  source: Joi.string().trim().max(60).required(),
+  credentials: Joi.string(),
+  events: Joi.array(),
+  statement: Joi.array(),
+  synced: Joi.date(),
+  failed: Joi.boolean()
+});
+
 export const seasons = new Store('sciseasons', {
+  booking: Joi.string().hex().length(64),
+  reference: Joi.string().hex().length(64),
   property: oid().required(),
   source: text(60).required(), // Platform, or direct rental
   fromdate: Joi.date().required(),
