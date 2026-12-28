@@ -153,6 +153,20 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  async signCopy (condoid, file, { provider, test }) {
+    const url = API_URL + condoid + '/document/' + file._id + '/pdfsign/' + provider
+    try {
+      const { data } = await this.api.post(url, { test }, { responseType: 'arraybuffer' })
+      download(file.name.replace(/\.pdf$/i, '') + (test ? '-test' : '') + '-signed.pdf', data, 'application/pdf')
+    } catch (error) {
+      if (error.response?.data instanceof ArrayBuffer) {
+        const text = new TextDecoder().decode(error.response.data)
+        try { error.response.data = JSON.parse(text) } catch { error.response.data = text }
+      }
+      throw error
+    }
+  }
+
   async saveDocument (condoid, file) {
     const extension = '.' + file.filetype
     const filename = file.name.toLowerCase().endsWith(extension) ? file.name : file.name + extension

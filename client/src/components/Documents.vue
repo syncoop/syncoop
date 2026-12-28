@@ -21,6 +21,7 @@
         <v-btn color="primary" @click="downloadDocument(item)" icon variant="text">
           <v-icon class="mr-2">{{ item.filetype === 'pdf' ? 'mdi-eye' : 'mdi-download' }}</v-icon>
         </v-btn>
+        <v-btn v-if="tools.some(tool => tool.portal || (tool.sign && !item.signed && item.filetype === 'pdf'))" icon="mdi-file-lock-outline" color="primary" variant="text" :title="$t('pdfsign.title')" @click="$refs.tools.show(item)" />
         <v-btn v-if="condoStore.hasWritePermission && item.uploaded" icon="mdi-pencil" color="primary" variant="text" :title="$t('form.edit')" @click="edit(item)"></v-btn>
         <v-btn v-if="condoStore.hasWritePermission && item.filetype === 'pdf'" icon="mdi-email-fast" color="primary" variant="text" :title="$t('mail.send')" @click="$refs.mail.open($route.params.condoid, item._id)"></v-btn>
         <v-btn v-if="condoStore.hasWritePermission && item.filetype === 'pdf' && !item.signed" icon="mdi-draw" color="primary" variant="text" :title="$t('sign.ask')" @click="$refs.signature.open($route.params.condoid, item._id)"></v-btn>
@@ -29,6 +30,7 @@
         <label>{{ $t('form.nodata') }}</label>
       </template>
     </v-data-table>
+    <DocumentTools ref="tools" :key="$route.params.condoid" :condoid="$route.params.condoid" :tools="tools" />
     <MailDialog ref="mail" />
     <SignatureDialog ref="signature" @started="docid => $emit('signing', docid)" />
     <FormDialog ref="dialog" />
@@ -39,6 +41,7 @@
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import FormDialog from './FormDialog.vue'
+import DocumentTools from './DocumentTools.vue'
 import ListFilter from './ListFilter.vue'
 import MailDialog from './MailDialog.vue'
 import SignatureDialog from './SignatureDialog.vue'
@@ -52,6 +55,7 @@ export default {
   name: 'Documents',
   components: {
     FormDialog,
+    DocumentTools,
     ListFilter,
     MailDialog,
     SignatureDialog
@@ -76,10 +80,26 @@ export default {
     }
   },
   data: () => ({
+    tools: [],
     sending: false,
     shown: [],
     headers: []
   }),
+  watch: {
+    '$route.params.condoid': {
+      immediate: true,
+      async handler (id) {
+        this.tools = []
+        if (!id) return
+        try {
+          const tools = await BankService.call(id, 'get', '/document/tools')
+          if (id === this.$route.params.condoid) this.tools = tools
+        } catch (error) {
+          UIService.showRestError(error)
+        }
+      }
+    }
+  },
   mounted: function () {
     this.headers = [{
       title: this.$t('docs.name'),

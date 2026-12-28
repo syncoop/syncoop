@@ -68,11 +68,13 @@
         </tbody>
       </v-table>
     </v-card>
+    <VaultPanel v-if="canWrite && lease" :key="leaseid" :condoid="condoid" :leaseid="leaseid" />
     <FormDialog ref="dialog" />
   </div>
 </template>
 
 <script>
+import VaultPanel from '@/components/VaultPanel.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import LeaseAid from '@/components/sci/LeaseAid.vue'
 import LeaseDocuments from '@/components/sci/LeaseDocuments.vue'
@@ -87,6 +89,7 @@ export default {
   name: 'SCILease',
   mixins: [sci],
   components: {
+    VaultPanel,
     FormDialog,
     LeaseAid,
     LeaseDocuments,

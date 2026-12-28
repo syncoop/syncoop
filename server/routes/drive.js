@@ -32,6 +32,17 @@ export default function (app, container) {
   // Each one opens a connection to an address chosen by the user
   const requests = createLimiter({ minutes: 15, limit: 20, key: (req) => ['drive', req.user._id], shared: true });
 
+  for (const method of ['get', 'post']) {
+    app[method]('/user/vault', authService.authenticateAccessToken, ...(method === 'post' ? [requests] : []), async (req, res) => {
+      try {
+        const owner = id(req.user._id.toString());
+        res.json(await container.get('vault').view({ owner }, method === 'post' ? req.body : undefined, owner));
+      } catch (error) {
+        sendError(res, error);
+      }
+    });
+  }
+
   for (const [level, { service = drives, path, checks, getOwner, objecttype }] of Object.entries(levels)) {
     const route = (method, end, task, action = undefined) => app[method](path + end, authService.authenticateAccessToken, ...checks, ...(['post', 'put'].includes(method) ? [requests] : []), async (req, res) => {
       try {

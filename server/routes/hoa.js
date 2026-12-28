@@ -149,7 +149,7 @@ export default function (app, container) {
   });
 
   // The accounts of these providers are paid by the organisation: only its owner changes them
-  for (const kind of ['mail', 'signature', 'sms']) {
+  for (const kind of ['mail', 'signature', 'pdfsign', 'sms']) {
     const getConnectors = () => container.get(kind).connectors;
 
     app.get('/hoa/:hoaid/' + kind, authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {

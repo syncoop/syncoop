@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div v-if="kind !== 'pdfsign' || providers.length">
     <p class="my-4">{{ $t(kind + '.providers.' + (own ? 'help_user' : 'help')) }}</p>
     <p v-if="isCopy" class="mb-4">{{ $t(kind + '.providers.help_more') }}</p>
     <p v-if="isCopy && loaded && providers.length === 0">{{ $t(kind + '.providers.none') }}</p>
@@ -61,7 +61,7 @@ export default {
       return this.$i18n.locale
     },
     path () {
-      return { mail: '/mail', sign: '/signature', online: '/payments/accounts', einvoice: '/einvoices/accounts', register: '/register/accounts', drive: '/drive', agenda: '/calendar', sms: '/sms', bankaccount: '/bank/providers' }[this.kind]
+      return { mail: '/mail', sign: '/signature', pdfsign: '/pdfsign', online: '/payments/accounts', einvoice: '/einvoices/accounts', register: '/register/accounts', drive: '/drive', agenda: '/calendar', sms: '/sms', bankaccount: '/bank/providers' }[this.kind]
     }
   },
   mounted: function () {

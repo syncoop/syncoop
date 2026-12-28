@@ -4,10 +4,12 @@ import b2brouter from './b2brouter/index.js';
 import brevo from './brevo/index.js';
 import caldav from './caldav/index.js';
 import caldavserver from './caldavserver/index.js';
+import cecurity from './cecurity/index.js';
 import claude from './claude/index.js';
 import consoapi from './consoapi/index.js';
 import config from '../config.js';
 import { checkModule } from './contracts.js';
+import digiposte from './digiposte/index.js';
 import docage from './docage/index.js';
 import docusign from './docusign/index.js';
 import enablebanking from './enablebanking/index.js';
@@ -46,6 +48,7 @@ import yousign from './yousign/index.js';
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
+  digiposte, cecurity,
   ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, caldavserver
 ].map(checkModule);
 

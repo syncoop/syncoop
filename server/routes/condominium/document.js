@@ -1,3 +1,4 @@
+import { createLimiter } from '../limits.js';
 import { sendError } from '../errors.js';
 import { id } from '../../db/connection.js';
 import { MIME } from '../../services/files.js';
@@ -51,6 +52,28 @@ export default function (app, container) {
       res.json(result);
       track(req, req.params.docid, 'updated');
     }).catch((error) => sendError(res, error));
+  });
+
+  const pdfsign = container.get('pdfsign');
+  const limit = createLimiter({ minutes: 60, limit: 30, key: req => ['pdfsign', req.user._id], shared: true });
+  app.get('/condominium/:condoid/document/tools', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), async (req, res) => {
+    try {
+      const permissions = await condominiums.getCondoPermissionsForUser(req.condo, req.user._id);
+      res.json(await pdfsign.options(req.condo, permissions.includes('write')));
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  app.post('/condominium/:condoid/document/:docid/pdfsign/:provider', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), limit, async (req, res) => {
+    try {
+      const file = await pdfsign.sign(req.condo, req.params.docid, req.params.provider, req.body?.test);
+      if (!file) return res.sendStatus(404);
+      res.contentType(MIME.pdf).set({ 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'attachment', 'Cache-Control': 'no-store' }).send(file);
+      track(req, req.params.docid, 'pdfsigned');
+    } catch (error) {
+      sendError(res, error);
+    }
   });
 
   app.get('/condominium/:condoid/document/:docid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {

@@ -254,6 +254,7 @@ export default class RentalService {
     await sci.operations.remove(condoid, { lease: leaseid });
     await this.container.get('latefee').forgetLease(condoid, leaseid);
     this.logger.info('Removing lease #' + leaseid);
+    await this.container.get('vault').forget({ lease: leaseid });
     return sci.leases.remove(condoid, { _id: leaseid });
   }
 

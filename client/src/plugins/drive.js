@@ -1,5 +1,23 @@
 /** Texts of the copies on a drive, and of the import of the meter readings. */
 const en = {
+  pdfsign: {
+    title: 'PDF signing and vault import', sign: 'Sign and download a copy', original: 'Download original', open: 'Open vault', vault: 'Manual vault import',
+    help: 'Send this PDF to {name} for direct signing with the organisation’s account. No one is invited to sign. The original stays unchanged.',
+    test: 'Sandbox account. Only use test documents.',
+    steps: 'Download the original or the signed copy. Open the vault, choose a folder under Documents, then select + Nouveau → Importer des fichiers. Check the deposit certificate there.',
+    providers: {
+      help: 'Direct PDF signing', remove: 'Disconnect this signing account?',
+      cecurity: { help: 'Managers can send PDFs to Cecurity and download signed copies.', account: 'Use the Cecurity Services API account for this organisation. Use separate credentials for the sandbox.', login: 'Login', password: 'Password' }
+    }
+  },
+  vault: {
+    own: 'I agree to share my email with La Poste to activate Digiposte.', recipient: 'Recipient', consent: 'The tenant agrees to receive rent receipts in Digiposte. La Poste will receive this email address.',
+    enrol: 'Send activation email', active: 'Vault activated', wait: 'Ask the recipient to activate their vault using the email from La Poste.',
+    check: 'Check activation and refresh', help: 'Automatic delivery applies to new PDFs only. Clear the selection and save to stop. Copies already deposited remain in Digiposte.',
+    rules: 'Send automatically', save: 'Save delivery rules', send: 'Send to Digiposte', history: 'Deposit history',
+    pending: 'Awaiting confirmation', unknown: 'Delivery uncertain. Check Digiposte before sending again.', sent: 'Deposited', failed: 'Failed. Select the document to retry.',
+    error: 'Automatic delivery could not be checked. The next run will try again.'
+  },
   drive: {
     title: 'Copies on a drive',
     description: 'Your documents, also on your own drive',
@@ -152,6 +170,24 @@ const en = {
   }
 }
 const fr = {
+  pdfsign: {
+    title: 'Signature PDF et import dans un coffre', sign: 'Signer et télécharger une copie', original: 'Télécharger l’original', open: 'Ouvrir le coffre', vault: 'Import manuel dans le coffre',
+    help: 'Envoyez ce PDF à {name} pour une signature directe avec le compte de l’organisation. Aucune invitation à signer ne sera envoyée. L’original reste inchangé.',
+    test: 'Compte de test. Utilisez uniquement des documents de test.',
+    steps: 'Téléchargez l’original ou la copie signée. Ouvrez le coffre, choisissez un dossier dans Documents puis sélectionnez + Nouveau → Importer des fichiers. Vérifiez le certificat de dépôt dans le coffre.',
+    providers: {
+      help: 'Signature directe de PDF', remove: 'Déconnecter ce compte de signature ?',
+      cecurity: { help: 'Les gestionnaires peuvent envoyer des PDF à Cecurity et télécharger les copies signées.', account: 'Utilisez le compte API Services Cecurity de cette organisation. Utilisez des identifiants distincts pour les tests.', login: 'Identifiant', password: 'Mot de passe' }
+    }
+  },
+  vault: {
+    own: 'J’accepte de transmettre mon adresse e-mail à La Poste pour activer Digiposte.', recipient: 'Destinataire', consent: 'Le locataire accepte de recevoir ses quittances dans Digiposte. Son adresse e-mail sera transmise à La Poste.',
+    enrol: 'Envoyer le courriel d’activation', active: 'Coffre activé', wait: 'Le destinataire doit activer son coffre depuis le courriel de La Poste.',
+    check: 'Vérifier l’activation et actualiser', help: 'Seuls les nouveaux PDF sont envoyés automatiquement. Pour arrêter, videz la sélection et enregistrez. Les copies déjà déposées restent dans Digiposte.',
+    rules: 'Envoyer automatiquement', save: 'Enregistrer les règles', send: 'Envoyer vers Digiposte', history: 'Historique des dépôts',
+    pending: 'En attente de confirmation', unknown: 'Dépôt incertain. Vérifiez dans Digiposte avant tout nouvel envoi.', sent: 'Déposé', failed: 'Échec. Sélectionnez le document pour réessayer.',
+    error: 'Vérification impossible. Un nouvel essai aura lieu au prochain passage.'
+  },
   drive: {
     title: 'Copies sur un drive',
     description: 'Vos documents, aussi sur votre propre drive',

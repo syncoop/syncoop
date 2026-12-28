@@ -95,6 +95,7 @@ export default function (app, container) {
     const call = await rentals.getCall(condo._id, itemid);
     return call && { ...call, lease: hideContacts(req, call.lease) };
   });
+  route('post', '/lease/:itemid/vault', 'write', (condo, { itemid, body, req }) => container.get('vault').view({ condo: condo._id, lease: itemid }, body, req.user._id), undefined, true);
   route('post', '/call/:itemid/receipt', 'write', (condo, { itemid }) => rentals.generateReceipt(condo, itemid), 'scirentcall', true);
   route('delete', '/call/:itemid', 'write', (condo, { itemid }) => rentals.removeSettlement(condo._id, itemid), 'scirentcall');
 

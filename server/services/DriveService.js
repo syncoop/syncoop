@@ -153,10 +153,15 @@ export default class DriveService {
     return { entities, filter: { $or: [...(shared ? [{ forusers: { $exists: false } }] : []), ...(personal ? [{ forusers: owner }] : [])] } };
   }
 
+  async getDocuments(drive, extra = {}) {
+    const { entities, filter } = await this.getSource(drive);
+    const documents = entities.length === 0 ? [] : await db.get('documents').find({ ...filter, ...extra, condo: { $in: entities.map(({ _id }) => _id) } }, { sort: { created: 1 } });
+    return { entities, documents };
+  }
+
   /** What still has to be copied. */
   async compare(drive) {
-    const { entities, filter } = await this.getSource(drive);
-    const documents = entities.length === 0 ? [] : await db.get('documents').find({ ...filter, condo: { $in: entities.map(({ _id }) => _id) } }, { sort: { created: 1 } });
+    const { entities, documents } = await this.getDocuments(drive);
     const known = new Map((await copies.getAll(drive.condo, { provider: drive.provider })).map((copy) => [String(copy.document), copy]));
     const missing = documents.filter((document) => !(known.get(String(document._id))?.version >= getVersion(document)));
     const waiting = missing.filter(({ _id }) => !(known.get(String(_id))?.attempts >= ATTEMPTS));

@@ -35,6 +35,7 @@ import FurnishedService from './services/FurnishedService.js'
 import SeasonalService from './services/SeasonalService.js'
 import CalendarServerService from './services/CalendarServerService.js'
 import CalendarSyncService from './services/CalendarSyncService.js'
+import VaultService from './services/VaultService.js'
 import DriveService from './services/DriveService.js'
 import MeterImportService from './services/MeterImportService.js'
 import SCIResultService from './services/SCIResultService.js'
@@ -59,6 +60,7 @@ import EInvoiceService from './services/EInvoiceService.js'
 import InvoiceService from './services/InvoiceService.js'
 import RegisterService from './services/RegisterService.js'
 import DeliveryService from './services/DeliveryService.js'
+import PdfSignService from './services/PdfSignService.js'
 import SignatureService from './services/SignatureService.js'
 import SmsService from './services/SmsService.js'
 import AttendanceSheetService from './services/AttendanceSheetService.js'
@@ -135,6 +137,7 @@ Container.set('invoice', new InvoiceService(Container));
 Container.set('register', new RegisterService(Container));
 Container.set('delivery', new DeliveryService(Container));
 Container.set('mail', new MailService(Container));
+Container.set('pdfsign', new PdfSignService(Container));
 Container.set('signature', new SignatureService(Container));
 Container.set('sms', new SmsService(Container));
 Container.set('attendancesheet', new AttendanceSheetService(Container));
@@ -150,6 +153,7 @@ Container.set('logbook', new LogbookService(Container));
 Container.set('meter', new MeterService(Container));
 Container.set('meterlink', new MeterLinkService(Container));
 Container.set('meterimport', new MeterImportService(Container));
+Container.set('vault', new VaultService(Container));
 Container.set('drive', new DriveService(Container));
 Container.set('calendarsync', new CalendarSyncService(Container));
 Container.set('calendarserver', new CalendarServerService(Container));
