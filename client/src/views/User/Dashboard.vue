@@ -1,9 +1,9 @@
 <template>
   <div class="w-100">
     <h3 class="text-headline-large mb-5">{{ $t('home.entities') }}</h3>
-    <Condominiums />
+    <Condominiums :personal-enabled="personalEnabled" />
     <h3 class="text-headline-large mt-8 mb-5">{{ $t('hoa.title') }}</h3>
-    <Hoas />
+    <Hoas :hoas="hoas" />
     <h3 class="text-headline-large mt-8 mb-5">{{ $t('user.account') }}</h3>
     <div class="card-grid">
       <LinkCard :title="$t('user.profile.title')" :text="$t('user.profile.description')" icon="mdi-account" to="/user/profile" :action="$t('form.edit')" />
@@ -17,10 +17,22 @@
 
 <script>
 import LinkCard from '@/components/LinkCard.vue'
+import HOAService from '@/services/HOAService'
+import UIService from '@/services/UIService'
 import Hoas from '../../components/HOAs.vue'
 import Condominiums from '../../components/Condominiums.vue'
 
 export default {
+  data: () => ({ hoas: [], personalEnabled: false }),
+  async mounted () {
+    try {
+      const { hoas, personalEnabled } = await HOAService.getHOAs()
+      this.hoas = hoas
+      this.personalEnabled = personalEnabled
+    } catch (error) {
+      UIService.showRestError(error, this.$t('error.dataloading'))
+    }
+  },
   components: {
     LinkCard,
     Hoas,

@@ -13,6 +13,7 @@ const schema = Joi.object().keys({
   name: Joi.string().required(),
   address: models.address,
   owner: Joi.objectId().mongoid().required(),
+  personal: Joi.boolean(),
   users: Joi.array().items(Joi.objectId().mongoid()),
   accountants: Joi.array().items(Joi.objectId().mongoid()), // They see everything, and change nothing
   language: Joi.string().valid('en', 'fr'), // Of its documents, and of the messages to people without account
@@ -22,15 +23,31 @@ const schema = Joi.object().keys({
 });
 
 // The owner and the managers are never changed with the properties
-const updateschema = schema.fork(['owner', 'users', 'accountants', 'processing', 'twofactor', 'look'], (s) => s.forbidden());
+const updateschema = schema.fork(['owner', 'personal', 'users', 'accountants', 'processing', 'twofactor', 'look'], (s) => s.forbidden());
 
 const hoas = db.get('hoas');
 hoas.createIndex({ owner: 1 });
+hoas.createIndex({ owner: 1, personal: 1 }, { unique: true, partialFilterExpression: { personal: true } });
 hoas.createIndex({ users: 1 });
 hoas.createIndex({ accountants: 1 });
 
 function getById(hoaid) {
   return hoas.findOne({ _id: hoaid});
+}
+
+/** A second tab or a retry reuses the first organisation without overwriting its settings. */
+export async function ensurePersonal(owner, values) {
+  const key = { owner, personal: true };
+  const { error } = schema.validate({ ...key, ...values });
+  if (error) throw error;
+  let inserted = 0;
+  try {
+    ({ inserted } = await hoas.insertIfMissing(key, { ...values, users: [], created: new Date() }));
+  } catch (error) {
+    if (error.code !== 11000 || !error.keyPattern?.personal) throw error;
+  }
+  const hoa = await hoas.findOne(key);
+  return { _id: hoa._id, created: !!inserted };
 }
 
 function create(userid, hoa) {

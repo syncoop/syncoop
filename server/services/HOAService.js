@@ -95,7 +95,22 @@ export default class HOAService {
     return hoas.setProcessing(hoa._id, this.getProcessing(userid, version));
   }
 
+  async ensurePersonal(userid, { address, processing, language }) {
+    if (!config.personalOrganization) throw new InvalidRequestError('Personal organisations are disabled.');
+    const owner = id(userid.toString());
+    const agreement = this.getProcessing(owner, processing);
+    const user = await this.container.get('user').getById(owner);
+    const { firstname, lastname, address: home } = user.contact || {};
+    return hoas.ensurePersonal(owner, {
+      name: [firstname, lastname].filter(Boolean).join(' ').trim() || user.username,
+      language: language ?? (user.language === 'fr' ? 'fr' : 'en'),
+      address: home?.street ? home : address,
+      processing: agreement
+    });
+  }
+
   async create(userid, hoa) {
+    delete hoa.personal;
     hoa.language ??= (await this.container.get('user').getById(id(userid.toString())))?.language === 'fr' ? 'fr' : 'en';
     hoa.processing = this.getProcessing(userid, hoa.processing);
     // The managers are added afterwards, from their email address
@@ -118,6 +133,7 @@ export default class HOAService {
   }
 
   update(hoaid, hoa) {
+    delete hoa.personal;
     delete hoa._id;
     delete hoa.created;
     delete hoa.owner;

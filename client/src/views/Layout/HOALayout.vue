@@ -26,7 +26,7 @@ export default {
     return {
       organisation: computed(() => this.hoa),
       section: computed(() => this.hoa && ({
-        name: this.hoa.name, type: this.$t('hoa.title'), icon: 'mdi-account-group',
+        name: this.hoa.name, type: this.$t(this.hoa.personal ? 'hoa.personal_label' : 'hoa.title'), icon: this.hoa.personal ? 'mdi-account' : 'mdi-account-group',
         to: '/hoa/' + this.hoa._id + '/dashboard', hoa: this.hoa
       }))
     }

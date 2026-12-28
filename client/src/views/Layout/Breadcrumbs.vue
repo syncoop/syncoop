@@ -49,6 +49,7 @@ export default {
 }
 
 .trail {
+  flex: 1;
   margin-inline-start: 24px;
   padding-inline-start: 24px;
   border-inline-start: 1px solid rgb(255 255 255 / 40%);

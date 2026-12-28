@@ -49,7 +49,8 @@
               <v-form ref="obs_3" @submit.prevent="setDone">
                 <DateField v-model="form.exercise.fromdate" :disabled="sending" :label="$t('accounting.exercise.fromdate')" :rules="$rules('required', $t('accounting.exercise.fromdate'))"></DateField>
                 <RegionSelection :region="form.condo.region" @change="regionChanged" />
-                <v-btn type="submit" color="primary" :disabled="sending">{{ $t("form.done") }}</v-btn>
+                <OrganisationTarget v-if="!$route.params.hoaid" ref="target" condominium :disabled="sending" @ready="ready = true" />
+                <v-btn type="submit" color="primary" :disabled="sending || !ready">{{ $t("form.done") }}</v-btn>
               </v-form>
             </v-stepper-window-item>
           </v-stepper-window>
@@ -63,6 +64,7 @@
 
 <script>
 import ProfileAddress from '@/components/form/ProfileAddress.vue'
+import OrganisationTarget from '@/components/form/OrganisationTarget.vue'
 import config from '@/config'
 import Estateset from '../../components/form/Estateset.vue'
 import RegionSelection from '../../components/form/RegionSelection.vue'
@@ -76,6 +78,7 @@ export default {
   name: 'CondoCreate',
   components: {
     Estateset,
+    OrganisationTarget,
     ProfileAddress,
     RegionSelection
   },
@@ -90,27 +93,29 @@ export default {
       nbestates: null
     },
     steppos: 1,
+    ready: false,
     sending: false
   }),
+  created () {
+    this.ready = !!this.$route.params.hoaid
+  },
   methods: {
     async setDone () {
       const obs = this.$refs['obs_' + this.steppos]
 
       if ((await obs.validate()).valid) {
         if (this.steppos === 3) {
-          this.showSuccess = false
+          if (!this.ready || this.sending) return
           this.sending = true
-
-          HOAService.createCondo(this.$route.params.hoaid, this.form).then(
-            (condo) => {
-              this.$router.push('/condominium/' + condo._id + '/dashboard')
-              this.sending = false
-            },
-            error => {
-              UIService.showRestError(error, this.$t('error.creation'))
-              this.sending = false
-            }
-          )
+          try {
+            const hoaid = this.$route.params.hoaid || await this.$refs.target.resolve(this.form.condo.name, this.form.estatesets[0]?.address)
+            const condo = await HOAService.createCondo(hoaid, this.form)
+            this.$router.push('/condominium/' + condo._id + '/dashboard')
+          } catch (error) {
+            UIService.showRestError(error, this.$t('error.creation'))
+          } finally {
+            this.sending = false
+          }
         } else {
           this.steppos++
         }

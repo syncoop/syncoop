@@ -1626,7 +1626,7 @@ async function useOwner(user, call) {
   let base;
   await step('owner: creation and lease', async () => {
     await db.collection('users').updateOne({ username: 'manager' }, { $set: { 'contact.address': address } });
-    // Without organisation: it is created with the activity
+    // Starting from the personal dashboard, without selecting an organisation
     await user.go('/user/create/owner');
     for (const [label, value] of [["Nom de l'activité", 'Meublés du Test'], ['Prénom', 'Camille'], ['Nom', 'Test'],]) {
       await user.fill(label, value);
@@ -1652,6 +1652,15 @@ async function useOwner(user, call) {
       await user.page.waitForFunction((path) => location.pathname.startsWith(path), {}, path);
     }
     await user.shot('owner-from-icon');
+    const options = await call('GET', '/hoa/list?options=true');
+    if (options.personalEnabled) {
+      const personal = options.hoas.find(item => item._id === String(hoa));
+      if (!personal?.personal) throw new Error('The activity is outside the personal space');
+      await user.go('/user/create/sci');
+      await user.expect('Mon espace personnel');
+      if (await user.page.$('main .v-checkbox input')) throw new Error('The personal space already has an agreement');
+      if ((await call('GET', '/hoa/list')).length !== options.hoas.length) throw new Error('Opening the form created another organisation');
+    }
     await call('POST', base + '/sci/property', { label: 'Studio', type: 'dwelling', address, tourism: { mainhome: true, limit: 90 } });
     await user.go(base + '/rentals');
     await user.press('Ajouter un bail');

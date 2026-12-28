@@ -30,12 +30,13 @@
           <span class="text-medium-emphasis">{{ $t(isOwner ? 'sci.owner.address' : 'sci.address') }}</span>
           <ProfileAddress :disabled="sending" @load="form.company.address = $event" />
         </div>
-        <Address :address="form.company.address" :sending="sending" :optional="!!$route.params.hoaid" />
-        <LegalAcceptance v-if="!$route.params.hoaid" v-model="processing" name="processing" :label="$t(isOwner ? 'legal.accept_processing_owner' : 'legal.accept_processing_sci')" :links="['processing']" :disabled="sending" />
+        <Address :address="form.company.address" :sending="sending" :optional="!!($route.params.hoaid || selected)" />
+        <OrganisationTarget v-if="!$route.params.hoaid" ref="target" :agreement="$t(isOwner ? 'legal.accept_processing_owner' : 'legal.accept_processing_sci')"
+          :disabled="sending" @ready="ready = true" @selected="selected = $event" />
       </v-card-text>
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
       <v-card-actions>
-        <v-btn type="submit" color="primary" variant="text" :disabled="sending">{{ $t('form.create') }}</v-btn>
+        <v-btn type="submit" color="primary" variant="text" :disabled="sending || !ready">{{ $t('form.create') }}</v-btn>
       </v-card-actions>
     </v-card>
   </v-form>
@@ -45,17 +46,15 @@
 import Address from '@/components/form/Address.vue'
 import PeopleFields from '@/components/form/PeopleFields.vue'
 import ProfileAddress from '@/components/form/ProfileAddress.vue'
-import LegalAcceptance from '@/components/LegalAcceptance.vue'
-import HOAService from '@/services/HOAService'
+import OrganisationTarget from '@/components/form/OrganisationTarget.vue'
 import SCIService from '@/services/SCIService'
 import UIService from '@/services/UIService'
 
-/** Short setup. Without organisation yet, it is created with the same name and address. */
 export default {
   name: 'SCICreate',
   components: {
     Address,
-    LegalAcceptance,
+    OrganisationTarget,
     PeopleFields,
     ProfileAddress
   },
@@ -66,8 +65,8 @@ export default {
       exercise: { fromdate: new Date().getFullYear() + '-01-01' },
       associates: [{}]
     },
-    processing: undefined, // Agreement accepted for the new organisation
-    hoaid: undefined,
+    ready: false,
+    selected: undefined,
     sending: false
   }),
   computed: {
@@ -99,6 +98,7 @@ export default {
     }
   },
   created () {
+    this.ready = !!this.$route.params.hoaid
     if (this.isOwner) {
       Object.assign(this.form.company, { regime: 'bic', micro: false })
       this.form.associates = [{ shares: 100 }]
@@ -106,12 +106,12 @@ export default {
   },
   methods: {
     async onSubmit () {
+      if (!this.ready || this.sending) return
       this.sending = true
       try {
         const { address, ...company } = this.form.company
-        // Kept when the SCI is refused, to not create the organisation again
-        this.hoaid = this.$route.params.hoaid || this.hoaid || (await HOAService.createHOA({ name: this.form.name, address, processing: this.processing }))._id
-        const { _id } = await SCIService.create(this.hoaid, { ...this.form, company: { ...company, ...(address.street && { address }) } })
+        const hoaid = this.$route.params.hoaid || await this.$refs.target.resolve(this.form.name, address)
+        const { _id } = await SCIService.create(hoaid, { ...this.form, company: { ...company, ...(address.street && { address }) } })
         this.$router.push('/condominium/' + _id + '/dashboard')
       } catch (error) {
         UIService.showRestError(error, this.$t('error.creation'))

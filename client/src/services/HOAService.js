@@ -11,8 +11,12 @@ class HOAService extends BaseService {
 
   getHOAs () {
     return this.api
-      .get(API_URL + 'list')
+      .get(API_URL + 'list?options=true')
       .then(this.returnResponse)
+  }
+
+  ensurePersonal (address, processing) {
+    return this.api.put(API_URL + 'personal', { address, processing, language: useLangStore().language }).then(this.returnResponse)
   }
 
   getHOA (hoaid) {

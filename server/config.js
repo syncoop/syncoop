@@ -198,6 +198,7 @@ export default {
   legalRatesSearch: process.env.LEGAL_RATES_SEARCH !== 'false',
   // Read the indexes of the rents published by INSEE, to propose the revised rents
   rentIndexes: process.env.RENT_INDEXES !== 'false',
+  personalOrganization: process.env.PERSONAL_ORGANIZATION !== 'false',
   // Undefined when the assistants cannot connect
   mcp: getMcp(process.env, websiteRoot),
   caldav: getCaldav(websiteRoot),

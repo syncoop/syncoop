@@ -217,6 +217,12 @@ const routes = [
         component: () => import('../views/HOA/Create.vue')
       },
       {
+        path: 'create/condominium',
+        name: 'Personal Condominium Create',
+        meta: { breadCrumb: 'condo.new.title' },
+        component: () => import('../views/Condominium/Create.vue')
+      },
+      {
         path: 'create/sci',
         name: 'SCI Create',
         meta: { breadCrumb: 'sci.new.title' },

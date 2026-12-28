@@ -13,6 +13,14 @@ Management of French condominiums, property companies (SCI) and rentals in one's
 
 The external services are all optional.
 
+### Personal organisations
+
+By default, the personal dashboard offers a personal space when creating a condominium, SCI or direct rental. Registration and opening a form create nothing. On the first submission, after acceptance of the data processing agreement, Syncoop creates one organisation under the user's name. It uses the profile address when available, otherwise the first address provided. Later submissions reuse that space, including after a failed setup. Managers and accountants invited to the space get their usual access to its entities.
+
+Users can choose another organisation they own. Starting from an organisation always keeps that destination. Existing organisations are never automatically renamed, merged or reclassified. A unique database index limits each owner to one personal organisation, even across simultaneous requests.
+
+Set `PERSONAL_ORGANIZATION=false` in the deployment or server environment to restore the previous creation flow. Existing spaces and their contents remain accessible.
+
 
 - `server`: REST API (Node.js, Express 5, MongoDB)
 - `client`: web application (Vue 3, Vuetify 4, Pinia, Vite)

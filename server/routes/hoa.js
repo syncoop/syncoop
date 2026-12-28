@@ -1,3 +1,4 @@
+import config from '../config.js';
 import { getOrganisation } from '../services/PlanService.js';
 import { receiveFile } from './condominium/route.js';
 import { sendError } from './errors.js';
@@ -27,8 +28,18 @@ export default function (app, container) {
 
   app.get('/hoa/list', authService.authenticateAccessToken, (req, res) => {
     hoas.getAllByUser(req.user._id).then((hoas) => {
-      res.json(hoas);
+      res.json(req.query.options === 'true' ? { hoas, personalEnabled: config.personalOrganization } : hoas);
     }).catch((error) => sendError(res, error));
+  });
+
+  app.put('/hoa/personal', authService.authenticateAccessToken, async (req, res) => {
+    try {
+      const { _id, created } = await hoas.ensurePersonal(req.user._id, req.body ?? {});
+      res.json({ _id });
+      if (created) trackHOA(req, _id, 'created');
+    } catch (error) {
+      sendError(res, error);
+    }
   });
 
   app.post('/hoa', authService.authenticateAccessToken, (req, res) => {
