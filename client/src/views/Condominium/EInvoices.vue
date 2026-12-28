@@ -159,12 +159,11 @@ export default {
       })
     },
     fee () {
-      const t = key => this.$t('einvoice.fee.' + key)
       this.openForm({
-        title: t('new'), text: t('confirm'), button: t('send'),
+        title: this.$t('einvoice.fee.new'), text: this.$t('einvoice.fee.confirm'), button: this.$t('einvoice.fee.send'),
         values: { label: 'Honoraires de syndic', address: { country: 'FR' } },
         fields: ['number', 'name', 'siren', 'address', 'label', 'from', 'to', 'duedate', 'amount', 'rate'].map(key => ({
-          key, label: t(key), required: true,
+          key, label: this.$t('einvoice.fee.' + key), required: true,
           type: ({ address: 'address', from: 'date', to: 'date', duedate: 'date', amount: 'money', rate: 'number' })[key] || 'text'
         })),
         save: values => this.call('post', '/fees', values)
