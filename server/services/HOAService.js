@@ -1,3 +1,4 @@
+import { supportRead } from './audit.js';
 import db, { id } from '../db/connection.js';
 import * as hoas from '../db/hoas.js';
 import * as condominiums from '../db/condominiums.js';
@@ -32,7 +33,7 @@ export default class HOAService {
   }
 
   checkHOAPermissions(req, res, next, permission) {
-    return hoas.getById(id(req.params.hoaid)).then((hoa) => {
+    return hoas.getById(id(req.params.hoaid)).then(async (hoa) => {
       if (hoa == null) {
         this.logger.warn('Cannot found HOA #' + req.params.hoaid);
         return res.sendStatus(404);
@@ -47,9 +48,10 @@ export default class HOAService {
         });
       }
 
-      if (permission === 'read' && req.method === 'GET' && req.user.roles?.includes('ROLE_ADMIN')) {
-        authorized = true;
-      }
+      req.auditScope = { hoa: String(hoa._id) };
+      const support = await supportRead(req, res, req.auditScope.hoa, permission);
+      if (support === null) return;
+      if (support) authorized = true;
       if (authorized && hoa.twofactor && !req.user.secured) {
         throw new RuleError('twofactor_required', 'The two-step sign-in is required to manage this organisation.');
       }

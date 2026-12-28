@@ -9,6 +9,18 @@ class HOAService extends BaseService {
     super(API_URL)
   }
 
+  openSupport (hoa, reason) {
+    return this.api.post(API_URL + hoa + '/support', { reason }).then(this.returnResponse)
+  }
+
+  closeSupport (grant) {
+    return this.api.delete(API_URL + 'support/current', { headers: { 'X-Support-Grant': grant } })
+  }
+
+  audit (hoa, params) {
+    return this.api.get(API_URL + (hoa ? hoa + '/' : '') + 'audit/events', { params }).then(this.returnResponse)
+  }
+
   listOrganisations () {
     return this.api.get(API_URL + 'all').then(this.returnResponse)
   }

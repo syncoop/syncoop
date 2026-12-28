@@ -243,6 +243,7 @@ export default {
   },
   // In days. The CNIL recommends three years at most after the end of a lease for the owner who manages it directly, five for a professional
   retention: {
+    audit: Math.max(1, Math.floor(Number(process.env.RETENTION_AUDIT) || 365)),
     tenantContact: Number(process.env.RETENTION_TENANT_CONTACT) || 3 * 365,
     notifications: Number(process.env.RETENTION_NOTIFICATIONS) || 365,
     mail: Math.max(Number(process.env.RETENTION_MAIL) || 5 * 365, 365), // Letters and their proofs

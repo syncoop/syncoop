@@ -1,3 +1,4 @@
+import { support } from './support'
 import axios from 'axios'
 import { useAuthStore } from '../store/auth'
 import { showLoading } from '../utils/loading'
@@ -17,6 +18,10 @@ class BaseService {
         const user = JSON.parse(localStorage.getItem('user'))
         if (user && user.accessToken) {
           config.headers.Authorization = 'Bearer ' + user.accessToken
+          const current = support.value
+          if (current && current.actor === user._id && /\/(hoa|condominium)\/[a-f0-9]{24}(\/|\?|$)/i.test(config.url)) {
+            config.headers['X-Support-Grant'] = current.grant
+          }
         }
         return config
       },

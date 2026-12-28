@@ -1,3 +1,4 @@
+import auditRoutes from './audit.js';
 import Container from '../container.js';
 
 import userRoutes from './user.js';
@@ -47,6 +48,7 @@ export default function (app, logger) {
     res.set('Cache-Control', 'no-store').status(state.status === 'ok' ? 200 : 503).json(state);
   });
 
+  auditRoutes(app, Container, logger);
   userRoutes(app, Container);
   accountingRoutes(app, Container);
   expensecategoryRoutes(app, Container);

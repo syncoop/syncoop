@@ -1,3 +1,4 @@
+import { setSupport } from '@/services/support'
 import { defineStore } from 'pinia'
 import AuthService from '@/services/AuthService'
 
@@ -18,6 +19,7 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     setUser (user) {
+      setSupport(null)
       this.user = user
       this.status = getStatus(user)
       this.expired = false

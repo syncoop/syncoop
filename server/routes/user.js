@@ -126,6 +126,7 @@ export default function (app, container) {
       if (user.twofactor?.enabled && user.twofactor.method === 'email') {
         await users.sendCode(user);
       }
+      req.auditActor = String(user._id);
       res.json(user.twofactor?.enabled ? authService.createChallenge(user) : authService.createSession(user));
     }).catch((error) => sendError(res, error));
   });
@@ -137,6 +138,7 @@ export default function (app, container) {
     if (!user?.twofactor?.enabled || !await users.checkTwoFactor(user, code)) {
       return res.status(401).json({ error: 'Authentication failed.' });
     }
+    req.auditActor = String(user._id);
     res.json(authService.createSession(user, { strong: true }));
   });
 
@@ -154,7 +156,10 @@ export default function (app, container) {
   });
 
   app.post('/auth/passkey', limits.address, (req, res) => {
-    passkeys.verify(req.body?.response).then((user) => res.json(authService.createSession(user, { strong: true }))).catch((error) => sendError(res, error));
+    passkeys.verify(req.body?.response).then((user) => {
+      req.auditActor = String(user._id);
+      res.json(authService.createSession(user, { strong: true }));
+    }).catch((error) => sendError(res, error));
   });
 
   /**

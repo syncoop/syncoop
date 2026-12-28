@@ -1,3 +1,4 @@
+import { supportRead } from './audit.js';
 import db, { id } from '../db/connection.js';
 import * as hoas from '../db/hoas.js';
 import * as condominiums from '../db/condominiums.js';
@@ -22,9 +23,11 @@ export default class CondominiumService {
 
   checkCondoPermissions(req, res, next, permission) {
     const condoid = id(req.params.condoid.toString());
-    return condominiums.getById(condoid).then((condo) => {
+    return condominiums.getById(condoid).then(async (condo) => {
       if (condo != null) {
-        const adminRead = req.method === 'GET' && permission === 'read' && req.user.roles?.includes('ROLE_ADMIN');
+        req.auditScope = { hoa: String(condo.hoa), condo: String(condoid) };
+        const adminRead = await supportRead(req, res, req.auditScope.hoa, permission);
+        if (adminRead === null) return;
         return this.getCondoPermissionsForUser(condo, req.user._id, adminRead).then(permissions => {
           if (permissions.includes('twofactor') && !req.user.secured) {
             throw new RuleError('twofactor_required', 'The two-step sign-in is required to manage this organisation.');
@@ -50,6 +53,7 @@ export default class CondominiumService {
     userid = id(userid.toString());
     return hoas.getById(id(condo.hoa)).then(async (hoa) => {
       let permissions = [];
+      if (adminRead) return ['read', 'audit', ...(hoa.twofactor ? ['twofactor'] : [])];
       let authorized = (hoa.owner.toString() === userid.toString());
       if (authorized) {
         permissions.push('read');
@@ -67,7 +71,7 @@ export default class CondominiumService {
       }
 
       // The accountants see everything, unlike the co-owners, but cannot change anything
-      if (!authorized && (adminRead || (hoa.accountants || []).some((u) => u.toString() === userid.toString()))) {
+      if (!authorized && (hoa.accountants || []).some((u) => u.toString() === userid.toString())) {
         permissions.push('read');
         permissions.push('audit');
         authorized = true;

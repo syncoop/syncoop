@@ -1,5 +1,6 @@
 <template>
   <v-app id="syncoop">
+    <SupportBanner v-if="authStore.status.isAdmin" />
     <v-app-bar color="primary" flat :extended="mobileBreadcrumbs" extension-height="40">
       <v-app-bar-nav-icon v-if="$slots.sidebar" class="d-lg-none" :title="$t('menu.open')" @click="drawer = !drawer"></v-app-bar-nav-icon>
       <div class="app-bar" :class="{ 'app-bar-page': !$slots.sidebar }">
@@ -31,6 +32,7 @@
 </template>
 
 <script>
+import SupportBanner from '@/components/SupportBanner.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import { useUIStore } from '@/store/ui'
@@ -45,6 +47,7 @@ import UserTopNavbar from './UserTopNavbar.vue'
 export default {
   name: 'AppShell',
   components: {
+    SupportBanner,
     ContentFooter,
     Breadcrumbs,
     ErrorDisplay,

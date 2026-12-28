@@ -25,6 +25,12 @@ import signin from './signin'
 import sms from './sms'
 const messages = {
   en: {
+    auditLog: {
+      title: 'Audit log', actor: 'User ID', organisation: 'Organisation ID', action: 'Action', date: 'Date', target: 'Resource', result: 'Status',
+      reason: 'Reason visible to the owner (ticket reference, no personal data)', open: 'Open support access', close: 'End access',
+      mode: 'Support · Read only', info: 'Access lasts 30 minutes. All requests are logged. Sign in with a passkey or two-factor authentication within the previous 5 minutes.',
+      denied: 'Access denied. Sign in again with a passkey or two-factor authentication.', older: 'Older entries', export: 'Export selection (CSV)', refresh: 'Refresh'
+    },
     validation: {
       required: 'The {field} field is required',
       email: 'The {field} field must be a valid email',
@@ -795,6 +801,12 @@ const messages = {
     }
   },
   fr: {
+    auditLog: {
+      title: 'Journal d’audit', actor: 'ID utilisateur', organisation: 'ID organisation', action: 'Action', date: 'Date', target: 'Ressource', result: 'Statut',
+      reason: 'Motif visible par le propriétaire (référence du ticket, sans données personnelles)', open: 'Ouvrir un accès support', close: 'Terminer l’accès',
+      mode: 'Support · Lecture seule', info: 'Accès de 30 minutes. Toutes les requêtes sont journalisées. Une connexion par clé d’accès ou double authentification datant de moins de 5 minutes est requise.',
+      denied: 'Accès refusé. Reconnectez-vous par clé d’accès ou double authentification.', older: 'Entrées précédentes', export: 'Exporter la sélection (CSV)', refresh: 'Actualiser'
+    },
     validation: {
       required: 'Le champ {field} est obligatoire',
       email: 'Le champ {field} doit être une adresse e-mail valide',

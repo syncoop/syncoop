@@ -1,0 +1,48 @@
+import { id } from '../db/connection.js';
+import * as hoas from '../db/hoas.js';
+import { observe, history, openSupport, closeSupport } from '../services/audit.js';
+
+export default function auditRoutes(app, container, logger) {
+  const auth = container.get('authentication');
+  const admin = [auth.authenticateAccessToken, auth.checkIsAdmin];
+  app.use(observe(logger));
+
+  app.post('/hoa/:hoaid/support', ...admin, async (req, res) => {
+    const { strong, start } = req.user.session;
+    if (!strong || !req.sessionId || !start || Date.now() >= (start + 300) * 1000) {
+      return res.status(401).json({ code: 'strong_login_required' });
+    }
+    const reason = typeof req.body?.reason === 'string' && req.body.reason.trim();
+    if (!reason || reason.length < 5 || reason.length > 300 || /[\r\n]/.test(reason)) return res.sendStatus(400);
+    const hoa = await hoas.getById(id(req.params.hoaid));
+    if (!hoa) return res.sendStatus(404);
+    res.set('Cache-Control', 'no-store').json(await openSupport(req, String(hoa._id), reason));
+  });
+
+  app.delete('/hoa/support/current', ...admin, async (req, res) => {
+    const grant = req.headers['x-support-grant'];
+    if (!grant || !req.sessionId || !await closeSupport(req, grant)) return res.sendStatus(404);
+    res.json({ closed: true });
+  });
+
+  async function list(req, res) {
+    if (!req.hoa && (!req.user.session.strong || !req.sessionId)) return res.sendStatus(403);
+    const filter = {};
+    for (const key of ['actor', 'hoa', 'condo']) {
+      if (req.query[key]) filter[key] = String(id(String(req.query[key])));
+    }
+    if (req.hoa) filter.hoa = String(req.hoa._id);
+    if (req.query.before) filter._id = { $lt: id(String(req.query.before)) };
+    if (req.query.action) filter.action = String(req.query.action);
+    if (req.query.day) {
+      const start = Date.parse(String(req.query.day) + 'T00:00:00Z');
+      if (!Number.isFinite(start)) return res.sendStatus(400);
+      filter.created = { $gte: new Date(start), $lt: new Date(start + 86400000) };
+    }
+    const rows = await history(filter);
+    res.set('Cache-Control', 'no-store').json(rows);
+  }
+  app.get('/hoa/audit/events', ...admin, list);
+  app.get('/hoa/:hoaid/audit/events', auth.authenticateAccessToken,
+    (req, res, next) => container.get('hoa').checkHOAPermissions(req, res, next, 'write'), list);
+}

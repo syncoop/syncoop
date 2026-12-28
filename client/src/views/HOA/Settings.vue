@@ -12,8 +12,12 @@
       <v-tab value="providers">
         {{ $t('hoa.providers') }}
       </v-tab>
+      <v-tab v-if="owner" value="audit">{{ $t('auditLog.title') }}</v-tab>
     </v-tabs>
     <v-tabs-window v-model="tab">
+      <v-tabs-window-item v-if="owner" value="audit">
+        <AuditLog class="mt-4" :hoa="organisation._id" />
+      </v-tabs-window-item>
       <v-tabs-window-item value="managers">
         <HOAManagers :hoaid="$route.params.hoaid" />
       </v-tabs-window-item>
@@ -37,6 +41,7 @@
   </div>
 </template>
 <script>
+import AuditLog from '@/components/AuditLog.vue'
 import HOAManagers from '../../components/HOAManagers.vue'
 import EInvoices from '../Condominium/EInvoices.vue'
 import { useAuthStore } from '@/store/auth'
@@ -46,6 +51,9 @@ import HOAForm from '../../components/form/HOAForm.vue'
 export default {
   inject: ['organisation'],
   computed: {
+    owner () {
+      return this.organisation.owner === useAuthStore().user?._id
+    },
     professional () {
       return this.organisation.profile === 'professional' && this.organisation.owner === useAuthStore().user?._id
     }
@@ -54,6 +62,7 @@ export default {
     return { tab: this.$route.query.tab === 'invoices' ? 'invoices' : 'managers' }
   },
   components: {
+    AuditLog,
     EInvoices,
     ConnectorAccounts,
     HOAForm,

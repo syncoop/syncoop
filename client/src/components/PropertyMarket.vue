@@ -1,16 +1,24 @@
 <template>
-  <div class="my-2">
-    <div class="d-flex align-center justify-space-between flex-wrap ga-2 py-2">
+  <div>
+    <div class="d-flex align-center flex-wrap ga-1">
+      <slot />
+      <v-btn v-if="canEstimate" variant="text" color="primary" size="small" :icon="!!$slots.default" :loading="busy" :disabled="busy"
+        :title="$t('sci.market.calculate')" :aria-label="$t('sci.market.calculate')" @click="load(true)">
+        <v-icon icon="mdi-calculator" />
+        <span v-if="!$slots.default" class="ms-1">{{ $t('sci.market.calculate') }}</span>
+      </v-btn>
+    </div>
+    <div v-if="canEstimate && started" class="d-flex align-center justify-space-between flex-wrap ga-2 py-2">
       <div aria-live="polite">
         <template v-if="info.summary?.mean">
           <div class="text-body-small text-medium-emphasis">{{ $t(info.summary.count > 1 ? 'sci.market.average' : 'sci.market.single') }}</div>
           <div class="text-title-large font-weight-bold">{{ price }}</div>
         </template>
-        <span v-else class="text-body-medium text-medium-emphasis">{{ $t(busy || !started ? 'sci.market.loading' : 'sci.market.none') }}</span>
+        <span v-else class="text-body-medium text-medium-emphasis">{{ $t(busy ? 'sci.market.loading' : 'sci.market.none') }}</span>
       </div>
       <v-btn variant="text" color="primary" size="small" :disabled="busy" @click="details">{{ $t('sci.market.details') }}</v-btn>
     </div>
-    <v-dialog v-model="open" max-width="730">
+    <v-dialog v-if="canEstimate && started" v-model="open" max-width="730">
       <v-card :loading="busy" :disabled="busy">
         <v-card-title>{{ $t('sci.market.title') }}</v-card-title>
         <v-card-text>
@@ -52,7 +60,7 @@
         <v-card-actions><v-spacer /><v-btn @click="open = false">{{ $t('form.close') }}</v-btn></v-card-actions>
       </v-card>
     </v-dialog>
-    <FormDialog ref="dialog" />
+    <FormDialog v-if="canEstimate && started" ref="dialog" />
   </div>
 </template>
 
@@ -65,18 +73,8 @@ import UIService from '@/services/UIService'
 export default {
   name: 'PropertyMarket',
   components: { FormDialog, MarketValues },
-  props: { condoid: String, target: String, lot: Boolean },
-  data: () => ({ started: false, observer: null, busy: false, open: false, info: {}, index: null, postcode: '', towns: null, type: null, code: null, result: null }),
-  mounted () {
-    if (typeof IntersectionObserver === 'undefined') return this.load()
-    this.observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting) && !this.started) this.load()
-    })
-    this.observer.observe(this.$el)
-  },
-  beforeUnmount () {
-    this.observer?.disconnect()
-  },
+  props: { condoid: String, target: String, lot: Boolean, canEstimate: { type: Boolean, default: true } },
+  data: () => ({ started: false, busy: false, open: false, info: {}, index: null, postcode: '', towns: null, type: null, code: null, result: null }),
   computed: {
     price () {
       return this.info.summary?.mean?.toLocaleString(this.$i18n.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
@@ -113,8 +111,8 @@ export default {
       if (this.info.summary) this.open = true
     },
     async load (report = false) {
+      if (this.busy || !this.canEstimate) return
       this.started = true
-      this.observer?.disconnect()
       this.busy = true
       try {
         this.info = await this.call('get', '?estimate=1')

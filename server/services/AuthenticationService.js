@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import config from '../config.js';
 import { id } from '../db/connection.js';
@@ -49,9 +50,9 @@ export default class AuthenticationService {
   }
 
   /** It is `strong` after two steps or with a passkey. It started when the user signed in, in seconds. */
-  createSession(user, { strong = false, start = Math.floor(Date.now() / 1000) } = {}) {
+  createSession(user, { strong = false, start = Math.floor(Date.now() / 1000), sid = randomUUID() } = {}) {
     const { idle, max } = config.session;
-    return this.getSession(user, Math.floor(Math.min(idle * DAY, start + max * DAY - Date.now() / 1000)), { start, ...(strong && { strong }) });
+    return this.getSession(user, Math.floor(Math.min(idle * DAY, start + max * DAY - Date.now() / 1000)), { start, sid, ...(strong && { strong }) });
   }
 
   getSession(user, duration, values) {
@@ -87,11 +88,14 @@ export default class AuthenticationService {
       return res.sendStatus(403);
     }
     const { _id, username, roles, language, twofactor } = session.user;
-    const { internal, strong, start, iat } = session.content;
+    const { internal, strong, start, iat, sid } = session.content;
+    req.sessionId = sid;
+    req.auditResource = Object.fromEntries(Object.entries(req.params || {})
+      .filter(([key, value]) => key.endsWith('id') && /^[a-f0-9]{24}$/i.test(value)));
     req.user = { _id: _id.toString(), username, roles, language, secured: !!twofactor?.enabled || !!internal || !!strong, session: { strong: !!strong, start } };
     // Only the sessions of the website have a start
     if (start && Date.now() / 1000 - iat > RENEWAL) {
-      res.set(SESSION_HEADER, this.createSession(session.user, { strong, start }).accessToken);
+      res.set(SESSION_HEADER, this.createSession(session.user, { strong, start, sid }).accessToken);
     }
     next();
   }

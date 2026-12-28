@@ -8,8 +8,11 @@
       <div v-if="property.energyclass">{{ $t('sci.energyclass') }}: {{ property.energyclass }}</div>
       <div v-if="property.tourism">{{ $t('sci.seasonal.tourist') }}<template v-if="property.tourism.number"> - {{ property.tourism.number }}</template></div>
       <div v-if="property.purchasedate">{{ $t('sci.purchasedate') }} · {{ formatDay(property.purchasedate) }}</div>
-      <div v-if="property.purchaseprice">{{ $t('sci.purchaseprice') }} · {{ property.purchaseprice.toLocaleString($i18n.locale) }} €</div>
-      <PropertyMarket v-if="canWrite" :key="JSON.stringify(property)" :condoid="condoid" :target="property._id" />
+      <PropertyMarket :key="JSON.stringify(property)" :condoid="condoid" :target="property._id" :can-estimate="canWrite">
+        <template v-if="property.purchaseprice" #default>
+          <span>{{ $t('sci.purchaseprice') }} · {{ property.purchaseprice.toLocaleString($i18n.locale) }} €</span>
+        </template>
+      </PropertyMarket>
       <div v-if="property.link">{{ $t('sci.linked') }}</div>
       <div v-if="property.saledate">{{ $t('sci.sold', { date: formatDay(property.saledate) }) }}</div>
     </v-card-text>
