@@ -24,6 +24,10 @@
           <template v-slot:item.v-state="{ item }">
             <label>{{ $t('user.state_' + item.state) }}</label>
           </template>
+          <template v-slot:item.lastSignIn="{ item }">
+            <time v-if="item.lastSignIn" :datetime="item.lastSignIn" class="text-no-wrap">{{ new Date(item.lastSignIn).toLocaleString($i18n.locale, { dateStyle: 'medium', timeStyle: 'short' }) }}</time>
+            <span v-else>—</span>
+          </template>
           <template v-slot:item.actions="{ item }">
             <v-btn color="primary" @click="$router.push('/admin/user/' + item._id)" icon variant="text">
               <v-icon class="mr-2">mdi-book-open</v-icon>
@@ -67,6 +71,10 @@ export default {
     }, {
       title: this.$t('user.state'),
       key: 'v-state',
+      sortable: false
+    }, {
+      title: this.$t('user.lastSignIn'),
+      key: 'lastSignIn',
       sortable: false
     }, {
       title: this.$t('form.actions'),

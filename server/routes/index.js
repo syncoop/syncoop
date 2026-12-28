@@ -1,3 +1,4 @@
+import operationsRoutes from './operations.js';
 import auditRoutes from './audit.js';
 import Container from '../container.js';
 
@@ -49,6 +50,7 @@ export default function (app, logger) {
   });
 
   auditRoutes(app, Container, logger);
+  operationsRoutes(app, Container);
   userRoutes(app, Container);
   accountingRoutes(app, Container);
   expensecategoryRoutes(app, Container);

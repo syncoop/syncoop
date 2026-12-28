@@ -13,7 +13,7 @@ import { RuleError } from './errors.js';
 import { getPeople, isCurrentOwner } from './owners.js';
 
 // Who did what stays known, and the consents have to be proved
-const KEPT = ['tracks', 'meterlinks'];
+const KEPT = ['tracks', 'meterlinks', 'auditEvents'];
 
 export default class CondominiumService {
   constructor(container) {

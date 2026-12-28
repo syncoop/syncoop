@@ -1,3 +1,4 @@
+import { allocate } from './subscriptions.js';
 import { supportRead } from './audit.js';
 import db, { id } from '../db/connection.js';
 import * as hoas from '../db/hoas.js';
@@ -200,7 +201,7 @@ export default class HOAService {
       throw new RuleError('manager_exists', 'This user is already a manager.');
     }
     this.logger.info('Adding ' + role + ' #' + user._id + ' to HOA #' + hoa._id);
-    await hoas.addUser(hoa._id, user._id, list);
+    await allocate(hoa._id, 'collaborators', () => hoas.addUser(hoa._id, user._id, list));
     return this.getManagers(hoa._id);
   }
 
@@ -262,7 +263,7 @@ export default class HOAService {
     if (!Number.isInteger(nbestates) || nbestates < 0 || nbestates > MAX_ESTATES) {
       throw new InvalidRequestError('The number of estates is between 0 and ' + MAX_ESTATES + '.');
     }
-    return db.transaction(() => this.writeCondominium(hoaid, { ...structuredClone(values), nbestates }));
+    return allocate(hoaid, 'entities', () => this.writeCondominium(hoaid, { ...structuredClone(values), nbestates }));
   }
 
   writeCondominium(hoaid, create) {

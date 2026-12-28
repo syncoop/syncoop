@@ -55,6 +55,13 @@ export default class AuthenticationService {
     return this.getSession(user, Math.floor(Math.min(idle * DAY, start + max * DAY - Date.now() / 1000)), { start, sid, ...(strong && { strong }) });
   }
 
+  /** Only a completed interactive login counts, never a session renewal. */
+  async signIn(user, options) {
+    const session = this.createSession(user, options);
+    await users.recordSignIn(id(user._id));
+    return session;
+  }
+
   getSession(user, duration, values) {
     return {
       accessToken: this.sign(user, PURPOSES.session, duration, values),

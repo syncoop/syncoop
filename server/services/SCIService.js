@@ -1,3 +1,4 @@
+import { allocate } from './subscriptions.js';
 import db, { id } from '../db/connection.js';
 import * as condominiums from '../db/condominiums.js';
 import * as hoas from '../db/hoas.js';
@@ -60,7 +61,7 @@ export default class SCIService {
     }
     await this.ensureChart();
     this.logger.info('Creating new SCI for HOA #' + hoaid);
-    return db.transaction(() => this.write(hoaid, name, values, first, people));
+    return allocate(hoaid, 'entities', () => this.write(hoaid, name, values, first, people));
   }
 
   async write(hoaid, name, values, first, people) {

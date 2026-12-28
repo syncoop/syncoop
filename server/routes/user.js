@@ -127,7 +127,7 @@ export default function (app, container) {
         await users.sendCode(user);
       }
       req.auditActor = String(user._id);
-      res.json(user.twofactor?.enabled ? authService.createChallenge(user) : authService.createSession(user));
+      res.json(user.twofactor?.enabled ? authService.createChallenge(user) : await authService.signIn(user));
     }).catch((error) => sendError(res, error));
   });
 
@@ -139,7 +139,7 @@ export default function (app, container) {
       return res.status(401).json({ error: 'Authentication failed.' });
     }
     req.auditActor = String(user._id);
-    res.json(authService.createSession(user, { strong: true }));
+    res.json(await authService.signIn(user, { strong: true }));
   });
 
   app.post('/auth/twofactor/code', limits.address, limits.send, async (req, res) => {
@@ -156,9 +156,9 @@ export default function (app, container) {
   });
 
   app.post('/auth/passkey', limits.address, (req, res) => {
-    passkeys.verify(req.body?.response).then((user) => {
+    passkeys.verify(req.body?.response).then(async (user) => {
       req.auditActor = String(user._id);
-      res.json(authService.createSession(user, { strong: true }));
+      res.json(await authService.signIn(user, { strong: true }));
     }).catch((error) => sendError(res, error));
   });
 

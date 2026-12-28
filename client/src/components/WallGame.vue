@@ -5,6 +5,7 @@
       <span :title="$t('game.lives')"><v-icon v-for="life in 3" :key="life" size="20" :icon="life <= lives ? 'mdi-home' : 'mdi-home-outline'"></v-icon></span>
       <v-spacer></v-spacer>
       <span v-if="best > 0">{{ $t('game.best', { amount: formatEuros(best) }) }}</span>
+      <v-btn size="small" prepend-icon="mdi-fast-forward" :variant="fast ? 'flat' : 'outlined'" :aria-pressed="fast" :title="$t('game.fast_forward')" :aria-label="$t('game.fast_forward')" @click="fast = !fast">×2</v-btn>
       <v-btn icon="mdi-close" variant="text" size="small" :title="$t('form.close')" @click="$emit('close')"></v-btn>
     </div>
     <div ref="area" class="area">
@@ -40,6 +41,7 @@ export default {
   emits: ['close'],
   data: () => ({
     state: 'start', // Then `playing`, `paused` or `over`
+    fast: false,
     score: 0,
     lives: 3,
     year: 1,
@@ -110,7 +112,11 @@ export default {
       }
     },
     run (now) {
-      this.game.update(Math.min(0.05, (now - this.last) / 1000))
+      const delta = Math.min(0.05, (now - this.last) / 1000)
+      this.game.update(delta)
+      if (this.fast && !this.game.over) {
+        this.game.update(delta)
+      }
       this.last = now
       const { score, lives, year, over } = this.game
       Object.assign(this, { score, lives, year })
@@ -280,8 +286,9 @@ export default {
 
 .bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 24px;
+  gap: 4px 12px;
   padding: 8px 16px;
 }
 

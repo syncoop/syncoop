@@ -41,7 +41,9 @@ describe('Passkeys, codes by email and sessions', () => {
     const { device, status, data } = await add(user);
     expect(status).to.equal(200);
     expect(data[0]).to.include({ name: 'Phone', synced: false }).and.not.have.any.keys('key', 'credential');
+    await context.db.collection('users').updateOne({ username: user.username }, { $unset: { lastSignIn: '' } });
     const session = await enter(device);
+    expect((await context.db.collection('users').findOne({ username: user.username })).lastSignIn).to.be.a('date');
     expect(session.status).to.equal(200);
     expect((await profile(session.data.accessToken)).data.username).to.equal(user.username);
     expect((await getSecurity(user)).passkeys[0].used).to.be.a('string');

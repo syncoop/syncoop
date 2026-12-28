@@ -76,6 +76,7 @@ export default class PrivacyService {
       latefees: await find('latefees', { payer: 'user:' + user }, { entry: 0, call: 0 }),
       messages: await find('messages', { $or: [{ fromuser: user }, { foruser: user }] }, {}),
       notifications: await find('notifications', { user }, {}),
+      tickets: await find('supportTickets', { user }, {}),
       actions: await find('tracks', { user }, { previous: 0 })
     };
   }
@@ -140,6 +141,7 @@ export default class PrivacyService {
       await db.get('polls').updateAll({ 'answers.user': user._id }, { $pull: { answers: { user: user._id } } });
       await db.get('messages').remove({ $or: [{ fromuser: user._id }, { foruser: user._id }] });
       await db.get('notifications').remove({ user: user._id });
+      await db.get('supportTickets').remove({ user: user._id });
       await db.get('planorders').updateAll({ user: user._id }, { $unset: { user: '' } });
       await db.get('users').remove({ _id: user._id });
       return { deleted: 1 };

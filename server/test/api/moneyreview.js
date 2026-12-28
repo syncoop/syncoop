@@ -76,7 +76,7 @@ describe('Money, second review', function () {
     await t.books.age();
     await t.close();
     const expense = await container.get('einvoice').createExpense(await t.condo(), { total: 120, date: new Date(iso(-200)) }, { category: t.category, label: 'Electronic' });
-    expect(new Date(expense.fromdate).toISOString().slice(0, 10)).to.equal(iso().slice(0, 10));
+    expect(new Date(expense.fromdate).toISOString().slice(0, 10)).to.equal(localDay());
     expect((await t.find('Electronic')).length).to.equal(4);
   });
 

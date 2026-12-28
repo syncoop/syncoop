@@ -77,6 +77,8 @@ describe('Sign-in', () => {
     expect(new Set(recovery).size).to.equal(10);
     expect((await api('POST', '/user/twofactor', { token: user.token })).data.code).to.equal('twofactor_enabled');
 
+    const account = { username: user.username };
+    await users().updateOne(account, { $unset: { lastSignIn: '' } });
     const { data } = await login(user.username);
     expect(data).to.have.all.keys('twofactor', 'method', 'challenge');
     // The challenge is not a session, and a session is not a challenge
@@ -86,7 +88,9 @@ describe('Sign-in', () => {
     expect((await second(code, user.token)).status).to.equal(401);
     expect((await second('12')).status).to.equal(401);
     expect((await second(undefined)).status).to.equal(401);
+    expect(await users().findOne(account)).not.to.have.property('lastSignIn');
     const session = await second(code);
+    expect((await users().findOne(account)).lastSignIn).to.be.a('date');
     expect((await profile(session.data.accessToken)).data.username).to.equal(user.username);
     // Each code is used once
     expect((await second(code)).status).to.equal(401);

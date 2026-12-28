@@ -6,6 +6,7 @@
     <Hoas :hoas="hoas" />
     <h3 class="text-headline-large mt-8 mb-5">{{ $t('user.account') }}</h3>
     <div class="card-grid">
+      <LinkCard :title="$t('ops.support')" :text="$t('ops.supportHelp')" icon="mdi-lifebuoy" to="/user/support" :action="$t('form.view')" />
       <LinkCard :title="$t('user.profile.title')" :text="$t('user.profile.description')" icon="mdi-account" to="/user/profile" :action="$t('form.edit')" />
       <LinkCard :title="$t('user.security.title')" :text="$t('user.security.description')" icon="mdi-security" to="/user/security" :action="$t('form.setup')" />
       <LinkCard :title="$t('privacy.title')" :text="$t('privacy.description')" icon="mdi-account-lock" to="/user/data" :action="$t('form.view')" />

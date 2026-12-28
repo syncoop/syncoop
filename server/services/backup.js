@@ -1,10 +1,19 @@
 import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { cp, mkdir, readdir, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
 import { BSON, MongoClient } from 'mongodb';
 
+const compress = promisify(gzip);
 const NAME = /^syncoop-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/;
+
+export async function checksum(file) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
+}
 
 /** Folder of a new backup, while it is written. Two of them can start in the same second: the next one takes the name of the following second. */
 async function reserveFolder(folder) {
@@ -40,24 +49,33 @@ export async function createBackup(folder, { uri = process.env.MONGODB_URI || 'm
     const session = client.startSession({ snapshot: true });
     const collections = [];
     for (const collection of (await db.listCollections({ type: 'collection' }, { nameOnly: true }).toArray()).map((item) => item.name).sort()) {
-      if (collection === 'locks' || collection.startsWith('system.')) {
+      if (['locks', 'supportGrants'].includes(collection) || collection.startsWith('system.')) {
         continue;
       }
       const lines = [];
       for await (const doc of db.collection(collection).find({}, { session })) {
         lines.push(BSON.EJSON.stringify(doc, { relaxed: false }));
       }
-      const content = gzipSync(lines.join('\n'));
+      const content = await compress(lines.join('\n'));
       await writeFile(path.join(partial, 'data', collection + '.jsonl.gz'), content);
       collections.push({ name: collection, count: lines.length, sha256: createHash('sha256').update(content).digest('hex') });
     }
     await session.endSession();
     // After the database: each document it knows is then in the files
     const hasUploads = await stat(files).then((info) => info.isDirectory(), () => false);
+    const hashes = {};
     if (hasUploads) {
-      await cp(files, path.join(partial, 'uploads'), { recursive: true });
+      const root = path.join(partial, 'uploads');
+      await cp(files, root, { recursive: true });
+      for (const dir of await readdir(root, { withFileTypes: true })) {
+        if (!dir.isDirectory() || !/^[a-f0-9]{24}$/.test(dir.name)) continue;
+        const folder = path.join(root, dir.name);
+        for (const file of await readdir(folder, { withFileTypes: true })) {
+          if (file.isFile()) hashes[dir.name + '/' + file.name] = await checksum(path.join(folder, file.name));
+        }
+      }
     }
-    await writeFile(path.join(partial, 'manifest.json'), JSON.stringify({ version: 1, created: new Date(), uploads: hasUploads, collections }, null, 2));
+    await writeFile(path.join(partial, 'manifest.json'), JSON.stringify({ version: 1, created: new Date(), uploads: hasUploads, hashes, collections }, null, 2));
     await rename(partial, target);
     return target;
   } finally {

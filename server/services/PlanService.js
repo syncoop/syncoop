@@ -1,3 +1,4 @@
+import { policy } from './subscriptions.js';
 import { randomInt } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pug from 'pug';
@@ -100,14 +101,17 @@ export default class PlanService {
   }
 
   /** The day the plan of a buyer ends, or undefined. */
-  async getEnd(buyerid, now = new Date()) {
+  async getEnd(buyerid, now = getToday()) {
     const [last] = await orders.getAll(buyerid, { kind: 'plan', state: 'paid', to: { $gt: now } }, { to: -1 });
     return last?.to;
   }
 
   /** Everything is included when the operator has no plan. */
   async isActive(condo) {
-    return !config.plan || await orders.collection.count({ condo: { $in: this.getSources(condo) }, kind: 'plan', state: 'paid', to: { $gt: new Date() } }) > 0;
+    if (!config.plan) return true;
+    const { suspended, trial } = await policy(condo);
+    if (suspended) return false;
+    return trial > new Date() || await orders.collection.count({ condo: { $in: this.getSources(condo) }, kind: 'plan', state: 'paid', to: { $gt: getToday() } }) > 0;
   }
 
   async check(condo) {
@@ -123,7 +127,9 @@ export default class PlanService {
     const { description, terms, months, iban, seller, letters, signatures: signing } = config.plan;
     const { person, entity, price: base } = this.getOffer(target);
     const shared = target.hoa && await this.getEnd(id(target.hoa.toString()));
+    const { suspended, trial } = await policy(target);
     return {
+      suspended, trial,
       enabled: true, description, terms, months, ...await this.getQuote(target), base, person, entity, iban, seller: seller.name, providers: await this.getProviders(), until: await this.getEnd(target._id), ...(shared && { shared }),
       ...(letters && { mail: { price: letters.price, pages: letters.pages, ...await this.getIncluded(target, 'letters') } }),
       ...(signing && { sign: { people: signing.people, ...await this.getIncluded(target, 'signatures') } }), bank: !!await this.container.get('bank').getReader(),
@@ -134,8 +140,8 @@ export default class PlanService {
   /* ---- Included letters and signatures ---- */
 
   /** What is left in each paid order, the one which ends first being used first. A condominium uses its own ones before those of its organisation. */
-  async getFunds(target, what, except = undefined, now = new Date()) {
-    if (!config.plan?.[what]) {
+  async getFunds(target, what, except = undefined, now = getToday()) {
+    if (!config.plan?.[what] || (await policy(target)).suspended) {
       return [];
     }
     const { collection, unsent } = INCLUDED[what];
@@ -232,6 +238,7 @@ export default class PlanService {
   order(condo, { accept, category, kind = 'plan', letters = 0, total, siren }, user) {
     return runAlone('plan' + condo._id, async () => {
       const { months, letters: offer } = this.getPlan();
+      if ((await policy(condo)).suspended) throw new RuleError('plan_suspended', 'Paid services are suspended.');
       this.getOffer(condo);
       if (accept !== true) {
         throw new RuleError('plan_accept', 'The order must be accepted.');
@@ -280,6 +287,7 @@ export default class PlanService {
   /** Returns the address of the page of the provider. */
   pay(condo, orderid, { provider, language }) {
     return runAlone('plan' + condo._id, async () => {
+      if ((await policy(condo)).suspended) throw new RuleError('plan_suspended', 'Paid services are suspended.');
       const order = await this.getOrder(condo._id, orderid);
       const found = (await this.getProviders()).find((item) => item.provider === provider);
       if (!found) {
@@ -529,7 +537,7 @@ export default class PlanService {
   }
 
   /** With the payments: what could not be finished, and the plans which end soon. */
-  async runOften(now = new Date()) {
+  async runOften(now = getToday()) {
     for (const order of await orders.collection.find({ $or: [{ state: { $in: ['paid', 'refunded'] }, 'invoice.filed': { $exists: false } }, { state: 'refunded', 'credit.filed': { $exists: false } }] })) {
       await this.complete(order);
     }

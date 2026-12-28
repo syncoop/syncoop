@@ -50,5 +50,6 @@ describe('Authentication API', () => {
     expect(res.data.totalDocs).to.be.greaterThan(1);
     const search = await api('GET', '/user/list?criteria=' + encodeURIComponent('"' + admin.email + '"'), { token: admin.token });
     expect(search.data.docs.map((doc) => doc.username)).to.deep.equal([admin.username]);
+    expect(new Date(search.data.docs[0].lastSignIn).toISOString()).to.equal(search.data.docs[0].lastSignIn);
   });
 });

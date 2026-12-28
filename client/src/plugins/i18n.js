@@ -1,3 +1,4 @@
+import * as operations from './operations'
 import * as home from './home'
 import { createI18n } from 'vue-i18n'
 import banking from './banking'
@@ -25,6 +26,7 @@ import signin from './signin'
 import sms from './sms'
 const messages = {
   en: {
+    ops: operations.en,
     auditLog: {
       title: 'Audit log', actor: 'User ID', organisation: 'Organisation ID', action: 'Action', date: 'Date', target: 'Resource', result: 'Status',
       reason: 'Reason visible to the owner (ticket reference, no personal data)', open: 'Open support access', close: 'End access',
@@ -124,6 +126,7 @@ const messages = {
       lastname: 'Lastname',
       username: 'Username',
       fullname: 'Fullname',
+      lastSignIn: 'Last sign-in',
       password: 'Password',
       age: 'Age',
       gender: 'Gender',
@@ -801,6 +804,7 @@ const messages = {
     }
   },
   fr: {
+    ops: operations.fr,
     auditLog: {
       title: 'Journal d’audit', actor: 'ID utilisateur', organisation: 'ID organisation', action: 'Action', date: 'Date', target: 'Ressource', result: 'Statut',
       reason: 'Motif visible par le propriétaire (référence du ticket, sans données personnelles)', open: 'Ouvrir un accès support', close: 'Terminer l’accès',
@@ -900,6 +904,7 @@ const messages = {
       lastname: 'Nom',
       username: 'Nom d\'utilisateur',
       fullname: 'Nom complet',
+      lastSignIn: 'Dernière connexion',
       password: 'Mot de passe',
       age: 'Âge',
       gender: 'Genre',

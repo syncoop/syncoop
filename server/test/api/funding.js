@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { expectCode, getBooks } from '../books.js';
-import { api, config, createCondominium, createUser } from '../helpers.js';
+import { api, config, createCondominium, createUser, localDay } from '../helpers.js';
 
 const once = { type: 'once', factor: 1 };
 const fraction = { type: 'fraction' };
@@ -234,7 +234,7 @@ describe('Sale of an estate', () => {
     expect(opposition.figures).to.include({ amount: 1480, deadline: inDays(15).slice(0, 10) + 'T00:00:00.000Z' });
     const isSuggested = async () => (await t.ok('GET', '/tasks')).suggestions.some(({ type }) => type === 'sale_opposition');
     expect(await isSuggested()).to.equal(true);
-    expect((await t.ok('PUT', '/sale/' + opposition._id + '/sent', {})).sent).to.include(today().slice(0, 10));
+    expect((await t.ok('PUT', '/sale/' + opposition._id + '/sent', {})).sent).to.include(localDay());
     expect(await isSuggested()).to.equal(false);
     // What is called afterwards is for the buyer, and the seller pays their own account
     await t.call(await t.createBudget('More', 'regular', 100));

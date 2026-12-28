@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { ObjectId } from 'mongodb';
 import { expectCode, getBooks } from '../books.js';
-import { api, createCondominium, createUser } from '../helpers.js';
+import { api, createCondominium, createUser, localDay } from '../helpers.js';
 import { context } from '../setup.js';
 import { YEAR, createSCI } from '../sci.js';
 
@@ -38,7 +38,7 @@ describe('Late payments', () => {
     expect((await getOne()).late).to.equal(0);
     expectCode(await remind('friendly'), 'reminder_none');
     await books.write('450-1', '701', 300, { body: { date: new Date(Date.now() - 55 * DAY).toISOString() } });
-    await books.write('450-1', '701', 50, { body: { date: new Date().toISOString() } });
+    await books.write('450-1', '701', 50, { body: { date: new Date(localDay()).toISOString() } });
     await books.write('512', '450-1', 100);
     const account = await getOne();
     expect(account).to.include({ late: 200, step: 'friendly', num: 1 });

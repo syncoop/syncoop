@@ -1,3 +1,4 @@
+import { allocate } from '../services/subscriptions.js';
 import config from '../config.js';
 import { getOrganisation } from '../services/PlanService.js';
 import { receiveFile } from './condominium/route.js';
@@ -145,7 +146,7 @@ export default function (app, container) {
       if (!condo) {
         return res.sendStatus(404);
       }
-      res.json(await container.get('condominium').restore(condo._id));
+      res.json(await allocate(req.hoa._id, 'entities', () => container.get('condominium').restore(condo._id)));
       trackCondo(req, condo._id, 'restored');
     } catch (error) {
       sendError(res, error);

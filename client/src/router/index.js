@@ -181,6 +181,12 @@ const routes = [
         component: () => import('../views/User/Dashboard.vue')
       },
       {
+        path: 'support',
+        name: 'User Support',
+        meta: { breadCrumb: 'ops.support' },
+        component: () => import('../views/Tickets.vue')
+      },
+      {
         path: 'profile',
         name: 'User Profile',
         meta: { breadCrumb: 'user.profile.title' },
@@ -755,6 +761,31 @@ const routes = [
         component: () => import('../components/AuditLog.vue')
       },
       {
+        path: 'monitor',
+        name: 'Admin Monitor',
+        meta: { breadCrumb: 'ops.monitor' },
+        component: () => import('../views/Admin/Monitor.vue')
+      },
+      {
+        path: 'backups',
+        name: 'Admin Backups',
+        meta: { breadCrumb: 'ops.backups' },
+        component: () => import('../views/Admin/Backups.vue')
+      },
+      {
+        path: 'usage',
+        name: 'Admin Usage',
+        meta: { breadCrumb: 'ops.usage' },
+        component: () => import('../views/Admin/Usage.vue')
+      },
+      {
+        path: 'support',
+        name: 'Admin Support',
+        meta: { breadCrumb: 'ops.support' },
+        component: () => import('../views/Tickets.vue'),
+        props: { operator: true }
+      },
+      {
         path: 'users',
         name: 'Manage Users',
         meta: { breadCrumb: 'admin.users' },
@@ -790,7 +821,7 @@ const routes = [
       {
         path: 'plan',
         name: 'Manage Plan',
-        meta: { breadCrumb: 'plan.title' },
+        meta: { breadCrumb: 'ops.subscriptions' },
         component: () => import('../views/Admin/Plan.vue')
       },
       {

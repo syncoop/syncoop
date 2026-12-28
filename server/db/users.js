@@ -41,9 +41,15 @@ const schema = restschema.keys({
 });
 
 // Never returned unless explicitly requested: the confirmation code allows to reset the password
-const secretfields = {
+const adminProjection = {
   password: 0, salt: 0, confirmcode: 0, confirmexpire: 0, 'newemail.code': 0, 'twofactor.secret': 0, 'twofactor.counter': 0, 'twofactor.recovery': 0, 'twofactor.code': 0
 };
+const secretfields = { ...adminProjection, lastSignIn: 0 };
+
+export function recordSignIn(userid) {
+  return users.update({ _id: userid }, { $currentDate: { lastSignIn: true } });
+}
+
 // The sessions opened before are not valid anymore
 const closeSessions = { $inc: { sessionversion: 1 } };
 
@@ -54,7 +60,7 @@ users.createIndex( { 'contact.email': 'text', 'contact.firstname': 'text', 'cont
 function getAll(offset, limit, criteria) {
   let query = (criteria) ? { $text: { $search: criteria } } : { };
   return users.count(query).then((count) => {
-    return users.find(query, { projection: secretfields, skip: offset, limit: limit }).then((results) => {
+    return users.find(query, { projection: adminProjection, skip: offset, limit: limit }).then((results) => {
       return {
         totalDocs: count,
         docs: results

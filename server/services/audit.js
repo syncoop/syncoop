@@ -8,6 +8,7 @@ grants.createIndex({ grant: 1 }, { unique: true });
 events.createIndex({ purgeAt: 1 }, { expireAfterSeconds: 0 });
 events.createIndex({ hoa: 1, _id: -1 });
 events.createIndex({ actor: 1, _id: -1 });
+events.createIndex({ status: 1, created: -1 });
 grants.createIndex({ expires: 1 }, { expireAfterSeconds: 0 });
 
 export function record(req, action, details = {}) {
@@ -27,7 +28,7 @@ export function observe(logger) {
       const route = req.route?.path;
       if (typeof route !== 'string') return;
       const status = res.writableFinished ? res.statusCode : 499;
-      if (!req.auditScope && !route.startsWith('/auth/') && !req.user && status !== 401 && status !== 403) return;
+      if (!req.auditScope && !route.startsWith('/auth/') && !req.user && status !== 401 && status !== 403 && status < 500) return;
       if (!req.auditScope && req.method === 'GET' && status < 400 && !req.user?.roles?.includes('ROLE_ADMIN')) return;
       if (req.headers['x-support-grant'] && status === 403) {
         logger.warn('Support access denied', { request: req.auditId, actor: req.user?._id, hoa: req.auditScope?.hoa });

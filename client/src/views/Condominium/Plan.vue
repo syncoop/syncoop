@@ -4,6 +4,8 @@
     <v-alert v-if="result" :type="result.type" variant="tonal" class="mb-4">{{ $t('plan.result.' + result.key) }}</v-alert>
     <p v-if="plan && !plan.enabled">{{ $t('plan.off') }}</p>
     <template v-else-if="plan">
+      <v-alert v-if="plan.suspended" type="warning" class="mb-4">{{ $t('ops.suspended') }}</v-alert>
+      <v-alert v-else-if="plan.trial && new Date(plan.trial) > new Date()" type="info" class="mb-4">{{ $t('ops.trial') }} · {{ plan.trial.slice(0, 10) }}</v-alert>
       <v-alert v-if="plan.shared" type="info" variant="tonal" class="mb-4">{{ $t('plan.shared', { date: formatLastDay(plan.shared) }) }}</v-alert>
       <v-card class="mb-4">
         <v-card-title class="text-wrap">{{ plan.name }} <v-chip v-if="plan.until" size="small" color="success">{{ $t('plan.until', { date: formatLastDay(plan.until) }) }}</v-chip></v-card-title>
@@ -25,8 +27,8 @@
           <p v-if="plan.terms"><a :href="plan.terms" target="_blank" rel="noopener noreferrer">{{ $t('plan.terms') }}</a></p>
         </v-card-text>
         <v-card-actions v-if="writable && !waiting">
-          <v-btn color="primary" variant="text" :disabled="sending" @click="order('plan')">{{ $t(plan.until ? 'plan.extend' : 'plan.order') }}</v-btn>
-          <v-btn v-if="plan.until && plan.mail && plan.mail.price > 0" variant="text" :disabled="sending" @click="order('letters')">{{ $t('plan.add_letters') }}</v-btn>
+          <v-btn color="primary" variant="text" :disabled="sending || plan.suspended" @click="order('plan')">{{ $t(plan.until ? 'plan.extend' : 'plan.order') }}</v-btn>
+          <v-btn v-if="plan.until && plan.mail && plan.mail.price > 0" variant="text" :disabled="sending || plan.suspended" @click="order('letters')">{{ $t('plan.add_letters') }}</v-btn>
         </v-card-actions>
       </v-card>
       <v-card v-if="waiting" class="mb-4" variant="outlined">
@@ -39,7 +41,7 @@
           </template>
           <template v-if="writable && plan.providers.length > 0">
             <h4 class="text-title-medium mt-4 mb-2">{{ $t('online.card') }}</h4>
-            <v-btn v-for="provider in plan.providers" :key="provider.provider" class="mr-2 mb-2" color="primary" :disabled="sending" @click="pay(provider)">{{ $t('online.with', { name: provider.name }) }}{{ provider.test ? ' (' + $t('connector.test') + ')' : '' }}</v-btn>
+            <v-btn v-for="provider in plan.providers" :key="provider.provider" class="mr-2 mb-2" color="primary" :disabled="sending || plan.suspended" @click="pay(provider)">{{ $t('online.with', { name: provider.name }) }}{{ provider.test ? ' (' + $t('connector.test') + ')' : '' }}</v-btn>
           </template>
         </v-card-text>
         <v-card-actions v-if="writable"><v-btn variant="text" :disabled="sending" @click="run(() => call('put', '/order/' + waiting._id + '/cancel'))">{{ $t('plan.cancel') }}</v-btn></v-card-actions>

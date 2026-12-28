@@ -1,6 +1,8 @@
 <template>
   <div class="w-100">
-    <h3 class="text-headline-large mb-5">{{ $t('plan.title') }}</h3>
+    <h3 class="text-headline-large mb-5">{{ $t('ops.subscriptions') }}</h3>
+    <Usage subscription class="mb-6" />
+    <h4 class="text-title-large mb-2">{{ $t('plan.title') }}</h4>
     <p class="mb-4">{{ $t('plan.operator_help') }}</p>
     <v-card v-if="orders">
       <PlanOrders v-if="orders.length > 0" :orders="orders" operator>
@@ -18,6 +20,7 @@
 </template>
 
 <script>
+import Usage from './Usage.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import PlanOrders from '@/components/PlanOrders.vue'
 import ConnectorService from '@/services/ConnectorService'
@@ -28,6 +31,7 @@ import { getToday } from '@/utils/sci'
 export default {
   name: 'AdminPlan',
   components: {
+    Usage,
     FormDialog,
     PlanOrders
   },

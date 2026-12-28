@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { ObjectId } from 'mongodb';
 import { expectCode, getBooks } from '../books.js';
-import { api, createCondominium, createUser } from '../helpers.js';
+import { api, createCondominium, createUser, localDay } from '../helpers.js';
 import { NEXT, YEAR, createSCI } from '../sci.js';
 import { context } from '../setup.js';
 
@@ -140,7 +140,7 @@ describe('What must not go wrong with the money', () => {
 
     it('Should send a receipt or a notice again after a failure, without another document', async () => {
       const s = await createSCI();
-      const day = (offset) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
+      const day = localDay;
       const create = async (values) => (await s.f('POST', '/lease', { property: s.property._id, tenants, charges: 0, deposit: 0, ...values })).data;
       const paid = await create({ startdate: day(-1), rent: 300, emails: { receipts: true } });
       const { calls: [call] } = (await s.f('GET', '/lease/' + paid._id)).data;

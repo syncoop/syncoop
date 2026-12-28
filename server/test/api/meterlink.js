@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { ObjectId } from 'mongodb';
 import { expectCode } from '../books.js';
 import { useProviders } from '../connectors.js';
-import { api, createCondominium, createUser } from '../helpers.js';
+import { api, createCondominium, createUser, localDay } from '../helpers.js';
 import { context } from '../setup.js';
 
 const PCE = '09999999900617';
@@ -87,7 +87,7 @@ describe('Meters read by their network', () => {
     expect(getCalls('PUT', 'droit_acces')).to.have.length(0);
     expect((await connect()).status).to.equal(200);
     const [{ body }] = getCalls('PUT', 'droit_acces');
-    expect(JSON.parse(body)).to.include({ raison_sociale: 'SDC du Test', nom_titulaire: '', code_postal: '67000', perim_donnees_publiees: 'Vrai', perim_donnees_informatives: 'Faux', date_debut_droit_acces: day() });
+    expect(JSON.parse(body)).to.include({ raison_sociale: 'SDC du Test', nom_titulaire: '', code_postal: '67000', perim_donnees_publiees: 'Vrai', perim_donnees_informatives: 'Faux', date_debut_droit_acces: localDay() });
     const [link] = await context.db.collection('meterlinks').find({}).toArray();
     expect(link.consent.text).to.include('SDC du Test').and.include(PCE).and.include('Operator').and.not.include('{');
     const { links: [shown] } = await links();

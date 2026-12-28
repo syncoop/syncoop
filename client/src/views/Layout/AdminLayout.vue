@@ -7,10 +7,8 @@
         </v-list>
         <v-divider />
         <v-list density="compact" color="primary">
-          <v-list-item to="/admin/dashboard" prepend-icon="mdi-shield-account" :title="$t('admin.title')"
-            :active="!['Admin Organisations', 'Admin Audit'].includes($route.name)" />
-          <v-list-item to="/admin/organisations" prepend-icon="mdi-account-group" :title="$t('hoa.title')" />
-          <v-list-item to="/admin/audit" prepend-icon="mdi-clipboard-text-clock-outline" :title="$t('auditLog.title')" />
+          <v-list-item v-for="[page, icon, title] in pages" :key="page" :to="'/admin/' + page"
+            :prepend-icon="'mdi-' + icon" :title="$t(title)" :active="page === active" />
         </v-list>
       </v-navigation-drawer>
     </template>
@@ -19,6 +17,21 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import AppShell from './AppShell.vue'
 import DashboardContent from './Content.vue'
+
+const route = useRoute()
+const pages = [
+  ['dashboard', 'shield-account', 'admin.title'],
+  ['organisations', 'account-group', 'hoa.title'],
+  ['audit', 'clipboard-text-clock-outline', 'auditLog.title'],
+  ['monitor', 'monitor-dashboard', 'ops.monitor'],
+  ['backups', 'backup-restore', 'ops.backups'],
+  ['plan', 'star-circle', 'ops.subscriptions'],
+  ['usage', 'gauge', 'ops.usage'],
+  ['support', 'lifebuoy', 'ops.support']
+]
+const active = computed(() => pages.find(([page]) => route.path.split('/')[2] === page)?.[0] || 'dashboard')
 </script>
