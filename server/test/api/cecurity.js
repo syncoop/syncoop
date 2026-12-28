@@ -34,6 +34,10 @@ describe('Cecurity document tools', () => {
   });
 
   it('only exposes an approved portal after activation', async () => {
+    const catalogue = (await modules.getAll()).filter(item => item.id === 'cecurity');
+    expect(catalogue).to.have.length(1);
+    expect(catalogue[0].categories).to.eql(['pdfsign', 'vault']);
+    expect(catalogue[0].kind).to.equal('pdfsign');
     expect((await tools()).data).to.eql([]);
     let code;
     try {

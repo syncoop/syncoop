@@ -1,6 +1,6 @@
 # Cecurity
 
-Enable Cecurity in Admin → Modules → PDF signing and vault import. Both features are optional and the module is disabled initially.
+Enable Cecurity in Admin → Modules under Direct PDF signing or Digital vault. Both entries share the same settings and switch. The module is disabled initially.
 
 ## Vault
 

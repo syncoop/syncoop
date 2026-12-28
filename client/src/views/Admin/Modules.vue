@@ -7,7 +7,7 @@
       <v-card-title>{{ $t('module.kinds.' + kind) }}</v-card-title>
       <v-card-subtitle v-if="modules.filter(item => item.kind === kind && item.active && item.single).length > 1" class="text-wrap">{{ $t('module.single') }}</v-card-subtitle>
       <v-list>
-        <v-list-item v-for="module in modules.filter(item => item.kind === kind)" :key="module.id">
+        <v-list-item v-for="module in modules.filter(item => item.categories.includes(kind))" :key="module.id">
           <v-list-item-title class="text-wrap">{{ module.name }}
             <v-chip size="small" class="ml-2" :color="module.active ? 'success' : (module.on ? 'warning' : undefined)">{{ $t('module.states.' + module.state) }}</v-chip>
             <v-chip v-if="module.private" size="small" class="ml-2" variant="outlined">{{ $t('module.private') }}</v-chip>
@@ -57,7 +57,7 @@ export default {
   }),
   computed: {
     kinds () {
-      return [...new Set(this.modules.map(({ kind }) => kind))]
+      return [...new Set(this.modules.flatMap(({ categories }) => categories))]
     }
   },
   mounted: async function () {

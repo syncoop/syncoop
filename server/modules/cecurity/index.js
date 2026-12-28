@@ -19,6 +19,11 @@ async function authenticate({ login, password, test }) {
 
 export default {
   id: 'cecurity', name: 'Cecurity', kind: 'pdfsign', website: 'https://www.cecurity.com',
+  alsoListedIn: ['vault'],
+  description: {
+    en: 'Direct PDF signing and manual vault import share one switch and configuration.',
+    fr: 'La signature directe de PDF et l’import manuel dans le coffre partagent la même activation et les mêmes réglages.'
+  },
   domains, data: ['document'], isDefault: () => false,
   settings: [{ key: 'portal', type: 'url', optional: true, pattern: /^https:\/\/(?:[a-z0-9-]+\.)*cecurity\.com(?:\/[a-z0-9_./-]*)?$/i }],
   portal: () => getSettings('cecurity').portal,
