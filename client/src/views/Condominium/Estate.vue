@@ -14,6 +14,7 @@
         {{ $t('form.properties') }}
       </v-tab>
     </v-tabs>
+    <PropertyMarket v-if="condoStore.hasWritePermission" v-show="tab === 'summary' || tab === 'history'" :key="$route.params.estateid" lot :condoid="$route.params.condoid" :target="$route.params.estateid" />
     <v-tabs-window v-model="tab">
       <v-tabs-window-item value="summary">
         <EstateSummary :estate="estate" :readOnly="!condoStore.hasWritePermission" @change="refresh" />
@@ -35,6 +36,7 @@
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import EstateSummary from '../../components/EstateSummary.vue'
+import PropertyMarket from '@/components/PropertyMarket.vue'
 import EstateHistory from '../../components/EstateHistory.vue'
 import EstateSales from '../../components/EstateSales.vue'
 import EstateForm from '../../components/form/EstateForm.vue'
@@ -44,6 +46,7 @@ import UIService from '@/services/UIService'
 export default {
   name: 'Estate',
   components: {
+    PropertyMarket,
     EstateSummary,
     EstateHistory,
     EstateSales,

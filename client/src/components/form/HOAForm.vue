@@ -17,6 +17,8 @@
           <v-text-field v-model="form.name" :disabled="sending || !isOwner" :label="$t('hoa.name')"
             :rules="$rules('required', $t('hoa.name'))" required></v-text-field>
 
+          <v-select v-model="form.profile" :disabled="sending || !isOwner" :label="$t('hoa.profile')" :items="profiles" @update:model-value="value => { if (value !== 'professional') delete form.siren }" />
+          <v-text-field v-if="form.profile === 'professional'" v-model.trim="form.siren" :disabled="sending || !isOwner" label="SIREN" inputmode="numeric" maxlength="9" :rules="[value => /^\d{9}$/.test(value) || $t('hoa.siren_help')]" required />
           <v-select v-model="form.language" :disabled="sending || !isOwner" :label="$t('hoa.language')" :items="languages" item-title="label" item-value="value" :hint="$t('hoa.language_help')" persistent-hint></v-select>
 
           <v-list-subheader>{{ $t("hoa.address") }}</v-list-subheader>
@@ -74,6 +76,9 @@ export default {
   }),
   computed: {
     ...mapStores(useAuthStore),
+    profiles () {
+      return ['unspecified', 'personal', 'professional', 'volunteer', 'cooperative', 'other'].map(value => ({ value, title: this.$t('hoa.profiles.' + value) }))
+    },
     isAccepted () {
       return this.form.processing?.version === versions.processing
     },
@@ -84,6 +89,7 @@ export default {
   },
   mounted: function () {
     this.form = JSON.parse(JSON.stringify(this.organisation))
+    this.form.profile ||= this.form.personal ? 'personal' : 'unspecified'
   },
   methods: {
     async accept () {
@@ -117,7 +123,10 @@ export default {
 
       HOAService.updateHOA(this.hoaid, this.form).then(
         () => {
-          if (this.organisation?._id === this.hoaid) Object.assign(this.organisation, JSON.parse(JSON.stringify(this.form)))
+          if (this.organisation?._id === this.hoaid) {
+            Object.assign(this.organisation, JSON.parse(JSON.stringify(this.form)))
+            if (this.form.profile !== 'professional') delete this.organisation.siren
+          }
           this.showSuccess = true
           this.sending = false
         },

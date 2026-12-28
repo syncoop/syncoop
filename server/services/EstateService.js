@@ -1,3 +1,4 @@
+import { prices } from '../db/sci.js';
 import { id } from '../db/connection.js';
 import * as estates from '../db/estates.js';
 import { InvalidRequestError, RuleError } from './errors.js';
@@ -200,7 +201,8 @@ export default class EstateService {
     }
   }
 
-  remove(condoid, estateid) {
+  async remove(condoid, estateid) {
+    await prices.remove(id(String(condoid)), { estate: id(String(estateid)) });
     this.logger.info('Removing estate #' + estateid);
     return estates.removeById(id(condoid.toString()), id(estateid.toString()));
   }

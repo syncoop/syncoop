@@ -265,10 +265,15 @@ export default class SCIService {
       delete property.share;
     }
     const link = property.link;
-    if (link && !(previous?.link && isSame(previous.link.estate, link.estate))) {
+    if (link && !(previous?.link && isSame(previous.link.estate, link.estate) && isSame(previous.link.condo, link.condo))) {
       if (!(await this.getLinkableEstates(userid)).some(({ estate, condo }) => isSame(estate, link.estate) && isSame(condo, link.condo))) {
         throw new RuleError('link_refused', 'The estate is not yours.');
       }
+    }
+    if (link && !property.saledate && await sci.properties.count(condoid, {
+      'link.estate': link.estate, saledate: { $exists: false }, ...(previous && { _id: { $ne: previous._id } })
+    })) {
+      throw new RuleError('link_duplicate', 'This lot is already linked to another active property.');
     }
     return property;
   }

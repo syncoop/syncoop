@@ -61,11 +61,11 @@ export default class GainService {
     const deducted = await this.getDeducted(condo, properties);
     const { getPart } = await this.container.get('sharekey').getDivider(condo._id);
     const result = [];
-    for (const { _id, label, purchasedate, saledate } of properties) {
+    for (const { _id, label, purchasedate, purchaseprice, saledate } of properties) {
       const own = operations.map((operation) => ({ ...operation, part: getPart(operation, _id, roundAmount(operation.amount - (operation.vat || 0))) })).filter(({ part }) => part !== undefined);
       const get = (category) => sum(own.filter((operation) => operation.category === category).map(({ part }) => part));
       const proposal = {
-        price: undefined, salecosts: 0, purchase: get('purchase'), purchasecosts: get('acquisition_fees'), works: get('works'), depreciation: deducted.get(String(_id)) || 0, saledate: getToday()
+        price: undefined, salecosts: 0, purchase: get('purchase') || purchaseprice || 0, purchasecosts: get('acquisition_fees'), works: get('works'), depreciation: deducted.get(String(_id)) || 0, saledate: getToday()
       };
       const { _id: saved, condo: owner, created, property, ...changes } = known.find((item) => isSame(item.property, _id)) || {};
       const values = { ...proposal, ...changes, ...(saledate && { price: get('sale'), saledate }) };

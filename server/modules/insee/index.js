@@ -14,13 +14,13 @@ const { request } = createHttp(service);
 const getAttribute = (tag, name) => tag.match(new RegExp('\\b' + name + '="([^"]*)"'))?.[1];
 
 /** One entry by series, with its values by quarter as written in the leases, such as 2025-T3. */
-export function readSeries(xml) {
+export function readSeries(xml, identifiers = SERIES) {
   const series = [];
   for (const [tag] of xml.matchAll(/<(?:Series|Obs)\b[^>]*>/g)) {
     if (tag.startsWith('<Series')) {
       const id = getAttribute(tag, 'IDBANK');
       const region = { '010760507': 'corsica', '010760509': 'overseas' }[id];
-      series.push({ type: SERIES[id], ...(region && { region }), values: {} });
+      series.push({ type: identifiers[id], ...(region && { region }), values: {} });
     } else {
       const quarter = getAttribute(tag, 'TIME_PERIOD')?.replace(/^(\d{4})-Q([1-4])$/, '$1-T$2');
       const value = Number(getAttribute(tag, 'OBS_VALUE'));

@@ -179,4 +179,28 @@ describe('Electronic invoices', () => {
       expect((await api('GET', c.base + '/document', { token: c.admin.token })).data.filter(({ category: kind }) => kind === 'invoices')).to.have.length(2);
     });
   });
+
+  describe('of an organisation', () => {
+    it('keeps professional management fees and suppliers separate from the managed entity', async () => {
+      const c = await createCondominium();
+      const base = '/hoa/' + c.hoa._id;
+      const token = c.admin.token;
+      const f = (method, path, body) => api(method, base + '/einvoices' + path, { token, body });
+      const set = body => api('POST', base + '/properties', { token, body: { name: 'Syndic', address, profile: 'professional', ...body } });
+      expect((await f('GET', '')).status).to.equal(404);
+      expect((await set({})).status).not.to.equal(200);
+      expect((await set({ siren: SIREN })).status).to.equal(200);
+      expect((await f('PUT', '/accounts/superpdp', { client: 'c', secret: 's' })).status).to.equal(200);
+      const fee = { number: 'HON-1', label: 'Honoraires', amount: 100, rate: 20, from: '2025-01-01', to: '2025-01-31', duedate: NEXT + '-12-31', name: 'Client', siren: '732829320', address };
+      const sent = await f('POST', '/fees', fee);
+      expect(sent.data).to.include({ number: fee.number, total: 120, vat: 20, direction: 'out' });
+      expect(sent.data.reference).to.exist;
+      expectCode(await f('POST', '/fees', fee), 'einvoice_sent');
+      platform.state.received = [getInvoice(99991)];
+      await f('POST', '/read');
+      expect((await f('GET', '')).data.some(item => item.number === 'F99991')).to.equal(true);
+      expect((await api('GET', c.base + '/einvoices', { token })).data).to.eql([]);
+      expect((await set({ siren: '732829320' })).status).not.to.equal(200);
+    });
+  });
 });

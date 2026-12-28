@@ -7,6 +7,9 @@
       <div v-if="property.address && !property.building">{{ property.address.street }}, {{ property.address.postalcode }} {{ property.address.city }}</div>
       <div v-if="property.energyclass">{{ $t('sci.energyclass') }}: {{ property.energyclass }}</div>
       <div v-if="property.tourism">{{ $t('sci.seasonal.tourist') }}<template v-if="property.tourism.number"> - {{ property.tourism.number }}</template></div>
+      <div v-if="property.purchasedate">{{ $t('sci.purchasedate') }} · {{ formatDay(property.purchasedate) }}</div>
+      <div v-if="property.purchaseprice">{{ $t('sci.purchaseprice') }} · {{ property.purchaseprice.toLocaleString($i18n.locale) }} €</div>
+      <PropertyMarket v-if="canWrite" :key="JSON.stringify(property)" :condoid="condoid" :target="property._id" />
       <div v-if="property.link">{{ $t('sci.linked') }}</div>
       <div v-if="property.saledate">{{ $t('sci.sold', { date: formatDay(property.saledate) }) }}</div>
     </v-card-text>
@@ -18,12 +21,14 @@
 </template>
 
 <script>
+import PropertyMarket from '@/components/PropertyMarket.vue'
 import BuildingPicture from '@/components/BuildingPicture.vue'
 import { formatDay } from '@/utils/sci'
 
 export default {
   name: 'PropertyCard',
   components: {
+    PropertyMarket,
     BuildingPicture
   },
   props: {

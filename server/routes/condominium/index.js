@@ -1,5 +1,6 @@
 import { sendError } from '../errors.js';
 import estatesetRoutes from './estateset.js';
+import marketRoutes from './market.js';
 import estateRoutes from './estate.js';
 import documentRoutes from './document.js';
 import userRoutes from './user.js';
@@ -87,6 +88,7 @@ export default function (app, container) {
 
   estatesetRoutes(app, container);
   estateRoutes(app, container);
+  marketRoutes(app, container);
   documentRoutes(app, container);
   userRoutes(app, container);
   messageRoutes(app, container);

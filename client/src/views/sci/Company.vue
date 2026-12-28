@@ -370,8 +370,10 @@ export default {
           ...(building ? [{ key: 'share', label: this.$t('sci.building.share'), type: 'number', hint: this.$t('sci.building.share_help') }] : []),
           { key: 'type', label: this.$t('sci.type'), type: 'select', required: true, items: ['dwelling', 'commercial', 'parking', 'other'].map(value => ({ value, label: this.$t('sci.type_' + value) })) },
           { key: 'area', label: this.$t('sci.area'), type: 'number', suffix: 'm²' },
+          ...(type === 'dwelling' ? [{ key: 'dwellingtype', label: this.$t('sci.market.dwellingtype'), type: 'select', items: ['house', 'flat'].map(value => ({ value, label: this.$t('sci.market.' + value) })) }] : []),
           ...(type === 'dwelling' ? [{ key: 'energyclass', label: this.$t('sci.energyclass'), type: 'select', items: [...'ABCDEFG'].map(value => ({ value, label: value })), hint: this.$t('sci.energyclass_help') }] : []),
           { key: 'purchasedate', label: this.$t('sci.purchasedate'), type: 'date' },
+          { key: 'purchaseprice', label: this.$t('sci.purchaseprice'), type: 'money' },
           ...(type === 'dwelling' ? [{ key: 'tourist', label: this.$t('sci.seasonal.tourist'), type: 'checkbox' }] : []),
           ...(type === 'dwelling' && tourist ? [
             { key: 'number', label: this.$t('sci.seasonal.number'), hint: this.$t('sci.seasonal.number_help') },
@@ -386,6 +388,7 @@ export default {
         values: { type: 'dwelling', limit: 120, building: parent?._id, purchasedate: parent?.purchasedate, ...property, ...property?.tourism, tourist: !!property?.tourism, estate: current?.estate, address: property?.address || { country: 'FR' } },
         save: ({ estate, link, tourist, tourism, number, classifieduntil, services, mainhome, limit, ...values }) => {
           const target = linkable.find(item => item.estate === estate) || (estate && link)
+          if (values.type !== 'dwelling') delete values.dwellingtype
           const isTourist = tourist && values.type === 'dwelling'
           const body = { ...values, ...(isTourist && { tourism: { number: (number || '').replace(/\s/g, ''), classifieduntil, services: !!services, mainhome: !!mainhome, ...(mainhome && { limit }) } }), ...(target && { link: { condo: target.condo, estate: target.estate } }) }
           return property ? SCIService.put(this.condoid, '/property/' + property._id, body) : SCIService.post(this.condoid, '/property', body)

@@ -14,6 +14,8 @@ const schema = Joi.object().keys({
   address: models.address,
   owner: Joi.objectId().mongoid().required(),
   personal: Joi.boolean(),
+  profile: Joi.string().valid('unspecified', 'personal', 'professional', 'volunteer', 'cooperative', 'other'),
+  siren: Joi.string().pattern(/^\d{9}$/).when('profile', { is: Joi.valid('professional').required(), then: Joi.required(), otherwise: Joi.forbidden() }),
   users: Joi.array().items(Joi.objectId().mongoid()),
   accountants: Joi.array().items(Joi.objectId().mongoid()), // They see everything, and change nothing
   language: Joi.string().valid('en', 'fr'), // Of its documents, and of the messages to people without account
@@ -67,7 +69,7 @@ function create(userid, hoa) {
 function update(hoaid, hoa) {
   const result = updateschema.validate(hoa);
   if (result.error == null) {
-    return hoas.update({ _id: hoaid }, { $set: hoa }).then((newhoa) => {
+    return hoas.update({ _id: hoaid }, { $set: hoa, ...(hoa.profile && hoa.profile !== 'professional' && { $unset: { siren: '' } }) }).then((newhoa) => {
       return newhoa;
     });
   } else {

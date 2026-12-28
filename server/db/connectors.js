@@ -94,6 +94,8 @@ export const einvoices = new Store('einvoices', {
   partner: Joi.object().keys({ name: text(300).required(), siren: text(20), vat: text(30), iban: text(34) }).required(),
   total: Joi.number().required(), // With the VAT
   vat: Joi.number().required(),
+  fee: text(80), // Unique invoice number within the organisation and environment
+  billing: Joi.object(), // Snapshot of the issued management fee
   call: oid(), // Rent which is invoiced
   lease: oid(),
   collected: amount(), // Part of the payment which was declared
@@ -105,5 +107,6 @@ export const einvoices = new Store('einvoices', {
 });
 einvoices.collection.createIndex({ condo: 1, created: -1 });
 einvoices.collection.createIndex({ condo: 1, provider: 1, direction: 1, reference: 1 }, { unique: true, partialFilterExpression: { reference: { $exists: true } } });
+einvoices.collection.createIndex({ condo: 1, fee: 1, test: 1 }, { unique: true, partialFilterExpression: { fee: { $exists: true } } });
 // An invoice is only sent once
 einvoices.collection.createIndex({ call: 1 }, { unique: true, partialFilterExpression: { call: { $exists: true } } });

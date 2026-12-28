@@ -1,3 +1,6 @@
+import * as hoas from '../db/hoas.js';
+import Joi from 'joi';
+import * as models from '../db/models.js';
 import * as condominiums from '../db/condominiums.js';
 import { id } from '../db/connection.js';
 import { connectors as accounts, einvoices } from '../db/connectors.js';
@@ -5,7 +8,8 @@ import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { Connectors } from './connectors.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { buildInvoice } from './einvoice/cii.js';
+import { isSiren } from './invoice/fields.js';
+import { buildInvoice, getAmounts } from './einvoice/cii.js';
 import { embedInvoice, renderInvoice } from './einvoice/facturx.js';
 import { change, runAlone } from './lock.js';
 import { isVatLiable } from './ownerrules.js';
@@ -116,37 +120,69 @@ export default class EInvoiceService {
         throw new RuleError('connector_missing', 'This provider is not connected.');
       }
       const { call, lease, invoice } = await this.prepareCall(condo, callid);
-      const [previous] = await einvoices.getAll(condo._id, { call: call._id });
-      // What was sent to the test platform can be sent again for real
-      if (previous && !RETRY.includes(previous.state) && !(previous.test && !platform.test)) {
-        throw new RuleError('einvoice_sent', 'This invoice was already sent.');
-      }
-      // The platform already has it, with its date, but could not send it
-      const known = previous?.state === 'failed' && previous.reference && previous.provider === platform.provider && previous.test === platform.test ? previous : undefined;
-      if (known) {
-        invoice.date = known.date;
-      }
-      const { date } = invoice;
-      await einvoices.remove(condo._id, { call: call._id });
-      const amount = roundAmount(call.rent + call.charges);
-      const created = await einvoices.create({
-        condo: condo._id, direction: 'out', provider: platform.provider, test: platform.test, state: 'sending', events: [], number: call.number, date, duedate: call.duedate, credit: amount < 0,
-        partner: { name: lease.business.name, siren: lease.business.siren }, total: Math.abs(roundAmount(amount + (call.vat || 0))), vat: Math.abs(call.vat || 0), call: call._id, lease: lease._id, collected: 0, checked: new Date()
-      });
-      try {
-        const { reference, state, reason } = await this.getProvider(platform.provider).send(await this.connectors.getCredentials(condo._id, platform.provider), {
-          id: created._id.toString(), xml: buildInvoice(invoice), createPDF: () => this.createPDF(invoice), reference: known?.reference
-        });
-        await einvoices.set(condo._id, created._id, { reference, ...(state && { state }), ...(reason && { reason: cut(reason, 500) }) });
-      } catch (error) {
-        if (!error.code) {
-          this.logger.error(error);
-        }
-        // Without any answer, it may have arrived: the manager checks it on the platform before sending it again
-        await einvoices.set(condo._id, created._id, { state: 'failed', error: typeof error.code === 'string' ? error.code : 'mail_unreachable', ...(error.reference && { reference: error.reference }), ...(error.details?.reason && { reason: cut(error.details.reason, 500) }) });
-      }
-      return einvoices.getById(condo._id, created._id);
+      return this.submit(condo, platform, invoice, { call: call._id }, { lease: lease._id });
     });
+  }
+
+  async sendFee(hoa, body) {
+    const { error, value } = Joi.object({
+      number: Joi.string().trim().max(80).required(),
+      label: Joi.string().trim().max(200).required(),
+      from: Joi.date().iso().required(), to: Joi.date().iso().min(Joi.ref('from')).required(),
+      duedate: Joi.date().iso().min(getToday()).required(),
+      amount: Joi.number().positive().max(1e9).precision(2).required(),
+      rate: Joi.number().positive().max(100).precision(2).required(),
+      name: Joi.string().trim().max(200).required(), siren: Joi.string().pattern(/^\d{9}$/).required(),
+      address: models.address.required()
+    }).validate(body);
+    if (error || !hoa.address || hoa.address.country !== 'FR' || value.address.country !== 'FR' || !isSiren(value.siren) || value.siren === hoa.siren || !hoa.siren || hoa.profile !== 'professional') {
+      throw new InvalidRequestError('Invalid fee invoice or missing French billing address.');
+    }
+    const { name, siren, address, label, amount, number, from, to, duedate, rate } = value;
+    const invoice = {
+      number, from, to, duedate, date: getToday(), rate, vat: roundAmount(amount * rate / 100),
+      seller: { name: hoa.name, siren: hoa.siren, address: hoa.address }, buyer: { name, siren, address },
+      lines: [{ label, amount }]
+    };
+    return runAlone('fee' + hoa._id, async () => {
+      const platform = await this.getPlatform(hoa._id);
+      if (!platform) throw new RuleError('connector_missing', 'This provider is not connected.');
+      return this.submit(hoa, platform, invoice, { fee: number, test: platform.test }, { billing: invoice });
+    });
+  }
+
+  async submit(condo, platform, invoice, source, details) {
+    const [previous] = await einvoices.getAll(condo._id, source);
+    if (previous?.fee) throw new RuleError('einvoice_sent', 'This number is already reserved.');
+    // What was sent to the test platform can be sent again for real
+    if (previous && !RETRY.includes(previous.state) && !(previous.test && !platform.test)) {
+      throw new RuleError('einvoice_sent', 'This invoice was already sent.');
+    }
+    // The platform already has it, with its date, but could not send it
+    const known = previous?.state === 'failed' && previous.reference && previous.provider === platform.provider && previous.test === platform.test ? previous : undefined;
+    if (known) {
+      invoice.date = known.date;
+    }
+    const { date } = invoice;
+    if (previous) await einvoices.remove(condo._id, source);
+    const { total, tax, isCredit } = getAmounts(invoice);
+    const created = await einvoices.create({
+      condo: condo._id, direction: 'out', provider: platform.provider, test: platform.test, state: 'sending', events: [], number: invoice.number, date, duedate: invoice.duedate, credit: isCredit,
+      partner: { name: invoice.buyer.name, siren: invoice.buyer.siren }, total, vat: tax, ...source, ...details, collected: 0, checked: new Date()
+    });
+    try {
+      const { reference, state, reason } = await this.getProvider(platform.provider).send(await this.connectors.getCredentials(condo._id, platform.provider), {
+        id: created._id.toString(), xml: buildInvoice(invoice), createPDF: () => this.createPDF(invoice), reference: known?.reference
+      });
+      await einvoices.set(condo._id, created._id, { reference, ...(state && { state }), ...(reason && { reason: cut(reason, 500) }) });
+    } catch (error) {
+      if (!error.code) {
+        this.logger.error(error);
+      }
+      // Without any answer, it may have arrived: the manager checks it on the platform before sending it again
+      await einvoices.set(condo._id, created._id, { state: 'failed', error: typeof error.code === 'string' ? error.code : 'mail_unreachable', ...(error.reference && { reference: error.reference }), ...(error.details?.reason && { reason: cut(error.details.reason, 500) }) });
+    }
+    return einvoices.getById(condo._id, created._id);
   }
 
   /** An invoice which was issued cannot disappear: it needs a credit note. */
@@ -173,7 +209,7 @@ export default class EInvoiceService {
       if (state !== invoice.state && ['refused', 'rejected', 'disputed'].includes(state)) {
         await this.notify(condo, invoice, 'einvoice_refused');
       }
-      if (['sent', 'delivered', 'accepted'].includes(state) && !invoice.credit) {
+      if (['sent', 'delivered', 'accepted'].includes(state) && invoice.call && !invoice.credit) {
         await this.declarePayment(condo, invoice, platform, credentials);
       }
       return einvoices.getById(condo._id, _id);
@@ -350,7 +386,8 @@ export default class EInvoiceService {
 
   async runHourly() {
     for (const { condo: condoid } of await accounts.collection.find({ kind: 'einvoice' })) {
-      const condo = await condominiums.getById(condoid);
+      const condo = await condominiums.getById(condoid) || await hoas.getById(condoid);
+      if (condo?.owner && condo.profile !== 'professional') continue;
       const platform = condo && !condo.archived ? await this.getPlatform(condoid) : undefined;
       if (platform) {
         for (const task of [() => this.receive(condo, platform), () => condo.type === 'sci' && this.sendAutomatically(condo), () => this.follow(condo, platform, 0.9 * HOUR)]) {
@@ -366,9 +403,9 @@ export default class EInvoiceService {
 
   async notify(condo, { number, partner, direction }, type) {
     try {
-      await this.container.get('notification').pushNotificationToUsers(await this.container.get('condominium').getManagers(condo), {
-        title: 'notif.' + type, description: 'notif.' + type + '_descr', condo: condo._id, icon: type === 'einvoice_received' ? 'receipt-text-arrow-left' : 'receipt-text-remove', category: 'other',
-        label: partner.name + ' - ' + number, route: '/condominium/' + condo._id + '/einvoices' + (direction === 'out' ? '?tab=out' : '')
+      await this.container.get('notification').pushNotificationToUsers(condo.profile === 'professional' ? [String(condo.owner)] : await this.container.get('condominium').getManagers(condo), {
+        title: 'notif.' + type, description: 'notif.' + type + '_descr', ...(condo.profile !== 'professional' && { condo: condo._id }), icon: type === 'einvoice_received' ? 'receipt-text-arrow-left' : 'receipt-text-remove', category: 'other',
+        label: partner.name + ' - ' + number, route: condo.profile === 'professional' ? '/hoa/' + condo._id + '/settings?tab=invoices' : '/condominium/' + condo._id + '/einvoices' + (direction === 'out' ? '?tab=out' : '')
       });
     } catch (error) {
       this.logger.error(error);

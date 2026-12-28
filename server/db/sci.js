@@ -137,6 +137,11 @@ export const buildings = new Store('scibuildings', {
   note: text(2000)
 });
 
+export const prices = new Store('estateprices', {
+  estate: oid().required(), date: Joi.date().iso().max('now').required(), price: amount().min(0.01).precision(2).required()
+});
+prices.collection.createIndex({ condo: 1, estate: 1, date: 1 }, { unique: true });
+
 export const properties = new Store('sciproperties', {
   label: text().required(),
   building: oid(),
@@ -144,8 +149,10 @@ export const properties = new Store('sciproperties', {
   type: Joi.string().valid('dwelling', 'commercial', 'parking', 'other').required(),
   address: models.address,
   area: amount(),
+  dwellingtype: Joi.string().valid('house', 'flat').when('type', { is: 'dwelling', otherwise: Joi.forbidden() }),
   energyclass: Joi.string().valid('A', 'B', 'C', 'D', 'E', 'F', 'G', ''),
   purchasedate: Joi.date(),
+  purchaseprice: amount().min(0.01).precision(2),
   saledate: Joi.date(),
   link: Joi.object().keys({ condo: oid().required(), estate: oid().required() }), // Estate of a condominium managed here
   // Rented to tourists: registration number, end of the classification, and nights allowed by year for a main home

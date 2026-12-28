@@ -8,6 +8,7 @@
       <v-tab value="properties">
         {{ $t('form.properties') }}
       </v-tab>
+      <v-tab v-if="professional" value="invoices">{{ $t('einvoice.title') }}</v-tab>
       <v-tab value="providers">
         {{ $t('hoa.providers') }}
       </v-tab>
@@ -18,6 +19,9 @@
       </v-tabs-window-item>
       <v-tabs-window-item value="properties">
         <HOAForm :hoaid="$route.params.hoaid" />
+      </v-tabs-window-item>
+      <v-tabs-window-item v-if="professional" value="invoices">
+        <EInvoices :hoaid="$route.params.hoaid" />
       </v-tabs-window-item>
       <v-tabs-window-item value="providers">
         <ConnectorAccounts :hoaid="$route.params.hoaid" kind="mail" />
@@ -34,14 +38,23 @@
 </template>
 <script>
 import HOAManagers from '../../components/HOAManagers.vue'
+import EInvoices from '../Condominium/EInvoices.vue'
+import { useAuthStore } from '@/store/auth'
 import ConnectorAccounts from '../../components/ConnectorAccounts.vue'
 import HOAForm from '../../components/form/HOAForm.vue'
 
 export default {
-  data: () => ({
-    tab: 'managers'
-  }),
+  inject: ['organisation'],
+  computed: {
+    professional () {
+      return this.organisation.profile === 'professional' && this.organisation.owner === useAuthStore().user?._id
+    }
+  },
+  data: function () {
+    return { tab: this.$route.query.tab === 'invoices' ? 'invoices' : 'managers' }
+  },
   components: {
+    EInvoices,
     ConnectorAccounts,
     HOAForm,
     HOAManagers

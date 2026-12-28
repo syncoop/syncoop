@@ -13,6 +13,10 @@ import digiposte from './digiposte/index.js';
 import docage from './docage/index.js';
 import docusign from './docusign/index.js';
 import enablebanking from './enablebanking/index.js';
+import buildingprices from './buildingprices/index.js';
+import notairesinsee from './notairesinsee/index.js';
+import rentalyield from './rentalyield/index.js';
+import dvf from './dvf/index.js';
 import enedis from './enedis/index.js';
 import geoplateforme from './geoplateforme/index.js';
 import googledrive from './googledrive/index.js';
@@ -48,7 +52,7 @@ import yousign from './yousign/index.js';
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
-  digiposte, cecurity,
+  digiposte, cecurity, dvf, notairesinsee, buildingprices, rentalyield,
   ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, caldavserver
 ].map(checkModule);
 

@@ -4,11 +4,19 @@ import * as condominiums from '../db/condominiums.js';
 import { connectors } from '../db/connectors.js';
 import config from '../config.js';
 import { InvalidRequestError, RuleError } from './errors.js';
+import { isSiren } from './invoice/fields.js';
 import { getType, prepareImage } from './invoice/image.js';
 
 const LOGO_SIDE = 128;
 const MAX_ESTATES = 2000;
 const ROLES = { manager: 'users', accountant: 'accountants' }; // Where they are in the organisation
+
+function prepareProfile(hoa) {
+  if (hoa.profile === 'professional' && (typeof hoa.siren !== 'string' || !isSiren(hoa.siren))) {
+    throw new RuleError('organisation_siren', 'Invalid SIREN.');
+  }
+  delete hoa.personal;
+}
 
 function getRole(role) {
   if (typeof role !== 'string' || !Object.hasOwn(ROLES, role)) {
@@ -110,7 +118,7 @@ export default class HOAService {
   }
 
   async create(userid, hoa) {
-    delete hoa.personal;
+    prepareProfile(hoa);
     hoa.language ??= (await this.container.get('user').getById(id(userid.toString())))?.language === 'fr' ? 'fr' : 'en';
     hoa.processing = this.getProcessing(userid, hoa.processing);
     // The managers are added afterwards, from their email address
@@ -132,8 +140,14 @@ export default class HOAService {
     return language || (condo.type === 'sci' || condo.region?.startsWith('fr') ? 'fr' : 'en');
   }
 
-  update(hoaid, hoa) {
-    delete hoa.personal;
+  async update(hoaid, hoa) {
+    const key = id(hoaid.toString());
+    const previous = await hoas.getById(key);
+    if (previous?.profile === 'professional' && (hoa.profile || hoa.siren) && (hoa.profile !== previous.profile || hoa.siren !== previous.siren) &&
+        (await connectors.count(key, { kind: 'einvoice' }) || await db.get('einvoices').findOne({ condo: key }))) {
+      throw new RuleError('organisation_billing', 'The billing identity is already in use.');
+    }
+    prepareProfile(hoa);
     delete hoa._id;
     delete hoa.created;
     delete hoa.owner;
@@ -221,6 +235,9 @@ export default class HOAService {
   async remove(hoaid) {
     if ((await condominiums.getAllByHOA(id(hoaid.toString()))).length > 0) {
       throw new RuleError('hoa_not_empty', 'The association still has condominiums.');
+    }
+    if (await db.get('einvoices').findOne({ condo: id(String(hoaid)) })) {
+      throw new RuleError('organisation_billing', 'The organisation has invoices.');
     }
     this.logger.info('Removing HOA #' + hoaid);
     // Its accounts with the register and the letter providers

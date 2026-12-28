@@ -1,13 +1,14 @@
 <template>
   <div>
     <h3 class="text-headline-large mb-5">{{ $t('einvoice.title') }}</h3>
-    <p class="mb-4">{{ $t(condoStore.isSCI ? 'einvoice.help_sci' : 'einvoice.help') }}</p>
+    <p class="mb-4">{{ $t(hoaid ? 'einvoice.fee.help' : condoStore.isSCI ? 'einvoice.help_sci' : 'einvoice.help') }}</p>
     <v-tabs v-model="tab">
       <v-tab value="in">{{ $t('einvoice.received') }}</v-tab>
-      <v-tab v-if="condoStore.isSCI" value="out">{{ $t('einvoice.sent') }}</v-tab>
+      <v-tab v-if="hoaid || condoStore.isSCI" value="out">{{ $t('einvoice.sent') }}</v-tab>
       <v-tab v-if="canWrite" value="accounts">{{ $t('connector.accounts') }}</v-tab>
     </v-tabs>
     <v-card v-if="tab !== 'accounts'" class="mt-4">
+      <v-btn v-if="hoaid && tab === 'out' && connected" class="ma-3" color="primary" :disabled="sending" @click="fee">{{ $t('einvoice.fee.new') }}</v-btn>
       <v-table v-if="list.length > 0" density="compact">
         <thead><tr><th>{{ $t('sci.date') }}</th><th>{{ $t(tab === 'in' ? 'einvoice.supplier' : 'einvoice.customer') }}</th><th>{{ $t('mail.number') }}</th><th class="text-right">{{ $t('sci.amount') }}</th><th>{{ $t('sci.state') }}</th><th></th></tr></thead>
         <tbody>
@@ -25,7 +26,7 @@
             <td class="text-right text-no-wrap">
               <v-btn v-if="invoice.reference" icon="mdi-download" size="small" variant="text" :title="$t('einvoice.read')" :disabled="sending" @click="read(invoice)"></v-btn>
               <template v-if="canWrite && invoice.state === 'received'">
-                <v-btn icon="mdi-check" size="small" variant="text" color="success" :title="$t('einvoice.record')" :disabled="sending" @click="record(invoice)"></v-btn>
+                <v-btn v-if="!hoaid" icon="mdi-check" size="small" variant="text" color="success" :title="$t('einvoice.record')" :disabled="sending" @click="record(invoice)"></v-btn>
                 <v-btn icon="mdi-close" size="small" variant="text" color="error" :title="$t('einvoice.refuse')" :disabled="sending" @click="refuse(invoice)"></v-btn>
               </template>
             </td>
@@ -35,7 +36,7 @@
       <v-card-text v-else>{{ $t('einvoice.empty') }}</v-card-text>
       <v-card-actions v-if="canWrite && connected"><v-btn color="primary" variant="text" :disabled="sending" @click="run(() => call('post', '/read'))">{{ $t('einvoice.ask') }}</v-btn></v-card-actions>
     </v-card>
-    <ConnectorAccounts v-else-if="canWrite" :condoid="condoid" kind="einvoice" @change="refresh" />
+    <ConnectorAccounts v-else-if="canWrite" :condoid="condoid" :hoaid="hoaid" kind="einvoice" @change="refresh" />
     <FormDialog ref="dialog" />
   </div>
 </template>
@@ -60,6 +61,7 @@ const GIVEN = ['date', 'amount', 'vat', 'document', 'note']
 export default {
   name: 'EInvoicesPage',
   mixins: [sci],
+  props: { hoaid: String },
   components: {
     ConnectorAccounts,
     FormDialog,
@@ -71,6 +73,9 @@ export default {
     connected: false
   }),
   computed: {
+    canWrite () {
+      return !!this.hoaid || this.condoStore.hasWritePermission
+    },
     list () {
       return this.invoices.filter(({ direction }) => direction === this.tab)
     }
@@ -89,6 +94,7 @@ export default {
   methods: {
     formatAmount,
     call (method, path = '', data = undefined) {
+      if (this.hoaid) return ConnectorService.callOrganisation(this.hoaid, method, '/einvoices' + path, data)
       return ConnectorService.call(this.condoid, method, '/einvoices' + path, data)
     },
     async refresh () {
@@ -108,7 +114,7 @@ export default {
     async read ({ _id, number }) {
       this.sending = true
       try {
-        await ConnectorService.save(this.condoid, '/einvoices/' + _id + '/file', this.$t('einvoice.invoice') + ' ' + number.replace(/[\\/:*?"<>|]/g, '-') + '.pdf', 'application/pdf')
+        await ConnectorService.save(this.condoid, '/einvoices/' + _id + '/file', this.$t('einvoice.invoice') + ' ' + number.replace(/[\\/:*?"<>|]/g, '-') + '.pdf', 'application/pdf', this.hoaid)
       } catch (error) {
         this.showError(error)
       } finally {
@@ -150,6 +156,18 @@ export default {
           const { property, key, recoverable } = this.condoStore.isSCI && !only ? getOperationValues(this.$t, lists, { category, label, ...values }) : {}
           return this.call('post', '/' + invoice._id + '/record', only ? {} : { values: this.condoStore.isSCI ? { category, label, property, key, recoverable } : { category, label, budget: budget || undefined, division } })
         }
+      })
+    },
+    fee () {
+      const t = key => this.$t('einvoice.fee.' + key)
+      this.openForm({
+        title: t('new'), text: t('confirm'), button: t('send'),
+        values: { label: 'Honoraires de syndic', address: { country: 'FR' } },
+        fields: ['number', 'name', 'siren', 'address', 'label', 'from', 'to', 'duedate', 'amount', 'rate'].map(key => ({
+          key, label: t(key), required: true,
+          type: ({ address: 'address', from: 'date', to: 'date', duedate: 'date', amount: 'money', rate: 'number' })[key] || 'text'
+        })),
+        save: values => this.call('post', '/fees', values)
       })
     },
     refuse (invoice) {

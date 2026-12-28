@@ -178,6 +178,7 @@ const messages = {
       expensecategories_defaults: 'Create Default Expense Categories'
     },
     hoa: {
+      profile: 'Organisation type', siren_help: 'Enter the nine digits of the SIREN.', profiles: { unspecified: 'Unspecified', personal: 'Personal', professional: 'Professional property manager', volunteer: 'Volunteer property manager', cooperative: 'Cooperative management', other: 'Other' },
       overview: { title: 'Overview', balance: 'Bank balance', late: 'Late rents', exercise: 'Accounting year', todo: 'To do' },
       title: 'Organisation',
       name: 'Name of the organisation',
@@ -717,6 +718,9 @@ const messages = {
         associate_used: 'The associate has shares or operations.',
         shares_missing: 'An associate does not have enough shares on this date, or after it.',
         property_used: 'The property has leases, operations, loans, fixed assets or a share key.',
+        organisation_siren: 'Enter a valid SIREN.',
+        organisation_billing: 'The organisation has an invoicing account or invoices. Its billing identity must be preserved.',
+        link_duplicate: 'This lot is already linked to an active property of this entity.',
         link_refused: 'You can only link an estate that you own or manage.',
         loan_used: 'The loan has confirmed payments.',
         operation_lease: 'Choose the lease of the operation.',
@@ -944,6 +948,7 @@ const messages = {
       expensecategories_defaults: 'Créer les catégories de dépenses par défaut'
     },
     hoa: {
+      profile: 'Type d’organisation', siren_help: 'Saisissez les neuf chiffres du SIREN.', profiles: { unspecified: 'Non défini', personal: 'Personnel', professional: 'Syndic professionnel', volunteer: 'Syndic bénévole', cooperative: 'Syndic coopératif', other: 'Autre' },
       overview: { title: 'Vue d\'ensemble', balance: 'Solde bancaire', late: 'Loyers en retard', exercise: 'Exercice', todo: 'À faire' },
       title: 'Organisation',
       personal: 'Mon espace personnel',
@@ -1483,6 +1488,9 @@ const messages = {
         associate_used: 'L\'associé a des parts ou des opérations.',
         shares_missing: 'Un associé n\'a pas assez de parts à cette date, ou après.',
         property_used: 'Le bien a des baux, des opérations, des emprunts, des immobilisations ou une clé de répartition.',
+        organisation_siren: 'Saisissez un SIREN valide.',
+        organisation_billing: 'L’organisation a une plateforme de facturation connectée ou des factures. Son identité de facturation doit être conservée.',
+        link_duplicate: 'Ce lot est déjà lié à un bien non vendu de cette structure.',
         link_refused: 'Vous ne pouvez lier qu\'un lot que vous possédez ou gérez.',
         loan_used: 'L\'emprunt a des échéances confirmées.',
         operation_lease: 'Choisissez le bail de l\'opération.',

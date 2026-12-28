@@ -57,6 +57,7 @@ const en = {
     }
   },
   einvoice: {
+    fee: { help: 'Invoices of this organisation. Complete its French billing address in settings before sending fees.', new: 'Invoice management fees', confirm: 'Use the next invoice number in your sequence. Saving sends this invoice to the connected platform. Check the recipient, dates and VAT first.', send: 'Send invoice', number: 'Invoice number', name: 'Customer name', siren: 'Customer SIREN', address: 'Billing address', label: 'Service', from: 'Period start', to: 'Period end', duedate: 'Due date', amount: 'Amount excluding VAT (€)', rate: 'VAT (%)' },
     title: 'Electronic invoices',
     invoice: 'Invoice',
     help: 'In France, the suppliers progressively send their invoices to the professionals through registered platforms. Connect the account of the condominium to receive them here. This is optional: you can still enter the invoices by hand. The calls for funds are not invoices, and are not concerned.',
@@ -323,6 +324,7 @@ const fr = {
     }
   },
   einvoice: {
+    fee: { help: 'Factures de cette organisation. Complétez son adresse française de facturation dans les paramètres avant de facturer vos honoraires.', new: 'Facturer des honoraires', confirm: 'Utilisez le prochain numéro de votre séquence. La validation transmet cette facture à la plateforme connectée. Vérifiez le destinataire, les dates et la TVA.', send: 'Envoyer la facture', number: 'Numéro de facture', name: 'Nom du client', siren: 'SIREN du client', address: 'Adresse de facturation', label: 'Prestation', from: 'Début de période', to: 'Fin de période', duedate: 'Échéance', amount: 'Montant HT (€)', rate: 'TVA (%)' },
     title: 'Factures électroniques',
     invoice: 'Facture',
     help: 'Les fournisseurs envoient progressivement leurs factures aux professionnels par des plateformes agréées. Connectez le compte de la copropriété pour les recevoir ici. C\'est facultatif : vous pouvez toujours saisir les factures à la main. Les appels de fonds ne sont pas des factures et ne sont pas concernés.',

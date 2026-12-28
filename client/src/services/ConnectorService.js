@@ -12,8 +12,8 @@ class ConnectorService extends BaseService {
     return this.api.request({ method, url: '/condominium/' + condoid + path, data, params }).then(this.returnResponse)
   }
 
-  async save (condoid, path, filename, type) {
-    const { data } = await this.api.get('/condominium/' + condoid + path, { responseType: 'arraybuffer' })
+  async save (condoid, path, filename, type, hoaid = undefined) {
+    const { data } = await this.api.get((hoaid ? '/hoa/' + hoaid : '/condominium/' + condoid) + path, { responseType: 'arraybuffer' })
     download(filename, data, type)
   }
 

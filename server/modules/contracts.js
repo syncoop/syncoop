@@ -106,6 +106,7 @@ export const CONTRACTS = {
   legalrates: { single: true, functions: ['fetchPage'] },
   /** `fetchIndexes()` returns a list of `{ type, values }`: IRL, ILC or ILAT, and the values by quarter, such as 2025-T3. */
   rentindexes: { single: true, functions: ['fetchIndexes'] },
+  market: { functions: ({ method }) => ['index', 'building', 'yield'].includes(method) ? ['evaluate'] : ['towns', 'sales'] },
   pdfsign: { account: true, functions: ['sign'] },
   vault: { single: true, functions: ['enrol', 'active', 'deposit', 'account'] },
   timestamp: { single: true, functions: ['stamp'] },
