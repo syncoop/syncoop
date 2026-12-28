@@ -18,7 +18,9 @@ export function readSeries(xml) {
   const series = [];
   for (const [tag] of xml.matchAll(/<(?:Series|Obs)\b[^>]*>/g)) {
     if (tag.startsWith('<Series')) {
-      series.push({ type: SERIES[getAttribute(tag, 'IDBANK')], values: {} });
+      const id = getAttribute(tag, 'IDBANK');
+      const region = { '010760507': 'corsica', '010760509': 'overseas' }[id];
+      series.push({ type: SERIES[id], ...(region && { region }), values: {} });
     } else {
       const quarter = getAttribute(tag, 'TIME_PERIOD')?.replace(/^(\d{4})-Q([1-4])$/, '$1-T$2');
       const value = Number(getAttribute(tag, 'OBS_VALUE'));

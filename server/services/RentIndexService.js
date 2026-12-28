@@ -14,7 +14,7 @@ export default class RentIndexService {
     return (await this.container.get('module').getFirst('rentindexes'))?.fetchIndexes() || [];
   }
 
-  /** Asked only when a manager opens a revision, and kept some hours. */
+  /** Shared by lease creation and revisions. */
   async getSeries() {
     if (Date.now() >= this.expires) {
       // The next ones do not wait for a service which does not answer

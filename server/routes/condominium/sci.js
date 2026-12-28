@@ -77,6 +77,7 @@ export default function (app, container) {
 
   // Only the managers write to the tenants: the associates and the accountants don't need how to contact them
   const hideContacts = (req, lease) => (!lease || req.permissions.includes('write') ? lease : { ...lease, tenants: lease.tenants.map(({ firstname, lastname }) => ({ firstname, lastname })), ...(lease.aid && { aid: { ...lease.aid, claimnumber: undefined } }) });
+  route('get', '/rentindexes', 'write', () => container.get('rentindex').getSeries());
   route('get', '/leases', 'read', async (condo, { req }) => (await rentals.getAll(condo._id)).map((lease) => hideContacts(req, lease)));
   route('get', '/lease/:itemid', 'read', async (condo, { req, itemid }) => hideContacts(req, await rentals.getById(condo._id, itemid)));
   route('post', '/lease', 'write', (condo, { body }) => rentals.create(condo._id, body), 'scilease');

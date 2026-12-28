@@ -130,6 +130,10 @@ describe('Rentals of an SCI', () => {
       const { status, data } = await c.f('GET', '/lease/' + lease._id + '/adjustment');
       expect(status, JSON.stringify(data)).to.equal(200);
       expect(data).to.deep.include({ blocked: false, index: { quarter: NEXT + '-T3', value: 148.06 }, charges: { year: YEAR, costs: 720, provision: 60 } });
+      const indexes = await c.f('GET', '/rentindexes');
+      expect(indexes.status).to.equal(200);
+      expect(indexes.data[1].region).to.equal('corsica');
+      expect(indexes.data[1].values[YEAR + '-T3']).to.equal(143);
       expect(iso(data.date)).to.equal(NEXT + '-01-01');
       const revise = (charges) => c.f('PUT', '/lease/' + lease._id + '/revision', { ...data.index, date: plus(0), charges });
       expect((await revise(-1)).status).to.equal(400);

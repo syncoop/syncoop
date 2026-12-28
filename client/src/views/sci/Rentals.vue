@@ -35,6 +35,7 @@
 
 <script>
 import FormDialog from '@/components/FormDialog.vue'
+import { createIndexUpdater } from '@/utils/rentIndex'
 import MoneyValue from '@/components/MoneyValue.vue'
 import SCIService from '@/services/SCIService'
 import sci, { getToday, isVatLiable } from '@/utils/sci'
@@ -79,6 +80,10 @@ export default {
       const getType = values => this.getProperty(values)?.type || 'dwelling'
       this.openForm({
         title: this.$t('sci.lease'),
+        changed: createIndexUpdater(async () => {
+          const [series, buildings] = await Promise.all([this.get('/rentindexes'), this.get('/buildings').catch(() => [])])
+          return { series, buildings }
+        }, values => this.getProperty(values), getToday()),
         text: this.$t('sci.lease_help'),
         fields: values => [
           { key: 'property', label: this.$t('sci.property'), type: 'select', required: true, items: this.properties.filter(({ saledate }) => !saledate).map(({ _id, label }) => ({ value: _id, label })) },

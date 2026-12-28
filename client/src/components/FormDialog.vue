@@ -72,6 +72,14 @@ export default {
       return typeof fields === 'function' ? fields(this.values) : fields
     }
   },
+  watch: {
+    values: {
+      deep: true,
+      handler (values) {
+        if (this.shown) this.options.changed?.(values)
+      }
+    }
+  },
   methods: {
     isNumber ({ type }) {
       return type === 'money' || type === 'number'
