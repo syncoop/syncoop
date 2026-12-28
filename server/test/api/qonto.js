@@ -68,9 +68,13 @@ describe('Qonto', () => {
     ({ state } = qonto);
     c = await createSCI({ company: { siren: SIREN, vat: 'quarter', address } });
   });
-  after(() => {
+  after(async () => {
     documents.renderPDF = renderPDF;
     qonto.stop();
+    // Hourly invoice jobs in later suites visit every connected company.
+    if (c) {
+      await context.db.collection('connectors').deleteOne({ condo: new ObjectId(c.condo._id), kind: 'einvoice', provider: 'qonto' });
+    }
   });
 
   it('Should refuse a wrong key, or the one of another company or of other accounts', async () => {

@@ -159,6 +159,10 @@ describe('Pictures of the buildings', () => {
   });
 
   it('Should try again later when a service does not answer', async () => {
+    // Finish other suites' pending buildings before simulating an outage. The job
+    // stops after three consecutive failures, regardless of which building failed.
+    await service.runHourly();
+    await context.db.collection('pictures').deleteOne({ target: new ObjectId(set._id) });
     answers['panoramax.xyz'] = { status: 503 };
     answers['wms-r'] = { status: 503 };
     await service.runHourly();

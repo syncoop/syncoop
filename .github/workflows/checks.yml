@@ -22,7 +22,7 @@ jobs:
       run:
         working-directory: server
     env:
-      PUPPETEER_SKIP_DOWNLOAD: "true"
+      BROWSER_ARGUMENTS: --no-sandbox
     steps:
       # With the tags: they tell which migrations were released
       - uses: actions/checkout@v4
@@ -34,6 +34,10 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+      # The API tests render invoices, letters and other PDF documents.
+      - run: npx puppeteer browsers install chrome
       - run: npm test
       # Only told: some advisories of email-templates and axe have no fixed version. They are about hostile HTML, and only our own templates are read
       - name: Known vulnerabilities

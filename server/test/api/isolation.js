@@ -9,7 +9,8 @@ const PUBLIC = [
   'get /vote', 'get /delivery', 'get /sign', 'post /sign', 'get /pay', 'put /auth/lostpassword/:email', 'post /auth/resetpassword/:email/:code',
   'get /modules/public', 'post /oauth/register', 'post /oauth/token', 'post /oauth/revoke'
 ];
-const isPublic = (route) => PUBLIC.includes(route) || /^\w+ \/(vote|representative|delivery|sign|pay)\//.test(route);
+// The CalDAV discovery redirect accepts every method. Its destination checks credentials.
+const isPublic = (route) => PUBLIC.includes(route) || route.endsWith(' /.well-known/caldav') || /^\w+ \/(vote|representative|delivery|sign|pay)\//.test(route);
 
 /** Every route of the server is called: a new one without the right check makes these tests fail. */
 describe('Isolation', function () {
