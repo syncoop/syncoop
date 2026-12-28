@@ -732,7 +732,7 @@ const routes = [
   },
   {
     path: '/admin',
-    component: MainLayout,
+    component: () => import('../views/Layout/AdminLayout.vue'),
     name: 'Administration',
     redirect: '/admin/dashboard',
     children: [
@@ -741,6 +741,18 @@ const routes = [
         name: 'Admin Dashboard',
         meta: { breadCrumb: 'menu.dashboard' },
         component: () => import('../views/Admin/Dashboard.vue')
+      },
+      {
+        path: 'organisations',
+        name: 'Admin Organisations',
+        meta: { breadCrumb: 'hoa.title' },
+        component: () => import('../views/Admin/Organisations.vue')
+      },
+      {
+        path: 'audit',
+        name: 'Admin Audit',
+        meta: { breadCrumb: 'auditLog.title' },
+        component: () => import('../components/AuditLog.vue')
       },
       {
         path: 'users',

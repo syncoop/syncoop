@@ -2,7 +2,7 @@
 
 ## Consulter une organisation
 
-Depuis le tableau de bord d’administration, choisir une organisation et indiquer
+Dans Administration → Organisations, choisir une organisation et indiquer
 une référence de ticket de 5 à 300 caractères. Le propriétaire voit ce motif.
 Ne pas y saisir de nom de client, de détail financier ou de secret.
 
@@ -21,7 +21,7 @@ dont la restauration des archives, ne sont pas incluses.
 
 ## Lire le journal
 
-Le tableau de bord administrateur donne accès au journal global après connexion
+Administration → Journal d’audit donne accès au journal global après connexion
 forte. Le propriétaire consulte le journal de son organisation dans les paramètres,
 onglet Journal d’audit. Le filtre de date utilise le jour UTC. L’affichage des
 heures suit le fuseau du navigateur. Les entrées se chargent par lots de 100.

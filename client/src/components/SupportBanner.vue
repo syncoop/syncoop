@@ -22,7 +22,7 @@ const closing = ref(false)
 let timer
 function leave () {
   setSupport(null)
-  window.location.replace(router.resolve('/admin/dashboard').href)
+  window.location.replace(router.resolve('/admin/organisations').href)
 }
 function tick () {
   if (!support.value) return

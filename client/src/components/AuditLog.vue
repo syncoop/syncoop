@@ -1,5 +1,5 @@
 <template>
-  <section>
+  <section class="w-100">
     <h3 class="text-headline-large mb-4">{{ t('auditLog.title') }}</h3>
     <v-alert v-if="denied" class="mb-4" type="info">{{ t('auditLog.denied') }}</v-alert>
     <form class="d-flex flex-wrap ga-2 mb-3" @submit.prevent="load()">
