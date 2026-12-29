@@ -27,7 +27,7 @@ export const INVADERS = {
   tax: ['property_tax', 'cfe', 'csg', 'vat', 'form', 'stamp', 'waste', 'vacancy', 'surcharge'],
   charge: ['call', 'fees', 'copy', 'postage', 'elevator', 'cleaning', 'water', 'insurance', 'bulbs', 'hedge', 'badge', 'meters'],
   trouble: ['leak', 'boiler', 'intercom', 'gate', 'item27', 'pigeons', 'rats', 'late', 'fire', 'cellar', 'drill', 'wasps', 'outage', 'bins', 'keys'],
-  friend: ['housing_aid', 'tenant', 'bank', 'caretaker', 'neighbour', 'plumber', 'treasurer'],
+  friend: ['housing_aid', 'tenant', 'bank', 'caretaker', 'neighbour', 'plumber'],
   boss: ['roof', 'facade', 'audit', 'standards', 'pipes', 'asbestos', 'foundation']
 }
 export const BONUSES = ['subsidy', 'volunteer', 'unanimity']

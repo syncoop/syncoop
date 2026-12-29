@@ -2,6 +2,7 @@
   <div>
     <div class="d-flex align-center flex-wrap ga-1">
       <slot />
+      <PropertyLocality :condoid="condoid" :target="target" />
       <v-btn v-if="canEstimate" variant="text" color="primary" size="small" :icon="!!$slots.default" :loading="busy" :disabled="busy"
         :title="$t('sci.market.calculate')" :aria-label="$t('sci.market.calculate')" @click="load(true)">
         <v-icon icon="mdi-calculator" />
@@ -66,13 +67,14 @@
 
 <script>
 import MarketValues from '@/components/MarketValues.vue'
+import PropertyLocality from './PropertyLocality.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import ConnectorService from '@/services/ConnectorService'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'PropertyMarket',
-  components: { FormDialog, MarketValues },
+  components: { PropertyLocality, FormDialog, MarketValues },
   props: { condoid: String, target: String, lot: Boolean, canEstimate: { type: Boolean, default: true } },
   data: () => ({ started: false, busy: false, open: false, info: {}, index: null, postcode: '', towns: null, type: null, code: null, result: null }),
   computed: {

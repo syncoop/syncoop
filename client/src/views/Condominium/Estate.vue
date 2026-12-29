@@ -14,7 +14,7 @@
         {{ $t('form.properties') }}
       </v-tab>
     </v-tabs>
-    <PropertyMarket v-if="condoStore.hasWritePermission" v-show="tab === 'summary' || tab === 'history'" :key="$route.params.estateid" lot :condoid="$route.params.condoid" :target="$route.params.estateid" />
+    <PropertyMarket :can-estimate="condoStore.hasWritePermission" v-show="tab === 'summary' || tab === 'history'" :key="$route.params.estateid" lot :condoid="$route.params.condoid" :target="$route.params.estateid" />
     <v-tabs-window v-model="tab">
       <v-tabs-window-item value="summary">
         <EstateSummary :estate="estate" :readOnly="!condoStore.hasWritePermission" @change="refresh" />

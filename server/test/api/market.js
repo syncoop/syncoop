@@ -30,8 +30,21 @@ describe('Property acquisitions and municipal prices', () => {
     expect((await search({ postcode: '33000' })).status).to.equal(404);
     const modules = (await import('../../container.js')).default.get('module');
     const xml = '<Series IDBANK="010567062"><Obs TIME_PERIOD="2022-Q1" OBS_VALUE="100"/><Obs TIME_PERIOD="2025-Q3" OBS_VALUE="112"/></Series>';
-    const provider = useProviders(url => url.includes('bdm.insee.fr') ? { body: Buffer.from(xml) } : ({
-      body: url.includes('geo.api.gouv.fr') ? [{ nom: 'Bordeaux', code: '33063', population: 260000 }] : { data: [] }
+    const provider = useProviders(url => url.includes('bdm.insee.fr') ? { body: Buffer.from(xml) } : url.includes('gaspar') ? {
+      body: { data: [{ code_insee: '33063', risques_detail: [
+        { num_risque: '112', libelle_risque_long: 'Crue' },
+        { num_risque: '11', libelle_risque_long: 'Inondation' },
+        { num_risque: '112', libelle_risque_long: 'Crue' },
+        { libelle_risque_long: 'Séisme' }
+      ] }] }
+    } : ({
+      body: url.includes('geocodage/search') ? { features: [{
+        geometry: { coordinates: [0, 0] }, properties: { type: 'housenumber', score: 0.95, postcode: '33000', id: 'TEST' }
+      }] } : url.includes('data.ademe.fr') ? { results: [{ numero_dpe: 'TEST', etiquette_dpe: 'B' }] }
+        : url.includes('cadastre/parcelle') ? { features: [{ properties: { idu: 'TEST', contenance: 123 } }] }
+          : url.includes('zone-urba') ? { features: [{ properties: { libelle: 'UA' } }] }
+            : url.includes('geocodage/reverse') ? { features: [{ properties: { category: ['école'], distance: 45 } }] }
+              : url.includes('geo.api.gouv.fr') ? [{ nom: 'Bordeaux', code: '33063', population: 260000, surface: 4900 }] : { data: [] }
     }));
     try {
       await modules.setActive('dvf', true);
@@ -46,14 +59,49 @@ describe('Property acquisitions and municipal prices', () => {
       expect(card.data.summary).to.include({ count: 1, mean: 246400, code: '33063' });
       expect(provider.calls).to.have.length(3);
       expect(provider.calls.at(-1).url).not.to.include('67000');
+      const locality = async () => (await api('GET', sci.base + '/market/' + sci.property._id + '/locality', { token: c.admin.token })).data;
+      expect(await locality()).to.eql({});
+      const user = await createUser();
+      const access = () => api('GET', c.base + '/market/locality/enabled', { token: user.token });
+      expect((await call('GET', undefined, user.token, '/locality')).status).not.to.equal(200);
+      await api('POST', c.base + '/estate/' + estate + '/owner', { token: c.admin.token, body: { type: 'user', user: { email: user.email } } });
+      expect((await access()).data).to.eql({ enabled: false });
+      await modules.setActive('commune', true);
+      expect((await access()).data).to.eql({ enabled: true });
+      const read = await call('GET', undefined, user.token, '/locality');
+      expect(read.status).to.equal(200);
+      expect(read.data).to.have.keys('town');
+      expect((await call('GET', undefined, user.token)).status).to.equal(401);
+      expect((await locality()).town).to.include({ area: 49, name: 'Bordeaux' });
+      await modules.setActive('georisques', true);
+      const hazards = [{ title: 'Inondation', details: ['Crue'] }, { title: 'Séisme', details: [] }];
+      expect((await locality()).hazards).to.eql(hazards);
+      await modules.setActive('commune', false);
+      expect(await locality()).to.eql({ town: { code: '33063', name: 'Bordeaux' }, hazards });
+      const nearby = () => api('GET', sci.base + '/market/' + sci.property._id + '/nearby', { token: c.admin.token });
+      expect((await nearby()).status).to.equal(404);
+      for (const id of ['loyers', 'cadastre', 'urbanisme', 'proximite', 'dpe']) await modules.setActive(id, true);
+      const info = await locality();
+      expect(info).not.to.have.property('rent');
+      expect(info.sources).to.have.length(4);
+      // The lot is in Strasbourg. Never substitute the linked SCI's Bordeaux address.
+      expect((await call('GET', undefined, user.token, '/nearby')).data).to.eql({ reason: 'noPoint' });
+      expect(provider.calls.at(-1).url).to.include('67000');
+      const { values: local } = (await nearby()).data;
+      expect(local.dpe[0].energy).to.equal('B');
+      expect(local.cadastre[0].area).to.equal(123);
+      expect(local.urbanisme.zones).to.eql(['UA']);
+      expect(local.urbanisme.easements).to.equal(null);
+      expect(local.proximite[0].distance).to.equal(45);
       expect(JSON.stringify(provider.calls)).not.to.include('220000');
     } finally {
       provider.stop();
+      for (const id of ['loyers', 'cadastre', 'urbanisme', 'proximite', 'dpe']) await modules.setActive(id, false);
+      await modules.setActive('commune', false);
+      await modules.setActive('georisques', false);
       await modules.setActive('dvf', false);
     }
-    const user = await createUser();
-    await api('POST', c.base + '/estate/' + estate + '/owner', { token: c.admin.token, body: { type: 'user', user: { email: user.email } } });
-    expect((await call('GET', undefined, user.token)).status).to.equal(401);
+
     expect((await call('DELETE', undefined, c.admin.token, '/prices/' + older.data._id)).status).to.equal(200);
     expect((await call('GET')).data.history).to.have.length(1);
   });
@@ -71,6 +119,13 @@ describe('Property acquisitions and municipal prices', () => {
     dvf.sales = async () => { throw new Error('offline'); };
     expect(await estimateMarket([index, dvf], context)).to.include({ mean: 999999, count: 1 });
     expect(await estimateMarket([], context)).not.to.have.property('mean');
+  });
+
+  it('does not guess between towns sharing a postal code', async () => {
+    const { matchTown } = await import('../../modules/municipalities.js');
+    const towns = [{ name: 'Saint-Étienne' }, { name: 'Villars' }];
+    expect(matchTown(towns, 'St Etienne')).to.equal(towns[0]);
+    expect(matchTown(towns, '')).to.equal(null);
   });
 
   it('prefers the most specific series covering the purchase quarter', async () => {
@@ -136,6 +191,43 @@ describe('Property acquisitions and municipal prices', () => {
     expect(await get()).to.eql({ reason: 'fewPeers' });
     expect((await add(3, 250000)).status).to.equal(200);
     expect(await get()).to.eql({ estimate: 200000, count: 3, median: 4000, from: date.slice(0, 7), to: date.slice(0, 7) });
+  });
+
+  it('combines a matching OLL median with at least three other active local rents', async () => {
+    const sci = await createSCI();
+    const modules = (await import('../../container.js')).default.get('module');
+    const add = async (label, rent, city = 'Strasbourg') => {
+      const property = await sci.f('POST', '/property', {
+        label, type: 'dwelling', dwellingtype: 'flat', area: 50,
+        address: { country: 'FR', street: '1 rue du Test', city, postalcode: '67000' }
+      });
+      const lease = await sci.f('POST', '/lease', {
+        property: property.data._id, tenants: [{ firstname: 'Jean', lastname: 'Test' }],
+        startdate: new Date().getUTCFullYear() + '-01-01', rent, charges: 80, deposit: 0
+      });
+      expect(lease.status).to.equal(200);
+      return lease.data._id;
+    };
+    const target = await add('Target', 999);
+    const get = async (id = target) => (await sci.f('GET', '/lease/' + id)).data.marketRent;
+    await add('A', 500);
+    await add('B', 600);
+    const elsewhere = await add('Outside', 2000, 'Unknown');
+    expect(await get()).to.equal(undefined);
+    await add('C', 700);
+    expect(await get()).to.include({ rate: 12, monthly: 600 });
+    try {
+      await modules.setActive('loyers', true);
+      expect(await get(elsewhere)).to.equal(undefined);
+      const result = await get();
+      expect(result.rate).to.be.closeTo(11.85, 0.001);
+      expect(result.sources[0]).to.eql({ id: 'rentpeers', count: 3, rate: 12 });
+      await modules.setActive('rentpeers', false);
+      expect(await get()).to.include({ rate: 11.7, monthly: 585 });
+    } finally {
+      await modules.setActive('loyers', false);
+      await modules.setActive('rentpeers', true);
+    }
   });
 
   it('reads annual rent from the active lease, excluding charges, even without DVF', async () => {

@@ -97,7 +97,7 @@ export const CONTRACTS = {
     fromServer: ({ invoiceReader: { limit, total, plan } }) => ({ limit, total, plan })
   },
   /** `find(address)` returns { longitude, latitude }, or null when the building itself is not known. */
-  geocoder: { single: true, functions: ['find'], usedBy: 'picture' },
+  geocoder: { single: true, functions: ['find'], usedBy: module => module.kind === 'picture' || (module.kind === 'locality' && module.scope === 'address') },
   /**
    * `find(position, seen)` returns null when there is nothing else than the `seen` links, or { credit, license, link, taken } with the `content` of a JPEG file. When the service forbids to keep it, there
    * is a `reference` instead, and `show(reference)` returns the content at each view.
@@ -106,7 +106,8 @@ export const CONTRACTS = {
   legalrates: { single: true, functions: ['fetchPage'] },
   /** `fetchIndexes()` returns a list of `{ type, values }`: IRL, ILC or ILAT, and the values by quarter, such as 2025-T3. */
   rentindexes: { single: true, functions: ['fetchIndexes'] },
-  market: { functions: ({ method }) => ['index', 'building', 'yield'].includes(method) ? ['evaluate'] : ['towns', 'sales'] },
+  locality: { functions: ({ scope }) => scope ? ['evaluate'] : ['lookup'] },
+  market: { functions: ({ method }) => ['index', 'building', 'yield', 'rent'].includes(method) ? ['evaluate'] : ['towns', 'sales'] },
   pdfsign: { account: true, functions: ['sign'] },
   vault: { single: true, functions: ['enrol', 'active', 'deposit', 'account'] },
   timestamp: { single: true, functions: ['stamp'] },

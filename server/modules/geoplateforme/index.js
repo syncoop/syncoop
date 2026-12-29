@@ -12,7 +12,7 @@ export default {
   name: 'IGN Géoplateforme',
   website: 'https://geoservices.ign.fr/documentation/services/services-geoplateforme/geocodage',
   data: ['place'],
-  async find({ street, postalcode, city, country }) {
+  async find({ street, postalcode, city, country }, details = false) {
     if (country !== 'FR') {
       return null;
     }
@@ -26,6 +26,8 @@ export default {
       return null;
     }
     const [longitude, latitude] = found.geometry.coordinates;
-    return { longitude, latitude };
+    if (!details) return { longitude, latitude };
+    const { id, postcode, score, label } = found.properties;
+    return { longitude, latitude, ban: id, postcode, score, label };
   }
 };

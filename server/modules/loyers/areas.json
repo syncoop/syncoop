@@ -1,0 +1,479 @@
+[
+  {
+    "name": "Agglomération d'Ajaccio",
+    "year": "2025",
+    "department": "20",
+    "all": 12,
+    "house": 12.5,
+    "flat": 12
+  },
+  {
+    "name": "Agglomération d'Alençon",
+    "year": "2025",
+    "department": "61",
+    "all": 8.3,
+    "house": 7.5,
+    "flat": 9.3
+  },
+  {
+    "name": "Agglomération d'Alès",
+    "year": "2025",
+    "department": "30",
+    "all": 8.4,
+    "house": 8.8,
+    "flat": 8.2
+  },
+  {
+    "name": "Agglomération d'Annemasse",
+    "year": "2025",
+    "department": "74",
+    "all": 15.5,
+    "house": 15.3,
+    "flat": 15.6
+  },
+  {
+    "name": "Agglomération d'Arras",
+    "year": "2025",
+    "department": "62",
+    "all": 10.2,
+    "house": 8.5,
+    "flat": 10.9
+  },
+  {
+    "name": "Agglomération de Bastia",
+    "year": "2025",
+    "department": "20",
+    "all": 11.1,
+    "house": 10.4,
+    "flat": 11.1
+  },
+  {
+    "name": "Agglomération de Besançon",
+    "year": "2025",
+    "department": "25",
+    "all": 10.5,
+    "house": 9.5,
+    "flat": 10.5
+  },
+  {
+    "name": "Agglomération de Bordeaux",
+    "year": "2025",
+    "department": "33",
+    "all": 12.8,
+    "house": 11.3,
+    "flat": 13.1
+  },
+  {
+    "name": "Agglomération de Brest",
+    "year": "2025",
+    "department": "29",
+    "all": 9.9,
+    "house": 9,
+    "flat": 10.1
+  },
+  {
+    "name": "Agglomération de Chalon-sur-Saône",
+    "year": "2025",
+    "department": "71",
+    "all": 8.9,
+    "house": 8.8,
+    "flat": 8.9
+  },
+  {
+    "name": "Agglomération de Châteauroux",
+    "year": "2025",
+    "department": "36",
+    "all": 8.1,
+    "house": 8,
+    "flat": 8.3
+  },
+  {
+    "name": "Agglomération de Clermont-Ferrand",
+    "year": "2025",
+    "department": "63",
+    "all": 10,
+    "house": 8.8,
+    "flat": 10.3
+  },
+  {
+    "name": "Agglomération de Draguignan",
+    "year": "2025",
+    "department": "83",
+    "all": 10.9,
+    "house": 10,
+    "flat": 11
+  },
+  {
+    "name": "Agglomération de Fréjus",
+    "year": "2025",
+    "department": "83",
+    "all": 14,
+    "house": 12.2,
+    "flat": 14.2
+  },
+  {
+    "name": "Agglomération de La Rochelle",
+    "year": "2025",
+    "department": "17",
+    "all": 12.9,
+    "house": 11.3,
+    "flat": 13.8
+  },
+  {
+    "name": "Agglomération de Lille",
+    "year": "2025",
+    "department": "59",
+    "all": 12.3,
+    "house": 9.9,
+    "flat": 13
+  },
+  {
+    "name": "Agglomération de Mâcon",
+    "year": "2025",
+    "department": "71",
+    "all": 8.8,
+    "house": 9.1,
+    "flat": 8.7
+  },
+  {
+    "name": "Agglomération de Montauban",
+    "year": "2025",
+    "department": "82",
+    "all": 9,
+    "house": 8.1,
+    "flat": 9.5
+  },
+  {
+    "name": "Agglomération de Montbéliard",
+    "year": "2025",
+    "department": "25",
+    "all": 8.2,
+    "house": 7.8,
+    "flat": 8.3
+  },
+  {
+    "name": "Agglomération de Montpellier",
+    "year": "2025",
+    "department": "34",
+    "all": 13.7,
+    "house": 11.9,
+    "flat": 14
+  },
+  {
+    "name": "Agglomération de Nancy",
+    "year": "2025",
+    "department": "54",
+    "all": 10.5,
+    "house": 9.4,
+    "flat": 10.5
+  },
+  {
+    "name": "Agglomération de Nantes",
+    "year": "2025",
+    "department": "44",
+    "all": 12.2,
+    "house": 10.8,
+    "flat": 12.4
+  },
+  {
+    "name": "Agglomération de Nîmes",
+    "year": "2025",
+    "department": "30",
+    "all": 10.7,
+    "house": 10.3,
+    "flat": 10.9
+  },
+  {
+    "name": "Agglomération de Niort",
+    "year": "2025",
+    "department": "79",
+    "all": 8.7,
+    "house": 8.1,
+    "flat": 9.7
+  },
+  {
+    "name": "Agglomération de Rennes",
+    "year": "2025",
+    "department": "35",
+    "all": 12,
+    "house": 9.6,
+    "flat": 12.2
+  },
+  {
+    "name": "Agglomération de Rochefort",
+    "year": "2025",
+    "department": "17",
+    "all": 10,
+    "house": 9.4,
+    "flat": 10.7
+  },
+  {
+    "name": "Agglomération de Saint-Malo",
+    "year": "2025",
+    "department": "35",
+    "all": 10.6,
+    "house": 8.5,
+    "flat": 11.6
+  },
+  {
+    "name": "Agglomération de Sète",
+    "year": "2025",
+    "department": "34",
+    "all": 11.5,
+    "house": 11.6,
+    "flat": 11.4
+  },
+  {
+    "name": "Agglomération de Toulon",
+    "year": "2025",
+    "department": "83",
+    "all": 12.9,
+    "house": 12.7,
+    "flat": 12.9
+  },
+  {
+    "name": "Agglomération de Toulouse",
+    "year": "2025",
+    "department": "31",
+    "all": 12.1,
+    "house": 10.9,
+    "flat": 12.3
+  },
+  {
+    "name": "Agglomération de Tours",
+    "year": "2025",
+    "department": "37",
+    "all": 11.5,
+    "house": 10,
+    "flat": 11.8
+  },
+  {
+    "name": "Agglomération de Vitré",
+    "year": "2025",
+    "department": "35",
+    "all": 7.9,
+    "house": 7.4,
+    "flat": 8.9
+  },
+  {
+    "name": "Agglomération du Grand Annecy",
+    "year": "2025",
+    "department": "74",
+    "all": 14.5,
+    "house": 13.6,
+    "flat": 14.6
+  },
+  {
+    "name": "Agglomération parisienne",
+    "year": "2025",
+    "department": "75",
+    "all": 20.8,
+    "house": 15.8,
+    "flat": 21.2
+  },
+  {
+    "name": "Agglomération parisienne (hors Paris)",
+    "year": "2025",
+    "department": "75",
+    "all": 18.3,
+    "house": 15.7,
+    "flat": 18.5
+  },
+  {
+    "name": "Agglomérations d'Aix-Marseille et Arles",
+    "year": "2025",
+    "department": "13",
+    "all": 13.3,
+    "house": 12.5,
+    "flat": 13.5
+  },
+  {
+    "name": "Auray Quiberon Terre Atlantique",
+    "year": "2025",
+    "department": "56",
+    "all": 10.2,
+    "house": 9,
+    "flat": 11
+  },
+  {
+    "name": "Communauté d'agglomération du Bocage Bressuirais",
+    "year": "2025",
+    "department": "79",
+    "all": 7,
+    "house": 6.7,
+    "flat": 8.3
+  },
+  {
+    "name": "Communauté d'agglomération Grand Chambéry et Cœur de Savoie",
+    "year": "2025",
+    "department": "73",
+    "all": 11.6,
+    "house": 10.6,
+    "flat": 11.7
+  },
+  {
+    "name": "Communauté d'agglomération Grand Lac",
+    "year": "2025",
+    "department": "73",
+    "all": 12.6,
+    "house": 12.2,
+    "flat": 12.7
+  },
+  {
+    "name": "Communautés de communes Mellois en Poitou et Haut Val de Sèvres",
+    "year": "2025",
+    "department": "79",
+    "all": 6.3,
+    "house": 6,
+    "flat": 8
+  },
+  {
+    "name": "Communautés de communes Terres des Confluences et Grand Sud Tarn",
+    "year": "2025",
+    "department": "82",
+    "all": 8,
+    "house": 7.6,
+    "flat": 8.7
+  },
+  {
+    "name": "Communes rurales de l'OLL du Morbihan",
+    "year": "2025",
+    "department": "56",
+    "all": 9.5,
+    "house": 9.2,
+    "flat": 10
+  },
+  {
+    "name": "Eurométropole de Strasbourg",
+    "year": "2025",
+    "department": "67",
+    "all": 11.6,
+    "house": 8.9,
+    "flat": 11.7
+  },
+  {
+    "name": "Golfe de Saint-Tropez",
+    "year": "2025",
+    "department": "83",
+    "all": 14.6,
+    "house": 13.5,
+    "flat": 14.7
+  },
+  {
+    "name": "Golfe du Morbihan - Vannes Agglomération",
+    "year": "2025",
+    "department": "56",
+    "all": 10.9,
+    "house": 9.5,
+    "flat": 11.3
+  },
+  {
+    "name": "Haut Var",
+    "year": "2025",
+    "department": "83",
+    "all": 10.9,
+    "house": 10.8,
+    "flat": 11.4
+  },
+  {
+    "name": "Île de La Réunion",
+    "year": "2025",
+    "department": "97",
+    "all": 11.2,
+    "house": 10,
+    "flat": 12.2
+  },
+  {
+    "name": "L7500",
+    "year": "2025",
+    "department": "75",
+    "all": 27.3,
+    "flat": 27.3
+  },
+  {
+    "name": "La Roche-sur-Yon Agglomération",
+    "year": "2025",
+    "department": "85",
+    "all": 9.6,
+    "house": 8.5,
+    "flat": 10.6
+  },
+  {
+    "name": "Les Sables d'Olonne Agglomération",
+    "year": "2025",
+    "department": "85",
+    "all": 11.3,
+    "house": 10.3,
+    "flat": 12
+  },
+  {
+    "name": "Paris intra-muros",
+    "year": "2025",
+    "department": "75",
+    "all": 27.3,
+    "flat": 27.3
+  },
+  {
+    "name": "Pays de Challans",
+    "year": "2025",
+    "department": "85",
+    "all": 9.4,
+    "house": 9,
+    "flat": 10.7
+  },
+  {
+    "name": "Pays de Lorient",
+    "year": "2025",
+    "department": "56",
+    "all": 10.4,
+    "house": 9.7,
+    "flat": 10.6
+  },
+  {
+    "name": "Pays de Saint Gilles Croix de Vie",
+    "year": "2025",
+    "department": "85",
+    "all": 9.8,
+    "house": 9.2,
+    "flat": 11.6
+  },
+  {
+    "name": "Porte des Maures et Moyen Var",
+    "year": "2025",
+    "department": "83",
+    "all": 11.5,
+    "house": 11,
+    "flat": 11.7
+  },
+  {
+    "name": "Sud Loire - proche Haute-Loire",
+    "year": "2025",
+    "department": "42",
+    "all": 8,
+    "house": 7.8,
+    "flat": 8
+  },
+  {
+    "name": "Thonon agglomération et Pays d'Evian",
+    "year": "2025",
+    "department": "74",
+    "all": 13.1,
+    "house": 12.9,
+    "flat": 13.2
+  },
+  {
+    "name": "Unité urbaine Cluses",
+    "year": "2025",
+    "department": "74",
+    "all": 11.8,
+    "flat": 11.8
+  },
+  {
+    "name": "Unité urbaine de l'agglomération de Bayonne",
+    "year": "2025",
+    "department": "64",
+    "all": 11.4,
+    "house": 10.2,
+    "flat": 11.7
+  }
+]

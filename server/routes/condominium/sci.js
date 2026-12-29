@@ -1,3 +1,4 @@
+import { estimateRent } from '../../services/market.js';
 import { connectFeed, listFeeds, refreshFeed } from '../../services/seasonconnections.js';
 import * as sci from '../../db/sci.js';
 import { change } from '../../services/lock.js';
@@ -80,7 +81,11 @@ export default function (app, container) {
   const hideContacts = (req, lease) => (!lease || req.permissions.includes('write') ? lease : { ...lease, tenants: lease.tenants.map(({ firstname, lastname }) => ({ firstname, lastname })), ...(lease.aid && { aid: { ...lease.aid, claimnumber: undefined } }) });
   route('get', '/rentindexes', 'write', () => container.get('rentindex').getSeries());
   route('get', '/leases', 'read', async (condo, { req }) => (await rentals.getAll(condo._id)).map((lease) => hideContacts(req, lease)));
-  route('get', '/lease/:itemid', 'read', async (condo, { req, itemid }) => hideContacts(req, await rentals.getById(condo._id, itemid)));
+  route('get', '/lease/:itemid', 'read', async (condo, { req, itemid }) => {
+    const lease = await rentals.getById(condo._id, itemid);
+    if (lease) lease.marketRent = await estimateRent(lease, container);
+    return hideContacts(req, lease);
+  });
   route('post', '/lease', 'write', (condo, { body }) => rentals.create(condo._id, body), 'scilease');
   route('put', '/lease/:itemid', 'write', (condo, { body, itemid }) => rentals.update(condo._id, itemid, body), 'scilease');
   route('delete', '/lease/:itemid', 'write', (condo, { itemid }) => rentals.remove(condo._id, itemid), 'scilease');

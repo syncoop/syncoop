@@ -8,6 +8,7 @@
         <tbody>
           <tr v-if="lease.kind"><th>{{ $t('sci.kind.title') }}</th><td>{{ $t('sci.kind.' + lease.kind) }}</td></tr>
           <tr v-if="lease.current"><th>{{ $t(isFarm ? 'sci.rural.rent' : 'sci.rent') }}</th><td><MoneyValue :value="lease.current.rent" nomark /><template v-if="isFarm"> ({{ $t('sci.rural.paid', { months: months }) }})</template></td></tr>
+          <LocalRent v-if="lease.marketRent" :rent="lease.marketRent" :current="lease.current?.rent" />
           <tr v-if="lease.current"><th>{{ $t(lease.flatcharges ? 'sci.kind.flat' : (isFarm ? 'sci.rural.charges' : 'sci.charges')) }}</th><td><MoneyValue :value="lease.current.charges" nomark /></td></tr>
           <tr v-if="lease.aid"><th>{{ $t('sci.aid.title') }}</th><td>{{ [$t('sci.aid.' + lease.aid.office), lease.aid.amount > 0 && formatAmount(lease.aid.amount) + ' €', lease.aid.direct && $t('sci.aid.rest', { amount: formatAmount(lease.own) + ' €' })].filter(Boolean).join(' - ') }}</td></tr>
           <tr v-if="lease.vat"><th>{{ $t('sci.vat.rate') }}</th><td>{{ lease.vat }} %</td></tr>
@@ -80,6 +81,7 @@ import LeaseAid from '@/components/sci/LeaseAid.vue'
 import LeaseDocuments from '@/components/sci/LeaseDocuments.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import ConnectorService from '@/services/ConnectorService'
+import LocalRent from '@/components/LocalRent.vue'
 import SCIService from '@/services/SCIService'
 import { formatAmount } from '@/plugins/format'
 import { getAidValues, getIndexFields, getLeaseFields, getLeaseValues, getMonths, isRural } from '@/utils/lease'
@@ -89,6 +91,7 @@ export default {
   name: 'SCILease',
   mixins: [sci],
   components: {
+    LocalRent,
     VaultPanel,
     FormDialog,
     LeaseAid,

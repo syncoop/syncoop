@@ -1,3 +1,4 @@
+import { matchTown } from '../modules/municipalities.js';
 import * as estates from '../db/estates.js';
 import * as estatesets from '../db/estatesets.js';
 import * as condominiums from '../db/condominiums.js';
@@ -43,7 +44,7 @@ export async function propertyContext(condo, target) {
       }
     }
     if (property.type === 'dwelling') type ||= property.building ? 'flat' : 'dwelling';
-    return { history, address, area, type, lot, property };
+    return { history, address, ownAddress: property.address, area, type, lot, property };
   }
   const estate = await estates.getById(condo._id, target);
   if (!estate) return null;
@@ -66,11 +67,29 @@ export async function propertyContext(condo, target) {
       if (!history.some(item => +item.date === +date)) history.push({ date, price, linked: true });
     }
   }
-  return { property, lot: { condo, estate }, address: building?.address || property?.address, type, area: squareMetres(condo, estate) || property?.area, history: history.sort((a, b) => b.date - a.date) };
+  return { property, lot: { condo, estate }, address: building?.address || property?.address, ownAddress: building?.address, type, area: squareMetres(condo, estate) || property?.area, history: history.sort((a, b) => b.date - a.date) };
 }
 
 const types = { dwelling: 'apt_maison', flat: 'appartement', house: 'maison', commercial: 'local' };
-const normalize = name => (name || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\bste\b/g, 'sainte').replace(/\bst\b/g, 'saint').replace(/[^a-z0-9]/g, '');
+
+export async function estimateRent(lease, container) {
+  const property = lease?.refs.property;
+  if (property?.type !== 'dwelling' || lease.paymentmonths?.length) return;
+  const modules = (await container.get('module').getActive('market')).filter(item => item.method === 'rent');
+  if (!modules.length) return;
+  const { address, area } = property;
+  const type = property.dwellingtype || (property.building ? 'flat' : 'dwelling');
+  const results = await Promise.allSettled(modules.map(async service =>
+    service.evaluate({ property, lease, type, area, address }, container)));
+  const sources = [];
+  for (const [i, result] of results.entries()) {
+    if (result.status === 'rejected') container.get('logger').warn('Rent estimate unavailable: ' + modules[i].id);
+    else if (Number.isFinite(result.value?.rate) && result.value.rate > 0) sources.push({ id: modules[i].id, ...result.value });
+  }
+  if (!sources.length) return;
+  const rate = sources.reduce((sum, item) => sum + item.rate, 0) / sources.length;
+  return { sources, rate, ...(area > 0 && { monthly: Math.round(rate * area) }) };
+}
 
 export async function estimateMarket(modules, { address, history, type, area }, building) {
   const index = modules.find(item => item.method === 'index');
@@ -80,9 +99,9 @@ export async function estimateMarket(modules, { address, history, type, area }, 
   async function local() {
     if (!dvf || address?.country !== 'FR' || !/^\d{5}$/.test(postcode)) return;
     result.towns = await dvf.towns(postcode);
-    const matches = result.towns.length === 1 ? result.towns : result.towns.filter(town => normalize(town.name) === normalize(address.city));
-    if (matches.length !== 1) return;
-    result.code = matches[0].code;
+    const town = matchTown(result.towns, address.city);
+    if (!town) return;
+    result.code = town.code;
     if (type) result.dvf = trend(await dvf.sales(result.code), type, history[0], area, result.code);
   }
   const [national, municipal] = await Promise.allSettled([

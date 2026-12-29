@@ -13,6 +13,9 @@ import puppeteer from 'puppeteer';
 import { createInvoicePDF, drawInvoice } from '../test/invoicefile.js';
 import { getCode, getCounter } from '../services/totp.js';
 
+// Fixtures use UTC calendar days. Keep the runner, API and browser on the same
+// day, including the hours when Paris has already crossed midnight.
+process.env.TZ = 'UTC';
 const server = path.resolve(import.meta.dirname, '..');
 const client = path.resolve(server, '../client');
 const output = process.argv[2] && path.resolve(process.argv[2]);
@@ -22,7 +25,7 @@ const [DB_PORT, API_PORT, WEB_PORT, MAIL_PORT] = [27317, 4300, 8380, 2525];
 const API = 'http://localhost:' + API_PORT;
 const WEB = 'http://localhost:' + WEB_PORT;
 const env = {
-  ...process.env, NODE_ENV: 'test', PORT: String(API_PORT), TOKEN_SECRET: 'only-for-this-test', MONGODB_URI: 'mongodb://127.0.0.1:' + DB_PORT + '/syncoop', WEBSITE_ROOT: WEB, PDF_ROOT: WEB, UPLOAD_DIRECTORY: path.join(data, 'uploads'),
+  ...process.env, NODE_ENV: 'test', TIME_ZONE: 'UTC', PORT: String(API_PORT), TOKEN_SECRET: 'only-for-this-test', MONGODB_URI: 'mongodb://127.0.0.1:' + DB_PORT + '/syncoop', WEBSITE_ROOT: WEB, PDF_ROOT: WEB, UPLOAD_DIRECTORY: path.join(data, 'uploads'),
   VITE_API_BASE: API, SMTP_HOST: '127.0.0.1', SMTP_PORT: String(MAIL_PORT), SMTP_USER: '', EMAIL_FROM: 'syncoop@example.com', LIMIT_ATTEMPTS: 'false',
   MCP: 'true', RENT_INDEXES: 'false', CHARGE_PAYMENTS: 'true', PLAN_PRICE: '100', PLAN_PRICE_PERSON: '15', PLAN_PRO_PRICE: '200', PLAN_PRO_PRICE_ENTITY: '20', PLAN_MAIL_PROVIDER: 'mysendingbox', PLAN_MAIL_KEY: 'test_1', PLAN_LETTER_PRICE: '10', PLAN_SIGN_PROVIDER: 'yousign', PLAN_SIGN_KEY: 'test_1', PLAN_SIGN_TEST: 'true', PLAN_IBAN: 'FR7630006000011234567890189', PLAN_SELLER_NAME: 'Exploitant du Test', PLAN_SELLER_ADDRESS: '1 rue du Test\n67000 Strasbourg', PLAN_SELLER_SIREN: '552100554', PLAN_SELLER_VAT: 'FR96552100554'
 };
@@ -102,6 +105,7 @@ const api = (token) => async (method, url, body) => {
 async function openPage(session = undefined) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
+  await page.emulateTimezone('UTC');
   page.setDefaultTimeout(20000);
   await page.setViewport({ width: 1400, height: 1000 });
   const report = (text) => problems.push(new URL(page.url()).pathname + ': ' + text);

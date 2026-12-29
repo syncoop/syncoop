@@ -27,7 +27,10 @@ function isOn(module) {
   return module.fixed || (isPossible(module) && !off && ((canConfigure() && !!on) || isDefault(module)));
 }
 
-const isUsed = ({ kind }) => !CONTRACTS[kind].usedBy || modules.some((module) => module.kind === CONTRACTS[kind].usedBy && isActive(module));
+function isUsed({ kind }) {
+  const { usedBy } = CONTRACTS[kind];
+  return !usedBy || modules.some(module => (typeof usedBy === 'function' ? usedBy(module) : module.kind === usedBy) && isActive(module));
+}
 const isActive = (module) => isOn(module) && isReady(module) && isUsed(module);
 
 /** A value of the form, or undefined when it is empty. */
