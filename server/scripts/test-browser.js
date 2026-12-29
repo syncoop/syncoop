@@ -302,10 +302,11 @@ async function useExample() {
     if (!/\+3[^\d-]?240,00€/.test(await user.text())) {
       throw new Error('The money of the condominium is not on the dashboard');
     }
-    await user.expect('Lot #1');
-    await user.expect('0,00€');
-    if (/Lot #2/.test(await user.text())) {
-      throw new Error('The estates of the others are shown as their own');
+    await user.expect('Lot n° 1');
+    const lots = await user.page.$$eval('main .link-card', cards => cards
+      .filter(card => card.querySelector('.mdi-door')).map(card => card.innerText));
+    if (lots.length !== 1 || !lots[0].includes('-81,00€')) {
+      throw new Error('Unexpected lots or balance for Alice: ' + JSON.stringify(lots));
     }
     await user.shot('example-coowner');
     await user.go('/condominium/' + condo + '/meeting/' + _id);
@@ -1667,9 +1668,11 @@ async function useOwner(user, call) {
     const { hoa } = await db.collection('condominiums').findOne({ name: 'Meublés du Test' });
     await user.go('/user/dashboard');
     for (const path of ['/hoa/' + hoa + '/dashboard', base]) {
-      // Wait for the dashboard transition to finish moving the icon before clicking.
-      await user.page.locator(`a.link-card-icon[href="${path}"]`).click();
+      // Both dashboards contain the activity link. Wait for the previous dashboard to leave.
+      const icon = await user.page.waitForSelector(`main a.link-card-icon[href="${path}"]`, { visible: true });
+      await icon.evaluate(link => link.click());
       await user.page.waitForFunction((path) => location.pathname.startsWith(path), {}, path);
+      if (path !== base) await user.page.waitForSelector(`main a.link-card-icon[href="${path}"]`, { hidden: true });
     }
     await user.shot('owner-from-icon');
     const options = await call('GET', '/hoa/list?options=true');
