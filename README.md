@@ -165,7 +165,7 @@ The registered letters are sent on paper with **your** account ([MySendingBox](h
 
 The electronic signatures work the same way with **your** account (`PLAN_SIGN_PROVIDER` is `yousign`, `docage` or `docusign`): `PLAN_SIGNATURES` documents for each condominium or SCI. When none is left, the signature made by this server and the own account of an organisation still work.
 
-A plan is paid with a bank transfer (`PLAN_IBAN`), that an administrator confirms in "Administration", or with a provider (`PLAN_STRIPE_KEY`, `PLAN_MOLLIE_KEY` or `PLAN_PAYPAL_CLIENT`). Nothing is renewed by itself. Without a plan, nothing else is limited.
+A plan is paid with a bank transfer (`PLAN_IBAN`), that an administrator confirms in "Administration", or with a provider (`PLAN_STRIPE_KEY`, `PLAN_MOLLIE_KEY` or `PLAN_PAYPAL_CLIENT`). Renewal is manual by default. See docs/exploitation-saas.md for optional Stripe renewal. Without a plan, nothing else is limited.
 
 The server asks the providers for the result of a payment: there is no webhook to configure, but `WEBSITE_ROOT` has to be the public address.
 
@@ -356,7 +356,7 @@ An older version refuses to start on a database changed by a newer one: to go ba
 
 A user can download their data and delete their account by themselves. Every day, the server also removes old notifications, accounts never confirmed, and the email and phone of former tenants: see `RETENTION_*` in `server/.env.example`.
 
-`docs` has the points to check with a lawyer and an accountant, in French. The terms of use, the privacy policy and the data processing agreement show a warning until `VITE_LEGAL_REVIEWED=true` is set for the client. The legal notice page lists the `VITE_LEGAL_*` settings which are still missing.
+`docs` has the points to check with a lawyer and an accountant, in French. Legal pages list reviewers in client/src/plugins/legal.js. The legal notice page lists the `VITE_LEGAL_*` settings which are still missing.
 
 When the terms or the agreement change, change their version in both `server/config.js` and `client/src/plugins/legal.js`: everybody is asked to accept again.
 

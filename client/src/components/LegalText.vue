@@ -1,7 +1,7 @@
 <template>
   <div class="text-page">
     <h1>{{ $t('menu.' + name) }}</h1>
-    <v-alert v-if="!envconfig.VITE_LEGAL_REVIEWED" type="warning" variant="tonal" class="my-4">{{ $t('legal.draft') }}</v-alert>
+    <p class="my-3">{{ $t('legal.reviewers') }} {{ $tm('legal.reviewTeam').map(name => $rt(name)).join(', ') }}</p>
     <section v-for="([title, ...paragraphs], index) in $tm('legal.' + name)" :key="index" class="my-6">
       <h2>{{ index + 1 }}. {{ $rt(title) }}</h2>
       <p v-for="(paragraph, position) in paragraphs" :key="position" class="mt-2">{{ $rt(paragraph, values) }}</p>

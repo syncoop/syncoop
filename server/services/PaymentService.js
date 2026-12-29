@@ -177,9 +177,10 @@ export default class PaymentService {
   }
 
   /** Ask a provider for its page. The caller already checked everything, and only runs once at a time for the same target. */
-  async open({ kind, condo, target, payer, allocations, label, provider, test, amount, name, language, back }) {
+  async open({ kind, condo, target, payer, allocations, label, provider, test, amount, name, language, back, recurring = false }) {
     const values = { kind, target, payer, provider, amount, test, state: 'created', ...(allocations && { allocations }) };
-    const [recent] = await payments.getAll(condo._id, { ...values, created: { $gt: new Date(Date.now() - REUSE) } }, { created: -1 });
+    if (recurring) values.recurring = true;
+    const [recent] = await payments.getAll(condo._id, { ...values, recurring: recurring || { $ne: true }, created: { $gt: new Date(Date.now() - REUSE) } }, { created: -1 });
     if (recent?.url) {
       return { url: recent.url };
     }
@@ -187,7 +188,7 @@ export default class PaymentService {
     const address = config.websiteRoot + back + '?payment=' + payment._id;
     try {
       const { reference, url } = await (await this.container.get('module').check('payment', provider)).create(await this.getCredentials(payment), {
-        id: payment._id.toString(), amount, name, label: (name + ' - ' + label).slice(0, 200), language: language === 'fr' ? 'fr' : 'en', returnUrl: address, cancelUrl: address
+        id: payment._id.toString(), recurring, amount, name, label: (name + ' - ' + label).slice(0, 200), language: language === 'fr' ? 'fr' : 'en', returnUrl: address, cancelUrl: address
       });
       if (!reference || !/^https:\/\//.test(url)) {
         throw new Error('The provider gave no page for the payment #' + payment._id);
@@ -256,6 +257,10 @@ export default class PaymentService {
       }
       await payments.set(condoid, _id, values);
       const updated = { ...payment, ...values };
+      if (updated.sourcePayment && updated.state === 'failed') {
+        const plan = this.container.get('plan');
+        await plan.notifyManagers(await plan.getOrder(condoid, updated.target), 'plan_end');
+      }
       if (updated.state === 'paid') {
         await this.record(updated, payment.state !== 'paid');
       }

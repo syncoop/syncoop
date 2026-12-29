@@ -23,7 +23,11 @@
           <p v-if="plan.mail && plan.mail.total > 0" class="my-2"><strong>{{ $t('plan.letters_left', plan.mail) }}</strong></p>
           <p v-if="plan.sign && plan.sign.total > 0" class="my-2"><strong>{{ $t('plan.signatures_left', plan.sign) }}</strong></p>
           <p v-if="plan.mail || plan.sign" class="text-medium-emphasis">{{ $t('plan.letters_end') }}</p>
-          <p class="text-medium-emphasis">{{ $t('plan.help') }}</p>
+          <p class="text-medium-emphasis">{{ $t(plan.canRenew ? 'plan.renewHelp' : 'plan.help') }}</p>
+          <div v-for="active in plan.orders.filter(item => item.autoRenew && item.state === 'paid')" :key="active._id">
+            {{ $t('plan.renewActive', { amount: formatAmount(active.total), date: active.to.slice(0, 10) }) }}
+            <v-btn v-if="writable" variant="text" :disabled="sending" @click="run(() => call('put', '/order/' + active._id + '/stop'))">{{ $t('plan.stopRenew') }}</v-btn>
+          </div>
           <p v-if="plan.terms"><a :href="plan.terms" target="_blank" rel="noopener noreferrer">{{ $t('plan.terms') }}</a></p>
         </v-card-text>
         <v-card-actions v-if="writable && !waiting">
@@ -41,6 +45,7 @@
           </template>
           <template v-if="writable && plan.providers.length > 0">
             <h4 class="text-title-medium mt-4 mb-2">{{ $t('online.card') }}</h4>
+            <v-checkbox v-if="plan.canRenew && waiting.kind === 'plan' && waiting.total === plan.total && plan.providers.some(p => p.provider === 'stripe' && !p.test)" v-model="recurring" :label="$t('plan.renewConsent', { amount: formatAmount(waiting.total), months: waiting.months })" />
             <v-btn v-for="provider in plan.providers" :key="provider.provider" class="mr-2 mb-2" color="primary" :disabled="sending || plan.suspended" @click="pay(provider)">{{ $t('online.with', { name: provider.name }) }}{{ provider.test ? ' (' + $t('connector.test') + ')' : '' }}</v-btn>
           </template>
         </v-card-text>
@@ -78,6 +83,7 @@ export default {
     PlanOrders
   },
   data: () => ({
+    recurring: false,
     plan: undefined,
     result: undefined
   }),
@@ -111,6 +117,7 @@ export default {
     },
     async refresh () {
       try {
+        this.recurring = false
         this.plan = await this.call('get')
       } catch (error) {
         this.showError(error)
@@ -180,7 +187,7 @@ export default {
     async pay ({ provider }) {
       this.sending = true
       try {
-        const { url } = await this.call('post', '/order/' + this.waiting._id + '/pay', { provider, language: this.$i18n.locale })
+        const { url } = await this.call('post', '/order/' + this.waiting._id + '/pay', { provider, recurring: provider === 'stripe' && this.recurring, language: this.$i18n.locale })
         window.location.assign(url)
       } catch (error) {
         this.showError(error)

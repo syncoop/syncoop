@@ -1,6 +1,7 @@
 <template>
   <div class="text-page">
     <h1>{{ $t('menu.legalnotice') }}</h1>
+    <p class="my-3">{{ $t('legal.reviewers') }} {{ $tm('legal.reviewTeam').map(name => $rt(name)).join(', ') }}</p>
     <v-alert v-if="missing.length > 0" type="warning" variant="tonal" class="my-4">{{ $t('legal.notice.missing', { list: missing.map(key => $t('legal.notice.' + key)).join(', ') }) }}</v-alert>
     <section v-for="[title, keys] in parts" :key="title" class="my-6">
       <h2>{{ $t('legal.notice.' + title) }}</h2>

@@ -153,4 +153,92 @@ describe('Plan of the service', () => {
     expect(await context.db.collection('notifications').countDocuments({ title: 'notif.plan_end', condo: new ObjectId(s.condo._id) })).to.equal(1);
     expect((await admin('GET', '/orders')).data.find((item) => item._id === _id)).to.include({ condoname: s.condo.name, state: 'paid' });
   }).timeout(60000);
+
+  it('Renews a consenting Stripe customer once and supports cancellation', async () => {
+    const target = await createCondominium();
+    const { _id } = await order({}, target);
+    const start = () => f('POST', '/order/' + _id + '/pay', { provider: 'stripe', recurring: true }, target);
+    expectCode(await start(), 'plan_price');
+    config.plan = { ...PLAN, autoRenew: true };
+    expect((await start()).status).to.equal(200);
+    expect(providers.calls.at(-1).body.get('payment_intent_data[setup_future_usage]')).to.equal('off_session');
+    const session = pay();
+    session.customer = 'cus_test';
+    session.payment_intent.payment_method = 'pm_test';
+    await f('POST', '/check', { payment: session.client_reference_id }, target);
+    const first = await getOrder(target);
+    expect(first.autoRenew).to.equal(true);
+    let intent, confirmations = 0;
+    const mock = useProviders((url, { method, body }) => {
+      if (url.includes('/checkout/sessions/')) return { body: session };
+      if (method === 'POST' && url.endsWith('/payment_intents')) {
+        intent = { id: 'pi_test', amount_received: Number(body.get('amount')), currency: 'eur', created: session.created, metadata: { syncoop: body.get('metadata[syncoop]') } };
+      }
+      if (url.endsWith('/confirm')) {
+        confirmations++;
+        intent.status = 'succeeded';
+      }
+      return { body: intent };
+    });
+    try {
+      const plan = container.get('plan');
+      await plan.renewDue(new Date(first.to));
+      await plan.renewDue(new Date(first.to));
+      const second = await getOrder(target);
+      expect(second).to.include({ previous: first._id, state: 'paid', autoRenew: true, total: 120 });
+      expect((await f('PUT', '/order/' + second._id + '/stop', {}, target)).status).to.equal(200);
+      await plan.renewDue(new Date(second.to));
+      expect(confirmations).to.equal(1);
+      expect((await getOrder(target)).autoRenew).to.equal(false);
+    } finally {
+      mock.stop();
+      config.plan = PLAN;
+    }
+  }).timeout(60000);
+
+  for (const reason of ['price change', 'decline']) {
+    it('Does not extend the plan after a ' + reason, async () => {
+      const target = await createCondominium();
+      config.plan = { ...PLAN, autoRenew: true };
+      const { _id } = await order({}, target);
+      await f('POST', '/order/' + _id + '/pay', { provider: 'stripe', recurring: true }, target);
+      const session = pay();
+      session.customer = 'cus_test';
+      session.payment_intent.payment_method = 'pm_test';
+      await f('POST', '/check', { payment: session.client_reference_id }, target);
+      const first = await getOrder(target);
+      expect(first.autoRenew).to.equal(true);
+      let intent;
+      const mock = useProviders((url, { method, body }) => {
+        if (url.includes('/checkout/sessions/')) return { body: session };
+        if (method === 'POST' && url.endsWith('/payment_intents')) {
+          intent = { id: 'pi_decline', status: 'requires_payment_method', metadata: { syncoop: body.get('metadata[syncoop]') } };
+        }
+        return { body: intent };
+      });
+      try {
+        const plan = container.get('plan');
+        const date = new Date(first.to);
+        config.plan.autoRenew = false;
+        await plan.renewDue(date);
+        expect(mock.calls).to.have.length(0);
+        config.plan.autoRenew = true;
+        if (reason === 'price change') config.plan.price++;
+        await Promise.all([plan.renewDue(date), plan.renewDue(date)]);
+        const { orders } = (await f('GET', '', undefined, target)).data;
+        expect(orders.filter(o => o.state === 'paid')).to.have.length(1);
+        expect(orders.some(o => o.autoRenew)).to.equal(false);
+        if (reason === 'price change') {
+          expect(mock.calls).to.have.length(0);
+        } else {
+          expect(mock.calls.filter(call => call.url.endsWith('/confirm'))).to.have.length(1);
+          expect(orders[0].state).to.equal('waiting');
+          expect((await f('PUT', '/order/' + orders[0]._id + '/cancel', {}, target)).status).to.equal(200);
+        }
+      } finally {
+        mock.stop();
+        config.plan = PLAN;
+      }
+    }).timeout(60000);
+  }
 });

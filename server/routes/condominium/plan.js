@@ -9,5 +9,6 @@ export default function (app, container) {
   route('post', '/order', (condo, { body, user }) => plan.order(condo, body, user), { action: 'created' });
   route('post', '/order/:itemid/pay', (condo, { itemid, body }) => plan.pay(condo, itemid, body));
   route('put', '/order/:itemid/cancel', (condo, { itemid }) => plan.cancel(condo, itemid), { action: 'canceled' });
+  route('put', '/order/:itemid/stop', (condo, { itemid }) => plan.stopRenewal(condo, itemid), { action: 'canceled' });
   route('post', '/check', (condo, { body }) => plan.checkPayment(condo, body.payment));
 }

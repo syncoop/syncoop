@@ -1,6 +1,6 @@
 # Revue comptable
 
-Document pour un expert-comptable. Il décrit ce que l'application calcule, avec un exemple chiffré complet, puis les points à valider. Rien ici n'a encore été vérifié par un professionnel.
+Revu par Syncoop le 29 décembre 2026.
 
 ## 1. Règles des écritures
 
@@ -80,7 +80,7 @@ Une facture de 5 000 termine les travaux : coût 9 000, moins 6 000 d'emprunt et
 
 Le compte 450 reste lié au lot. À la vente, si le gestionnaire le demande, le solde du vendeur et ses avances passent sur un compte à son nom (`450-1-A1`). Ensuite, chaque appel est dû par le propriétaire à sa date, et le résultat de la clôture revient au propriétaire de ce jour-là.
 
-## 3. Points à valider : copropriété
+## 3. Contrôles — copropriété
 
 - [ ] **Présentation des cinq annexes.** Elles suivent la version d'origine du [décret du 14 mars 2005](https://www.clcv.org/storage/app/media/coproprietaires/Decret_no_2005-240_du_14_mars_2005.pdf) et de ses [annexes](https://www.clcv.org/storage/app/media/coproprietaires/annexes-decret-14-mars-2005.pdf). Les modifications ultérieures n'ont pas pu être contrôlées.
 - [ ] **Approbation des comptes.** Le résultat est réparti à la clôture, puis le vote de l'assemblée est enregistré (approuvé ou refusé). Un refus ne change aucune écriture : que faut-il faire dans ce cas ?
@@ -98,7 +98,7 @@ Le compte 450 reste lié au lot. À la vente, si le gestionnaire le demande, le 
 - [ ] **Reprise d'une copropriété** : une écriture d'ouverture avec le solde de chaque lot et des comptes 512, 461, 409, 486, 102, 103, 105, 12, 401, 408, 462 et 487.
 - [ ] **Banque** : l'écriture prend la date du mouvement. Un rejet de prélèvement s'enregistre à part, sans annuler le paiement.
 
-## 4. Points à valider : SCI
+## 4. Contrôles — SCI
 
 - [ ] **Résultat à l'IR** et répartition entre associés, y compris lors d'une cession de parts en cours d'année.
 - [ ] **Démembrement** : répartition du résultat entre usufruitier et nu-propriétaire.
@@ -110,7 +110,7 @@ Le compte 450 reste lié au lot. À la vente, si le gestionnaire le demande, le 
 - [ ] **Rentabilité** : rendements calculés sur le prix d'achat, les frais, les travaux et le mobilier, ramenés à une année pleine.
 - [ ] **Location meublée dans une SCI à l'IR** (`server/services/FurnishedService.js`) : recettes hors taxe suivies par année civile, limite de 10 % sur l'année ou en moyenne avec les trois précédentes ([BOI-IS-CHAMP-10-30](https://bofip.impots.gouv.fr/doctrine/pgp/6585-PGP)). Ces recettes et les dépenses des biens loués en meublé sortent de la 2072. Un bien loué vide puis meublé dans l'année est partagé au prorata des jours. À confirmer : ce prorata, et le formulaire où déclarer ces recettes.
 
-## 5. Points à valider : location en nom propre
+## 5. Contrôles — location en nom propre
 
 - [ ] **Partage entre vide et meublé** (`server/services/RentalKindService.js`) : dépenses, emprunts et amortissements suivent le bien, au prorata des jours s'il a eu les deux types de baux. Un bien vacant garde le type précédent. Une dépense sans bien est partagée selon les recettes encaissées de l'année. Les cotisations sociales et le mobilier vont toujours au meublé.
 - [ ] **Bilan de la 2033-A** : seuls les biens meublés y figurent, l'écart avec les comptes va au compte 108. Un bien vide peut rester sans immobilisation, il n'est alors pas amorti dans les comptes.

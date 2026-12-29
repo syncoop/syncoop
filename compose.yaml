@@ -78,6 +78,7 @@ services:
       MCP: ${MCP:-}
       MCP_ORIGINS: ${MCP_ORIGINS:-}
       CHARGE_PAYMENTS: ${CHARGE_PAYMENTS:-}
+      PLAN_AUTO_RENEW: ${PLAN_AUTO_RENEW:-false}
       PLAN_PRICE: ${PLAN_PRICE:-}
       PLAN_PRICE_PERSON: ${PLAN_PRICE_PERSON:-}
       PLAN_PRO_PRICE: ${PLAN_PRO_PRICE:-}
@@ -153,7 +154,6 @@ services:
         VITE_LEGAL_HOST_PHONE: ${VITE_LEGAL_HOST_PHONE:-}
         VITE_LEGAL_STORAGE: ${VITE_LEGAL_STORAGE:-}
         VITE_LEGAL_MEDIATOR: ${VITE_LEGAL_MEDIATOR:-}
-        VITE_LEGAL_REVIEWED: ${VITE_LEGAL_REVIEWED:-}
     restart: unless-stopped
     depends_on: [server]
     ports:

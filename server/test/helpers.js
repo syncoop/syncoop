@@ -1,7 +1,7 @@
 import { context } from './setup.js';
 
 // The same as in config.js, which needs the environment of the tests
-export const config = { legal: { terms: '2026-12-26', processing: '2026-12-27' } };
+export const config = { legal: { terms: '2026-12-29', processing: '2026-12-29' } };
 
 export async function api(method, path, { token, body, headers: values = {} } = {}) {
   const headers = { ...values };

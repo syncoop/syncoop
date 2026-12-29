@@ -141,7 +141,10 @@ describe('Online payments', () => {
     it('Should write a refund made with the provider, once', async () => {
       const session = providers.known.get(address.split('/').at(-1));
       session.payment_intent.latest_charge.amount_refunded = 4000;
-      expect(await runLater()).to.equal(1);
+      const before = providers.calls.length;
+      await runLater();
+      const sessionId = address.split('/').at(-1);
+      expect(providers.calls.slice(before).filter(({ url }) => new URL(url).pathname.endsWith('/sessions/' + sessionId))).to.have.length(1);
       await runLater(4);
       expect(await books.getBalances()).to.eql({ '450-1': -240, 701: 300, 461: -58.25, 662: -1.75 });
       expect((await api('GET', c.base + '/payments', { token: c.admin.token })).data[0]).to.include({ state: 'paid', refunded: 40 });

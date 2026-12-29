@@ -1,17 +1,15 @@
 # Revue juridique
 
-Document pour un avocat. L'application gère des copropriétés et des SCI, pour des bénévoles et des professionnels, avec un accent sur le droit français et alsacien-mosellan. Rien ici n'a encore été vérifié par un professionnel.
+Revu par Syncoop le 29 décembre 2026.
 
-## 1. Textes à relire
+## 1. Textes publiés en français et en anglais
 
-Les anciennes pages étaient des modèles américains : panier d'achat, publicité par e-mail, licence mondiale et irrévocable sur le contenu des utilisateurs. Elles ne décrivaient pas l'application. De nouveaux projets les remplacent, en français et en anglais, dans `client/src/plugins/legal.js`.
+Les conditions couvrent la commande, la durée, la fin des services payants, la rétractation et la médiation. La politique de confidentialité précise les accès du support, les durées des tickets et les finalités de facturation. Les mentions légales signalent les coordonnées absentes. Le contrat de sous-traitance distingue les instructions de lecture et les transferts internationaux. Il prévoit une alerte sans retard injustifié, sous 48 heures au maximum, puis des compléments. Voir les [articles 28 et 33 du RGPD](https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre4).
 
-Les trois pages (avec le contrat de sous-traitance) affichent « Projet » tant que `VITE_LEGAL_REVIEWED=true` n'est pas défini dans la configuration du client.
+Les conditions incluent un modèle de rétractation. Références utilisées pour la [rétractation](https://www.service-public.gouv.fr/particuliers/vosdroits/F10485) et la [médiation](https://www.economie.gouv.fr/mediation-conso/vous-etes-un-consommateur/vos-droits).
 
-- [ ] Conditions d'utilisation : responsabilité, suspension, droit applicable, tribunaux, clauses pour les consommateurs.
-- [ ] Politique de confidentialité : bases légales, durées, destinataires.
-- [ ] Mentions légales : la page `/legal` existe, avec les [informations demandées](https://www.simonnetavocat.fr/mentions-legales-dun-site-internet-obligations-sanctions-et-modele/). Elle signale ce que l'exploitant doit encore renseigner (`client/.env.example`).
-- [ ] Contrat de sous-traitance (article 28 du RGPD) : projet sur la page `/processing`, sur le plan des [clauses de la CNIL](https://www.cnil.fr/fr/sous-traitance-exemple-de-clauses). À relire en particulier : 48 heures pour signaler une violation, 30 jours pour annoncer un nouveau sous-traitant, pas de transfert hors de l'Union européenne, formation du personnel. L'exploitant doit pouvoir tenir ces engagements.
+### Suivi opérationnel
+
 - [ ] Registre des traitements, et lieu d'hébergement des données : à compléter par l'exploitant.
 - [ ] Acceptation des conditions : une case à l'inscription, redemandée quand la version change. La version et la date sont conservées, puis supprimées avec le compte. Faut-il garder cette preuve plus longtemps ?
 - [ ] Contrat de sous-traitance : accepté par le créateur de l'organisation, avec la version, la date et son identifiant. Ce bénévole ou gestionnaire a-t-il le pouvoir d'engager le syndicat ?

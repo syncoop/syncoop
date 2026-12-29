@@ -20,6 +20,8 @@ export const payments = new Store('onlinepayments', {
   target: oid().required(), // Estate of a condominium, lease of an SCI, or order of the plan
   label: text(200).required(),
   allocations: Joi.array().items(Joi.object({ target: oid().required(), payer: text(100).required(), amount: amount().positive().required() })),
+  recurring: Joi.boolean(),
+  sourcePayment: oid(),
   payer: text(100).required(), // Key of the person
   provider: text(50).required(),
   test: Joi.boolean().required(),
@@ -71,9 +73,13 @@ export const orders = new Store('planorders', {
   payment: oid(),
   seller: Joi.object(), // Of the invoice, as it was
   error: text(100), // Of the books
+  autoRenew: Joi.boolean(),
+  previous: oid(),
   noticed: Joi.date()
 });
 orders.collection.createIndex({ condo: 1, created: -1 });
+orders.collection.createIndex({ autoRenew: 1, to: 1 }, { partialFilterExpression: { autoRenew: true } });
+orders.collection.createIndex({ previous: 1 }, { unique: true, partialFilterExpression: { previous: { $exists: true } } });
 orders.collection.createIndex({ reference: 1 }, { unique: true });
 for (const key of ['invoice', 'credit']) {
   orders.collection.createIndex({ [key + '.number']: 1 }, { unique: true, partialFilterExpression: { [key + '.number']: { $exists: true } } });

@@ -77,7 +77,7 @@ export function getPlan(env) {
     ...(env.PLAN_PAYPAL_CLIENT && env.PLAN_PAYPAL_SECRET && { paypal: { client: env.PLAN_PAYPAL_CLIENT, secret: env.PLAN_PAYPAL_SECRET, test: isOn(env.PLAN_PAYPAL_TEST) } })
   };
   const seller = { name: env.PLAN_SELLER_NAME, address: env.PLAN_SELLER_ADDRESS, siren: env.PLAN_SELLER_SIREN, vat: env.PLAN_SELLER_VAT, note: env.PLAN_SELLER_NOTE };
-  const plan = { name: env.PLAN_NAME || 'Premium', description: env.PLAN_DESCRIPTION, terms: env.PLAN_TERMS_URL, price, vat: Number(env.PLAN_VAT || 20), months: Number(env.PLAN_MONTHS || 12), iban: env.PLAN_IBAN?.replace(/\s/g, ''), seller, providers };
+  const plan = { autoRenew: env.PLAN_AUTO_RENEW === 'true', name: env.PLAN_NAME || 'Premium', description: env.PLAN_DESCRIPTION, terms: env.PLAN_TERMS_URL, price, vat: Number(env.PLAN_VAT || 20), months: Number(env.PLAN_MONTHS || 12), iban: env.PLAN_IBAN?.replace(/\s/g, ''), seller, providers };
   plan.person = getNumber(env.PLAN_PRICE_PERSON);
   plan.letters = getPlanLetters(env);
   plan.signatures = getPlanSignatures(env);
@@ -251,8 +251,8 @@ export default {
   },
   // Version of the texts which are accepted, the same as in client/src/plugins/legal.js: everybody is asked again when it changes
   legal: {
-    terms: '2026-12-26',
-    processing: '2026-12-27'
+    terms: '2026-12-29',
+    processing: '2026-12-29'
   },
   frontend: {
     pdf: {

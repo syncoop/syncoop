@@ -32,7 +32,7 @@ export const getOrganisation = (hoa) => ({ _id: hoa._id, type: 'hoa', name: hoa.
 /**
  * Paid plans of the service, only when the operator sets a price. A condominium or an SCI orders `premium` for itself, an organisation orders `pro`
  * for everything it manages. They order it for some months, and pay the operator with a bank transfer or a provider. The price depends on the
- * number of people, as the registered letters do: a plan includes some, and more can be bought. Nothing is renewed by itself. Once paid, the invoice is in its documents and in its books. Without the plan
+ * number of people, as the registered letters do: a plan includes some, and more can be bought. Renewal requires explicit opt-in. Once paid, the invoice is in its documents and in its books. Without the plan
  * anymore, only what costs money to the operator stops (the automatic reading of the bank, the included letters and signatures): the data and all the rest stay available.
  */
 export default class PlanService {
@@ -129,7 +129,7 @@ export default class PlanService {
     const shared = target.hoa && await this.getEnd(id(target.hoa.toString()));
     const { suspended, trial } = await policy(target);
     return {
-      suspended, trial,
+      suspended, trial, canRenew: !!config.plan.autoRenew,
       enabled: true, description, terms, months, ...await this.getQuote(target), base, person, entity, iban, seller: seller.name, providers: await this.getProviders(), until: await this.getEnd(target._id), ...(shared && { shared }),
       ...(letters && { mail: { price: letters.price, pages: letters.pages, ...await this.getIncluded(target, 'letters') } }),
       ...(signing && { sign: { people: signing.people, ...await this.getIncluded(target, 'signatures') } }), bank: !!await this.container.get('bank').getReader(),
@@ -285,7 +285,7 @@ export default class PlanService {
   }
 
   /** Returns the address of the page of the provider. */
-  pay(condo, orderid, { provider, language }) {
+  pay(condo, orderid, { provider, language, recurring = false }) {
     return runAlone('plan' + condo._id, async () => {
       if ((await policy(condo)).suspended) throw new RuleError('plan_suspended', 'Paid services are suspended.');
       const order = await this.getOrder(condo._id, orderid);
@@ -296,7 +296,12 @@ export default class PlanService {
       if (order.state !== 'waiting' || await this.isPending(order)) {
         throw new RuleError('plan_done', 'This order does not wait for a payment.');
       }
+      if (recurring !== false && (recurring !== true || !config.plan.autoRenew || provider !== 'stripe' || found.test ||
+          order.kind !== 'plan' || order.months !== config.plan.months || order.total !== (await this.getQuote(condo)).total)) {
+        throw new RuleError('plan_price', 'Automatic renewal is unavailable.');
+      }
       return this.container.get('payment').open({
+        recurring,
         kind: 'plan', condo, target: order._id, payer: 'condo', label: order.name + ' - ' + order.reference, provider, test: found.test, amount: order.total, name: config.plan.seller.name, language,
         back: this.getPage(order)
       });
@@ -327,12 +332,12 @@ export default class PlanService {
   /* ---- Money ---- */
 
   /** From a provider. It can be called many times for the same payment. */
-  async receivePayment({ _id, condo, target, provider, date, amount, refunded = 0, error }) {
+  async receivePayment({ _id, condo, target, provider, date, amount, recurring, refunded = 0, error }) {
     const order = await orders.getById(condo, target);
     if (['waiting', 'canceled'].includes(order.state)) {
       // Even canceled: the page of the provider was still open
       if (refunded < amount) {
-        await this.receive(order, { date, method: provider, payment: _id });
+        await this.receive(order, { date, method: provider, payment: _id, recurring });
       }
     } else if (!isSame(order.payment, _id)) {
       if (refunded < amount && error !== 'plan_twice') {
@@ -352,7 +357,7 @@ export default class PlanService {
   }
 
   /** A plan starts today, or after the current period. */
-  async receive({ _id, condo }, { date, method, payment }) {
+  async receive({ _id, condo }, { date, method, payment, recurring }) {
     const updated = await runAlone('planinvoice', async () => {
       const order = await orders.getById(condo, _id);
       if (!['waiting', 'canceled'].includes(order.state)) {
@@ -365,7 +370,7 @@ export default class PlanService {
       // More letters end with the plan. When it ended before the payment, they last as long as a new one
       const to = (only && end) || addMonths(from, order.months);
       await orders.set(condo, _id, {
-        state: 'paid', paid: toDay(date), method, ...(payment && { payment }), from, to, seller: this.getSeller(), invoice: { number: await this.getNumber(today), date: today }
+        state: 'paid', ...(recurring && config.plan.autoRenew && order.state === 'waiting' && { autoRenew: true }), paid: toDay(date), method, ...(payment && { payment }), from, to, seller: this.getSeller(), invoice: { number: await this.getNumber(today), date: today }
       });
       return orders.getById(condo, _id);
     });
@@ -536,8 +541,74 @@ export default class PlanService {
     }
   }
 
+  stopRenewal(target, orderid) {
+    return runAlone('plan' + target._id, async () => {
+      const order = await this.getOrder(target._id, orderid);
+      await orders.set(target._id, order._id, { autoRenew: false });
+      return { stopped: true };
+    });
+  }
+
+  async renewDue(now) {
+    if (!config.plan?.autoRenew) return;
+    const provider = (await this.getProviders()).find(item => item.provider === 'stripe' && !item.test);
+    if (!provider) return;
+    const due = await orders.collection.find({ autoRenew: true, state: 'paid', to: { $lte: now } });
+    for (const { condo, _id } of due) {
+      try {
+        await runAlone('plan' + condo, async () => {
+          const old = await orders.getById(condo, _id);
+          if (!old?.autoRenew || old.state !== 'paid') return;
+          const target = await this.getCustomer(old);
+          const stop = () => orders.set(condo, _id, { autoRenew: false });
+          if (!target || target.archived || !old.user || old.to < now || (await policy(target)).suspended ||
+              await this.getEnd(condo, now) || await orders.count(condo, { state: 'waiting' })) return stop();
+          const quote = await this.getQuote(target);
+          const source = await payments.getById(condo, old.payment);
+          const original = source?.sourcePayment ? await payments.getById(condo, source.sourcePayment) : source;
+          if (!original?.recurring || original.provider !== 'stripe' || original.test || original.state !== 'paid' || original.refunded || source.refunded ||
+              old.seller?.siren !== config.plan.seller.siren || old.months !== config.plan.months || ['name', 'total', 'rate', 'letters', 'signatures'].some(k => quote[k] !== old[k])) {
+            await stop();
+            return this.notifyManagers(old, 'plan_end');
+          }
+          if (old.category) await this.checkCategory(target, old.category);
+          const buyer = await this.getBuyer(target, old.buyer.siren);
+          const reference = 'PLAN' + Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+          // A unique predecessor and a pending payment are committed before contacting Stripe.
+          const payment = await db.transaction(async () => {
+            await stop();
+            const next = await orders.create({ ...quote, condo, previous: _id, reference, buyer, months: old.months,
+              user: old.user, category: old.category, state: 'waiting' });
+            return payments.create({ condo, kind: 'plan', target: next._id, sourcePayment: original._id, recurring: true,
+              payer: 'condo', provider: 'stripe', test: false, state: 'pending', checked: new Date(), amount: quote.total, label: quote.name + ' - ' + reference });
+          });
+          const stripe = this.container.get('payment').getProvider('stripe');
+          const credentials = this.getCredentials('stripe');
+          let intent;
+          try {
+            intent = await stripe.prepareRenewal(credentials, original, payment);
+            await payments.set(condo, payment._id, { reference: intent });
+          } catch (error) {
+            await payments.set(condo, payment._id, { state: 'failed' });
+            await this.notifyManagers(old, 'plan_end');
+            throw error;
+          }
+          // On an ambiguous response keep the persisted intent pending until reconciled.
+          try {
+            await stripe.confirmRenewal(credentials, intent);
+          } finally {
+            await this.container.get('payment').refresh(payment);
+          }
+        });
+      } catch (error) {
+        this.logger.error(error);
+      }
+    }
+  }
+
   /** With the payments: what could not be finished, and the plans which end soon. */
   async runOften(now = getToday()) {
+    await this.renewDue(now);
     for (const order of await orders.collection.find({ $or: [{ state: { $in: ['paid', 'refunded'] }, 'invoice.filed': { $exists: false } }, { state: 'refunded', 'credit.filed': { $exists: false } }] })) {
       await this.complete(order);
     }

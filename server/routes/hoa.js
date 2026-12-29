@@ -202,6 +202,7 @@ export default function (app, container) {
   planRoute('post', '/order/:orderid/pay', (hoa, { orderid, body }) => plan.pay(hoa, orderid, body));
   planRoute('put', '/order/:orderid/cancel', (hoa, { orderid }) => plan.cancel(hoa, orderid), 'plancanceled');
   planRoute('get', '/order/:orderid/:type', (hoa, { orderid, type }) => plan.getFile(orderid, type, hoa));
+  planRoute('put', '/order/:orderid/stop', (hoa, { orderid }) => plan.stopRenewal(hoa, orderid), 'plancanceled');
   planRoute('post', '/check', (hoa, { body }) => plan.checkPayment(hoa, body.payment));
 
   app.get('/hoa/:hoaid/overview', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {

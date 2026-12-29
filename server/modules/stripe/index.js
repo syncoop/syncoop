@@ -75,15 +75,38 @@ export default {
   async check(credentials) {
     await call(credentials, 'GET', '/checkout/sessions', { limit: 1 });
   },
-  async create(credentials, { id, amount, label, email, returnUrl, cancelUrl, language }) {
+  async create(credentials, { id, amount, label, email, returnUrl, cancelUrl, language, recurring }) {
     const session = await call(credentials, 'POST', '/checkout/sessions', {
-      mode: 'payment', client_reference_id: id, success_url: returnUrl, cancel_url: cancelUrl, locale: language, customer_email: email, expires_at: Math.floor(Date.now() / 1000) + HOUR,
+      mode: 'payment', ...(recurring && { customer_creation: 'always', payment_method_types: ['card'] }), client_reference_id: id, success_url: returnUrl, cancel_url: cancelUrl, locale: language, customer_email: email, expires_at: Math.floor(Date.now() / 1000) + HOUR,
       line_items: { 0: { quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(amount * 100), product_data: { name: label } } } },
-      payment_intent_data: { description: label, metadata: { syncoop: id } }, metadata: { syncoop: id }
+      payment_intent_data: { ...(recurring && { setup_future_usage: 'off_session' }), description: label, metadata: { syncoop: id } }, metadata: { syncoop: id }
     }, { 'Idempotency-Key': id });
     return { reference: session.id, url: session.url };
   },
+  async prepareRenewal(credentials, original, payment) {
+    const session = await call(credentials, 'GET', '/checkout/sessions/' + encodeURIComponent(original.reference), { expand: ['payment_intent'] });
+    if (session.client_reference_id !== String(original._id) || session.payment_status !== 'paid' || !session.customer || !session.payment_intent?.payment_method) {
+      throw refuse('Missing payment mandate');
+    }
+    const intent = await call(credentials, 'POST', '/payment_intents', {
+      customer: session.customer, payment_method: session.payment_intent.payment_method, payment_method_types: ['card'],
+      currency: 'eur', amount: Math.round(payment.amount * 100), metadata: { syncoop: String(payment._id) }
+    }, { 'Idempotency-Key': String(payment._id) });
+    if (!/^pi_[a-zA-Z0-9_]+$/.test(intent.id)) throw refuse('Missing intent');
+    return intent.id;
+  },
+  confirmRenewal(credentials, reference) {
+    return call(credentials, 'POST', '/payment_intents/' + encodeURIComponent(reference) + '/confirm', { off_session: true }, { 'Idempotency-Key': 'confirm-' + reference });
+  },
   async getStatus(credentials, reference) {
+    if (reference.startsWith('pi_')) {
+      const intent = await call(credentials, 'GET', '/payment_intents/' + encodeURIComponent(reference), { expand: ['latest_charge.balance_transaction'] });
+      const paid = intent.status === 'succeeded';
+      const disputes = intent.latest_charge?.disputed ? (await call(credentials, 'GET', '/disputes', { payment_intent: intent.id })).data : [];
+      const status = readSession({ client_reference_id: intent.metadata?.syncoop, payment_intent: intent, amount_total: intent.amount_received, currency: intent.currency, created: intent.created, payment_status: paid ? 'paid' : 'unpaid' }, disputes);
+      if (!paid) status.state = ['requires_action', 'requires_payment_method', 'canceled'].includes(intent.status) ? 'failed' : 'pending';
+      return status;
+    }
     const session = await call(credentials, 'GET', '/checkout/sessions/' + encodeURIComponent(reference), { expand: { 0: EXPAND } });
     const intent = session.payment_intent;
     const disputes = intent?.latest_charge?.disputed ? (await call(credentials, 'GET', '/disputes', { payment_intent: intent.id })).data : [];
