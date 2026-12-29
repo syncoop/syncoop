@@ -2,7 +2,7 @@
   <AppShell>
     <template #search>
       <OfficeSearch v-if="section && parent?.profile === 'professional'" :key="parent._id" :hoa="parent._id" compact />
-      <CondoSearch v-if="section" :key="condoStore.id" />
+      <CondoSearch v-if="section && !isDemo" :key="condoStore.id" />
     </template>
     <template v-slot:sidebar="{ opened, toggle }">
       <Sidebar :model-value="opened" @update:model-value="toggle" />
@@ -12,6 +12,7 @@
 </template>
 
 <script>
+import { profile } from '@/demo'
 import { computed } from 'vue'
 import { getEntityIcon, getEntityLabel } from '@/utils/sci'
 import { mapStores } from 'pinia'
@@ -32,7 +33,7 @@ export default {
     DashboardContent,
     Sidebar
   },
-  data: () => ({ loaded: false, parent: null }),
+  data: () => ({ loaded: false, parent: null, isDemo: !!profile }),
   provide () {
     return { parentHOA: computed(() => this.parent), section: computed(() => this.section) }
   },
@@ -73,7 +74,7 @@ export default {
           if (cancelled) return
           this.condoStore.changeCondo(condo)
           this.loaded = true
-          if (this.condoStore.canAudit) {
+          if (this.condoStore.canAudit && !profile) {
             const hoa = await CondominiumService.getCondoHOA(id)
             if (!cancelled) this.parent = hoa
           }

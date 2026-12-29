@@ -1,5 +1,7 @@
 import { h } from 'vue'
-import { createRouter, createWebHistory } from 'vue-router'
+import { profile, demo, demoHome, exampleBase } from '../demo'
+import { publicContent } from '../public-content'
+import { createRouter, createMemoryHistory, createWebHistory } from 'vue-router'
 import MainLayout from '../views/Layout/MainLayout.vue'
 import CondoLayout from '../views/Layout/CondoLayout.vue'
 import HOALayout from '../views/Layout/HOALayout.vue'
@@ -23,6 +25,11 @@ const routes = [
     component: MainLayout,
     redirect: '/home',
     children: [
+      {
+        path: 'fr/:article(.*)*',
+        component: () => import('../views/PublicContent.vue'),
+        meta: { breadCrumb: 'home.explore' }
+      },
       {
         path: 'home',
         name: 'Home',
@@ -870,11 +877,25 @@ const routes = [
 ]
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: profile ? createMemoryHistory() : createWebHistory(import.meta.env.BASE_URL),
   routes
 })
 
 router.beforeEach((to, from) => {
+  if (publicContent && !to.path.startsWith('/fr/')) {
+    if (!to.fullPath.startsWith('//')) location.assign(to.fullPath)
+    return false
+  }
+  if (profile) {
+    if (['/', '/home', '/user/dashboard', '/login', '/register', '/legal', '/privacy', '/terms', '/trademark', '/license', '/about', '/processing'].includes(to.path)) {
+      location.assign(to.path === '/user/dashboard' ? demoHome : to.fullPath)
+      return false
+    }
+    if (!demo.pages.some(view => to.path === exampleBase() + view)) {
+      useUIStore().showError(new Error('Cette page ne fait pas partie de la visite en lecture seule.'))
+      return false
+    }
+  }
   if (to.path !== from.path) {
     useUIStore().openPage()
   }

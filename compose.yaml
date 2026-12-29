@@ -35,6 +35,7 @@ services:
         condition: service_healthy
     environment:
       MONGODB_URI: mongodb://database:27017/syncoop?replicaSet=rs0
+      DEMO_ENABLED: ${DEMO_ENABLED:-false}
       TOKEN_SECRET: ${TOKEN_SECRET:?Set TOKEN_SECRET in .env}
       WEBSITE_ROOT: https://${SITE_ADDRESS:-localhost}
       PDF_ROOT: http://web:8080
@@ -138,6 +139,7 @@ services:
       context: ./client
       args:
         VITE_API_BASE: /api
+        VITE_DEMO_ENABLED: ${DEMO_ENABLED:-false}
         VITE_TITLE: ${VITE_TITLE:-Syncoop}
         VITE_DEFAULT_COUNTRY: ${VITE_DEFAULT_COUNTRY:-FR}
         VITE_LEGAL_SERVICE: ${VITE_LEGAL_SERVICE:-}

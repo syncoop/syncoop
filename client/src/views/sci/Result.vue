@@ -7,7 +7,7 @@
       <v-tab value="accounts">{{ $t('sci.accounts.title') }}</v-tab>
       <v-tab v-if="regime !== 'ir'" value="assets">{{ $t('sci.assets.title') }}</v-tab>
       <v-tab v-if="hasForms" value="forms">{{ $t('sci.forms.title') }}</v-tab>
-      <v-tab v-if="condoStore.properties.company?.vat" value="vat">{{ $t('sci.vat.title') }}</v-tab>
+      <v-tab v-if="!isExample && condoStore.properties.company?.vat" value="vat">{{ $t('sci.vat.title') }}</v-tab>
       <v-tab v-if="regime !== 'is'" value="gains">{{ $t('sci.gains.title') }}</v-tab>
       <v-tab value="profitability">{{ $t('sci.profitability.title') }}</v-tab>
     </v-tabs>
@@ -25,6 +25,7 @@
 </template>
 
 <script>
+import { profile } from '@/demo'
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import AccountsTab from '@/components/sci/AccountsTab.vue'
@@ -55,6 +56,7 @@ export default {
     kinds: { furnished: false, bare: false } // Of the rentals
   }),
   computed: {
+    isExample () { return !!profile },
     ...mapStores(useCondoStore),
     regime () {
       return this.condoStore.properties.company?.regime

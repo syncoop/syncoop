@@ -3,11 +3,12 @@
     <h3 class="text-headline-large mb-5" v-if="documents && documents.length > 0">{{ documents[0].name }}</h3>
     <br />
     <Documents ref="documents" :documents="documents" @changed="refresh" @signing="$refs.signatures.refresh()" />
-    <SignatureRequests v-if="condoStore.canAudit" ref="signatures" :condoid="$route.params.condoid" :docid="$route.params.docid" @changed="refresh" />
+    <SignatureRequests v-if="condoStore.canAudit && !isDemo" ref="signatures" :condoid="$route.params.condoid" :docid="$route.params.docid" @changed="refresh" />
   </div>
 </template>
 
 <script>
+import { profile } from '@/demo'
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import Documents from '../../components/Documents.vue'
@@ -18,6 +19,7 @@ import UIService from '@/services/UIService'
 export default {
   name: 'CondoDocument',
   data: () => ({
+    isDemo: !!profile,
     documents: []
   }),
   components: {

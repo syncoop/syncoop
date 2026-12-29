@@ -2,6 +2,9 @@
   <div class="d-flex flex-column">
     <h3 class="text-headline-large mb-5">{{ condoStore.getCondo?.name }}</h3>
 
+    <div v-if="demo" class="d-flex flex-wrap ga-2 mb-4">
+      <v-btn v-for="item in examples" :key="item.link" color="primary" variant="tonal" :to="'/condominium/' + condoStore.id + '/' + item.link">{{ $t(item.title) }}</v-btn>
+    </div>
     <GuideCard ref="guide" :condoid="$route.params.condoid" />
     <PayNow :condoid="$route.params.condoid" />
     <ContactSharing />
@@ -49,6 +52,7 @@
 </template>
 
 <script>
+import { demo, profile } from '@/demo'
 import NotificationCopies from '@/components/NotificationCopies.vue'
 import LinkCard from '@/components/LinkCard.vue'
 import { mapStores } from 'pinia'
@@ -80,6 +84,15 @@ export default {
     sending: false
   }),
   computed: {
+    demo () { return !!profile },
+    examples () {
+      return [
+        { link: demo.pages.find(p => p.startsWith('meeting/')), title: 'menu.meetings' },
+        { link: 'expenses', title: 'menu.expenses' },
+        { link: 'fundraisings', title: 'menu.fundraising' },
+        { link: 'document', title: 'menu.documents' }
+      ].filter(item => item.link)
+    },
     ...mapStores(useAuthStore, useCondoStore, useUIStore),
     estateGroups () {
       const groups = new Map()

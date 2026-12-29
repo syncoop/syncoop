@@ -9,6 +9,7 @@ import container from './container.js';
 import logger from './logger.js';
 import caldavRoutes from './routes/caldav.js';
 import { sendError } from './routes/errors.js';
+import demoRoutes from './routes/demo.js';
 import routes from './routes/index.js';
 import { SESSION_HEADER } from './services/AuthenticationService.js';
 
@@ -25,6 +26,7 @@ app.use(helmet());
 caldavRoutes(app, container);
 // Only the website can use the API from a browser
 app.use(cors({ origin: [...new Set([config.websiteRoot, config.pdfRoot].map((url) => new URL(url).origin))], exposedHeaders: [SESSION_HEADER] }));
+demoRoutes(app, process.env.DEMO_ENABLED === 'true');
 app.use(express.json());
 
 const swaggerOptions = {

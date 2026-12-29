@@ -26,6 +26,7 @@
   </v-navigation-drawer>
 </template>
 <script>
+import { profile, demo } from '@/demo'
 import { mapStores } from 'pinia'
 import SectionHeader from './SectionHeader.vue'
 import { useCondoStore } from '@/store/condo'
@@ -86,7 +87,7 @@ export default {
           ...banking
         ].filter(Boolean)
       }]
-      return [
+      const items = [
         { link: 'dashboard', title: 'menu.dashboard', icon: 'mdi-view-dashboard' },
         { link: 'details', title: 'menu.condodetails', icon: 'mdi-details' },
         { link: 'task', title: 'menu.tasks', icon: 'mdi-content-paste' },
@@ -100,6 +101,13 @@ export default {
         { link: 'notification', title: 'menu.notifications', icon: 'mdi-bell' },
         { link: '/help', title: 'menu.help', icon: 'mdi-help-circle' }
       ].filter(Boolean)
+      if (!profile) return items
+      const available = item => demo.pages.includes(item.link) && !(isSCI && item.link === 'meeting')
+      return items.flatMap(item => {
+        if (!item.children) return available(item) ? [item] : []
+        const children = item.children.filter(available)
+        return children.length ? [{ ...item, children }] : []
+      })
     },
     visibleMenu () {
       const query = normalize(this.search || '')

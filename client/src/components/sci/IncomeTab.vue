@@ -23,6 +23,7 @@
 </template>
 
 <script>
+import { demo } from '@/demo'
 import FormDialog from '@/components/FormDialog.vue'
 import TaxSummary from '@/components/sci/TaxSummary.vue'
 import SCIService from '@/services/SCIService'
@@ -39,11 +40,12 @@ export default {
     TaxSummary
   },
   data: () => ({
-    year: new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0),
+    year: demo.year ?? new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0),
     income: undefined
   }),
   computed: {
     years () {
+      if (demo.year) return [demo.year]
       const year = new Date().getFullYear()
       return Array.from({ length: 5 }, (_, index) => year - index)
     }

@@ -21,6 +21,7 @@
 </template>
 
 <script>
+import { demo } from '@/demo'
 import MoneyValue from '@/components/MoneyValue.vue'
 import sci from '@/utils/sci'
 
@@ -34,7 +35,7 @@ export default {
     MoneyValue
   },
   data: () => ({
-    year: new Date().getFullYear(),
+    year: demo.year ?? new Date().getFullYear(),
     result: undefined,
     amounts: AMOUNTS,
     rates: RATES,
@@ -42,6 +43,7 @@ export default {
   }),
   computed: {
     years () {
+      if (demo.year) return [demo.year]
       const year = new Date().getFullYear()
       return Array.from({ length: 6 }, (_, index) => year - index)
     }

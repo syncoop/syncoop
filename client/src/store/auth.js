@@ -1,3 +1,4 @@
+import { profile, demo } from '../demo'
 import { setSupport } from '@/services/support'
 import { defineStore } from 'pinia'
 import AuthService from '@/services/AuthService'
@@ -14,7 +15,7 @@ function getStatus (user) {
 
 export const useAuthStore = defineStore('auth', {
   state: () => {
-    const user = JSON.parse(localStorage.getItem('user'))
+    const user = profile ? demo.user : JSON.parse(localStorage.getItem('user'))
     return { user, status: getStatus(user), expired: false }
   },
   actions: {

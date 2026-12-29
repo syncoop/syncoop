@@ -1,3 +1,5 @@
+import { profile, startDemo, demoHome, exampleBase } from './demo'
+import { publicContent } from './public-content'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
@@ -15,13 +17,25 @@ import { useLangStore } from './store/lang'
 import './assets/scss/syncoop.scss'
 import './assets/scss/brick.scss'
 
-document.title = config.VITE_TITLE
+if (!publicContent) document.title = config.VITE_TITLE
+if (profile) {
+  const robots = document.createElement('meta')
+  robots.name = 'robots'
+  robots.content = 'noindex,nofollow'
+  document.head.append(robots)
+  try {
+    await startDemo()
+  } catch {
+    location.replace(demoHome)
+    throw new Error('Démonstration indisponible')
+  }
+}
 
 const app = createApp(App)
 app.config.globalProperties.envconfig = config
 
 app.use(createPinia())
-LangService.loadLanguage(useLangStore().language)
+LangService.loadLanguage(profile || publicContent ? 'fr' : useLangStore().language)
 
 app.use(i18n)
 
@@ -35,6 +49,7 @@ app.config.globalProperties.$t = (key, ...parameters) => {
 app.use(vuetify)
 app.use(validation)
 app.use(format)
+if (profile) await router.replace(exampleBase() + 'dashboard')
 app.use(router)
 app.component('DateField', DateField)
 app.mount('#app')

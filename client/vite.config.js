@@ -7,21 +7,31 @@ import vuetify from 'vite-plugin-vuetify'
 
 // The assistants and the calendar applications use the address of the website, as in the Caddyfile
 const { VITE_API_BASE: target } = process.env
+const enabled = process.env.VITE_DEMO_ENABLED === 'true'
 const proxy = target?.startsWith('http') ? Object.fromEntries(['^/mcp$', '^/oauth/', '^/\\.well-known/oauth-', '^/caldav(/|$)', '^/\\.well-known/caldav$'].map(path => [path, { target }])) : undefined
 
 export default defineConfig({
   plugins: [
     {
       name: 'syncoop-public-pages',
-      generateBundle () {
-        for (const [fileName, source] of generate()) this.emitFile({ type: 'asset', fileName, source })
+      generateBundle: {
+        order: 'post',
+        handler (_, bundle) {
+          const index = String(bundle['index.html'].source)
+          const assets = index.match(/<script type="module"[^>]*><\/script>|<link rel="stylesheet"[^>]*>/g)
+          if (!assets?.some(tag => tag.startsWith('<script'))) throw new Error('Missing Vue entry point')
+          for (const [fileName, content] of generate(enabled)) {
+            const source = content.replace('</head>', assets.join('') + '</head>')
+            this.emitFile({ type: 'asset', fileName, source })
+          }
+        }
       },
       configureServer (server) {
         server.middlewares.use((req, res, next) => {
           const path = req.url.split('?')[0].slice(1)
           if (!['fr', 'sitemap.xml', 'robots.txt'].includes(path) && !path.startsWith('fr/')) return next()
           const file = path.startsWith('fr') ? path.replace(/[/]?$/, '/index.html') : path
-          const content = generate().get(file)
+          const content = generate(enabled).get(file)?.replace('</head>', '<script type="module" src="/src/main.js"></script></head>')
           if (!content) return next()
           const type = file.endsWith('.xml') ? 'application/xml' : file.endsWith('.txt') ? 'text/plain' : 'text/html'
           res.setHeader('Content-Type', type + '; charset=utf-8')

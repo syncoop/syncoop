@@ -1,4 +1,4 @@
-﻿import { preview } from '../../client/node_modules/vite/dist/node/index.js';
+import { preview } from '../../client/node_modules/vite/dist/node/index.js';
 import { generate } from '../../client/scripts/public-site.mjs';
 import puppeteer from 'puppeteer';
 import assert from 'node:assert/strict';
@@ -22,20 +22,16 @@ try {
       if (!key.endsWith('html')) continue;
       const url = '/' + key.replace('index.html', '');
       await page.goto(root + url);
+      await page.waitForSelector('.fr-content h1');
       assert.equal(await page.evaluate(() => document.querySelector('link[rel=canonical]')?.href), 'https://syncoop.org' + url);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), url);
       assert.equal(await page.evaluate(() => document.querySelectorAll('h1').length), 1);
-      if (url.includes('demonstration')) {
-        await page.$$eval('section', sections => {
-          for (const section of sections) {
-            const input = section.querySelector('input');
-            input.value = 2000;
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-        });
-        const amounts = await page.$$eval('output', els => els.map(e => e.textContent.replace(/\s/g, '').replace(/[^0-9,]/g, '')));
-        assert.deepEqual(amounts, ['250,00', '700,00', '1953,00']);
-      }
+      await page.waitForSelector('.app-footer', { timeout: 5000 });
+      await page.waitForSelector('.fr-content h1');
+      assert.ok(await page.$('.v-app-bar .top-logo-link'));
+      assert.ok(await page.$('.app-footer a[href="/legal"]'));
+      assert.ok(await page.$('.v-app-bar .v-btn'));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), url);
     }
     console.log('OK', width);
   }

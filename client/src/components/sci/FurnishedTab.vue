@@ -41,6 +41,7 @@
 </template>
 
 <script>
+import { demo } from '@/demo'
 import MoneyValue from '@/components/MoneyValue.vue'
 import FurnishedResult from '@/components/sci/FurnishedResult.vue'
 import { formatAmount, formatPercent } from '@/plugins/format'
@@ -56,7 +57,7 @@ export default {
   },
   emits: ['assets'],
   data: () => ({
-    year: new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0),
+    year: demo.year ?? new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0),
     data: undefined
   }),
   computed: {
@@ -64,6 +65,7 @@ export default {
       return formatAmount(this.data.limit) + ' €'
     },
     years () {
+      if (demo.year) return [demo.year]
       const year = new Date().getFullYear()
       return Array.from({ length: 5 }, (_, index) => year - index)
     },

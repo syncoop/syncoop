@@ -8,7 +8,7 @@
         <Breadcrumbs v-if="$vuetify.display.mdAndUp || (!$slots.sidebar && !$vuetify.display.xs)" class="me-3" />
         <v-spacer></v-spacer>
         <slot name="search" />
-        <UserTopNavbar v-if="authStore.status.loggedIn" />
+        <UserTopNavbar v-if="authStore.status.loggedIn && !isDemo" />
         <TopNavbar v-else />
       </div>
       <v-progress-linear v-if="uiStore.loading" class="app-loading" indeterminate color="white" height="4" aria-hidden="true"></v-progress-linear>
@@ -23,6 +23,17 @@
           <v-card v-if="isOpening" class="d-flex align-center ga-4 px-6 py-4" elevation="4"><v-progress-circular indeterminate color="primary" size="28" aria-hidden="true"></v-progress-circular>{{ $t('form.loading') }}</v-card>
         </div>
         <v-container class="page-container" :class="{ 'page-opening': isOpening }" :aria-busy="isOpening">
+          <div v-if="isDemo" class="demo-banner d-flex flex-wrap align-center ga-3 rounded-lg pa-3 mb-4 bg-blue-lighten-5">
+            <strong>Démo · Données fictives en lecture seule</strong>
+            <select style="appearance:auto" class="pa-2 bg-white rounded" aria-label="Changer de profil" :value="isDemo" @change="changeDemo">
+              <option value="copropriete">Copropriété</option>
+              <option value="sci">SCI</option>
+              <option value="location">Location en nom propre</option>
+            </select>
+            <v-spacer />
+            <v-btn href="/register" color="primary" size="small">Créer mon espace</v-btn>
+            <a href="/fr/demonstration/" @click="leaveDemo">Quitter</a>
+          </div>
           <slot></slot>
         </v-container>
         <ErrorDisplay />
@@ -33,6 +44,7 @@
 </template>
 
 <script>
+import { profile } from '@/demo'
 import SupportBanner from '@/components/SupportBanner.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
@@ -57,6 +69,7 @@ export default {
     UserTopNavbar
   },
   data: () => ({
+    isDemo: profile,
     drawer: null // Opened on a large screen only
   }),
   computed: {
@@ -67,6 +80,10 @@ export default {
     isOpening () {
       return this.uiStore.loading && this.uiStore.opening
     }
+  },
+  methods: {
+    changeDemo (event) { location.assign('/demo/' + event.target.value) },
+    leaveDemo () { sessionStorage.removeItem('syncoop-demo-expiry') }
   },
   watch: {
     'authStore.expired' (expired) {

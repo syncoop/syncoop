@@ -1,3 +1,4 @@
+import { profile, readExample } from '../demo'
 import { support } from './support'
 import axios from 'axios'
 import { useAuthStore } from '../store/auth'
@@ -15,6 +16,7 @@ class BaseService {
 
     this.api.interceptors.request.use(
       config => {
+        if (profile) return { ...config, adapter: readExample }
         const user = JSON.parse(localStorage.getItem('user'))
         if (user && user.accessToken) {
           config.headers.Authorization = 'Bearer ' + user.accessToken

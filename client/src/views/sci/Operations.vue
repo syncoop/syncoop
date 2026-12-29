@@ -38,6 +38,7 @@
 </template>
 
 <script>
+import { demo } from '@/demo'
 import FormDialog from '@/components/FormDialog.vue'
 import ListFilter from '@/components/ListFilter.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
@@ -66,7 +67,7 @@ export default {
     loans: [],
     keys: [],
     documents: [],
-    year: new Date().getFullYear(),
+    year: demo.year ?? new Date().getFullYear(),
     state: 'all',
     today: getToday(),
     loaded: false
@@ -77,6 +78,7 @@ export default {
       return { categories, properties, associates, leases, loans, keys, documents, personal: true, vat: isVatLiable(this.condoStore.properties.company) }
     },
     years () {
+      if (demo.year) return [{ value: demo.year, label: String(demo.year) }]
       const year = new Date().getFullYear()
       return [...Array.from({ length: 6 }, (_, index) => year + 1 - index).map(value => ({ value, label: String(value) })), { value: 'all', label: this.$t('sci.year_all') }]
     },

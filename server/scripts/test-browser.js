@@ -262,6 +262,92 @@ async function step(name, action) {
   console.log(state + ' ' + name + ' (' + ((Date.now() - time) / 1000).toFixed(1) + ' s)');
 }
 
+// Record only JSON reads of the local test entities. Never record login, headers or a production API.
+async function exportExamples() {
+  const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
+  for (const [slug, name] of [['copropriete', 'Résidence des Lilas'], ['sci', 'SCI du Rhin'], ['location', 'Locations de Chloé']]) {
+    const { _id } = await db.collection('condominiums').findOne({ name });
+    const base = '/condominium/' + _id + '/';
+    const user = await openPage(JSON.stringify(session));
+    const data = {};
+    const pending = [];
+    user.page.on('response', response => {
+      const url = new URL(response.url());
+      if (url.origin !== API || !url.pathname.startsWith(base) || response.request().method() !== 'GET' ||
+          response.status() !== 200 || !response.headers()['content-type']?.includes('application/json')) return;
+      pending.push(response.json().then(body => {
+        if (url.pathname === base + 'properties') body.refs.permissions = ['read', 'audit'];
+        data[url.pathname + url.search] = body;
+      }));
+    });
+    const pages = ['dashboard', 'accounting', 'document', 'meeting', 'details', 'expenses', 'fundraisings'];
+    if (slug === 'copropriete') {
+      pages.push('worksfund', 'logbook', 'suppliers', 'visits', 'worksplan', 'meters');
+      for (const a of await db.collection('assemblies').find({ condo: _id }).toArray()) pages.push('meeting/' + a._id);
+    } else {
+      pages.push('rentals', 'seasonal', 'operations', 'result', 'deadlines');
+    }
+    for (const view of pages) {
+      console.log(slug, view);
+      await user.go(base + view);
+      await wait(250);
+    }
+    await Promise.all(pending);
+    const get = api(session.accessToken);
+    const read = async key => (data[base + key] = await get('GET', base + key));
+    const categories = await get('GET', '/expense/categories?region=' + data[base + 'properties?withRefs=true'].region);
+    const files = {};
+    for (const doc of data[base + 'document']) {
+      if (doc.filetype !== 'pdf') continue;
+      const key = 'document/' + doc._id;
+      await read(key);
+      const response = await fetch(API + base + key + '/download', { headers: { Authorization: 'Bearer ' + session.accessToken } });
+      if (!response.ok) throw new Error('Missing example PDF');
+      files[base + key + '/download'] = Buffer.from(await response.arrayBuffer()).toString('base64');
+      pages.push(key);
+    }
+    for (const key of ['document/categories', 'estatesets', 'sharekeys', 'expense-reviews', 'fundings', 'worksfund']) {
+      if (slug === 'copropriete' || ['document/categories', 'sharekeys'].includes(key)) await read(key);
+    }
+    if (slug !== 'copropriete') {
+      for (const view of ['assets', 'vat', 'profitability/' + YEAR, ...(slug === 'location' ? ['income/' + YEAR, 'furnished/' + YEAR, 'gains'] : [])]) {
+        await read('sci/' + view);
+      }
+      for (const exercise of data[base + 'accounting/exercises']) {
+        await read('accounting/exercise/' + exercise._id + '/statements');
+        await read('sci/statements/' + exercise._id + '/forms');
+      }
+    }
+    for (const lease of data[base + 'sci/leases'] || []) {
+      await read('sci/lease/' + lease._id + '/letters');
+      await read('sci/lease/' + lease._id + '/inspections');
+      await read('sci/lease/' + lease._id);
+      pages.push('lease/' + lease._id);
+    }
+    for (const item of data[base + 'meeting/assemblies']) {
+      const key = 'meeting/assembly/' + item._id + '/papers';
+      const papers = await read(key);
+      for (const doc of papers.documents.filter(d => d.chosen)) {
+        const file = files[base + 'document/' + doc._id + '/download'];
+        if (file) files[base + key + '/' + doc._id] = file;
+      }
+      await read('guide/assembly/' + item._id);
+    }
+    const account = data[base + 'properties?withRefs=true'].refs.account;
+    if (account) {
+      const link = 'accounting/exercise/' + account.exercise + '/account/' + account._id;
+      await user.go(base + link);
+      await wait(400);
+      pages.push(link);
+    }
+    await Promise.all(pending);
+    const json = JSON.stringify({ id: _id, pages, data, categories, files });
+    if (json.includes(session.accessToken) || /"(accessToken|password|tokenSecret|refreshToken)":/i.test(json)) throw new Error('Unexpected credential');
+    writeFileSync(path.join(output, slug + '.json'), json + '\n');
+    await user.page.browserContext().close();
+  }
+}
+
 async function captureExamples() {
   if (!output) throw new Error('Provide an output directory');
   mkdirSync(output, { recursive: true });
@@ -2016,7 +2102,9 @@ try {
   db = mongo.db();
   const { terms, processing } = Object.fromEntries([...readFileSync(path.join(server, 'config.js'), 'utf8').matchAll(/(terms|processing): '([\d-]+)'/g)].map(([, key, value]) => [key, value]));
   browser = await puppeteer.launch({ headless: true, browser: process.env.BROWSER_NAME || 'chrome', ...(process.env.BROWSER_PATH && { executablePath: process.env.BROWSER_PATH }), args: (process.env.BROWSER_ARGUMENTS || '').split(' ').filter(Boolean) });
-  if (only === 'captures') {
+  if (only === 'demo-data') {
+    await exportExamples();
+  } else if (only === 'captures') {
     await captureExamples();
   } else {
     await runScenarios(terms, processing);

@@ -109,6 +109,7 @@
 </template>
 
 <script>
+import { demo } from '@/demo'
 import CalendarGrid from '@/components/CalendarGrid.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
@@ -138,7 +139,7 @@ export default {
     MoneyValue
   },
   data: () => ({
-    year: new Date().getFullYear(),
+    year: demo.year ?? new Date().getFullYear(),
     data: undefined,
     properties: [],
     stays: [],
@@ -151,6 +152,7 @@ export default {
   }),
   computed: {
     years () {
+      if (demo.year) return [demo.year]
       const year = new Date().getFullYear()
       return Array.from({ length: 5 }, (_, index) => year - index)
     },
