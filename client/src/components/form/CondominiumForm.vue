@@ -8,6 +8,8 @@
           <v-text-field v-model="form.name" :disabled="sending" :label="$t('condo.name')"
             :rules="$rules('required', $t('condo.name'))" required></v-text-field>
           <RegionSelection :region="form.region" :disabled="sending" @change="regionChanged" />
+          <v-switch v-if="!condoStore.isSCI && condoStore.hasWritePermission" v-model="form.ownerBroadcasts"
+            :label="$t('message.allowBroadcasts')" color="primary" :disabled="sending" hide-details />
         </v-card-text>
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>

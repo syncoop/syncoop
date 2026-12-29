@@ -42,6 +42,9 @@ import UIService from '@/services/UIService'
 import { isCanceled, isSupported } from '@/utils/passkey'
 
 export default {
+  props: {
+    initialChallenge: Object
+  },
   data: () => ({
     form: {
       username: null,
@@ -68,7 +71,10 @@ export default {
     }
   },
   created () {
-    if (this.loggedIn) {
+    if (this.initialChallenge) {
+      this.challenge = this.initialChallenge.challenge
+      this.method = this.initialChallenge.method
+    } else if (this.loggedIn) {
       this.$router.push(this.destination)
     }
   },

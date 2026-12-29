@@ -1,9 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { prices } from '../db/sci.js';
 import db, { id } from '../db/connection.js';
 import * as estates from '../db/estates.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
-import { holdingKey, getPeople, isCurrentOwner } from './owners.js';
+import { currentOwner, holdingKey, getPeople, isCurrentOwner } from './owners.js';
 
 const getKey = ({ user, guest }) => (user ? 'user:' + user : 'guest:' + guest);
 
@@ -202,19 +203,59 @@ export default class EstateService {
   }
 
   // A group is independent of the accounts and never grants access to another estate.
-  setGroup(condoid, ids, unlink) {
+  setGroup(condoid, ids, unlink, confirmGuests) {
     return change(condoid, async () => {
       const condo = id(String(condoid));
-      const rows = unlink === true ? await this.selection(condo, ids) : await this.sameHolding(condo, ids);
+      const rows = await this.selection(condo, ids);
       if (unlink === true) {
         await this.partition(condo, rows, true);
       } else {
         if (rows.length < 2) throw new RuleError('group_owner', 'Select lots with identical owners.');
+        rows.sort((a, b) => a.num - b.num);
+        const now = new Date();
+        const key = holdingKey(rows[0], now);
+        if (rows.some(row => holdingKey(row, now) !== key)) {
+          await this.matchJointGuests(condo, rows, now, confirmGuests);
+        }
         await this.partition(condo, rows);
         await this.assignGroup(condo, rows);
       }
       return { updated: rows.length };
     });
+  }
+
+  /** Separate sales can create one guest record per lot for the same joint owner. */
+  async matchJointGuests(condo, rows, now, confirmation) {
+    const mismatch = new RuleError('group_owner', 'Select lots with identical owners.');
+    const owners = rows.map(row => currentOwner(row, now));
+    if (owners.some(owner => !owner?.user || !owner.joint?.length)) throw mismatch;
+    const accounts = owner => getPeople(owner).filter(person => person.user).map(getKey).sort();
+    const expected = accounts(owners[0]);
+    if (owners.some(owner => !isDeepStrictEqual(accounts(owner), expected))) throw mismatch;
+
+    const guests = owners.map(owner => owner.joint.filter(person => person.guest));
+    if (!guests[0].length || guests.some(list => list.length !== guests[0].length)) throw mismatch;
+    const records = await this.container.get('guest').getByIds(guests.flat().map(person => person.guest));
+    const contacts = new Map(records.map(record => [String(record._id), record.contact]));
+    const changes = [];
+    for (const [index, list] of guests.entries()) {
+      for (const person of list) {
+        const contact = contacts.get(String(person.guest));
+        if (!contact) throw mismatch;
+        const matches = guests[0].filter(other => isDeepStrictEqual(contact, contacts.get(String(other.guest))));
+        if (matches.length !== 1) throw mismatch;
+        const target = matches[0].guest;
+        if (String(target) !== String(person.guest)) {
+          changes.push({ lot: rows[index].num, name: contact.firstname + ' ' + contact.lastname, from: String(person.guest), to: String(target) });
+          person.guest = target;
+        }
+      }
+    }
+    if (rows.some(row => holdingKey(row, now) !== holdingKey(rows[0], now))) throw mismatch;
+    if (!isDeepStrictEqual(confirmation, changes)) {
+      throw Object.assign(new RuleError('group_confirm_guests', 'Confirm the joint owners.'), { details: changes });
+    }
+    for (const row of rows.slice(1)) await estates.setOwners(condo, row._id, row.owners);
   }
 
   async sameHolding(condo, ids, primary) {

@@ -3,6 +3,42 @@ import { expect } from 'chai';
 import { api, createCondominium, createUser } from '../helpers.js';
 
 describe('Groups of estates', () => {
+  it('Should link lots sold separately by different sellers to the same account', async () => {
+    const c = await createCondominium();
+    const token = c.admin.token;
+    const ids = c.estates.map(row => row._id);
+    const buyer = await createUser();
+    for (const estate of ids) {
+      const transfer = body => api('POST', c.base + '/estate/' + estate + '/owner', { token, body });
+      expect((await transfer({ type: 'guest', guest: { contact: { firstname: 'Old', lastname: estate } } })).status).to.equal(200);
+      expect((await transfer({ type: 'user', user: { email: buyer.email } })).status).to.equal(200);
+    }
+    const group = (confirmGuests, unlink = false) => api('PUT', c.base + '/estates/group', { token, body: { ids, confirmGuests, unlink } });
+    expect((await group()).status).to.equal(200);
+    await group(undefined, true);
+    const joint = (estate, firstname) => api('PUT', c.base + '/estate/' + estate + '/joint', {
+      token, body: { people: [{ key: 'user:' + buyer._id }, { firstname, lastname: 'Guest' }] }
+    });
+    expect((await joint(ids[0], 'Lou')).status).to.equal(200);
+    expect((await group()).data.code).to.equal('group_owner');
+    expect((await joint(ids[1], 'Alex')).status).to.equal(200);
+    expect((await group()).data.code).to.equal('group_owner');
+    expect((await joint(ids[1], 'Lou')).status).to.equal(200);
+    const { data } = await group();
+    expect(data.code).to.equal('group_confirm_guests');
+    expect((await group(data.details)).status).to.equal(200);
+    const rows = (await api('GET', c.base + '/estates', { token })).data;
+    expect(rows[0].group).to.be.a('string').and.equal(rows[1].group);
+    expect(rows[0].owners[1].joint[0].guest).to.equal(rows[1].owners[1].joint[0].guest);
+    expect(rows[0].owners[0].guest).not.to.equal(rows[1].owners[0].guest);
+    const sale = await api('POST', c.base + '/estate/' + ids[0] + '/owner', {
+      token, body: { estateids: ids, type: 'user', user: { email: (await createUser()).email } }
+    });
+    expect(sale.status).to.equal(200);
+    const after = (await api('GET', c.base + '/estates', { token })).data;
+    expect(after.map(row => row.group)).to.eql([rows[0].group, rows[0].group]);
+  });
+
   it('Should keep the other lots linked on a partial sale and refuse mixed owners', async () => {
     const c = await createCondominium();
     const token = c.admin.token;

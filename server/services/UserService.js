@@ -385,7 +385,8 @@ export default class UserService {
     if (typeof password !== 'string' || await this.hashPassword(password, user.salt) !== user.password) {
       throw new RuleError('confirm_password', 'This is not the password given at the registration.');
     }
-    return this.changeState(username, 'active');
+    await this.changeState(user.username, 'active');
+    return this.authenticate(user.username, password);
   }
 
   lostPassword(email) {

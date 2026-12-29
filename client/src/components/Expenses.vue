@@ -22,7 +22,7 @@
           <label>{{ getCategoryLabel(item.category) }}</label>
         </template>
         <template v-slot:item.actions="{ item }">
-          <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/expense/' + item._id)" icon variant="text">
+          <v-btn v-if="!readOnly" color="primary" @click="$router.push('/condominium/' + item.condo + '/expense/' + item._id)" icon variant="text">
             <v-icon class="mr-2">mdi-book-open</v-icon>
           </v-btn>
           <v-btn v-if="item.document && condoStore.canAudit" icon="mdi-paperclip" variant="text" :title="$t('invoice.open')" @click="$router.push('/condominium/' + item.condo + '/document/' + item.document)"></v-btn>

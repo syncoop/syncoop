@@ -32,7 +32,7 @@ export default function (app, container) {
   });
 
   app.put('/condominium/:condoid/estates/group', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    estates.setGroup(req.params.condoid, req.body.ids, req.body.unlink).then(result => {
+    estates.setGroup(req.params.condoid, req.body.ids, req.body.unlink, req.body.confirmGuests).then(result => {
       res.json(result);
       req.body.ids.forEach(key => track(req, key, 'updated'));
     }).catch(error => sendError(res, error));

@@ -555,13 +555,13 @@ const routes = [
       {
         path: 'expense/create',
         name: 'Create Expense',
-        meta: { breadCrumb: 'expense.create' },
+        meta: { breadCrumb: 'expense.create', requiresWrite: true },
         component: () => import('../views/Condominium/CreateExpense.vue')
       },
       {
         path: 'expense/:expenseid',
         name: 'Expense',
-        meta: { breadCrumb: 'expense.title' },
+        meta: { breadCrumb: 'expense.title', requiresWrite: true },
         component: () => import('../views/Condominium/Expense.vue')
       },
       {

@@ -9,6 +9,7 @@ const schema = Joi.object().keys({
   type: Joi.string().valid('condominium', 'sci'), // Without type, it is a condominium
   hoa: Joi.objectId().mongoid(),
   region: Joi.string(),
+  ownerBroadcasts: Joi.boolean().strict(),
   shareTotal: Joi.number().positive().strict(),
   simplified: Joi.boolean(), // Accounts of a small condominium
   privatebalances: Joi.boolean(), // A co-owner does not see what the others owe

@@ -2,6 +2,10 @@
   <div>
     <h3 class="text-headline-large mb-5">{{ $t('menu.messages') }}</h3>
 
+    <div v-if="manager" class="mb-4">
+      <v-btn color="primary" prepend-icon="mdi-email-outline" @click="$refs.managerDialog.showDialog()">{{ $t('message.manager') }}</v-btn>
+      <SendMessageDialog ref="managerDialog" :condoid="$route.params.condoid" :userid="manager" />
+    </div>
     <v-tabs v-model="tab">
       <v-tab value="global">
         {{ $t('message.global') }}
@@ -12,8 +16,8 @@
     </v-tabs>
     <v-tabs-window v-model="tab">
       <v-tabs-window-item value="global">
-        <div class="d-flex justify-center ma-5">
-          <v-btn v-if="condoStore.canParticipate" color="primary" @click="$refs.sendDialog.showDialog()">{{ $t('message.sendcondo') }}</v-btn>
+        <div v-if="condoStore.canBroadcast" class="d-flex justify-center ma-5">
+          <v-btn color="primary" @click="$refs.sendDialog.showDialog()">{{ $t('message.sendcondo') }}</v-btn>
         </div>
         <SendMessageDialog ref="sendDialog" :condoid="$route.params.condoid" />
 
@@ -40,7 +44,10 @@ export default {
     SendMessageDialog
   },
   computed: {
-    ...mapStores(useCondoStore)
+    ...mapStores(useCondoStore),
+    manager () {
+      return this.condoStore.properties.refs?.manager
+    }
   },
   data: () => ({
     tab: 'global',

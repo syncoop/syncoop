@@ -200,6 +200,12 @@ describe('Sign-in', () => {
       await api('POST', '/auth/register', { body: { username: name, password: PASSWORD, contact: { firstname: 'A', lastname: 'B', email: name + '@test.com' }, language: 'en', terms: config.legal.terms } });
       return users().findOne({ username: name });
     };
+    const account = await register('verified1');
+    const activate = () => api('PUT', '/auth/confirm/verified1/' + encodeURIComponent(account.confirmcode), { body: { password: PASSWORD } });
+    const { data } = await activate();
+    expect(data.session.accessToken).to.be.a('string');
+    expect(data.session._id).to.equal(String(account._id));
+    expect((await activate()).status).to.equal(401);
     const { confirmcode } = await register('stolen1');
     const confirm = (password) => api('PUT', '/auth/confirm/stolen1/' + confirmcode, { body: { password } });
     expect((await confirm(undefined)).data.code).to.equal('confirm_password');

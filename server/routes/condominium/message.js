@@ -43,6 +43,9 @@ export default function (app, container) {
   });
 
   app.post('/condominium/:condoid/message', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), (req, res) => {
+    if (!req.permissions.includes('write') && req.condo.type !== 'sci' && req.condo.ownerBroadcasts !== true) {
+      return res.sendStatus(401);
+    }
     messages.sendMessage(req.params.condoid, req.user._id, req.body).then((message) => {
       res.json(message);
       track(req, message._id, 'created');

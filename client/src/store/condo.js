@@ -20,6 +20,9 @@ export const useCondoStore = defineStore('condo', {
     hasWritePermission: state => !!state.properties.refs?.permissions?.includes('write'),
     // The managers and the members, unlike the accountants
     canParticipate: state => !!state.properties.refs?.permissions?.includes('participate'),
+    canBroadcast () {
+      return this.canParticipate && (this.hasWritePermission || this.isSCI || this.properties.ownerBroadcasts === true)
+    },
     // The managers and the accountants
     canAudit: state => !!state.properties.refs?.permissions?.some(permission => ['write', 'audit'].includes(permission)),
     /** Page with the balance sheet and the result of a year. */

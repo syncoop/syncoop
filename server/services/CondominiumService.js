@@ -135,6 +135,9 @@ export default class CondominiumService {
     }
     if (userid) {
       condo.refs.permissions = permissions ?? await this.getCondoPermissionsForUser(condo, userid);
+      if (condo.type !== 'sci' && condo.refs.permissions.includes('participate') && !condo.refs.permissions.includes('write')) {
+        condo.refs.manager = (await this.getManagers(condo))[0];
+      }
       if (await this.isKnown(condo, 'user', userid)) {
         const users = this.container.get('user');
         condo.refs.sharing = users.isSharing(await users.getById(userid), condo._id);

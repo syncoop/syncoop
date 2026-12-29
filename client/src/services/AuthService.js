@@ -15,10 +15,11 @@ class AuthService {
         username: username,
         password: password
       })
-      .then(response => {
-        // The second step is still to do
-        return response.data.twofactor ? response.data : this.saveSession(response)
-      })
+      .then(response => this.startSession(response.data))
+  }
+
+  startSession (data) {
+    return data.twofactor ? data : this.saveSession({ data })
   }
 
   loginTwoFactor (challenge, code) {
@@ -57,9 +58,7 @@ class AuthService {
   confirm (username, code, password) {
     return axios
       .put(API_URL + 'confirm/' + encodeURIComponent(username) + '/' + encodeURIComponent(code), { password })
-      .then(response => {
-        return response.data
-      })
+      .then(response => this.startSession(response.data.session))
   }
 
   confirmEmail (code) {

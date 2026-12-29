@@ -123,13 +123,17 @@ export default function (app, container) {
       if (!user) {
         return res.status(401).json({ error: 'Authentication failed.' });
       }
-      if (user.twofactor?.enabled && user.twofactor.method === 'email') {
-        await users.sendCode(user);
-      }
-      req.auditActor = String(user._id);
-      res.json(user.twofactor?.enabled ? authService.createChallenge(user) : await authService.signIn(user));
+      res.json(await startSession(req, user));
     }).catch((error) => sendError(res, error));
   });
+
+  async function startSession(req, user) {
+    if (user.twofactor?.enabled && user.twofactor.method === 'email') {
+      await users.sendCode(user);
+    }
+    req.auditActor = String(user._id);
+    return user.twofactor?.enabled ? authService.createChallenge(user) : authService.signIn(user);
+  }
 
   // Second step of the sign-in, with the challenge given by the first one
   app.post('/auth/twofactor', limits.address, limits.code, async (req, res) => {
@@ -219,13 +223,12 @@ export default function (app, container) {
   });
 
   app.put('/auth/confirm/:username/:code', limits.address, (req, res) => {
-    users.confirmUser(req.params.username, req.params.code, req.body?.password).then((updated) => {
-      if (!updated) {
+    users.confirmUser(req.params.username, req.params.code, req.body?.password).then(async (user) => {
+      if (!user) {
         res.status(401);
         res.json({ error: "Confirmation code invalid." });
       } else {
-        res.json({ updated: updated });
-        //track(req, req.user._id, 'confirmed');
+        res.json({ updated: true, session: await startSession(req, user) });
       }
     }).catch((error) => sendError(res, error));
   });

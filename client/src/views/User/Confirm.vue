@@ -1,8 +1,9 @@
 <template>
   <div class="w-100">
     <h3 class="text-headline-large mb-5">{{ $t(isAccount ? 'user.confirm.title' : 'user.newemail.title') }}</h3>
-    <div v-if="confirmed">
-      <span>{{ $t(isAccount ? 'user.confirm.success' : 'user.newemail.success') }}</span>
+    <LoginForm v-if="secondFactor" :initial-challenge="secondFactor" />
+    <div v-else-if="confirmed">
+      <span>{{ $t('user.newemail.success') }}</span>
       <v-btn color="primary" @click="$router.push('/login')" variant="text">{{ $t('user.login') }}</v-btn>
     </div>
     <template v-else>
@@ -19,10 +20,14 @@
 <script>
 import AuthService from '@/services/AuthService'
 import UIService from '@/services/UIService'
+import LoginForm from '@/components/form/LoginForm.vue'
+import { useAuthStore } from '@/store/auth'
 
 /** Of an account, with its password as somebody else could have registered with this address, or of a new email address. */
 export default {
+  components: { LoginForm },
   data: () => ({
+    secondFactor: null,
     confirmed: false,
     password: null,
     sending: false,
@@ -43,8 +48,18 @@ export default {
       const { username, code } = this.$route.params
       Object.assign(this, { sending: true, showError: false })
       try {
-        this.confirmed = !!await (this.isAccount ? AuthService.confirm(username, code, this.password) : AuthService.confirmEmail(code))
-        this.showError = !this.confirmed
+        if (this.isAccount) {
+          const result = await useAuthStore().login({ username, confirmationCode: code, password: this.password })
+          this.password = null
+          if (result?.challenge) {
+            this.secondFactor = result
+          } else {
+            await this.$router.replace('/user/dashboard')
+          }
+        } else {
+          this.confirmed = !!await AuthService.confirmEmail(code)
+          this.showError = !this.confirmed
+        }
       } catch (error) {
         if (error.response?.data?.code) {
           UIService.showRestError(error.response)

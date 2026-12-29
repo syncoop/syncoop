@@ -89,7 +89,24 @@ describe('Access', () => {
     expect((await api('GET', c.base + '/fundraisings', { token })).data).to.have.length(1);
   });
 
+  it('Should keep private messages available and require consent for owner broadcasts', async () => {
+    const body = { subject: 'Hello', text: 'Text' };
+    const broadcast = () => api('POST', c.base + '/message', { token: owner.token, body });
+    const setting = (session, ownerBroadcasts) => api('POST', c.base + '/properties', { token: session, body: { name: c.condo.name, ownerBroadcasts } });
+    expect((await broadcast()).status).to.equal(401);
+    expect((await setting(owner.token, true)).status).to.equal(401);
+    const { data } = await api('GET', c.base + '/properties?withRefs=true', { token: owner.token });
+    expect(data.refs.manager).to.equal(c.admin._id);
+    const sent = await api('POST', c.base + '/message/' + data.refs.manager, { token: owner.token, body });
+    expect(sent.data.foruser).to.equal(c.admin._id);
+    expect((await setting(token, true)).status).to.equal(200);
+    expect((await broadcast()).status).to.equal(200);
+    expect((await setting(token, false)).status).to.equal(200);
+    expect((await broadcast()).status).to.equal(401);
+  });
+
   it('Should ignore the recipient of a general message', async () => {
+    await api('POST', c.base + '/properties', { token, body: { name: c.condo.name, ownerBroadcasts: true } });
     const { data } = await api('POST', c.base + '/message', { token: owner.token, body: { subject: 'Hello', text: 'Text', foruser: (await createUser())._id } });
     expect(data).to.have.property('_id');
     expect(data).not.to.have.property('foruser');
@@ -99,7 +116,7 @@ describe('Access', () => {
     const accountant = await createUser();
     await api('POST', '/hoa/' + c.hoa._id + '/manager', { token, body: { email: accountant.email, role: 'accountant' } });
     const getPermissions = async () => (await api('GET', c.base + '/properties?withRefs=true', { token: accountant.token })).data.refs.permissions;
-    const write = () => api('POST', c.base + '/message', { token: accountant.token, body: { subject: 'Hello', text: 'Text' } });
+    const write = () => api('POST', c.base + '/message/' + c.admin._id, { token: accountant.token, body: { subject: 'Hello', text: 'Text' } });
     expect(await getPermissions()).to.include('audit').and.not.include('participate');
     expect((await write()).status).to.equal(401);
     await addOwner(1, accountant.email);

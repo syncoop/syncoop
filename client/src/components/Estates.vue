@@ -18,6 +18,7 @@
       <v-btn v-if="selection.some(row => row.group)" :disabled="busy" prepend-icon="mdi-link-off" @click="group(true)">{{ $t('estate.shares.unlink') }}</v-btn>
       <v-btn color="primary" :disabled="busy" :to="{ path: getEstateLink(selected[0]) + '/owner', query: { lots: selected.join(',') } }">{{ $t('estate.changeowner') }}</v-btn>
     </div>
+    <FormDialog ref="confirmGuests" />
     <v-data-table v-model="selected" :show-select="canGroup" item-value="_id" :headers="headers" :items="estates" :sort-by="[{ key: 'fullname' }]">
       <template v-slot:item.num="{ item }">
         {{ item.num }} <span v-if="item.type" class="text-medium-emphasis">({{ $t('estate.type_' + item.type) }})</span>
@@ -60,6 +61,7 @@
 import { getSum } from '@/utils/shares'
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
+import FormDialog from '@/components/FormDialog.vue'
 import EstateSharesDialog from '@/components/form/EstateSharesDialog.vue'
 import ImportDialog from '@/components/form/ImportDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
@@ -70,6 +72,7 @@ export default {
   name: 'Estates',
   components: {
     EstateSharesDialog,
+    FormDialog,
     ImportDialog,
     MoneyValue
   },
@@ -165,10 +168,24 @@ export default {
   methods: {
     async group (unlink) {
       this.busy = true
+      const ids = [...this.selected]
+      const lots = this.selection.map(row => row.num).join(', ')
       try {
-        await CondominiumService.setEstateGroup(this.condoid, this.selected, unlink)
+        await CondominiumService.setEstateGroup(this.condoid, ids, unlink)
         await this.getEstates()
       } catch (error) {
+        if (error.data?.code === 'group_confirm_guests') {
+          const changes = error.data.details
+          const names = [...new Set(changes.map(change => change.name))].join(', ')
+          this.$refs.confirmGuests.open({
+            title: this.$t('estate.shares.link'),
+            text: this.$t('estate.shares.confirmGuests', { names, lots }),
+            confirm: true,
+            save: () => CondominiumService.setEstateGroup(this.condoid, ids, false, changes),
+            saved: () => this.getEstates()
+          })
+          return
+        }
         UIService.showRestError(error)
       } finally {
         this.busy = false

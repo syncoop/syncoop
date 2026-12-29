@@ -45,9 +45,11 @@ export const useAuthStore = defineStore('auth', {
       this.expired = true
     },
     /** The result has a challenge when a code is needed as well. */
-    async login ({ username, password, challenge, code }) {
+    async login ({ username, password, challenge, code, confirmationCode }) {
       try {
-        const result = challenge ? await AuthService.loginTwoFactor(challenge, code) : await AuthService.login(username, password)
+        const result = confirmationCode
+          ? await AuthService.confirm(username, confirmationCode, password)
+          : challenge ? await AuthService.loginTwoFactor(challenge, code) : await AuthService.login(username, password)
         if (result.twofactor) {
           return result
         }

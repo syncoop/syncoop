@@ -3,7 +3,7 @@
     <template v-slot:sidebar="{ opened, toggle }">
       <Sidebar :model-value="opened" @update:model-value="toggle" />
     </template>
-    <DashboardContent v-if="section" />
+    <DashboardContent v-if="section && !writeDenied" />
   </AppShell>
 </template>
 
@@ -30,6 +30,9 @@ export default {
   },
   computed: {
     ...mapStores(useCondoStore),
+    writeDenied () {
+      return !!this.section && this.$route.meta.requiresWrite && !this.condoStore.hasWritePermission
+    },
     section () {
       const store = this.condoStore
       if (!this.loaded || store.id !== this.$route.params.condoid) return null
@@ -46,6 +49,9 @@ export default {
     }
   },
   watch: {
+    writeDenied (denied) {
+      if (denied) this.$router.replace({ name: 'Expenses', params: { condoid: this.condoStore.id } })
+    },
     '$route.params.condoid': {
       immediate: true,
       async handler (id, previous, onCleanup) {
