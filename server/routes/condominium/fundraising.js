@@ -52,6 +52,13 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
+  app.post('/condominium/:condoid/fundraising/:fundraisingid/send', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    fundraisings.deliver(req.params.condoid, req.params.fundraisingid, 'manual', req.body?.index).then(result => {
+      res.json(result);
+      if (result.created) track(req, req.params.fundraisingid, 'updated');
+    }).catch(error => sendError(res, error));
+  });
+
   app.delete('/condominium/:condoid/fundraising/:fundraisingid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     fundraisings.removeFundraising(req.params.condoid, req.params.fundraisingid).then((removal) => {
       res.json(removal);

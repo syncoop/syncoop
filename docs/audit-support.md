@@ -6,10 +6,12 @@ Dans Administration → Organisations, choisir une organisation et indiquer
 une référence de ticket de 5 à 300 caractères. Le propriétaire voit ce motif.
 Ne pas y saisir de nom de client, de détail financier ou de secret.
 
-Le compte doit avoir le rôle ROLE_ADMIN et s’être connecté depuis moins de cinq
-minutes avec une clé d’accès ou un deuxième facteur. Si nécessaire, se déconnecter
-puis se reconnecter. Le renouvellement automatique de la session ne remet pas
-ce délai à zéro.
+Le compte doit avoir le rôle ROLE_ADMIN et une session ouverte avec une clé
+d’accès ou un deuxième facteur. Après cinq minutes, la fenêtre conserve le
+motif et demande de confirmer l’accès par clé ou code à six chiffres. Si le
+compte utilise les codes par e-mail, le premier envoi est automatique.
+Cette confirmation vaut pour la seule demande en cours. Elle ne modifie ni
+la date de connexion ni les droits de la session.
 
 L’accès est lié au compte, à la session et à une organisation pendant 30 minutes.
 Le bandeau permet de le révoquer avant de quitter la page. Fermer l’onglet

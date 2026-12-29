@@ -52,6 +52,7 @@ class BaseService {
                 // The sign-in page explains the expiry once, even for concurrent requests.
                 return Promise.reject(Object.assign(new Error('Session ended'), { code: 'SESSION_ENDED' }))
               }
+              if (error.response.data?.code === 'strong_login_required') return Promise.reject(error.response)
               return Promise.reject(new Error('Unauthorized request'))
             case 404:
               return Promise.reject(new Error('Requested data cannot be found'))

@@ -1,9 +1,10 @@
+import { suspended } from './worksfund.js';
 import { id } from '../db/connection.js';
 import { getByIds } from '../db/accountingentries.js';
 import * as fundraisings from '../db/fundraisings.js';
 import { divideAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { change } from './lock.js';
+import { change, runAlone } from './lock.js';
 import { getOccurrence } from './ExpenseService.js';
 import { getTexts } from './texts.js';
 import { holdingKey, getPeople, isCurrentOwner } from './owners.js';
@@ -232,15 +233,23 @@ export default class FundraisingService {
     return res;
   }
 
-  updateFundraisingState(condoid, fundraisingid, newstate) {
+  async updateFundraisingState(condoid, fundraisingid, newstate) {
     this.logger.info('Updating fundraising state #' + fundraisingid + ' with state `' + newstate + '`');
-    return change(condoid, () => this.getFundraising(condoid, fundraisingid).then(async (fundraising) => {
+    const result = await change(condoid, () => this.getFundraising(condoid, fundraisingid).then(async (fundraising) => {
       if (fundraising) {
         let oldstate = fundraising.state;
         if (newstate === 'published' && oldstate === 'draft') {
           this.checkAmounts(fundraising);
-          for (const budgetid of fundraising.budgets) {
-            if ((await this.container.get('budget').getBudget(condoid, budgetid))?.finished) {
+          for (const [index, budgetid] of fundraising.budgets.entries()) {
+            const budget = await this.container.get('budget').getBudget(condoid, budgetid);
+            if (budget?.type === 'worksfund') {
+              for (const split of fundraising.splits) {
+                if (split.amounts[index] > 0 && await suspended(condoid, split.requestdate)) {
+                  throw new RuleError('fund_suspended', 'Contributions are suspended on the call date.');
+                }
+              }
+            }
+            if (budget?.finished) {
               throw new RuleError('works_finished', 'These works are finished.');
             }
           }
@@ -262,6 +271,14 @@ export default class FundraisingService {
         this.logger.error('Cannot found fundraising #' + fundraisingid);
       }
     }));
+    if (newstate === 'published' && result?.matched) {
+      // Printing reads the committed entries through the website. Posting remains on schedule.
+      result.delivery = await this.deliver(condoid, fundraisingid, 'due').catch(error => {
+        this.logger.error(error);
+        return { failures: 1 };
+      });
+    }
+    return result;
   }
 
   /**
@@ -370,18 +387,39 @@ export default class FundraisingService {
       if ((await this.container.get('condominium').getById(fundraising.condo))?.archived !== undefined) {
         continue;
       }
+      const result = await this.deliver(fundraising.condo, fundraising._id, 'pending');
+      failures += result.failures;
+    }
+    return failures;
+  }
+
+  // Re-read under a shared lock, including when a job raced with publication or a manual send.
+  deliver(condoid, fundraisingid, mode, index) {
+    return runAlone('call-delivery:' + fundraisingid, async () => {
+      const fundraising = await this.getFundraising(condoid, fundraisingid);
+      if (fundraising?.state !== 'published' || (mode === 'manual' && (!Number.isInteger(index) || !fundraising.splits[index]))) {
+        if (mode === 'pending') return { failures: 0 };
+        throw new InvalidRequestError('A published call and a valid instalment are required.');
+      }
+      const today = new Date();
+      today.setUTCHours(23, 59, 59, 999);
+      let failures = 0;
+      let created = 0;
       for (const [splitindex, { entries }] of fundraising.splits.entries()) {
         let made = 0;
-        const pending = entries.filter(entry => entry.pending);
+        const split = fundraising.splits[splitindex];
+        if (mode === 'manual' && index !== splitindex) continue;
+        if (mode === 'due' && split.requestdate > today) continue;
+        const pending = entries.filter(entry => !entry.sentAt && !entry.document && (mode !== 'pending' || entry.pending));
         if (!pending.length) continue;
         try {
           const rows = await this.container.get('estate').selection(fundraising.condo, pending.map(entry => String(entry.estate)));
           const byId = new Map(rows.map(row => [String(row._id), row]));
-          const confirmed = new Set((await getByIds(fundraising.condo, pending.map(entry => entry.accountingentries[0])))
+          const confirmed = mode === 'pending' && new Set((await getByIds(fundraising.condo, pending.map(entry => entry.accountingentries[0])))
             .filter(entry => entry.state === 'confirmed').map(entry => String(entry._id)));
           const batches = new Map();
           for (const entry of pending) {
-            if (!confirmed.has(String(entry.accountingentries[0]))) continue;
+            if (confirmed && !confirmed.has(String(entry.accountingentries[0]))) continue;
             const key = holdingKey(byId.get(String(entry.estate))) || String(entry.estate);
             if (!batches.has(key)) batches.set(key, []);
             batches.get(key).push(entry);
@@ -390,6 +428,7 @@ export default class FundraisingService {
             try {
               await this.generateFundraisingDocument(fundraising, splitindex, batch);
               made++;
+              created++;
             } catch (error) {
               this.logger.error(error);
               failures++;
@@ -399,12 +438,12 @@ export default class FundraisingService {
           this.logger.error(error);
           failures++;
         }
-        if (made > 0) {
+        if (made > 0 && !entries.some(entry => entry.sentAt || entry.document)) {
           await this.notifyManagers(fundraising, splitindex).catch((error) => this.logger.error(error));
         }
       }
-    }
-    return failures;
+      return { created, failures };
+    });
   }
 
   /** The estate can belong to an SCI managed here: the call is one of its expenses. */
@@ -452,13 +491,14 @@ export default class FundraisingService {
     if (rows.some(row => holdingKey(row) !== key)) throw new Error('Ownership changed while printing.');
     const forusers = getPeople(rows[0].owners?.findLast(item => isCurrentOwner(item))).filter(person => person.user).map(person => person.user);
     const nums = rows.map(row => row.num).sort((a, b) => a - b).join(', ');
-    const created = await documents.create(fundraising.condo, doc._id, {
+    return documents.create(fundraising.condo, doc._id, {
       name: this.getCallLabel(fundraising, splitindex) + ' - ' + getTexts(user).estate + ' ' + nums,
       filetype: doc.filetype,
       category: 'fundraisings',
       forusers
+    }, async () => {
+      const result = await fundraisings.setDocument(fundraising.condo, fundraising._id, entries.map(item => item.accountingentries[0]), doc._id);
+      if (!result.matched) throw new Error('Call removed or already sent.');
     });
-    await fundraisings.setDocument(fundraising.condo, fundraising._id, entries.map(item => item.accountingentries[0]), doc._id);
-    return created;
   }
 }

@@ -1,3 +1,4 @@
+import { suspended } from './worksfund.js';
 import { fileURLToPath } from 'node:url';
 import pug from 'pug';
 import db, { id } from '../db/connection.js';
@@ -108,7 +109,8 @@ export default class WorksPlanService {
     const regular = total('regular');
     const minimum = Math.max(roundAmount(regular * FUND.budget), adoption.state === 'adopted' ? roundAmount(adoption.amount * FUND.plan) : 0);
     const yearly = total('worksfund');
-    return { balance: await this.container.get('funding').getWorksFund(condo._id), regular, yearly, minimum, missing: Math.max(0, roundAmount(minimum - yearly)) };
+    const pause = await suspended(condo._id);
+    return { ...(pause && { pausedUntil: pause.until }), balance: await this.container.get('funding').getWorksFund(condo._id), regular, yearly, minimum, missing: pause ? 0 : Math.max(0, roundAmount(minimum - yearly)) };
   }
 
   async getPlan(condo, manager = true) {

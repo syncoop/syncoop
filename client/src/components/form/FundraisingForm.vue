@@ -11,14 +11,23 @@
         </v-card-title>
 
         <v-card-text>
+          <v-btn v-if="fundraisingid && condoStore.canAudit" class="mb-4" variant="tonal" :to="{ path: '/condominium/' + condoid + '/worksfund', query: { call: fundraisingid } }">{{ $t('reserve.track') }}</v-btn>
           <v-text-field v-model="fundraising.label" :disabled="checkDisabled" :label="$t('fundraising.label')"
             :rules="$rules('required', $t('fundraising.label'))" required></v-text-field>
           <BudgetSelection :condoid="condoid" :budgets="fundraising.budgets" :disabled="checkDisabled" @onSelectionChanged="budgetSelectionChanged" />
+          <v-alert v-if="deliveryFailed" type="warning">{{ $t('fundraising.deliveryFailed') }}</v-alert>
+          <v-alert v-if="fundraising.state === 'draft'" type="info" variant="tonal">{{ $t('fundraising.autoSend') }}</v-alert>
           <v-expansion-panels multiple v-model="panel">
             <v-expansion-panel key="0">
               <v-expansion-panel-title>{{ $t('fundraising.splits') }}</v-expansion-panel-title>
               <v-expansion-panel-text>
                 <v-row v-for="(split, index) in fundraising.splits" :key="index">
+                  <v-col v-if="fundraising.state === 'published' && split.entries.length" cols="12">
+                    <v-chip v-if="split.entries.every(sent)" color="success" prepend-icon="mdi-check">{{ $t('fundraising.sent') }}</v-chip>
+                    <v-btn v-else-if="condoStore.hasWritePermission" color="primary" :disabled="sending" prepend-icon="mdi-send" @click="sendSplit(index)">
+                      {{ $t('fundraising.sendOwners') }}
+                    </v-btn>
+                  </v-col>
                   <v-col cols="12" md="6">
                     <DateField v-model="split.requestdate" :disabled="checkDisabled" :label="$t('fundraising.requestdate')" :rules="$rules('required', $t('fundraising.requestdate'))"></DateField>
                     <DateField v-model="split.duedate" :disabled="checkDisabled" :label="$t('fundraising.duedate')" :rules="$rules('required', $t('fundraising.duedate'))"></DateField>
@@ -90,6 +99,7 @@ export default {
   data: () => ({
     showSuccess: false,
     showKept: false,
+    deliveryFailed: false,
     sending: false,
     locale: {},
     fundraising: {
@@ -134,10 +144,27 @@ export default {
     removeSplit (index) {
       this.fundraising.splits.splice(index, 1)
     },
+    sent (entry) {
+      return !!(entry.document || entry.sentAt)
+    },
+    async sendSplit (index) {
+      if (this.sending || !window.confirm(this.$t('fundraising.confirmSend', { number: index + 1, date: this.$date(this.fundraising.splits[index].requestdate) }))) return
+      this.sending = true
+      try {
+        const result = await CondominiumService.sendFundraising(this.condoid, this.fundraisingid, index)
+        this.deliveryFailed = result.failures > 0
+        await this.loadFundraising()
+      } catch (error) {
+        UIService.showRestError(error)
+      } finally {
+        this.sending = false
+      }
+    },
     changeState (state) {
       this.sending = true
       CondominiumService.updateFundraisingState(this.condoid, this.fundraising._id, state).then(
-        async () => {
+        async result => {
+          this.deliveryFailed = result.delivery?.failures > 0
           // With the entries created when it is published
           await this.loadFundraising()
           this.sending = false

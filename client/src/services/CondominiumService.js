@@ -672,6 +672,12 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  sendFundraising (condoid, fundraisingid, index) {
+    return this.api
+      .post(API_URL + condoid + '/fundraising/' + fundraisingid + '/send', { index })
+      .then(this.returnResponse)
+  }
+
   updateFundraisingState (condoid, fundraisingid, state) {
     return this.api
       .put(API_URL + condoid + '/fundraising/' + fundraisingid + '/state', { state: state })

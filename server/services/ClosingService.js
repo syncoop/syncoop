@@ -127,7 +127,10 @@ export default class ClosingService {
     ));
   }
 
-  divideFunding({ resolved: { division, estates } }, amount) {
+  divideFunding({ resolved: { division, estates }, fundParts, amount: original }, amount) {
+    if (fundParts && Math.abs(amount) === original) {
+      return fundParts.map(part => ({ estate: part.estate, amount: part.amount * Math.sign(amount) }));
+    }
     return this.container.get('accounting').divideBetweenEstates(amount, division, estates).map((part, index) => ({ estate: estates[index]._id, amount: part }));
   }
 

@@ -80,6 +80,7 @@ export default {
           { link: 'expenses', title: 'menu.expenses' },
           { link: 'accounting', title: 'menu.accounting' },
           { link: 'fundraisings', title: 'menu.fundraising' },
+          canAudit && { link: 'worksfund', title: 'worksplan.fund.title' },
           ...banking
         ].filter(Boolean)
       }]

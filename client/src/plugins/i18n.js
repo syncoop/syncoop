@@ -28,9 +28,11 @@ const messages = {
   en: {
     ops: operations.en,
     auditLog: {
+      otp: 'Authenticator code', mailCode: 'Code sent by email', resend: 'Resend code', key: 'Confirm with a passkey', invalid: 'Invalid or already used code.',
       title: 'Audit log', actor: 'User ID', organisation: 'Organisation ID', action: 'Action', date: 'Date', target: 'Resource', result: 'Status',
+      invalidKey: 'The passkey could not be verified.',
       reason: 'Reason visible to the owner (ticket reference, no personal data)', open: 'Open support access', close: 'End access',
-      mode: 'Support · Read only', info: 'Access lasts 30 minutes. All requests are logged. Sign in with a passkey or two-factor authentication within the previous 5 minutes.',
+      mode: 'Support · Read only', info: 'Access lasts 30 minutes. All requests are logged. After 5 minutes, confirm access here with a code or passkey.',
       denied: 'Access denied. Sign in again with a passkey or two-factor authentication.', older: 'Older entries', export: 'Export selection (CSV)', refresh: 'Refresh'
     },
     validation: {
@@ -505,6 +507,11 @@ const messages = {
       create: 'New fundraising',
       create_confirmation: 'A new fundraising will be created in Draft state. You will be able to edit it before publishing.',
       requestdate: 'Request date',
+      autoSend: 'Publication sends calls due today or earlier immediately. Later calls are sent on their request date.',
+      sendOwners: 'Send to co-owners',
+      confirmSend: 'Send instalment {number} scheduled for {date} now? Only outstanding documents will be sent.',
+      sent: 'Documents issued',
+      deliveryFailed: 'Some documents could not be issued. Retry the instalment. Documents already issued will be skipped.',
       duedate: 'Due date',
       lastduedate: 'Last due date (end of the accounting year by default)',
       amount: 'Amount',
@@ -852,9 +859,11 @@ const messages = {
   fr: {
     ops: operations.fr,
     auditLog: {
+      otp: 'Code de l’application d’authentification', mailCode: 'Code envoyé par e-mail', resend: 'Renvoyer le code', key: 'Confirmer par clé d’accès', invalid: 'Code incorrect ou déjà utilisé.',
       title: 'Journal d’audit', actor: 'ID utilisateur', organisation: 'ID organisation', action: 'Action', date: 'Date', target: 'Ressource', result: 'Statut',
+      invalidKey: 'La clé d’accès n’a pas pu être vérifiée.',
       reason: 'Motif visible par le propriétaire (référence du ticket, sans données personnelles)', open: 'Ouvrir un accès support', close: 'Terminer l’accès',
-      mode: 'Support · Lecture seule', info: 'Accès de 30 minutes. Toutes les requêtes sont journalisées. Une connexion par clé d’accès ou double authentification datant de moins de 5 minutes est requise.',
+      mode: 'Support · Lecture seule', info: 'Accès de 30 minutes. Toutes les requêtes sont journalisées. Après 5 minutes, confirmez ici par code ou clé d’accès.',
       denied: 'Accès refusé. Reconnectez-vous par clé d’accès ou double authentification.', older: 'Entrées précédentes', export: 'Exporter la sélection (CSV)', refresh: 'Actualiser'
     },
     validation: {
@@ -1329,6 +1338,11 @@ const messages = {
       create: 'Nouvel appel de fonds',
       create_confirmation: 'Un nouvel appel de fonds va être créé à l\'état de brouillon. Vous pourrez le modifier avant de le publier.',
       requestdate: 'Date de la demande',
+      autoSend: 'À la publication, les demandes datées d’aujourd’hui ou antérieures sont envoyées immédiatement. Les suivantes seront envoyées à la date de la demande.',
+      sendOwners: 'Envoyer aux copropriétaires',
+      confirmSend: 'Envoyer maintenant l’échéance n° {number} prévue le {date} ? Seuls les documents restant à envoyer seront traités.',
+      sent: 'Documents mis à disposition',
+      deliveryFailed: 'Certains documents n’ont pas pu être générés. Relancez l’envoi de l’échéance. Les documents déjà envoyés seront ignorés.',
       duedate: 'Date d\'échéance',
       lastduedate: 'Dernière échéance (fin de l\'exercice par défaut)',
       amount: 'Montant',

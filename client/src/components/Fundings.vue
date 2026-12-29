@@ -1,5 +1,6 @@
 <template>
   <div>
+    <v-btn v-if="condoStore.canAudit" variant="tonal" :to="'/condominium/' + condoid + '/worksfund'">{{ $t('worksplan.fund.title') }}</v-btn>
     <p class="my-4">{{ $t('funding.help') }}</p>
     <div v-if="!readOnly" class="d-flex flex-wrap ga-2 mb-4">
       <v-btn color="primary" @click="add('loan')">{{ $t('funding.add_loan') }}</v-btn>

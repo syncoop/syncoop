@@ -1,3 +1,4 @@
+import { ledger, updateFund } from '../../services/worksfund.js';
 import { sendError } from '../errors.js';
 
 /** Loans and subsidies, sale of an estate, and accounts of the small condominiums. */
@@ -34,6 +35,10 @@ export default function (app, container) {
 
   route('get', '/fundings', 'read', (condo) => fundings.getAll(condo._id));
   route('get', '/worksfund', 'read', async (condo) => ({ amount: await fundings.getWorksFund(condo._id) }));
+  route('get', '/worksfund/ledger', 'read', (condo, params, body, req) => (
+    req.permissions.some(p => p === 'write' || p === 'audit') ? ledger(container, condo, req.query.call) : null
+  ));
+  route('put', '/worksfund/ledger', 'write', (condo, params, body) => updateFund(container, condo, body), ['funding', 'updated']);
   route('post', '/funding', 'write', (condo, params, body) => fundings.create(condo, body), ['funding', 'created', (params, { _id }) => _id]);
   route('post', '/funding/:fundingid/receipt', 'write', (condo, { fundingid }, body) => fundings.receive(condo, fundingid, body), ['funding', 'updated', byFunding]);
   route('put', '/funding/:fundingid/settle', 'write', (condo, { fundingid }) => fundings.settle(condo, fundingid), ['funding', 'updated', byFunding]);

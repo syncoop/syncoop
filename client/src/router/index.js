@@ -547,6 +547,12 @@ const routes = [
         component: () => import('../views/Condominium/AssemblyVote.vue')
       },
       {
+        path: 'worksfund',
+        name: 'Works Fund',
+        meta: { breadCrumb: 'worksplan.fund.title' },
+        component: () => import('../views/Condominium/WorksFund.vue')
+      },
+      {
         path: 'expenses',
         name: 'Expenses',
         meta: { breadCrumb: 'menu.expenses' },

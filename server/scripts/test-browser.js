@@ -293,6 +293,37 @@ async function useExample() {
     await user.page.browserContext().close();
   });
 
+  await step('example: track draft and published calls', async () => {
+    const base = '/condominium/' + await find('Résidence des Lilas');
+    const { user, call } = await open('admin', 'admin');
+    const fund = (await call('GET', base + '/budgets')).find(row => row.type === 'worksfund');
+    const draft = await call('POST', base + '/fundraising', { label: 'Cotisation annuelle', budgets: [fund._id], splits: 1 });
+    try {
+      await user.go(base + '/worksfund');
+      await user.expect('Cotisation annuelle');
+      await user.expect('Brouillon');
+      const tiles = await user.page.$$eval('main .v-card-text', cards => cards.map(card => card.innerText.replace(/\s+/g, ' ').trim()));
+      for (const expected of ['Cotisations prévues 500,00', 'Cotisations appelées 0,00', 'Reste à encaisser 0,00']) {
+        if (!tiles.some(tile => tile.startsWith(expected))) throw new Error('Missing tile: ' + expected + ' in ' + tiles.join(', '));
+      }
+      await user.go(base + '/fundraising/' + draft._id);
+      await user.press('Suivre l’appel');
+      await user.expect('Cotisation annuelle');
+      await user.expect('500,00');
+      await user.press('Quotes-parts');
+      await user.expect('225,00');
+      await user.go(base + '/fundraisings');
+      const regular = (await call('GET', base + '/fundraisings')).find(row => row.state === 'published');
+      await user.page.click('main a[href="' + base + '/worksfund?call=' + regular._id + '"]');
+      await user.expect(regular.label);
+      await user.expect('Reste à encaisser');
+      await user.shot('call-tracking');
+    } finally {
+      await call('DELETE', base + '/fundraising/' + draft._id);
+      await user.page.browserContext().close();
+    }
+  });
+
   await step('example: supporting documents for a co-owner', async () => {
     const condo = await find('Résidence des Lilas');
     const { user } = await open('alice', 'demo');
@@ -669,14 +700,34 @@ async function useCondominium(user, call, hoa) {
     await user.fill('Montant', 400);
     await user.press('Enregistrer');
     await user.expect('Fonds pour la toiture');
+    await user.go(base + '/worksfund');
+    await user.expect('Solde du compte 105');
+    await user.expect('Fonds pour la toiture');
+    await user.press('Quotes-parts');
+    await user.expect('Quote-part nette');
+    await user.press('Banque et intérêts');
+    await user.expect('Compte bancaire dédié');
+    await user.press('Suspensions');
+    await user.expect('Les nouveaux appels');
+    await user.shot('worksfund-pauses');
     const fundraising = await call('POST', base + '/fundraising', { label: 'Appel', budgets: [works._id], splits: 1 });
-    await call('PUT', base + '/fundraising/' + fundraising._id + '/state', { state: 'published' });
-    // The task of every hour, which calls what is due
+    const url = base + '/fundraising/' + fundraising._id;
+    const draft = await call('GET', url);
+    draft.splits[0].amounts = [1000];
+    draft.splits.push({ ...draft.splits[0], requestdate: new Date(Date.now() + 86400000) });
+    await call('PUT', url, draft);
     await keepDocument(condo._id, 'call', async () => {
-      if (await ended(start(server, 'jobs/fundraisings.js')) !== 0) {
-        throw new Error('The task of the calls failed');
-      }
+      const result = await call('PUT', url + '/state', { state: 'published' });
+      if (!result.delivery.created || result.delivery.failures) throw new Error('Publication failed to issue the call');
     });
+    await user.go(url);
+    await user.expect('Documents mis à disposition');
+    user.page.once('dialog', dialog => dialog.accept());
+    await keepDocument(condo._id, 'call-early', () => user.press('Envoyer aux copropriétaires'));
+    await user.page.waitForFunction(() => document.querySelectorAll('main .mdi-check').length >= 2);
+    if (await ended(start(server, 'jobs/fundraisings.js')) !== 0) {
+      throw new Error('The task of the calls failed');
+    }
     await user.go(base + '/accounting');
     await user.press('Exercice comptable');
     await user.shot('exercises');

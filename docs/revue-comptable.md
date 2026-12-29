@@ -19,6 +19,54 @@ Revu par Syncoop le 29 décembre 2026.
 
 Le fonds de travaux est crédité au compte 105 et n'est jamais remboursé.
 
+### Suivi du fonds de travaux
+
+Dans **Finances → Appels de fonds**, le lien **Suivre l’appel** ouvre le
+détail de chaque appel, y compris au stade du brouillon. Le même lien figure
+dans la fiche de l’appel. Le prévu est ventilé par échéance et par budget.
+Les quotes-parts sont estimées en brouillon, puis lues dans les écritures
+créées à la publication. Seules les écritures confirmées alimentent le
+montant comptabilisé. Le reste à encaisser correspond à ce montant diminué
+des règlements affectés à l’appel.
+
+La page **Fonds de travaux** liste les appels contenant un budget de ce type.
+Pour un appel mixte, seules les échéances de la partie fonds de travaux
+alimentent les colonnes du 105. Le détail de l’appel affiche tous ses budgets.
+Un règlement peut être réparti entre plusieurs budgets et plusieurs appels.
+La part affectée au fonds apparaît automatiquement dans le suivi global.
+Les affectations directes déjà saisies restent hors appel et réduisent
+le montant disponible. Pour les ventiler, réduire d’abord l’affectation directe.
+
+Dans **Finances → Fonds de travaux**, l’historique reprend les mouvements
+confirmés du 105. Les reports d’un exercice au suivant ne sont pas comptés
+une seconde fois. Une contrepassation reste visible avec son écriture d’origine.
+Le tableau de bord de l’organisation présente le solde par copropriété active
+et leur somme, hors SCI.
+
+La quote-part nette d’un lot est la somme appelée pour ce lot diminuée des
+affectations aux travaux. La ventilation est enregistrée lors des nouvelles
+affectations. Les anciennes utilisent la clé de répartition disponible.
+Les soldes repris sans détail par lot restent hors ventilation. Ainsi, sur
+500 € repris globalement, une utilisation de 300 € à 60 % et 40 % laisse
+200 € au compte 105. Les mouvements connus des lots sont −180 € et −120 €.
+Ils ne permettent pas de reconstituer les droits antérieurs à la reprise.
+
+Dans **Encaissements**, indiquer la part du règlement de chaque lot qui
+concerne le fonds. Un règlement peut couvrir plusieurs types de charges.
+Un montant de zéro efface le rapprochement. Le montant attribué ne peut
+dépasser ni le crédit du lot ni le total encaissé sur l’écriture.
+
+Dans **Banque et intérêts**, sélectionner le compte dédié. L’écart compare
+le solde du dernier relevé à celui du compte bancaire en comptabilité à la
+même date. Les intérêts sont identifiés parmi les écritures déjà enregistrées.
+Ces choix de suivi ne génèrent pas d’écritures.
+
+Dans **Historique**, associer une affectation à la résolution votée. Dans
+**Suspensions**, saisir la période décidée en assemblée. Le gestionnaire
+vérifie l’objet de la résolution. Syncoop vérifie le vote et l’appartenance
+à la copropriété, puis bloque la publication des appels concernés, bornes
+incluses. Les échéances déjà publiées doivent être examinées séparément.
+
 ### Exemple
 
 Deux lots, 600 et 400 tantièmes. Dans l'année :

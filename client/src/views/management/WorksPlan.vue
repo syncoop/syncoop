@@ -18,6 +18,8 @@
       <v-card v-if="plan.fund" class="mb-6">
         <v-card-title>{{ $t('worksplan.fund.title') }}</v-card-title>
         <v-card-text>{{ $t('worksplan.fund.help') }}</v-card-text>
+        <v-alert v-if="plan.fund.pausedUntil" type="info">{{ $t('reserve.paused') }} {{ plan.fund.pausedUntil.slice(0, 10) }}</v-alert>
+        <v-btn v-if="condoStore.canAudit" variant="text" :to="'/condominium/' + condoStore.id + '/worksfund'">{{ $t('reserve.history') }}</v-btn>
         <v-table density="compact">
           <tbody>
             <tr v-for="key in ['balance', 'yearly', 'minimum']" :key="key"><td>{{ $t('worksplan.fund.' + key) }}</td><td class="text-right"><MoneyValue :value="plan.fund[key]" nomark /></td></tr>

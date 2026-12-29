@@ -33,6 +33,20 @@ describe('Organisation directory', () => {
       return (await api('POST', '/auth/twofactor', { body: { challenge, code: totp.getCode(secret, totp.getCounter()) } })).data.accessToken;
     };
     admin.token = await login();
+    // An old strong session can prove presence for a single support grant.
+    const { default: container } = await import('../../container.js');
+    const account = await context.db.collection('users').findOne({ username: admin.username });
+    const stale = container.get('authentication').createSession(account, { strong: true, start: Math.floor(Date.now() / 1000) - 301 });
+    const confirm = code => api('POST', path + '/support', { token: stale.accessToken, body: { reason, code } });
+    expect((await confirm()).data).to.include({ method: 'app', code: 'strong_login_required' });
+    expect((await confirm('invalid')).status).to.equal(401);
+    await context.db.collection('users').updateOne({ username: admin.username }, { $set: { 'twofactor.counter': 1 } });
+    const otp = totp.getCode(secret, totp.getCounter());
+    const renewed = await confirm(otp);
+    expect(renewed.status).to.equal(200);
+    expect((await api('GET', path, { token: stale.accessToken, headers: { 'X-Support-Grant': renewed.data.grant } })).status).to.equal(200);
+    expect((await confirm(otp)).status).to.equal(401);
+    expect((await confirm()).status).to.equal(401);
     expect((await open('  ')).status).to.equal(400);
     const { data: { grant } } = await open();
     const headers = { 'X-Support-Grant': grant };

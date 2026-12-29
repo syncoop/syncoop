@@ -122,6 +122,9 @@ export default class FundingService {
         const start = Math.min(...exercises.map(({ fromdate }) => toDay(fromdate).getTime()));
         values.done = getSchedule(values).filter((item) => item.date.getTime() < start).length;
       }
+      if (isFund) {
+        values.fundParts = this.container.get('closing').divideFunding({ resolved }, values.amount);
+      }
       this.logger.info('Creating a ' + type + ' for condominium #' + condo._id);
       const funding = await fundings.create({ ...values });
       if (isLoan) {

@@ -12,6 +12,7 @@ export const fundings = new Store('fundings', {
   division: models.division.required(), // Between the owners who benefit from it
   source: Joi.string().valid('state', 'local'), // Who pays the subsidy: not the same account
   receipts: Joi.array().items(Joi.object().keys({ date: Joi.date().required(), amount: amount().required() })).required(),
+  fundParts: Joi.array().items(Joi.object({ estate: oid().required(), amount: amount().required() })),
   // Of a loan
   rate: Joi.number().min(0).max(30), // By year, in percents
   count: Joi.number().integer().min(1).max(480), // Of payments

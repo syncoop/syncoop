@@ -13,8 +13,9 @@
         <template v-slot:item.v-state="{ item }">
           <label>{{ $t('fundraising.state_' + item.state) }}</label>
         </template>
-        <template v-slot:item.actions="{ item }" v-if="!readOnly">
-          <v-btn color="primary" @click="$router.push('/condominium/' + item.condo + '/fundraising/' + item._id)" icon variant="text">
+        <template v-slot:item.actions="{ item }">
+          <v-btn v-if="condoStore.canAudit" variant="text" color="primary" :to="{ path: '/condominium/' + condoid + '/worksfund', query: { call: item._id } }">{{ $t('reserve.track') }}</v-btn>
+          <v-btn v-if="!readOnly" color="primary" @click="$router.push('/condominium/' + item.condo + '/fundraising/' + item._id)" icon variant="text">
             <v-icon class="mr-2">mdi-book-open</v-icon>
           </v-btn>
         </template>

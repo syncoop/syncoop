@@ -12,7 +12,7 @@ import { runAlone } from './lock.js';
 import { RuleError } from './errors.js';
 
 const unzip = promisify(gunzip);
-const owned = new Set(('accountingaccounts accountingentries accountingexercices accountingnumbers assemblies budgets documents estates estatesets expensecategories expenses fundraisings messages sharekeys tasks votedbudgets bankaccounts bankrules bankstatements banktransactions contracts estateprices estatesales events fundings latefees letters lettertemplates logentries matters meterreadings meters polls reminders sciassets sciassociates scibuildings sciclosings scigains sciinspections scileaseletters scileases sciloans scioperations sciproperties scirentcalls sciseasons scisharemoves scitaxyears scivatreturns sepabatches sepacreditors sepamandates suppliers worksplans').split(' '));
+const owned = new Set(('accountingaccounts accountingentries accountingexercices accountingnumbers assemblies budgets documents estates estatesets expensecategories expenses fundraisings messages sharekeys tasks votedbudgets bankaccounts bankrules bankstatements banktransactions contracts estateprices estatesales events fundings latefees letters lettertemplates logentries matters meterreadings meters polls reminders sciassets sciassociates scibuildings sciclosings scigains sciinspections scileaseletters scileases sciloans scioperations sciproperties scirentcalls sciseasons scisharemoves scitaxyears scivatreturns sepabatches sepacreditors sepamandates suppliers worksfundrecords worksplans').split(' '));
 const check = (ok) => {
   if (!ok) throw new RuleError('backup_conflict', 'Snapshot unavailable, incomplete or in conflict with current data.');
 };

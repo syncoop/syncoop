@@ -346,7 +346,8 @@ export default class HOAService {
         const exercise = await accounting.getCurrentExercise(_id);
         const number = exercise && await accounting.findAccountingNumber(condo.region, 'financial', '512-01', _id);
         const account = number && await accounting.getAccountByAccountingNumber(_id, exercise._id, number._id);
-        result.push({ _id, name, type, balance: account?.balance.current ?? 0, exercise: exercise && { label: exercise.label, todate: exercise.todate }, tasks, waiting });
+        const worksfund = await this.container.get('funding').getWorksFund(_id);
+        result.push({ _id, name, type, worksfund, balance: account?.balance.current ?? 0, exercise: exercise && { label: exercise.label, todate: exercise.todate }, tasks, waiting });
       }
     }
     return result;

@@ -16,6 +16,7 @@ const pubschema = Joi.object().keys({
     entries: Joi.array().items(Joi.object().keys({
       estate: Joi.objectId().mongoid().required(),
       accountingentries: Joi.array().items(Joi.objectId().mongoid()).sparse().required(),
+      sentAt: Joi.date(),
       document: Joi.objectId().mongoid(),
       pending: Joi.date() // Since then, its document has to be made
     })).required(),
@@ -77,14 +78,15 @@ function updateSplits(condoid, fundraisingid, splits) {
 
 function setDocument(condoid, fundraisingid, entryids, docid) {
   return fundraisings.update(
-    { condo: condoid, _id: fundraisingid },
-    { $set: { 'splits.$[].entries.$[entry].document': docid }, $unset: { 'splits.$[].entries.$[entry].pending': '' } },
+    { condo: condoid, _id: fundraisingid, state: 'published',
+      'splits.entries': { $all: entryids.map(entryid => ({ $elemMatch: { accountingentries: entryid, sentAt: { $exists: false }, document: { $exists: false } } })) } },
+    { $set: { 'splits.$[].entries.$[entry].document': docid, 'splits.$[].entries.$[entry].sentAt': new Date() }, $unset: { 'splits.$[].entries.$[entry].pending': '' } },
     { arrayFilters: [{ 'entry.accountingentries': { $in: entryids } }] }
   );
 }
 
 function setPending(condoid, fundraisingid, entryid) {
-  return fundraisings.update({ condo: condoid, _id: fundraisingid }, { $set: { 'splits.$[].entries.$[entry].pending': new Date() } }, { arrayFilters: [{ 'entry.accountingentries': entryid }] });
+  return fundraisings.update({ condo: condoid, _id: fundraisingid }, { $set: { 'splits.$[].entries.$[entry].pending': new Date() } }, { arrayFilters: [{ 'entry.accountingentries': entryid, 'entry.sentAt': { $exists: false }, 'entry.document': { $exists: false } }] });
 }
 
 function getAllPending() {

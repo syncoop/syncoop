@@ -262,10 +262,13 @@ describe('Fundraisings', () => {
     const owner = await createUser();
     await api('POST', c.base + '/estate/' + c.estates[0]._id + '/owner', { token, body: { type: 'user', user: { email: owner.email } } });
     const { _id } = await create({ splits: 2 });
-    await publish(_id);
     const generatePDF = documents.generatePDF;
     documents.generatePDF = async () => ({ _id: new ObjectId(), filetype: 'pdf' });
     try {
+      expect((await publish(_id)).data.delivery).to.deep.equal({ created: 2, failures: 0 });
+      const { splits } = await get(_id);
+      expect(splits[0].entries.every(entry => entry.document)).to.equal(true);
+      expect(splits[1].entries.some(entry => entry.document)).to.equal(false);
       await container.get('fundraising').confirmDueCalls();
       await container.get('fundraising').confirmDueCalls();
     } finally {
@@ -279,6 +282,59 @@ describe('Fundraisings', () => {
     expect(await getNotified(owner)).to.deep.equal([['notif.newdoc', 'Call 1/2 - Estate 1', 'document']]);
   });
 
+  it('Sends a future instalment once even with concurrent clicks and a later scheduled run', async () => {
+    const { default: container } = await import('../../container.js');
+    const { ObjectId } = await import('mongodb');
+    const documents = container.get('document');
+    const original = documents.generatePDF;
+    const draft = await create({ splits: 1 });
+    draft.splits[0].requestdate = new Date(today.getTime() + DAY);
+    await put(draft._id, draft);
+    const send = index => api('POST', c.base + '/fundraising/' + draft._id + '/send', { token, body: { index } });
+    expect((await send(0)).status).to.equal(400);
+    try {
+      documents.generatePDF = async () => ({ _id: new ObjectId(), filetype: 'pdf' });
+      expect((await publish(draft._id)).data.delivery.created).to.equal(0);
+      expect((await send(1)).status).to.equal(400);
+      const results = await Promise.all([send(0), send(0)]);
+      expect(results.map(result => result.data.created)).to.have.members([0, 2]);
+      const entries = (await get(draft._id)).splits[0].entries;
+      const ids = entries.map(entry => new ObjectId(entry.accountingentries[0]));
+      const books = context.db.collection('accountingentries');
+      expect(await books.countDocuments({ _id: { $in: ids }, state: 'draft' })).to.equal(2);
+      await books.updateMany({ _id: { $in: ids } }, { $set: { date: today } });
+      await container.get('fundraising').confirmDueCalls();
+      expect(await books.countDocuments({ _id: { $in: ids }, state: 'confirmed' })).to.equal(2);
+      expect((await get(draft._id)).splits[0].entries).to.deep.equal(entries);
+      expect((await api('GET', c.base + '/document', { token })).data).to.have.length(2);
+    } finally {
+      documents.generatePDF = original;
+    }
+  });
+
+  it('Retries only missing documents after a partial publication', async () => {
+    const { default: container } = await import('../../container.js');
+    const { ObjectId } = await import('mongodb');
+    const documents = container.get('document');
+    const original = documents.generatePDF;
+    const { _id } = await create({ splits: 1 });
+    let count = 0;
+    try {
+      documents.generatePDF = async () => {
+        if (++count === 2) throw new Error('Printing failed');
+        return { _id: new ObjectId(), filetype: 'pdf' };
+      };
+      expect((await publish(_id)).data.delivery).to.deep.equal({ created: 1, failures: 1 });
+      const url = c.base + '/fundraising/' + _id + '/send';
+      const retry = await api('POST', url, { token, body: { index: 0 } });
+      expect(retry.data).to.deep.equal({ created: 1, failures: 0 });
+      expect(count).to.equal(3);
+      expect((await get(_id)).splits[0].entries.every(entry => entry.document)).to.equal(true);
+    } finally {
+      documents.generatePDF = original;
+    }
+  });
+
   it('Should make later the document of a call which failed, and notify once an owner of several lots', async () => {
     const { default: container } = await import('../../container.js');
     const { ObjectId } = await import('mongodb');
@@ -289,11 +345,11 @@ describe('Fundraisings', () => {
       await api('POST', c.base + '/estate/' + estate._id + '/owner', { token, body: { type: 'user', user: { email: owner.email } } });
     }
     const { _id } = await create({ splits: 2 });
-    await publish(_id);
     const generatePDF = documents.generatePDF;
     const getDocuments = async () => (await get(_id)).splits.flatMap(({ entries }) => entries).filter(({ document }) => document).length;
     try {
       documents.generatePDF = async () => { throw new Error('No browser'); };
+      expect((await publish(_id)).data.delivery.failures).to.equal(1);
       expect(await service.confirmDueCalls()).to.be.greaterThan(0);
       expect(await getDocuments()).to.equal(0);
       documents.generatePDF = async () => ({ _id: new ObjectId(), filetype: 'pdf' });

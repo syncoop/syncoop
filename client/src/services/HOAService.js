@@ -9,8 +9,8 @@ class HOAService extends BaseService {
     super(API_URL)
   }
 
-  openSupport (hoa, reason) {
-    return this.api.post(API_URL + hoa + '/support', { reason }).then(this.returnResponse)
+  openSupport (hoa, reason, proof = {}) {
+    return this.api.post(API_URL + hoa + '/support', { reason, ...proof }).then(this.returnResponse)
   }
 
   closeSupport (grant) {

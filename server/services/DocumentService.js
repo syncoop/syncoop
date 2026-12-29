@@ -1,4 +1,4 @@
-import { id } from '../db/connection.js';
+import db, { id } from '../db/connection.js';
 import config from '../config.js';
 import * as documents from '../db/documents.js';
 
@@ -139,10 +139,15 @@ export default class DocumentService {
     return Promise.resolve(config.upload.categories);
   }
 
-  create(condoid, docid, doc) {
+  create(condoid, docid, doc, link) {
     doc.condo = id(condoid.toString());
     this.logger.info('Creating new document for condominium #' + condoid);
-    return documents.create(docid, doc).then(async (ndoc) => {
+    // Commit the document and its source reference together before notifying readers.
+    const save = link ? db.transaction(async () => {
+      await link();
+      return documents.create(docid, { ...doc });
+    }) : documents.create(docid, doc);
+    return save.then(async (ndoc) => {
       const notif = {
         title: 'notif.newdoc',
         description: 'notif.newdoc_descr',

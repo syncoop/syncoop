@@ -184,6 +184,12 @@ export default {
     async refresh () {
       try {
         this.accounts = await this.call('get', '/bank')
+        const requested = this.$route.query.reconcile
+        if (!this.accountid && requested && this.accounts.some(item => item._id === requested)) {
+          this.accountid = requested
+          this.tab = 'reconciliation'
+          return
+        }
         this.accountid ??= this.accounts[0]?._id
         if (this.tab === 'reconciliation') {
           this.reconciliation = await this.call('get', '/bank/account/' + this.accountid + '/reconciliation')

@@ -1,11 +1,50 @@
 import { expect } from 'chai';
 import { expectCode, getBooks } from '../books.js';
-import { createCondominium } from '../helpers.js';
+import { api, createUser, createCondominium } from '../helpers.js';
 
 const fraction = { type: 'fraction' };
 const today = () => new Date().toISOString();
 
 describe('Works fund and approval of the accounts', () => {
+  it('Tracks draft, scheduled and confirmed calls without mixing their budgets or counting receipts twice', async () => {
+    const target = await createCondominium();
+    const b = getBooks(target);
+    const path = '/worksfund/ledger';
+    const budgets = [];
+    for (const [type, amount] of [['regular', 500], ['exceptional', 200], ['worksfund', 100]]) {
+      budgets.push((await b.call('POST', '/budget', { type, label: type, amount, division: fraction })).data._id);
+    }
+    const create = async ids => (await b.call('POST', '/fundraising', { label: 'Call', budgets: ids, splits: 1 })).data._id;
+    const mixed = await create(budgets);
+    const regular = await create(budgets.slice(0, 1));
+    const detail = ref => b.get(path + '?call=' + ref);
+    expect((await b.get(path)).calls).to.have.length(1);
+    const draftFund = await b.get(path);
+    const pending = { planned: 100, called: 0, received: 0, remaining: 0, balance: 0 };
+    expect(draftFund).to.include(pending);
+    expect(draftFund.calls[0]).to.include({ _id: mixed, fundPlanned: 100, fundCalled: 0 });
+    expect(await detail(regular)).to.include({ planned: 500, called: 0, state: 'draft' });
+    expect((await detail(mixed)).lots.map(row => row.planned)).to.eql([480, 320]);
+    expect((await getBooks(await createCondominium()).call('GET', path + '?call=' + mixed)).status).to.equal(404);
+    await b.call('PUT', '/fundraising/' + mixed + '/state', { state: 'published' });
+    expect(await detail(mixed)).to.include({ planned: 800, called: 0, state: 'published' });
+    expect(await b.get(path)).to.include(pending);
+    for (const entry of (await b.getEntries()).filter(row => row.type === 'fundraising')) {
+      await b.call('PUT', '/accounting/entry/' + entry._id + '/state', { state: 'confirmed' });
+    }
+    await b.write('512-01', '450-1', 150);
+    const result = await detail(mixed);
+    expect(result.called).to.equal(800);
+    expect(result.dates.map(row => row.called)).to.eql([500, 200, 100]);
+    const put = (index, amount) => b.call('PUT', path, { type: 'receipt', call: mixed, key: result.receipts[index].key, amount });
+    expect((await put(0, 100)).status).to.equal(200);
+    expect((await put(2, 60)).status).to.equal(400);
+    expect((await put(2, 50)).status).to.equal(200);
+    expect(await detail(mixed)).to.include({ received: 150, remaining: 650 });
+    const fund = await b.get(path);
+    expect(fund).to.include({ planned: 100, received: 50, called: 100, remaining: 50, balance: 100 });
+    expect((await b.call('PUT', path, { type: 'receipt', key: fund.receipts[0].key, amount: 1 })).status).to.equal(400);
+  });
   let c;
   let books;
   let works;
@@ -39,6 +78,10 @@ describe('Works fund and approval of the accounts', () => {
     await ok('DELETE', '/funding/' + fund._id);
     expect(await books.getBalances()).to.deep.equal({ 105: 500, '512-01': -500 });
     await use(300);
+    const ledger = await books.get('/worksfund/ledger');
+    expect(ledger).to.include({ balance: 200, used: 300, unallocated: 500 });
+    expect(ledger.lots.map(item => item.used)).to.eql([180, 120]);
+    expect(ledger.movements.filter(item => !item.canceled)).to.have.length(2);
     const category = await books.getCategory();
     await ok('POST', '/expense', { category, label: 'Roof', fromdate: today(), amount: 1000, budget: works._id, frequency: { type: 'once', factor: 1 }, division: fraction });
     const { works: { lines: [line] } } = await books.get('/accounting/exercise/' + year._id + '/statements');
@@ -66,5 +109,30 @@ describe('Works fund and approval of the accounts', () => {
     expect(await books.getBalances(year._id)).to.deep.equal(balances);
     expect((await approve({})).status).to.equal(200);
     expect(await types()).to.include('exercise_approve');
+  });
+
+  it('Separates contributions from allocated receipts and interest, scoped to the condominium', async () => {
+    const target = await createCondominium();
+    const b = getBooks(target);
+    const path = '/worksfund/ledger';
+    const put = body => b.call('PUT', path, body);
+    const owner = await createUser();
+    await b.call('POST', '/estate/' + target.estates[0]._id + '/owner', { type: 'user', user: { email: owner.email } });
+    expect((await api('GET', target.base + path, owner)).status).to.equal(404);
+    const [bank] = await b.get('/bank');
+    expect((await put({ type: 'account', account: bank._id })).status).to.equal(200);
+    expect((await books.call('PUT', path, { type: 'account', account: bank._id })).status).to.equal(400);
+    await b.write('450-1', '105', 60, { body: { type: 'fundraising' } });
+    await b.write('512-01', '450-1', 100);
+    await b.write('512-01', '105', 2);
+    const { receipts: [receipt], interest: [gain] } = await b.get(path);
+    expect(receipt.received).to.equal(0);
+    expect((await put({ type: 'receipt', key: receipt.key, amount: 101 })).status).to.equal(400);
+    expect((await put({ type: 'receipt', key: receipt.key, amount: 40 })).status).to.equal(200);
+    expect((await put({ type: 'interest', key: gain.key, selected: true })).status).to.equal(200);
+    const result = await b.get(path);
+    expect(result).to.include({ balance: 62, earnings: 2, called: 60, received: 40 });
+    expect(result.lots[0]).to.include({ net: 60, remaining: 20 });
+    expect(result.reconciliation.books).to.equal(102);
   });
 });

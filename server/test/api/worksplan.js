@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { ObjectId } from 'mongodb';
-import { expectCode } from '../books.js';
+import { expectCode, getBooks } from '../books.js';
 import { api, createCondominium, createUser } from '../helpers.js';
 import { context } from '../setup.js';
 import { createSCI } from '../sci.js';
@@ -62,6 +62,32 @@ describe('Multi-year works plan', () => {
     expect(adoption).to.include({ state: 'adopted', amount: 80000 });
     expect(fund).to.include({ minimum: 2000, missing: 1500 });
     expect(total).to.equal(30000);
+  });
+
+  it('Suspends publication for the period of a voted decision', async () => {
+    const path = '/worksfund/ledger';
+    const { decisions } = (await call('GET', path)).data;
+    const from = new Date().toISOString().slice(0, 10);
+    const next = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const decision = decisions[0]._id;
+    const pause = { type: 'pause', decision, from, until: next };
+    expect((await call('PUT', path, pause)).status).to.equal(400);
+    await context.db.collection('assemblies').updateOne({ _id: new ObjectId(assembly._id) }, { $set: { date: new Date() } });
+    expect((await call('PUT', path, { ...pause, decision: new ObjectId() })).status).to.equal(400);
+    expect((await call('PUT', path, pause)).status).to.equal(200);
+    expect((await getPlan()).fund.missing).to.equal(0);
+    const fund = await context.db.collection('budgets').findOne({ condo: new ObjectId(c.condo._id), type: 'worksfund' });
+    const draft = await call('POST', '/fundraising', { label: 'Fund', budgets: [fund._id], splits: 1 });
+    expectCode(await call('PUT', '/fundraising/' + draft.data._id + '/state', { state: 'published' }), 'fund_suspended');
+    const worksBudget = await call('POST', '/budget', { label: 'Roof project', type: 'exceptional', amount: 100, division: { type: 'fraction' } });
+    await getBooks(c).write('512-01', '105', 100);
+    const use = await call('POST', '/funding', { label: 'Roof', type: 'worksfund', amount: 25, date: from, budget: worksBudget.data._id });
+    const link = { type: 'use', funding: use.data._id, decision };
+    expect((await call('PUT', path, { ...link, decision: new ObjectId() })).status).to.equal(400);
+    expect((await call('PUT', path, link)).status).to.equal(200);
+    expect((await call('GET', path)).data.movements.find(row => row.funding === link.funding).decision._id).to.equal(decision);
+    const overview = await api('GET', '/hoa/' + c.hoa._id + '/overview', { token: c.admin.token });
+    expect(overview.data.find(item => item._id === c.condo._id).worksfund).to.equal(75);
   });
 
   it('Should create the budget of the voted works, then keep them once they are done', async () => {

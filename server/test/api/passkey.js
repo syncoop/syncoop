@@ -36,6 +36,36 @@ describe('Passkeys, codes by email and sessions', () => {
     delete container.get('externalcontact').sendLoginCode;
   });
 
+  for (const factor of ['passkey', 'email']) {
+    it('Confirms one support grant in an older session using ' + factor, async () => {
+      const { hoa } = await createCondominium();
+      const admin = await createUser({ admin: true });
+      let device;
+      if (factor === 'email') {
+        await api('POST', '/user/twofactor', { token: admin.token, body: { method: 'email', password: PASSWORD } });
+        await api('PUT', '/user/twofactor', { token: admin.token, body: { code: codes.at(-1).code } });
+      } else {
+        device = (await add(admin)).device;
+      }
+      const account = await users().findOne({ username: admin.username });
+      const { accessToken: token } = container.get('authentication').createSession(account, { strong: true, start: Math.floor(Date.now() / 1000) - 600 });
+      const open = proof => api('POST', '/hoa/' + hoa._id + '/support', { token, body: { reason: 'Ticket 456', ...proof } });
+      const challenge = await open();
+      expect(challenge.status).to.equal(401);
+      let proof;
+      if (device) {
+        expect(challenge.data.passkey).to.equal(true);
+        proof = await confirm({ token }, device);
+      } else {
+        expect(challenge.data.method).to.equal('email');
+        expect((await api('POST', '/user/twofactor/code', { token })).data.sent).to.equal(true);
+        proof = { code: codes.at(-1).code };
+      }
+      expect((await open(proof)).status).to.equal(200);
+      expect((await open(proof)).status).to.equal(401);
+    });
+  }
+
   it('Should sign in with a passkey, without username nor password', async () => {
     const user = await createUser();
     const { device, status, data } = await add(user);

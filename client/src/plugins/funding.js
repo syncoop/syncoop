@@ -1,5 +1,22 @@
 /** Texts about the loans and subsidies, the sale of an estate, and the accounts of the small condominiums. */
 const en = {
+  reserve: {
+    track: 'Track call', planned: 'Scheduled', fundPlanned: 'Scheduled for 105', fundCalled: 'Posted to 105', due: 'Due date', budget: 'Budget', posted: 'Posted', available: 'Available to allocate',
+    schedule: 'Calls including works fund contributions', scheduleHelp: 'Scheduled amounts include drafts and future instalments. Only confirmed entries change account 105.',
+    incomplete: 'Complete the lot shares and distribution keys to preview the split between lots.',
+    callHelp: 'All budgets in this call. Draft lot shares are estimates. Only confirmed amounts count towards the outstanding balance.',
+    allocateCall: 'Allocate each payment by budget. Amounts allocated elsewhere are unavailable. Only the works fund portion also appears in account 105 tracking.',
+    direct: 'Direct allocation outside a call', outstanding: 'Outstanding', total: 'Combined condominium works funds', balance: 'Account 105 balance', called: 'Contributions called', received: 'Allocated receipts', used: 'Funds used',
+    plannedContributions: 'Planned contributions', receivedContributions: 'Contributions received', fundBalance: 'Fund balance',
+    scope: 'Planned contributions include drafts and future instalments. Called contributions include only confirmed entries since the opening balances. Allocate receipts manually.',
+    unallocated: 'Balance outside lot shares, including opening balances and interest', history: 'Fund history', lots: 'Lot shares', receipts: 'Receipts', bank: 'Bank and interest', pauses: 'Suspensions',
+    date: 'Date', label: 'Label', amount: 'Amount', lot: 'Lot', num: 'Lot', net: 'Net share', remaining: 'Called less received', decision: 'Adopted resolution', canceled: 'Reversal or reversed entry',
+    allocate: 'Enter the portion of each payment allocated to the fund. Zero clears the allocation without changing the books.',
+    account: 'Dedicated bank account', statement: 'Latest statement', books: 'Bank balance in the books', difference: 'Statement less books', noStatement: 'No statement balance. Showing the current book balance.',
+    earnings: 'Identified interest', interestHelp: 'Select interest already credited to 105 or a 76 account. This does not create entries.',
+    paused: 'Contributions suspended through', from: 'First day', until: 'Last day',
+    pauseHelp: 'Select the adopted resolution and its dates. New calls for contributions are blocked for these dates. Published calls remain unchanged. Edit the same resolution to correct the period.'
+  },
   funding: {
     title: 'Loans and subsidies',
     help: 'Loans and subsidies which pay for works. The owners who benefit from a loan are called for each of its payments, on its date.',
@@ -164,6 +181,7 @@ const en = {
     simplified_unknown: 'unknown, it needs three voted budgets in a row'
   },
   codes: {
+    fund_suspended: 'The call date falls within a suspension of works fund contributions.',
     funding_works: 'Choose a works budget which is not finished.',
     funding_amount: 'The amount is more than what is still expected.',
     funding_settled: 'Nothing more is expected, nothing was received yet, or the loan is already being paid back.',
@@ -184,6 +202,23 @@ const en = {
 }
 
 const fr = {
+  reserve: {
+    track: 'Suivre l’appel', planned: 'Prévu', fundPlanned: 'Prévu pour le 105', fundCalled: 'Comptabilisé au 105', due: 'Échéance', budget: 'Budget', posted: 'Comptabilisé', available: 'Disponible à affecter',
+    schedule: 'Appels incluant le fonds de travaux', scheduleHelp: 'Le prévu inclut les brouillons et les échéances à venir. Seules les écritures confirmées modifient le solde du compte 105.',
+    incomplete: 'Complétez les tantièmes et les clés de répartition pour afficher la ventilation prévisionnelle par lot.',
+    callHelp: 'Tous les budgets de cet appel sont inclus. Les quotes-parts du brouillon sont estimatives. Seuls les montants comptabilisés entrent dans le reste à encaisser.',
+    allocateCall: 'Ventilez chaque règlement par budget. Les sommes déjà affectées ailleurs sont indisponibles. Seule la part du fonds de travaux apparaît aussi dans le suivi du 105.',
+    direct: 'Affectation directe hors appel', outstanding: 'Reste à encaisser', total: 'Fonds de travaux des copropriétés', balance: 'Solde du compte 105', called: 'Cotisations appelées', received: 'Encaissements affectés', used: 'Fonds utilisés',
+    plannedContributions: 'Cotisations prévues', receivedContributions: 'Cotisations encaissées', fundBalance: 'Solde du fonds',
+    scope: 'Les cotisations prévues incluent les brouillons et les échéances à venir. Les cotisations appelées regroupent les écritures confirmées depuis la reprise des comptes. Les encaissements sont affectés manuellement.',
+    unallocated: 'Solde hors ventilation par lot, dont reprise et intérêts', history: 'Historique du fonds', lots: 'Quotes-parts', receipts: 'Encaissements', bank: 'Banque et intérêts', pauses: 'Suspensions',
+    date: 'Date', label: 'Libellé', amount: 'Montant', lot: 'Lot', num: 'Lot', net: 'Quote-part nette', remaining: 'Appelé moins encaissé', decision: 'Résolution adoptée en AG', canceled: 'Contrepassation ou écriture annulée',
+    allocate: 'Pour chaque règlement, indiquez la part versée au fonds. Un montant nul retire l’affectation sans modifier les écritures.',
+    account: 'Compte bancaire dédié', statement: 'Dernier relevé', books: 'Solde comptable bancaire', difference: 'Écart relevé moins comptabilité', noStatement: 'Aucun relevé avec solde. Le solde comptable est celui du jour.',
+    earnings: 'Intérêts identifiés', interestHelp: 'Cochez les intérêts déjà comptabilisés au crédit du 105 ou d’un compte 76. Ce suivi ne crée aucune écriture.',
+    paused: 'Cotisations suspendues jusqu’au', from: 'Début inclus', until: 'Fin incluse',
+    pauseHelp: 'Choisissez la résolution adoptée et sa période. Les nouveaux appels au fonds sont bloqués pour ces dates. Les appels déjà publiés restent inchangés. Pour corriger la période, modifiez la même résolution.'
+  },
   funding: {
     title: 'Emprunts et subventions',
     help: 'Emprunts et subventions qui financent des travaux. Les copropriétaires qui bénéficient d\'un emprunt sont appelés à chaque échéance, à sa date.',
@@ -348,6 +383,7 @@ const fr = {
     simplified_unknown: 'inconnu, il faut trois budgets votés consécutifs'
   },
   codes: {
+    fund_suspended: 'La date de l’appel tombe pendant une suspension des cotisations au fonds de travaux.',
     funding_works: 'Choisissez un budget de travaux qui ne sont pas terminés.',
     funding_amount: 'Le montant dépasse ce qui est encore attendu.',
     funding_settled: 'Plus rien n\'est attendu, rien n\'a encore été reçu, ou l\'emprunt est déjà en cours de remboursement.',
