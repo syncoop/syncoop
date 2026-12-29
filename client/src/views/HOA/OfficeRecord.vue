@@ -5,7 +5,7 @@
       <v-card-text>
         <v-form :disabled="!data.write || busy" @submit.prevent>
           <v-row density="compact">
-            <v-col cols="12" md="6"><v-select v-model="r.condo" :items="condos" item-title="name" item-value="id" :disabled="!!r._id" :label="label('condo')" @update:model-value="resetLinks" /></v-col>
+            <v-col cols="12" md="6"><v-select v-model="r.condo" :items="condos" item-title="name" item-value="id" :disabled="!!r._id || !!building" :label="label('condo')" @update:model-value="resetLinks" /></v-col>
             <v-col cols="12" md="6"><v-select v-model="r.person" clearable :items="data.members" item-title="name" item-value="id" :label="label('person')" /></v-col>
             <v-col cols="12" md="8"><v-text-field v-model.trim="r.title" :label="label('title')" maxlength="200" /></v-col>
             <v-col cols="12" md="4"><v-text-field v-model="r.date" type="date" :label="label(r.kind === 'mandate' ? 'from' : 'date')" /></v-col>
@@ -114,7 +114,7 @@ import BankService from '@/services/BankService'
 import api from '@/services/HOAService'
 import { clean, options, today, useOfficeText } from './officeText'
 
-const props = defineProps({ initial: Object, data: Object, hoa: String })
+const props = defineProps({ initial: Object, data: Object, hoa: String, building: String })
 const emit = defineEmits(['close', 'saved'])
 const { label, tr, when, euro } = useOfficeText()
 const defaults = {
@@ -149,7 +149,7 @@ function share () {
 async function download () {
   try {
     const link = document.createElement('a')
-    link.href = URL.createObjectURL(await api.officeReport(props.hoa, r.value._id))
+    link.href = URL.createObjectURL(await api.officeReport(props.hoa, r.value._id, props.building))
     link.download = r.value.title + '.pdf'
     link.click()
     reviewed.value = true
@@ -160,7 +160,7 @@ const files = ref([...(props.initial.files || [])])
 const urls = ref({})
 let closed = false
 async function loadFile (file) {
-  const blob = await api.officeFile(props.hoa, r.value._id, file._id)
+  const blob = await api.officeFile(props.hoa, r.value._id, file._id, null, props.building)
   if (!closed) urls.value[file._id] = URL.createObjectURL(blob)
 }
 onMounted(async () => {
@@ -176,7 +176,7 @@ async function upload (list) {
   busy.value = true
   try {
     for (const input of list || []) {
-      const file = await api.officeFile(props.hoa, r.value._id, null, input)
+      const file = await api.officeFile(props.hoa, r.value._id, null, input, props.building)
       files.value.push(file)
       await loadFile(file)
     }
@@ -195,7 +195,7 @@ async function request (path, body) {
   busy.value = true
   error.value = false
   try {
-    const result = await api.office(props.hoa, path, body)
+    const result = await api.office(props.hoa, path, body, props.building)
     if (body) emit('saved')
     else events.value = result
   } catch { error.value = true } finally { busy.value = false }

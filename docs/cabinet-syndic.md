@@ -26,6 +26,8 @@ La transmission utilise le SIREN de la copropriété et la première adresse d'i
 
 ## Visites et contentieux
 
+Dans chaque copropriété, ouvrir **Quotidien → Visites** pour consulter les visites de cet immeuble. Les gestionnaires peuvent en ajouter ou les modifier, les comptables peuvent les consulter. Cette page est accessible quel que soit le profil de l’organisation, y compris pour les syndics bénévoles et coopératifs. Pour les syndics professionnels, **Cabinet → Visites** regroupe les mêmes fiches pour les immeubles accessibles.
+
 Une visite peut être programmée, attribuée, enrichie de points de contrôle, puis marquée comme effectuée. Le compteur du mandat inclut les visites effectuées dans sa période. Rouvrir la fiche sauvegardée pour ajouter les photos ou créer un incident à partir des réserves. Télécharger et contrôler le rapport à diffuser, puis sélectionner les membres du conseil syndical et confirmer le partage. Les destinataires reçoivent un document dans leur espace. Les points de contrôle et leurs commentaires y figurent. Les notes, photos et PDF internes restent privés.
 
 Un dossier de contentieux regroupe le lot, les intervenants, le principal, les frais, les échéances et la prochaine action. Cocher une échéance réglée diminue le solde de suivi. Cette action ne produit aucune écriture comptable. Les actions et échéances passées non réglées remontent au tableau de bord. Pour enrichir l'impression avec la chronologie, charger l'historique avant de lancer l'impression. Le bouton Dossier confidentiel exporte les versions du dossier et incorpore les fichiers internes au PDF dans la limite de 50 Mo. Les pièces liées de la GED restent à télécharger séparément.

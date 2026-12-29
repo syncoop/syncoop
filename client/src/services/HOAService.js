@@ -4,25 +4,27 @@ import BaseService from './BaseService'
 
 const API_URL = config.VITE_API_BASE + '/hoa/'
 
+const officeUrl = (hoa, condo) => API_URL + hoa + (condo ? '/visits/' + condo : '/office')
+
 class HOAService extends BaseService {
   constructor () {
     super(API_URL)
   }
 
-  officeReport (hoa, record) {
-    return this.api.get(API_URL + hoa + '/office/record/' + record + '/report', { responseType: 'blob' }).then(this.returnResponse)
+  officeReport (hoa, record, condo) {
+    return this.api.get(officeUrl(hoa, condo) + '/record/' + record + '/report', { responseType: 'blob' }).then(this.returnResponse)
   }
 
-  officeFile (hoa, record, file, upload) {
-    const url = API_URL + hoa + '/office/record/' + record + '/files'
+  officeFile (hoa, record, file, upload, condo) {
+    const url = officeUrl(hoa, condo) + '/record/' + record + '/files'
     if (!upload) return this.api.get(url + '/' + file, { responseType: 'blob' }).then(this.returnResponse)
     const form = new FormData()
     form.append('file', upload)
     return this.api.post(url, form, { headers: { 'Content-Type': 'multipart/form-data' } }).then(this.returnResponse)
   }
 
-  office (hoa, path = '', data) {
-    return this.api({ url: API_URL + hoa + '/office' + path, method: !data ? 'get' : path === '/portfolio' ? 'put' : 'post', data }).then(this.returnResponse)
+  office (hoa, path = '', data, condo) {
+    return this.api({ url: officeUrl(hoa, condo) + path, method: !data ? 'get' : path === '/portfolio' ? 'put' : 'post', data }).then(this.returnResponse)
   }
 
   openSupport (hoa, reason, proof = {}) {

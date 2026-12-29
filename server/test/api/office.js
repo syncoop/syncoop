@@ -14,6 +14,27 @@ describe('Professional office', () => {
     mandate = { kind: 'mandate', condo: c.condo._id, title: 'Mandate', date: '2025-01-01', end: '2025-12-31', annual: 1000, rate: 20, interval: 3, visits: 4 };
   });
 
+  it('limits the building view to its own visits across management profiles', async () => {
+    const visit = { kind: 'visit', condo: mandate.condo, date: '2025-04-01', title: 'Inspection', done: false };
+    const path = root + '/visits/' + mandate.condo;
+    const token = c.admin.token;
+    const saved = await call('/record', mandate);
+    for (const profile of ['volunteer', 'cooperative']) {
+      expect((await api('POST', root + '/properties', { token, body: { name: 'Syndicat', profile } })).status).to.equal(200);
+      expect((await call()).status).to.equal(403);
+      expect((await api('POST', path + '/record', { token, body: visit })).status).to.equal(200);
+      expect((await api('POST', path + '/record', { token, body: mandate })).status).to.equal(400);
+      expect((await api('GET', path + '/record/' + saved.data._id, { token })).status).to.equal(400);
+      const { data } = await api('GET', path, { token });
+      expect(data.types).to.eql(['visit']);
+      expect(data.items.map(i => i.title)).to.eql(Array(data.items.length).fill('Inspection'));
+      expect(data.items.length).to.equal(profile === 'volunteer' ? 1 : 2);
+    }
+    const other = await createCondominium();
+    expect((await api('GET', root + '/visits/' + other.condo._id, { token })).status).to.equal(403);
+    expect((await api('GET', path, { token: other.admin.token })).status).to.equal(401);
+  });
+
   it('prepares exact instalments, checks dates and versions, and keeps history', async () => {
     const saved = await call('/record', mandate);
     expect(saved.status, JSON.stringify(saved.data)).to.equal(200);

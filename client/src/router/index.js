@@ -427,6 +427,12 @@ const routes = [
         component: () => import('../views/management/Logbook.vue')
       },
       {
+        path: 'visits',
+        name: 'Building Visits',
+        meta: { breadCrumb: 'office.visit' },
+        component: () => import('../views/management/Visits.vue')
+      },
+      {
         path: 'worksplan',
         name: 'Works Plan',
         meta: { breadCrumb: 'worksplan.title' },

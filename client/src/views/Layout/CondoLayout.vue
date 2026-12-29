@@ -34,7 +34,7 @@ export default {
   },
   data: () => ({ loaded: false, parent: null }),
   provide () {
-    return { section: computed(() => this.section) }
+    return { parentHOA: computed(() => this.parent), section: computed(() => this.section) }
   },
   computed: {
     ...mapStores(useCondoStore),

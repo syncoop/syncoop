@@ -531,6 +531,21 @@ async function useOffice(user, call, hoa) {
     await user.page.waitForSelector('.v-dialog .v-list-item');
     await user.page.keyboard.press('Escape');
   });
+  await step('visits from the condominium sidebar', async () => {
+    await user.go(building + '/dashboard');
+    const link = 'a[href="' + building + '/visits"]';
+    await user.page.waitForSelector(link);
+    await user.page.evaluate(selector => document.querySelector(selector).click(), link);
+    await user.expect('Visite de printemps');
+    await user.press('Ajouter');
+    await user.fill('Intitulé', 'Visite automnale');
+    await user.press('Enregistrer');
+    await user.expect('Visite automnale');
+    await user.go('/hoa/' + hoa._id + '/dashboard');
+    await user.expect('Forfait annuel');
+    await user.press('Visites');
+    await user.expect('Visite automnale');
+  });
   await step('co-owner invites a relative without an account', async () => {
     const { terms } = await db.collection('users').findOne({ username: 'manager' });
     const email = 'familyowner@example.com';

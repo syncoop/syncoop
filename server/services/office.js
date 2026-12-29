@@ -96,14 +96,15 @@ export async function office(ctx, includeCounts = true) {
   const items = await records.find(scope, { sort: { date: -1 }, projection: { history: 0 } });
   const query = { condo: scope.condo };
   const full = !specialist(profile);
-  const decisions = full ? await resolutions(scope.condo, true) : [];
+  const cabinet = full && !ctx.visitsOnly;
+  const decisions = cabinet ? await resolutions(scope.condo, true) : [];
   const [lots, matters, assemblies, docs, invoices, buildings] = await Promise.all([
     db.get('estates').find(query, { projection: { condo: 1, num: 1 } }),
-    full ? db.get('matters').find({ ...query, state: { $nin: ['done', 'refused'] } }, { projection: { condo: 1, type: 1, title: 1 } }) : [],
-    full ? db.get('assemblies').find(query, { projection: { condo: 1, label: 1, date: 1, state: 1 } }) : [],
+    cabinet ? db.get('matters').find({ ...query, state: { $nin: ['done', 'refused'] } }, { projection: { condo: 1, type: 1, title: 1 } }) : [],
+    cabinet ? db.get('assemblies').find(query, { projection: { condo: 1, label: 1, date: 1, state: 1 } }) : [],
     full ? db.get('documents').find(query, { projection: { condo: 1, name: 1 } }) : [],
-    full ? bills.find({ ...query, hoa: hoa._id }) : [],
-    full ? db.get('estatesets').find({ ...query, address: { $exists: true } }, { sort: { _id: 1 }, projection: { condo: 1, address: 1 } }) : []
+    cabinet ? bills.find({ ...query, hoa: hoa._id }) : [],
+    cabinet ? db.get('estatesets').find({ ...query, address: { $exists: true } }, { sort: { _id: 1 }, projection: { condo: 1, address: 1 } }) : []
   ]);
   for (const m of items) {
     if (m.proposal && !m.decision && !m.prior && m.proposal.terms === terms(m)) {
@@ -113,7 +114,7 @@ export async function office(ctx, includeCounts = true) {
   }
   const arrears = [];
   const processing = [];
-  if (full && includeCounts) {
+  if (cabinet && includeCounts) {
     for (const condo of ctx.condos) {
       const accounts = await ctx.container.get('late').getAccounts(condo);
       for (const account of accounts) {
@@ -134,7 +135,7 @@ export async function office(ctx, includeCounts = true) {
       return { ...line, approved: !!(adopted(mandate) || documented) && (!row.works || adopted(row)) };
     }),
     members: members.map(m => ({ id: m._id, name: [m.contact.firstname, m.contact.lastname].join(' '), owner: m.owner, accountant: m.accountant })),
-    profiles: owner ? profiles : [], entities: entities.map(({ _id, name, type, siren }) => ({ id: _id, name, type, siren, address: buildings.find(b => String(b.condo) === String(_id))?.address })) };
+    profiles: owner && !ctx.visitsOnly ? profiles : [], entities: entities.map(({ _id, name, type, siren }) => ({ id: _id, name, type, siren, address: buildings.find(b => String(b.condo) === String(_id))?.address })) };
 }
 
 export async function saveRecord(ctx, body) {
