@@ -49,7 +49,7 @@ export default {
 }
 
 .trail {
-  flex: 1;
+  flex: 0 1 auto;
   margin-inline-start: 24px;
   padding-inline-start: 24px;
   border-inline-start: 1px solid rgb(255 255 255 / 40%);
@@ -60,11 +60,6 @@ export default {
 .crumb {
   color: inherit;
   text-decoration: none;
-}
-
-.crumb[aria-current="page"]:not(:only-child) {
-  flex-shrink: 0;
-  max-width: 48%;
 }
 
 a.crumb:hover, a.crumb:focus-visible {
