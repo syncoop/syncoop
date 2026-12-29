@@ -15,7 +15,7 @@
         <v-btn v-if="canWrite" color="primary" size="small" @click="open()">{{ $t('form.add') }}</v-btn>
       </v-card-title>
       <v-list v-if="sortedTasks.length > 0" lines="two">
-        <v-list-item v-for="task in sortedTasks" :key="task._id">
+        <v-list-item v-for="task in sortedTasks" :key="task._id" :active="task._id === $route.query.task">
           <template v-slot:prepend>
             <v-checkbox-btn :model-value="task.done" :disabled="sending || !canWrite" :aria-label="task.label" @update:model-value="save({ ...task, done: $event })"></v-checkbox-btn>
           </template>
@@ -93,7 +93,8 @@ export default {
     /** The ones to do first, by due date */
     sortedTasks () {
       const key = task => [task.done ? 1 : 0, task.duedate || '9', task.created].join(' ')
-      return [...this.tasks].sort((a, b) => key(a).localeCompare(key(b)))
+      const selected = this.$route.query.task
+      return [...this.tasks].sort((a, b) => Number(b._id === selected) - Number(a._id === selected) || key(a).localeCompare(key(b)))
     }
   },
   mounted: function () {

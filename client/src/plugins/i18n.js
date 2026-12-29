@@ -42,6 +42,10 @@ const messages = {
     },
     menu: {
       search: 'Search the menu',
+      find: 'Search this workspace',
+      minQuery: 'Enter at least two characters',
+      noMatches: 'No results found',
+      partial: 'Some records could not be loaded.',
       noResults: 'No matching pages',
       login: 'Login',
       register: 'Register',
@@ -861,6 +865,10 @@ const messages = {
     },
     menu: {
       search: 'Rechercher dans le menu',
+      find: 'Rechercher dans ce dossier',
+      minQuery: 'Saisissez au moins deux caractères',
+      noMatches: 'Aucun résultat',
+      partial: 'Certaines données n’ont pas pu être chargées.',
       noResults: 'Aucune rubrique trouvée',
       login: 'Authentification',
       register: 'Inscription',

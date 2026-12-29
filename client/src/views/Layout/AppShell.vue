@@ -7,6 +7,7 @@
         <TopLogo />
         <Breadcrumbs v-if="$vuetify.display.mdAndUp || (!$slots.sidebar && !$vuetify.display.xs)" class="me-3" />
         <v-spacer></v-spacer>
+        <slot name="search" />
         <UserTopNavbar v-if="authStore.status.loggedIn" />
         <TopNavbar v-else />
       </div>

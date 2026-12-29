@@ -1,5 +1,8 @@
 <template>
   <AppShell>
+    <template #search>
+      <CondoSearch v-if="section" :key="condoStore.id" />
+    </template>
     <template v-slot:sidebar="{ opened, toggle }">
       <Sidebar :model-value="opened" @update:model-value="toggle" />
     </template>
@@ -17,10 +20,12 @@ import UIService from '@/services/UIService'
 import AppShell from './AppShell.vue'
 import DashboardContent from './Content.vue'
 import Sidebar from './CondoSidebar.vue'
+import CondoSearch from './CondoSearch.vue'
 
 export default {
   components: {
     AppShell,
+    CondoSearch,
     DashboardContent,
     Sidebar
   },
