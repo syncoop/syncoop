@@ -103,12 +103,15 @@ describe('Condominium API', () => {
         condo: { name: 'With estates', region: 'fr', unit_surface: 'meter', unit_money: 'euro' },
         estatesets: [{ type: 'building', address }, { type: 'building', address }],
         nbestates: 5,
+        estates: [{ area: 62.5, fraction: 450, resident: 2 }, {}, {}, { type: 'cellar', fraction: 50 }, {}],
         exercise: { fromdate: new Date().toISOString() }
       }
     });
     expect(res.status, JSON.stringify(res.data)).to.equal(200);
     const { data: estates } = await api('GET', '/condominium/' + res.data._id + '/estates', { token });
     expect(estates.map((estate) => estate.num)).to.deep.equal([1, 2, 3, 4, 5]);
+    expect(estates[0]).to.include({ type: 'appartment', area: 62.5, fraction: 450, resident: 2 });
+    expect(estates[3]).to.include({ type: 'cellar', area: 0, fraction: 50, resident: 0 });
     expect(new Set(estates.map((estate) => estate.estateset)).size).to.equal(2);
   });
 

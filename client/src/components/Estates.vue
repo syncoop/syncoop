@@ -8,6 +8,9 @@
     </v-alert>
     <p v-if="condoStore.properties.privatebalances && !condoStore.canAudit" class="ma-4 text-medium-emphasis">{{ $t('balances.own') }}</p>
     <v-data-table :headers="headers" :items="estates" :sort-by="[{ key: 'fullname' }]">
+      <template v-slot:item.num="{ item }">
+        {{ item.num }} <span v-if="item.type" class="text-medium-emphasis">({{ $t('estate.type_' + item.type) }})</span>
+      </template>
       <template v-slot:item.fullname="{ item }">
         <label v-if="item.refs.owner && item.refs.owner.contact">{{ item.refs.owner.contact.firstname }} {{ item.refs.owner.contact.lastname }}</label>
       </template>

@@ -19,7 +19,11 @@
                 <v-text-field v-model="form.condo.name" :disabled="sending" :label="$t('condo.name')"
                 :rules="$rules('required', $t('condo.name'))" required></v-text-field>
                 <v-text-field v-model="form.nbestates" :disabled="sending" :label="$t('condo.nbestates')"
-                type="number" min="0" :rules="$rules('numeric', $t('condo.nbestates'))"></v-text-field>
+                type="number" min="0" max="2000" :rules="[() => count !== null || $t('estate.shares.range')]"></v-text-field>
+                <template v-if="count">
+                  <v-switch v-model="editShares" :label="$t('estate.shares.optional')" density="compact" hide-details class="mb-3" />
+                  <EstateSharesEditor v-if="editShares" :key="count" :rows="rows" creating class="mb-4" />
+                </template>
                 <v-btn type="submit" color="primary">{{ $t('form.continue') }}</v-btn>
               </v-form>
             </v-stepper-window-item>
@@ -31,7 +35,7 @@
                   <div class="d-flex align-center ga-2 mb-3">
                     <h3 :id="'set-' + index" class="text-title-medium">{{ $t('estateset.numbered', { number: index + 1 }) }}</h3>
                     <ProfileAddress compact class="ms-auto" :disabled="sending" @load="item.address = $event" />
-                    <v-btn type="button" variant="text" color="error" icon="mdi-delete-outline" size="small"
+                    <v-btn :disabled="!!count && form.estatesets.length === 1" type="button" variant="text" color="error" icon="mdi-delete-outline" size="small"
                       :title="$t('form.remove')" :aria-label="$t('estateset.remove', { number: index + 1 })" @click="removeEstateset(index)"></v-btn>
                   </div>
                   <Estateset :estateset="item" />
@@ -64,6 +68,7 @@
 </template>
 
 <script>
+import EstateSharesEditor from '@/components/form/EstateSharesEditor.vue'
 import ProfileAddress from '@/components/form/ProfileAddress.vue'
 import OrganisationTarget from '@/components/form/OrganisationTarget.vue'
 import config from '@/config'
@@ -78,6 +83,7 @@ const newEstateset = () => ({ type: 'building', address: { country: config.VITE_
 export default {
   name: 'CondoCreate',
   components: {
+    EstateSharesEditor,
     Estateset,
     OrganisationTarget,
     ProfileAddress,
@@ -85,6 +91,8 @@ export default {
   },
   data: () => ({
     reference: false,
+    editShares: false,
+    rows: [],
     form: {
       condo: {
         name: null,
@@ -98,10 +106,29 @@ export default {
     ready: false,
     sending: false
   }),
+  computed: {
+    count () {
+      const count = Number(this.form.nbestates)
+      return Number.isInteger(count) && count >= 0 && count <= 2000 ? count : null
+    }
+  },
+  watch: {
+    count () {
+      if (this.editShares) this.resizeRows()
+    },
+    editShares (enabled) {
+      if (enabled) this.resizeRows()
+    }
+  },
   created () {
     this.ready = !!this.$route.params.hoaid
   },
   methods: {
+    resizeRows () {
+      if (this.count) {
+        this.rows = Array.from({ length: this.count }, (_, i) => this.rows[i] || { num: i + 1, type: '' })
+      }
+    },
     async setDone () {
       const obs = this.$refs['obs_' + this.steppos]
 
@@ -111,7 +138,15 @@ export default {
           this.sending = true
           try {
             const hoaid = this.$route.params.hoaid || await this.$refs.target.resolve(this.form.condo.name, this.form.estatesets[0]?.address)
-            const condo = await HOAService.createCondo(hoaid, this.form)
+            const estates = this.editShares && this.count
+              ? this.rows.map(({ type, area, fraction, resident }) => ({
+                type: type || undefined,
+                area: Number(area) || 0,
+                fraction: Number(fraction) || 0,
+                resident: Number(resident) || 0
+              }))
+              : undefined
+            const condo = await HOAService.createCondo(hoaid, { ...this.form, estates })
             this.$router.push('/condominium/' + condo._id + '/dashboard' + (this.reference ? '?reference=condominium_rules' : ''))
           } catch (error) {
             UIService.showRestError(error, this.$t('error.creation'))

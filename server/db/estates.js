@@ -36,6 +36,11 @@ estates.createIndex({ 'owners.user': 1 });
 estates.createIndex({ 'owners.joint.user': 1 });
 
 /** Throw an error if the values are invalid. */
+function validateInitialEstates(rows, count) {
+  const initial = sharesschema.keys({ type: schema.extract('type') }).min(0);
+  Joi.assert(rows, Joi.array().length(count).items(initial).strict());
+}
+
 function validateShares(shares) {
   Joi.assert(shares, sharesschema);
 }
@@ -130,6 +135,7 @@ export {
   getById,
   update,
   updateShares,
+  validateInitialEstates,
   validateShares,
   removeById,
   getCurrentlyOwnedEstates,

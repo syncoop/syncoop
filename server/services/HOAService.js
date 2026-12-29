@@ -1,3 +1,4 @@
+import * as estates from '../db/estates.js';
 import { allocate } from './subscriptions.js';
 import { supportRead } from './audit.js';
 import db, { id } from '../db/connection.js';
@@ -263,6 +264,13 @@ export default class HOAService {
     if (!Number.isInteger(nbestates) || nbestates < 0 || nbestates > MAX_ESTATES) {
       throw new InvalidRequestError('The number of estates is between 0 and ' + MAX_ESTATES + '.');
     }
+    if (values.estates !== undefined) {
+      try {
+        estates.validateInitialEstates(values.estates, nbestates);
+      } catch {
+        throw new InvalidRequestError('Invalid initial estates.');
+      }
+    }
     return allocate(hoaid, 'entities', () => this.writeCondominium(hoaid, { ...structuredClone(values), nbestates }));
   }
 
@@ -296,12 +304,13 @@ export default class HOAService {
             const cstep = step + (i < remainder ? 1 : 0);
             for (let j = 0; j < cstep; ++j) {
               const estateService = this.container.get('estate');
+              const row = create.estates?.[countestates];
               await estateService.create(condo._id, {
-                type: estateService.getDefaultEstateType(estateset.type),
+                type: row?.type ?? estateService.getDefaultEstateType(estateset.type),
                 num: ++countestates,
-                area: 0,
-                fraction: 0,
-                resident: 0,
+                area: row?.area ?? 0,
+                fraction: row?.fraction ?? 0,
+                resident: row?.resident ?? 0,
                 owners: [],
                 estateset: estateset._id
               }, condo.region);

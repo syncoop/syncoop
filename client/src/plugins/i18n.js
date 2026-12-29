@@ -278,6 +278,9 @@ const messages = {
       type: 'Type',
       surface: 'Area',
       shares: {
+        optional: 'Enter lot shares (optional)',
+        auto: 'Automatic',
+        range: 'Enter a whole number between 0 and 2,000.',
         title: 'Shares of the estates',
         fill: 'Fill in the shares',
         help: 'The fractions are used to divide the expenses and fundraisings. The official ones are in your condominium rules. The greyed values are only suggestions, calculated from the areas when they are all known and equal otherwise: they are not saved unless you apply them.',
@@ -1056,6 +1059,9 @@ const messages = {
       type: 'Type',
       surface: 'Surface',
       shares: {
+        optional: 'Renseigner les tantièmes des lots (facultatif)',
+        auto: 'Automatique',
+        range: 'Indiquez un nombre entier entre 0 et 2 000.',
         title: 'Tantièmes des lots',
         fill: 'Compléter les tantièmes',
         help: 'Les tantièmes servent à répartir les dépenses et les appels de fonds. Les valeurs officielles figurent dans votre règlement de copropriété. Les valeurs grisées sont de simples suggestions, calculées selon les surfaces si elles sont toutes connues, et égales sinon : elles ne sont enregistrées que si vous les appliquez.',
