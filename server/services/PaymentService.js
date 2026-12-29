@@ -177,7 +177,7 @@ export default class PaymentService {
   }
 
   /** Ask a provider for its page. The caller already checked everything, and only runs once at a time for the same target. */
-  async open({ kind, condo, target, payer, allocations, label, provider, test, amount, name, language, back, recurring = false }) {
+  async open({ kind, condo, target, payer, allocations, label, provider, test, amount, name, language, back, months, recurring = false }) {
     const values = { kind, target, payer, provider, amount, test, state: 'created', ...(allocations && { allocations }) };
     if (recurring) values.recurring = true;
     const [recent] = await payments.getAll(condo._id, { ...values, recurring: recurring || { $ne: true }, created: { $gt: new Date(Date.now() - REUSE) } }, { created: -1 });
@@ -188,7 +188,7 @@ export default class PaymentService {
     const address = config.websiteRoot + back + '?payment=' + payment._id;
     try {
       const { reference, url } = await (await this.container.get('module').check('payment', provider)).create(await this.getCredentials(payment), {
-        id: payment._id.toString(), recurring, amount, name, label: (name + ' - ' + label).slice(0, 200), language: language === 'fr' ? 'fr' : 'en', returnUrl: address, cancelUrl: address
+        id: payment._id.toString(), recurring, months, amount, name, label: (name + ' - ' + label).slice(0, 200), language: language === 'fr' ? 'fr' : 'en', returnUrl: address, cancelUrl: address
       });
       if (!reference || !/^https:\/\//.test(url)) {
         throw new Error('The provider gave no page for the payment #' + payment._id);
@@ -248,7 +248,7 @@ export default class PaymentService {
       }
       // What was paid stays paid: a refund is an amount
       if (payment.state !== 'paid') {
-        values.state = status.state;
+        values.state = payment.sourcePayment && status.state === 'created' ? 'pending' : status.state;
       }
       for (const key of ['date', 'method', 'fee', 'refunded', 'reason']) {
         if (status[key] !== undefined) {
@@ -405,7 +405,7 @@ export default class PaymentService {
           }
           return payment;
         });
-        if (age > 1 && last.state === state) {
+        if (!payment.sourcePayment && age > 1 && last.state === state) {
           await payments.set(condo, _id, { state: 'expired' });
         }
       } catch (error) {

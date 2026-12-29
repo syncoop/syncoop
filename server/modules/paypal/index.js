@@ -62,12 +62,38 @@ export default {
   async check(credentials) {
     await getToken(credentials);
   },
-  async create(credentials, { id, amount, label, name, returnUrl, cancelUrl, language }) {
+  async create(credentials, { id, amount, label, name, returnUrl, cancelUrl, language, recurring, months }) {
+    const price = { currency_code: 'EUR', value: amount.toFixed(2) };
+    const plan = {
+      name: label.slice(0, 127),
+      billing_cycles: [{ tenure_type: 'REGULAR', pricing_scheme: { price, pricing_model: 'FIXED' },
+        frequency: { interval_unit: 'MONTH', interval_count: months }, total_cycles: 0, sequence: 1 }]
+    };
     const order = await call(credentials, 'POST', '/v2/checkout/orders', {
-      intent: 'CAPTURE', purchase_units: [{ custom_id: id, description: label.slice(0, 127), amount: { currency_code: 'EUR', value: amount.toFixed(2) } }],
-      payment_source: { paypal: { experience_context: { brand_name: name.slice(0, 127), locale: language === 'fr' ? 'fr-FR' : 'en-GB', shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', return_url: returnUrl, cancel_url: cancelUrl } } }
+      intent: 'CAPTURE', purchase_units: [{ custom_id: id, description: label.slice(0, 127), amount: { ...price, ...(recurring && { breakdown: { item_total: price } }) },
+        ...(recurring && { items: [{ name: plan.name, unit_amount: price, quantity: '1', billing_plan: plan }] }) }],
+      payment_source: { paypal: {
+        ...(recurring && { attributes: { vault: { store_in_vault: 'ON_SUCCESS', usage_type: 'MERCHANT', usage_pattern: 'SUBSCRIPTION_PREPAID' } } }),
+        experience_context: { brand_name: name.slice(0, 127), locale: language === 'fr' ? 'fr-FR' : 'en-GB', shipping_preference: 'NO_SHIPPING', user_action: 'PAY_NOW', return_url: returnUrl, cancel_url: cancelUrl } } }
     }, { 'PayPal-Request-Id': id });
     return { reference: order.id, url: order.links?.find(({ rel }) => rel === 'payer-action' || rel === 'approve')?.href };
+  },
+  async prepareRenewal(credentials, original, payment) {
+    const first = await call(credentials, 'GET', '/v2/checkout/orders/' + encodeURIComponent(original.reference));
+    const vault = first.payment_source?.paypal?.attributes?.vault;
+    if (first.status !== 'COMPLETED' || first.purchase_units?.[0]?.custom_id !== String(original._id) ||
+        vault?.status !== 'VAULTED' || !vault.id) throw refuse('Missing PayPal agreement');
+    return async () => {
+      const id = String(payment._id);
+      const order = await call(credentials, 'POST', '/v2/checkout/orders', {
+        intent: 'CAPTURE', purchase_units: [{ custom_id: id, description: payment.label.slice(0, 127),
+          amount: { currency_code: 'EUR', value: payment.amount.toFixed(2) } }],
+        payment_source: { paypal: { vault_id: vault.id, stored_credential: {
+          payment_initiator: 'MERCHANT', payment_type: 'RECURRING', usage: 'SUBSEQUENT', usage_pattern: 'SUBSCRIPTION_PREPAID'
+        } } }
+      }, { 'PayPal-Request-Id': id });
+      return order.id;
+    };
   },
   /** The payer only approves the order: it has to be captured, even when they closed the page. */
   async getStatus(credentials, reference, id) {

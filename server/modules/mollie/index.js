@@ -38,11 +38,28 @@ export default {
   async check(credentials) {
     await call(credentials, 'GET', '/methods');
   },
-  async create(credentials, { id, amount, label, returnUrl, cancelUrl, language }) {
+  async create(credentials, { id, amount, label, returnUrl, cancelUrl, language, recurring }) {
+    const customer = recurring && await call(credentials, 'POST', '/customers', { name: 'Subscription ' + id }, { 'Idempotency-Key': 'customer-' + id });
+    if (recurring && !customer?.id) throw refuse('Missing customer');
     const payment = await call(credentials, 'POST', '/payments', {
+      ...(recurring && { customerId: customer.id, sequenceType: 'first' }),
       amount: { currency: 'EUR', value: amount.toFixed(2) }, description: label, redirectUrl: returnUrl, cancelUrl, locale: language === 'fr' ? 'fr_FR' : 'en_GB', metadata: { syncoop: id }
     }, { 'Idempotency-Key': id });
     return { reference: payment.id, url: payment._links?.checkout?.href };
+  },
+  async prepareRenewal(credentials, original, payment) {
+    const first = await call(credentials, 'GET', '/payments/' + encodeURIComponent(original.reference));
+    const { customerId, mandateId } = first;
+    if (first.status !== 'paid' || first.metadata?.syncoop !== String(original._id) || !customerId || !mandateId) throw refuse('Missing mandate');
+    const mandate = await call(credentials, 'GET', '/customers/' + encodeURIComponent(customerId) + '/mandates/' + encodeURIComponent(mandateId));
+    if (mandate.status !== 'valid' || mandate.id !== mandateId) throw refuse('Inactive mandate');
+    return async () => {
+      const result = await call(credentials, 'POST', '/payments', {
+        amount: { currency: 'EUR', value: payment.amount.toFixed(2) }, customerId, mandateId, sequenceType: 'recurring',
+        description: payment.label, metadata: { syncoop: String(payment._id) }
+      }, { 'Idempotency-Key': String(payment._id) });
+      return result.id;
+    };
   },
   getStatus: async (credentials, reference) => readPayment(await call(credentials, 'GET', '/payments/' + encodeURIComponent(reference)))
 };

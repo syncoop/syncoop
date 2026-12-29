@@ -80,8 +80,8 @@ export default class PlanService {
 
   async getProviders() {
     const accounts = config.plan?.providers || {};
-    return (await this.container.get('module').getActive('payment')).filter(({ id: provider }) => accounts[provider]).map(({ id: provider, name, isTest }) => ({
-      provider, name, test: isTest?.(accounts[provider]) ?? !!accounts[provider].test
+    return (await this.container.get('module').getActive('payment')).filter(({ id: provider }) => accounts[provider]).map(({ id: provider, name, isTest, prepareRenewal }) => ({
+      provider, name, ...(config.plan.autoRenew && typeof prepareRenewal === 'function' && { recurring: true }), test: isTest?.(accounts[provider]) ?? !!accounts[provider].test
     }));
   }
 
@@ -296,12 +296,12 @@ export default class PlanService {
       if (order.state !== 'waiting' || await this.isPending(order)) {
         throw new RuleError('plan_done', 'This order does not wait for a payment.');
       }
-      if (recurring !== false && (recurring !== true || !config.plan.autoRenew || provider !== 'stripe' || found.test ||
+      if (recurring !== false && (recurring !== true || !config.plan.autoRenew || !found.recurring || found.test ||
           order.kind !== 'plan' || order.months !== config.plan.months || order.total !== (await this.getQuote(condo)).total)) {
         throw new RuleError('plan_price', 'Automatic renewal is unavailable.');
       }
       return this.container.get('payment').open({
-        recurring,
+        recurring, months: order.months,
         kind: 'plan', condo, target: order._id, payer: 'condo', label: order.name + ' - ' + order.reference, provider, test: found.test, amount: order.total, name: config.plan.seller.name, language,
         back: this.getPage(order)
       });
@@ -551,14 +551,15 @@ export default class PlanService {
 
   async renewDue(now) {
     if (!config.plan?.autoRenew) return;
-    const provider = (await this.getProviders()).find(item => item.provider === 'stripe' && !item.test);
-    if (!provider) return;
+    const available = (await this.getProviders()).filter(item => item.recurring && !item.test);
     const due = await orders.collection.find({ autoRenew: true, state: 'paid', to: { $lte: now } });
     for (const { condo, _id } of due) {
       try {
         await runAlone('plan' + condo, async () => {
           const old = await orders.getById(condo, _id);
           if (!old?.autoRenew || old.state !== 'paid') return;
+          const provider = old.method;
+          if (!available.some(item => item.provider === provider)) return;
           const target = await this.getCustomer(old);
           const stop = () => orders.set(condo, _id, { autoRenew: false });
           if (!target || target.archived || !old.user || old.to < now || (await policy(target)).suspended ||
@@ -566,7 +567,7 @@ export default class PlanService {
           const quote = await this.getQuote(target);
           const source = await payments.getById(condo, old.payment);
           const original = source?.sourcePayment ? await payments.getById(condo, source.sourcePayment) : source;
-          if (!original?.recurring || original.provider !== 'stripe' || original.test || original.state !== 'paid' || original.refunded || source.refunded ||
+          if (!original?.recurring || original.provider !== provider || source.provider !== provider || source.test || source.state !== 'paid' || original.kind !== 'plan' || source.kind !== 'plan' || !isSame(source.target, _id) || original.test || original.state !== 'paid' || original.refunded || source.refunded ||
               old.seller?.siren !== config.plan.seller.siren || old.months !== config.plan.months || ['name', 'total', 'rate', 'letters', 'signatures'].some(k => quote[k] !== old[k])) {
             await stop();
             return this.notifyManagers(old, 'plan_end');
@@ -574,28 +575,36 @@ export default class PlanService {
           if (old.category) await this.checkCategory(target, old.category);
           const buyer = await this.getBuyer(target, old.buyer.siren);
           const reference = 'PLAN' + Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
-          // A unique predecessor and a pending payment are committed before contacting Stripe.
+          // A unique predecessor and a pending payment are committed before contacting the provider.
           const payment = await db.transaction(async () => {
             await stop();
             const next = await orders.create({ ...quote, condo, previous: _id, reference, buyer, months: old.months,
               user: old.user, category: old.category, state: 'waiting' });
             return payments.create({ condo, kind: 'plan', target: next._id, sourcePayment: original._id, recurring: true,
-              payer: 'condo', provider: 'stripe', test: false, state: 'pending', checked: new Date(), amount: quote.total, label: quote.name + ' - ' + reference });
+              payer: 'condo', provider, test: false, state: 'pending', checked: new Date(), amount: quote.total, label: quote.name + ' - ' + reference });
           });
-          const stripe = this.container.get('payment').getProvider('stripe');
-          const credentials = this.getCredentials('stripe');
-          let intent;
+          const adapter = this.container.get('payment').getProvider(provider);
+          const credentials = this.getCredentials(provider);
+          let intent, submitted = false;
           try {
-            intent = await stripe.prepareRenewal(credentials, original, payment);
+            // Some providers charge on creation. Keep an ambiguous submission pending for reconciliation.
+            const prepared = await adapter.prepareRenewal(credentials, original, payment);
+            submitted = typeof prepared === 'function';
+            intent = submitted ? await prepared() : prepared;
+            if (!intent || typeof intent !== 'string') throw new Error('Missing renewal reference');
             await payments.set(condo, payment._id, { reference: intent });
           } catch (error) {
+            if (submitted) {
+              await this.notifyOperator(payment, 'plan_error');
+              throw error;
+            }
             await payments.set(condo, payment._id, { state: 'failed' });
             await this.notifyManagers(old, 'plan_end');
             throw error;
           }
           // On an ambiguous response keep the persisted intent pending until reconciled.
           try {
-            await stripe.confirmRenewal(credentials, intent);
+            if (!submitted) await adapter.confirmRenewal(credentials, intent);
           } finally {
             await this.container.get('payment').refresh(payment);
           }

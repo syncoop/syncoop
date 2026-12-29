@@ -77,19 +77,22 @@ export default {
   },
   async create(credentials, { id, amount, label, email, returnUrl, cancelUrl, language, recurring }) {
     const session = await call(credentials, 'POST', '/checkout/sessions', {
-      mode: 'payment', ...(recurring && { customer_creation: 'always', payment_method_types: ['card'] }), client_reference_id: id, success_url: returnUrl, cancel_url: cancelUrl, locale: language, customer_email: email, expires_at: Math.floor(Date.now() / 1000) + HOUR,
+      mode: 'payment', ...(recurring && { customer_creation: 'always', payment_method_types: credentials.sepa ? ['card', 'sepa_debit'] : ['card'] }), client_reference_id: id, success_url: returnUrl, cancel_url: cancelUrl, locale: language, customer_email: email, expires_at: Math.floor(Date.now() / 1000) + HOUR,
       line_items: { 0: { quantity: 1, price_data: { currency: 'eur', unit_amount: Math.round(amount * 100), product_data: { name: label } } } },
       payment_intent_data: { ...(recurring && { setup_future_usage: 'off_session' }), description: label, metadata: { syncoop: id } }, metadata: { syncoop: id }
     }, { 'Idempotency-Key': id });
     return { reference: session.id, url: session.url };
   },
   async prepareRenewal(credentials, original, payment) {
-    const session = await call(credentials, 'GET', '/checkout/sessions/' + encodeURIComponent(original.reference), { expand: ['payment_intent'] });
+    const session = await call(credentials, 'GET', '/checkout/sessions/' + encodeURIComponent(original.reference), { expand: ['payment_intent.payment_method'] });
     if (session.client_reference_id !== String(original._id) || session.payment_status !== 'paid' || !session.customer || !session.payment_intent?.payment_method) {
       throw refuse('Missing payment mandate');
     }
+    const method = session.payment_intent.payment_method;
+    const type = typeof method === 'string' ? 'card' : method.type;
+    if (type !== 'card' && !(credentials.sepa && type === 'sepa_debit')) throw refuse('Unsupported payment method');
     const intent = await call(credentials, 'POST', '/payment_intents', {
-      customer: session.customer, payment_method: session.payment_intent.payment_method, payment_method_types: ['card'],
+      customer: session.customer, payment_method: method.id || method, payment_method_types: [type],
       currency: 'eur', amount: Math.round(payment.amount * 100), metadata: { syncoop: String(payment._id) }
     }, { 'Idempotency-Key': String(payment._id) });
     if (!/^pi_[a-zA-Z0-9_]+$/.test(intent.id)) throw refuse('Missing intent');

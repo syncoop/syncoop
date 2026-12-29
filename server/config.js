@@ -72,7 +72,7 @@ export function getPlan(env) {
     return undefined;
   }
   const providers = {
-    ...(env.PLAN_STRIPE_KEY && { stripe: { key: env.PLAN_STRIPE_KEY } }),
+    ...(env.PLAN_STRIPE_KEY && { stripe: { key: env.PLAN_STRIPE_KEY, sepa: isOn(env.PLAN_STRIPE_SEPA) } }),
     ...(env.PLAN_MOLLIE_KEY && { mollie: { key: env.PLAN_MOLLIE_KEY } }),
     ...(env.PLAN_PAYPAL_CLIENT && env.PLAN_PAYPAL_SECRET && { paypal: { client: env.PLAN_PAYPAL_CLIENT, secret: env.PLAN_PAYPAL_SECRET, test: isOn(env.PLAN_PAYPAL_TEST) } })
   };

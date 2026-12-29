@@ -45,8 +45,8 @@
           </template>
           <template v-if="writable && plan.providers.length > 0">
             <h4 class="text-title-medium mt-4 mb-2">{{ $t('online.card') }}</h4>
-            <v-checkbox v-if="plan.canRenew && waiting.kind === 'plan' && waiting.total === plan.total && plan.providers.some(p => p.provider === 'stripe' && !p.test)" v-model="recurring" :label="$t('plan.renewConsent', { amount: formatAmount(waiting.total), months: waiting.months })" />
-            <v-btn v-for="provider in plan.providers" :key="provider.provider" class="mr-2 mb-2" color="primary" :disabled="sending || plan.suspended" @click="pay(provider)">{{ $t('online.with', { name: provider.name }) }}{{ provider.test ? ' (' + $t('connector.test') + ')' : '' }}</v-btn>
+            <v-checkbox v-if="plan.canRenew && waiting.kind === 'plan' && waiting.total === plan.total && plan.providers.some(p => p.recurring && !p.test)" v-model="recurring" :label="$t('plan.renewConsent', { amount: formatAmount(waiting.total), months: waiting.months })" />
+            <v-btn v-for="provider in plan.providers" :key="provider.provider" class="mr-2 mb-2" color="primary" :disabled="sending || plan.suspended || (recurring && (!provider.recurring || provider.test))" @click="pay(provider)">{{ $t('online.with', { name: provider.name }) }}{{ provider.test ? ' (' + $t('connector.test') + ')' : '' }}</v-btn>
           </template>
         </v-card-text>
         <v-card-actions v-if="writable"><v-btn variant="text" :disabled="sending" @click="run(() => call('put', '/order/' + waiting._id + '/cancel'))">{{ $t('plan.cancel') }}</v-btn></v-card-actions>
@@ -184,10 +184,10 @@ export default {
         this.showError(error)
       }
     },
-    async pay ({ provider }) {
+    async pay ({ provider, recurring }) {
       this.sending = true
       try {
-        const { url } = await this.call('post', '/order/' + this.waiting._id + '/pay', { provider, recurring: provider === 'stripe' && this.recurring, language: this.$i18n.locale })
+        const { url } = await this.call('post', '/order/' + this.waiting._id + '/pay', { provider, recurring: !!recurring && this.recurring, language: this.$i18n.locale })
         window.location.assign(url)
       } catch (error) {
         this.showError(error)

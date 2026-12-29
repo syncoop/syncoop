@@ -241,4 +241,76 @@ describe('Plan of the service', () => {
       }
     }).timeout(60000);
   }
+
+  for (const scenario of ['mollie', 'paypal', 'stripe', 'lost response', 'revoked mandate']) {
+    const provider = scenario.includes(' ') ? 'mollie' : scenario;
+    it('Uses the original provider and avoids duplicate charges: ' + scenario, async () => {
+      const target = await createCondominium();
+      const credentials = { mollie: { key: 'live_mock' }, paypal: { client: 'mock', secret: 'mock' }, stripe: { key: 'sk_live_mock', sepa: true } };
+      config.plan = { ...PLAN, autoRenew: true, providers: { [provider]: credentials[provider] } };
+      const records = {};
+      let first, charge, initialId, submissions = 0;
+      const mock = useProviders((url, { method, body }) => {
+        const path = new URL(url).pathname;
+        if (path.endsWith('/token')) return { body: { access_token: 'mock' } };
+        if (path.endsWith('/customers')) return { body: { id: 'c1' } };
+        if (path.endsWith('/mandates/m1')) return { body: { id: 'm1', status: scenario === 'revoked mandate' ? 'invalid' : 'valid' } };
+        if (method === 'GET') return { body: records[path.split('/').at(-1)] };
+        if (path.endsWith('/confirm')) return { body: {} };
+        const data = provider === 'stripe' ? Object.fromEntries(body) : JSON.parse(body);
+        const id = first ? 'pi_second' : 'first';
+        if (!first) first = data;
+        else { charge = data; submissions++; }
+        if (charge && scenario === 'lost response') throw new Error('Simulated network interruption');
+        if (provider === 'mollie') {
+          records[id] = { ...data, id, status: 'paid', mandateId: 'm1', paidAt: new Date().toISOString(), _links: { checkout: { href: 'https://www.mollie.com/test' } } };
+          initialId ||= data.metadata.syncoop;
+        } else if (provider === 'paypal') {
+          const unit = data.purchase_units[0];
+          initialId ||= unit.custom_id;
+          records[id] = { id, status: 'COMPLETED', payment_source: { paypal: { attributes: { vault: { status: 'VAULTED', id: 'v1' } } } },
+            purchase_units: [{ ...unit, payments: { captures: [{ status: 'COMPLETED', amount: unit.amount, create_time: new Date().toISOString() }] } }],
+            links: [{ rel: 'approve', href: 'https://www.paypal.com/test' }] };
+        } else {
+          initialId ||= data.client_reference_id;
+          records[id] = { id, url: 'https://checkout.stripe.com/test', payment_status: 'paid', customer: 'cus_mock',
+            client_reference_id: initialId, amount_total: 12000, amount_received: 12000, currency: 'eur', created: Math.floor(Date.now() / 1000),
+            payment_intent: { payment_method: { id: 'pm_mock', type: 'sepa_debit' } }, status: 'succeeded', metadata: { syncoop: data['metadata[syncoop]'] } };
+        }
+        return { body: records[id] };
+      });
+      try {
+        const { _id } = await order({}, target);
+        expect((await f('POST', '/order/' + _id + '/pay', { provider, recurring: true }, target)).status).to.equal(200);
+        expect((await f('POST', '/check', { payment: initialId }, target)).data.state).to.equal('paid');
+        const date = new Date((await getOrder(target)).to);
+        const plan = container.get('plan');
+        await Promise.all([plan.renewDue(date), plan.renewDue(date)]);
+        if (scenario.includes(' ')) {
+          const pending = await getOrder(target);
+          expect(pending.state).to.equal('waiting');
+          expect(submissions).to.equal(scenario === 'lost response' ? 1 : 0);
+          const cancel = await f('PUT', '/order/' + pending._id + '/cancel', {}, target);
+          if (scenario === 'lost response') expectCode(cancel, 'plan_done');
+          else expect(cancel.status).to.equal(200);
+          return;
+        }
+        expect(submissions).to.equal(1);
+        expect(await getOrder(target)).to.include({ previous: _id, state: 'paid', method: provider, autoRenew: true });
+        if (provider === 'mollie') {
+          expect(first.sequenceType).to.equal('first');
+          expect(charge).to.include({ sequenceType: 'recurring', mandateId: 'm1', customerId: 'c1' });
+        } else if (provider === 'paypal') {
+          expect(first.payment_source.paypal.attributes.vault.store_in_vault).to.equal('ON_SUCCESS');
+          expect(charge.payment_source.paypal.vault_id).to.equal('v1');
+        } else {
+          expect(first['payment_method_types[1]']).to.equal('sepa_debit');
+          expect(charge['payment_method_types[0]']).to.equal('sepa_debit');
+        }
+      } finally {
+        mock.stop();
+        config.plan = PLAN;
+      }
+    }).timeout(60000);
+  }
 });
