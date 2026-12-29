@@ -38,7 +38,10 @@ export function verifyCode(secret, code, last = 0, date = new Date()) {
 
 /** Address read by the applications, usually from a QR code. */
 export function getUri(secret, account, issuer = 'Syncoop') {
-  return 'otpauth://totp/' + encodeURIComponent(issuer + ':' + account) + '?' + new URLSearchParams({ secret, issuer, digits: DIGITS, period: PERIOD });
+  const params = new URLSearchParams({ secret, issuer, digits: DIGITS, period: PERIOD });
+  // Optional FreeOTP extension for authenticators that support custom icons.
+  if (issuer === 'Syncoop') params.set('image', 'https://syncoop.org/icon-192.png');
+  return 'otpauth://totp/' + encodeURIComponent(issuer + ':' + account) + '?' + params;
 }
 
 /** Codes to use without the phone, each one once. */
