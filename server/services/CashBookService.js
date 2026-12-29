@@ -1,7 +1,7 @@
-import { id } from '../db/connection.js';
+import { change } from './lock.js';
 import * as condominiums from '../db/condominiums.js';
 import * as votedbudgets from '../db/votedbudgets.js';
-import { roundAmount } from './AccountingService.js';
+import { divideAmount, roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { getTexts } from './texts.js';
 
@@ -41,22 +41,36 @@ export default class CashBookService {
   }
 
   /** Money received, without choosing any account. */
-  async receive(condo, { from, estate, amount, date, label }) {
+  receive(condo, values) {
+    return change(condo._id, () => this.recordReceipt(condo, values));
+  }
+
+  async recordReceipt(condo, { from, estate, amount, date, label }) {
     const accounting = this.container.get('accounting');
     const value = roundAmount(Number(amount));
     if (!(value > 0) || !(from === 'owner' ? estate : INCOMES[from]) || !String(label ?? '').trim()) {
       throw new InvalidRequestError('The amount, the label and the origin are required.');
     }
     const exercise = await this.container.get('funding').findExercise(condo._id, date);
-    if (from === 'owner' && !await this.container.get('estate').getById(condo._id, estate)) {
-      throw new InvalidRequestError('Unknown estate.');
+    const credits = [];
+    if (from === 'owner') {
+      const rows = await this.container.get('estate').sameHolding(condo._id, Array.isArray(estate) ? estate : [estate]);
+      const dues = rows.length > 1 && await this.container.get('late').getDues(condo);
+      const weights = rows.map(row => dues ? dues.get(String(row._id))?.due || 0 : 1);
+      if (!weights.some(weight => weight > 0)) throw new RuleError('group_due', 'Select one lot when nothing is due.');
+      const parts = divideAmount(value, weights);
+      for (const [index, row] of rows.entries()) {
+        if (!parts[index]) continue;
+        const source = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, row._id);
+        credits.push({ accountnumber: source._id, credit: parts[index] });
+      }
+    } else {
+      const source = await accounting.findAccountingNumber(condo.region, 'income', INCOMES[from]);
+      credits.push({ accountnumber: source._id, credit: value });
     }
-    const source = from === 'owner'
-      ? await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, id(estate.toString()))
-      : await accounting.findAccountingNumber(condo.region, 'income', INCOMES[from]);
     const bank = await accounting.findAccountingNumberCondoChild(condo.region, 'financial', '512', condo._id);
     return accounting.createEntry(condo._id, exercise._id, {
-      label: String(label).trim(), date, type: 'payment', splits: [{ accountnumber: bank._id, debit: value }, { accountnumber: source._id, credit: value }]
+      label: String(label).trim(), date, type: 'payment', splits: [{ accountnumber: bank._id, debit: value }, ...credits]
     });
   }
 

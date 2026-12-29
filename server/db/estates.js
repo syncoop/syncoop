@@ -11,7 +11,7 @@ const schema = Joi.object().keys({
   num: Joi.number().required(),
   area: Joi.number().required(),
   fraction: Joi.number().required(),
-  resident: Joi.number().required(),
+  resident: Joi.number().integer().min(0).required(),
   owners: Joi.array().items(Joi.object().keys({
     fromDate: Joi.date().required(),
     toDate: Joi.date(),
@@ -76,10 +76,10 @@ function create(estate) {
   }
 }
 
-function update(condoid, estateid, estate) {
+function update(condoid, estateid, estate, clearSet = false) {
   const result = schema.validate(estate);
   if (result.error == null) {
-    return estates.update({ condo: condoid, _id: estateid }, { $set: estate });
+    return estates.update({ condo: condoid, _id: estateid }, { $set: estate, ...(clearSet && { $unset: { estateset: '' } }) });
   } else {
       return Promise.reject(result.error);
   }

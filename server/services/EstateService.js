@@ -1,9 +1,9 @@
 import { prices } from '../db/sci.js';
-import { id } from '../db/connection.js';
+import db, { id } from '../db/connection.js';
 import * as estates from '../db/estates.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { runAlone } from './lock.js';
-import { getPeople, isCurrentOwner } from './owners.js';
+import { change } from './lock.js';
+import { holdingKey, getPeople, isCurrentOwner } from './owners.js';
 
 const getKey = ({ user, guest }) => (user ? 'user:' + user : 'guest:' + guest);
 
@@ -54,6 +54,7 @@ export default class EstateService {
 
   /** The forms send the numbers as texts. */
   sanitizeInput(estate) {
+    if ('resident' in estate && (estate.resident == null || String(estate.resident).trim() === '')) estate.resident = 0;
     ['num', 'area', 'fraction', 'resident'].forEach((field) => {
       if (typeof estate[field] === 'string' && estate[field].trim() !== '') {
         estate[field] = Number(estate[field]);
@@ -62,7 +63,17 @@ export default class EstateService {
   }
 
   /** Update the area, fraction and residents of several estates, or none if one of them is invalid. */
-  async updateShares(condoid, shares) {
+  updateShares(condoid, shares, total) {
+    return change(condoid, async () => {
+      if (total !== undefined) {
+        if (total !== null && !(Number.isFinite(total) && total > 0)) throw new InvalidRequestError('Invalid share total.');
+        await db.get('condominiums').update({ _id: id(String(condoid)) }, total === null ? { $unset: { shareTotal: '' } } : { $set: { shareTotal: total } });
+      }
+      return this.writeShares(condoid, shares);
+    });
+  }
+
+  async writeShares(condoid, shares) {
     this.logger.info('Updating the estate shares of condominium #' + condoid, shares);
     condoid = id(condoid.toString());
     const known = (await estates.getAllByCondo(condoid)).map(estate => estate._id.toString());
@@ -79,7 +90,9 @@ export default class EstateService {
   }
 
   async checkEstateset(estate) {
-    if (estate.estateset) {
+    if (estate.estateset === null || estate.estateset === '') {
+      delete estate.estateset;
+    } else if (estate.estateset) {
       estate.estateset = id(estate.estateset.toString());
       if (!await this.container.get('estateset').getById(estate.condo, estate.estateset)) {
         throw new InvalidRequestError('Unknown estate set.');
@@ -88,6 +101,7 @@ export default class EstateService {
   }
 
   async create(condoid, estate, region = undefined) {
+    estate.resident ??= 0;
     this.sanitizeInput(estate);
     estate.condo = id(condoid.toString());
     // They are only added with `changeOwner`, from their email address
@@ -116,40 +130,25 @@ export default class EstateService {
   async update(condoid, estateid, estate) {
     this.sanitizeInput(estate);
     condoid = id(condoid.toString());
+    const clearSet = estate.estateset === null || estate.estateset === '';
     delete estate._id;
     delete estate.owners;
     delete estate.refs;
+    delete estate.group;
     estate.condo = condoid;
     await this.checkEstateset(estate);
 
     this.logger.info('Updating estate #' + estateid);
-    return estates.update(condoid, id(estateid), estate);
+    return estates.update(condoid, id(estateid), estate, clearSet);
   }
 
-  async changeOwner(condoid, estateid, owner, date = new Date()) {
-    const userService = this.container.get('user');
-    const guestService = this.container.get('guest');
-    const newowner = {
-      fromDate: date
-    };
-    condoid = id(condoid.toString());
-    estateid = id(estateid.toString());
-
-    this.logger.info('Changing owner for estate #' + estateid);
-    // The next owner did not agree to anything
-    await this.container.get('sepa').revokeAll(condoid, estateid);
+  async resolveBuyer(owner) {
     if (owner.type === 'user') {
-      return Promise.resolve(userService.getByEmail(owner.user?.email)).then((user) => {
-        if (!user) throw new RuleError('user_unknown', 'No user has this email address.');
-        newowner.user = user._id;
-        return estates.changeOwner(condoid, estateid, newowner);
-      });
-    } else {
-      return guestService.create(owner.guest).then((guest) => {
-        newowner.guest = guest._id;
-        return estates.changeOwner(condoid, estateid, newowner);
-      });
+      const user = await this.container.get('user').getByEmail(owner.user?.email);
+      if (!user) throw new RuleError('user_unknown', 'No user has this email address.');
+      return { user: user._id };
     }
+    return { guest: (await this.container.get('guest').create(owner.guest))._id };
   }
 
   /**
@@ -161,7 +160,7 @@ export default class EstateService {
       throw new InvalidRequestError('The owners are required.');
     }
     [condoid, estateid] = [id(condoid.toString()), id(estateid.toString())];
-    return runAlone('joint' + estateid, async () => {
+    return change(condoid, async () => {
       const estate = await estates.getById(condoid, estateid);
       const owner = (estate?.owners || []).findLast((item) => isCurrentOwner(item));
       if (!owner) {
@@ -187,6 +186,7 @@ export default class EstateService {
       const [first, ...joint] = list;
       const { user, guest, joint: before, mandated: previous, ...period } = owner;
       const changed = { ...period, ...first, ...(joint.length > 0 && { joint, mandated: mandated === true }) };
+      if (estate.group && holdingKey(estate) !== holdingKey({ owners: [changed] })) await this.partition(condoid, [estate]);
       return estates.setOwners(condoid, estateid, estate.owners.map((item) => (item === owner ? changed : item)));
     });
   }
@@ -201,7 +201,65 @@ export default class EstateService {
     }
   }
 
-  async remove(condoid, estateid) {
+  // A group is independent of the accounts and never grants access to another estate.
+  setGroup(condoid, ids, unlink) {
+    return change(condoid, async () => {
+      const condo = id(String(condoid));
+      const rows = unlink === true ? await this.selection(condo, ids) : await this.sameHolding(condo, ids);
+      if (unlink === true) {
+        await this.partition(condo, rows, true);
+      } else {
+        if (rows.length < 2) throw new RuleError('group_owner', 'Select lots with identical owners.');
+        await this.partition(condo, rows);
+        await this.assignGroup(condo, rows);
+      }
+      return { updated: rows.length };
+    });
+  }
+
+  async sameHolding(condo, ids, primary) {
+    const rows = await this.selection(condo, ids);
+    const owner = holdingKey(rows[0]);
+    if ((primary && !ids.includes(String(primary))) || rows.some(row => holdingKey(row) !== owner)) {
+      throw new RuleError('group_owner', 'Select lots with identical owners.');
+    }
+    return rows.sort((a, b) => a.num - b.num);
+  }
+
+  async selection(condo, ids) {
+    if (!Array.isArray(ids) || !ids.length || ids.some(value => typeof value !== 'string' || !/^[a-f0-9]{24}$/.test(value)) || new Set(ids).size !== ids.length) {
+      throw new InvalidRequestError('Invalid estate selection.');
+    }
+    const rows = await db.get('estates').find({ condo, _id: { $in: ids.map(value => id(value)) } });
+    if (rows.length !== ids.length) throw new InvalidRequestError('Unknown estate.');
+    return rows;
+  }
+
+  async assignGroup(condo, rows, group = id()) {
+    await db.get('estates').updateAll({ condo, _id: { $in: rows.map(row => row._id) } },
+      group ? { $set: { group } } : { $unset: { group: '' } });
+  }
+
+  async partition(condo, rows, unlink = false) {
+    const selected = new Set(rows.map(row => String(row._id)));
+    for (const key of new Set(rows.filter(row => row.group).map(row => String(row.group)))) {
+      const members = await db.get('estates').find({ condo, group: id(key) });
+      const remaining = members.filter(row => !selected.has(String(row._id)));
+      const leaving = members.filter(row => selected.has(String(row._id)));
+      if (remaining.length === 1) await this.assignGroup(condo, remaining, null);
+      if (unlink || remaining.length) await this.assignGroup(condo, leaving, unlink || leaving.length === 1 ? null : id());
+    }
+  }
+
+  remove(condoid, estateid) {
+    return change(condoid, async () => {
+      const row = await estates.getById(id(String(condoid)), id(String(estateid)));
+      if (row?.group) await this.partition(row.condo, [row]);
+      return this.removeEstate(condoid, estateid);
+    });
+  }
+
+  async removeEstate(condoid, estateid) {
     await prices.remove(id(String(condoid)), { estate: id(String(estateid)) });
     this.logger.info('Removing estate #' + estateid);
     return estates.removeById(id(condoid.toString()), id(estateid.toString()));

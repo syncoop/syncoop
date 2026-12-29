@@ -5,10 +5,9 @@ import * as condominiums from '../db/condominiums.js';
 import db, { id } from '../db/connection.js';
 import { payments } from '../db/connectors.js';
 import * as sci from '../db/sci.js';
-import { roundAmount } from './AccountingService.js';
+import { divideAmount, roundAmount } from './AccountingService.js';
 import { Connectors } from './connectors.js';
 import { RuleError } from './errors.js';
-import { getPeople, isCurrentOwner } from './owners.js';
 import { change, runAlone } from './lock.js';
 import { getToday, toDay } from './scirules.js';
 
@@ -75,17 +74,34 @@ export default class PaymentService {
 
   /** Not stored. The link of an estate stops working with its owner. */
   getToken(condo, target, payer) {
-    return target + '-' + createHmac('sha256', config.tokenSecret).update(['pay', condo._id, target, payer].join(':')).digest('hex');
+    return target + '-' + this.paymentSignature(condo, target, payer);
   }
 
-  async getTargets(condo, only = undefined) {
-    const dues = await this.container.get('late').getDues(condo, new Date(), only);
+  paymentSignature(condo, target, payer) {
+    return createHmac('sha256', config.tokenSecret).update(['pay', condo._id, target, payer].join(':')).digest('hex');
+  }
+
+  async getTargets(condo, only = undefined, userid) {
+    const sci = condo.type === 'sci';
+    const dues = await this.container.get('late').getDues(condo, new Date(), sci ? only : undefined, { userid, includeHolding: true });
+    const groups = new Map();
+    for (const [target, { num, label, due, owner, holding }] of dues) {
+      const payer = sci ? 'lease' : owner;
+      const key = sci ? target : holding;
+      if (!payer || !key) continue;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push({ target, num, due, payer, label });
+    }
     const list = [];
-    for (const [target, { num, label, due, owner }] of dues) {
-      const payer = condo.type === 'sci' ? 'lease' : owner;
-      if (payer) {
-        list.push({ target, num, label, due, payer, token: this.getToken(condo, target, payer) });
-      }
+    for (const [key, lots] of groups) {
+      const first = lots[0];
+      if (only && !isSame(first.target, only)) continue;
+      const group = lots.length > 1;
+      const num = group ? lots.map(row => row.num).join(', ') : first.num;
+      const label = group ? (num + first.label.slice(String(first.num).length)).slice(0, 200) : first.label;
+      // Changing the composition invalidates the link and isolates the former payment history.
+      const identity = group || key.includes('|') ? this.paymentSignature(condo, first.target, key + ':' + lots.map(row => row.target).join(',')) : first.payer;
+      list.push({ target: first.target, num, label, due: sum(lots.map(row => row.due)), payer: identity, lots, token: this.getToken(condo, first.target, identity) });
     }
     return list;
   }
@@ -96,16 +112,15 @@ export default class PaymentService {
   }
 
   async getLinks(condo) {
-    return (await this.getTargets(condo)).map(({ payer, ...item }) => item);
+    return (await this.getTargets(condo)).map(({ payer, lots, ...item }) => item);
   }
 
   /** The ones of a co-owner. */
   async getOwn(condo, userid) {
-    if (condo.type === 'sci' || !await this.isUsable(condo)) {
+    if (!userid || condo.type === 'sci' || !await this.isUsable(condo)) {
       return [];
     }
-    const estates = (await this.container.get('condominium').getAllEstates(condo._id)).filter(({ owners }) => getPeople((owners || []).findLast(isCurrentOwner)).some(({ user }) => isSame(user, userid)));
-    return (await Promise.all(estates.map(({ _id }) => this.getTargets(condo, _id)))).flat().map(({ target, num, due, token }) => ({ target, num, due, token }));
+    return (await this.getTargets(condo, undefined, userid)).map(({ target, num, due, token }) => ({ target, num, due, token }));
   }
 
   /** For the emails to a tenant, only when the page tells them how to pay. */
@@ -149,18 +164,21 @@ export default class PaymentService {
       if (!found) {
         throw new RuleError('connector_missing', 'This provider is not connected.');
       }
-      const { payable } = await this.getPage({ condo, target, payer, ...(await this.getTargets(condo, id(target)))[0] });
+      const current = await this.getByToken(token);
+      const { payable } = await this.getPage(current);
       const amount = roundAmount(Number(value));
       if (!(amount >= Math.min(MINIMUM, payable)) || !(amount > 0) || amount > payable) {
         throw new RuleError('payment_amount', 'The amount is not between 1 € and what is due.');
       }
-      return this.open({ kind: 'charge', condo, target: id(target), payer, label, provider, test: found.test, amount, name: condo.name, language, back: '/pay/' + token });
+      const parts = divideAmount(amount, current.lots.map(row => row.due));
+      const allocations = condo.type === 'sci' ? undefined : current.lots.map((row, i) => ({ target: id(row.target), payer: row.payer, amount: parts[i] })).filter(row => row.amount > 0);
+      return this.open({ kind: 'charge', allocations, condo, target: id(target), payer, label, provider, test: found.test, amount, name: condo.name, language, back: '/pay/' + token });
     });
   }
 
   /** Ask a provider for its page. The caller already checked everything, and only runs once at a time for the same target. */
-  async open({ kind, condo, target, payer, label, provider, test, amount, name, language, back }) {
-    const values = { kind, target, payer, provider, amount, test, state: 'created' };
+  async open({ kind, condo, target, payer, allocations, label, provider, test, amount, name, language, back }) {
+    const values = { kind, target, payer, provider, amount, test, state: 'created', ...(allocations && { allocations }) };
     const [recent] = await payments.getAll(condo._id, { ...values, created: { $gt: new Date(Date.now() - REUSE) } }, { created: -1 });
     if (recent?.url) {
       return { url: recent.url };
@@ -199,7 +217,7 @@ export default class PaymentService {
 
   async getAll(condo) {
     const list = await payments.getAll(condo._id, { kind: 'charge' }, { created: -1 });
-    return list.filter(({ state, created }) => state !== 'created' || Date.now() - created < 2 * DAY).slice(0, 500).map(({ url, payer, checked, links, ...payment }) => payment);
+    return list.filter(({ state, created }) => state !== 'created' || Date.now() - created < 2 * DAY).slice(0, 500).map(({ url, payer, allocations, checked, links, ...payment }) => payment);
   }
 
   async refreshById(condo, paymentid) {
@@ -207,7 +225,7 @@ export default class PaymentService {
     if (payment?.kind !== 'charge') {
       return null;
     }
-    const { url, payer, checked, links, ...result } = await this.refresh(payment);
+    const { url, payer, allocations, checked, links, ...result } = await this.refresh(payment);
     return result;
   }
 
@@ -291,12 +309,11 @@ export default class PaymentService {
   }
 
   /** The provider owes the money until its transfer: account 461. */
-  async writeEntries(condo, { target, provider, label, payer }, { paid, fee, refunded }, date) {
+  async writeEntries(condo, { target, provider, label, payer, allocations, amount, booked }, { paid, fee, refunded }, date) {
     const accounting = this.container.get('accounting');
     const { name } = this.getProvider(provider);
     const find = async (nclass, code) => (await accounting.findAccountingNumber(condo.region, nclass, code))._id;
     const [transit, costs] = [await find('thirdparty', '461'), await find('expense', '662')];
-    const owner = await this.container.get('estatesale').getPayerNumber(condo, target, payer);
     const funding = this.container.get('funding');
     // The year of the payment can be closed since
     const { exercise, day } = await funding.findExercise(condo._id, date).then((found) => ({ exercise: found, day: toDay(date) }))
@@ -309,9 +326,19 @@ export default class PaymentService {
         links.push(entry._id);
       }
     };
-    await write('Paiement en ligne', transit, owner, paid);
+    // Apply cumulative refunds against the original amounts, even after a sale.
+    const lots = allocations || [{ target, payer, amount }];
+    const weights = lots.map(lot => lot.amount);
+    const previous = booked?.refunded || 0;
+    const before = divideAmount(previous, weights);
+    const after = divideAmount(roundAmount(previous + refunded), weights);
+    for (const [index, lot] of lots.entries()) {
+      if (!paid && before[index] === after[index]) continue;
+      const owner = await this.container.get('estatesale').getPayerNumber(condo, lot.target, lot.payer);
+      if (paid) await write('Paiement en ligne', transit, owner, lot.amount);
+      await write('Remboursement', owner, transit, roundAmount(after[index] - before[index]));
+    }
     await write('Frais', costs, transit, fee);
-    await write('Remboursement', owner, transit, refunded);
     return links;
   }
 

@@ -31,8 +31,15 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
+  app.put('/condominium/:condoid/estates/group', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
+    estates.setGroup(req.params.condoid, req.body.ids, req.body.unlink).then(result => {
+      res.json(result);
+      req.body.ids.forEach(key => track(req, key, 'updated'));
+    }).catch(error => sendError(res, error));
+  });
+
   app.put('/condominium/:condoid/estates/shares', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    estates.updateShares(req.params.condoid, req.body.estates).then((result) => {
+    estates.updateShares(req.params.condoid, req.body.estates, req.body.total).then((result) => {
       res.json(result);
       req.body.estates.forEach((estate) => track(req, estate._id, 'updated'));
     }).catch((error) => sendError(res, error));
@@ -63,7 +70,7 @@ export default function (app, container) {
   app.post('/condominium/:condoid/estate/:estateid/owner', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
     Promise.resolve().then(() => container.get('estatesale').changeOwner(req.condo, req.params.estateid, req.body)).then((estate) => {
       res.json(estate);
-      track(req, req.params.estateid, 'changeowner');
+      for (const key of req.body.estateids || [req.params.estateid]) track(req, key, 'changeowner');
     }).catch((error) => sendError(res, error));
   });
 

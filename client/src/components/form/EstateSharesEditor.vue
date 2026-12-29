@@ -42,11 +42,15 @@
     <v-pagination v-if="rows.length > pageSize" v-model="page" :length="Math.ceil(rows.length / pageSize)" density="compact" />
 
     <div class="d-flex align-center flex-wrap mt-4">
-      <v-text-field v-model="total" type="number" min="0" density="compact" hide-details max-width="220" :disabled="sending" :label="$t('estate.shares.total')"></v-text-field>
+      <v-text-field v-model="total" type="number" min="0" step="any" :rules="[() => !official || Number(total) > 0 || $t('estate.shares.total')]" density="compact" hide-details max-width="220" :disabled="sending" :label="$t('estate.shares.total')"></v-text-field>
       <span class="mx-4" :class="{ 'text-error': sum > Number(total) }">{{ $t('estate.shares.sum', { sum, total: total || 0 }) }}</span>
       <v-spacer></v-spacer>
       <v-btn :disabled="sending || !hasSuggestions" color="primary" variant="text" @click="applySuggestions">{{ $t('estate.shares.apply') }}</v-btn>
     </div>
+    <v-checkbox v-model="official" density="compact" hide-details :disabled="sending" :label="$t('estate.shares.official')" />
+    <v-alert v-if="official && Math.abs(sum - Number(total)) > 1e-8" type="warning" variant="tonal" density="compact">
+      {{ $t('error.codes.share_total') }}
+    </v-alert>
   </div>
 </template>
 
@@ -59,6 +63,7 @@ export default {
   components: { EstateTypeSelection },
   props: {
     rows: Array,
+    reference: Number,
     missing: Object,
     sending: Boolean,
     creating: Boolean
@@ -67,11 +72,15 @@ export default {
     return {
       page: 1,
       pageSize: 25,
-      total: getDefaultTotal(this.rows),
+      total: this.reference || getDefaultTotal(this.rows),
+      official: !!this.reference,
       areaExamples: { appartment: 60, cellar: 6, parking_space: 12, attic: 20, garden: 100 }
     }
   },
   computed: {
+    shareTotal () {
+      return this.official ? Number(this.total) : null
+    },
     offset () {
       return (this.page - 1) * this.pageSize
     },

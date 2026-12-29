@@ -74,7 +74,7 @@ export default {
         title: this.$t('cashbook.receive'),
         fields: ({ from }) => [
           { key: 'from', label: this.$t('cashbook.from'), type: 'select', required: true, items: ['owner', 'insurance', 'interests', 'other'].map(value => ({ value, label: this.$t('cashbook.from_' + value) })) },
-          ...(from === 'owner' ? [{ key: 'estate', label: this.$t('cashbook.estate'), type: 'select', required: true, items: this.estates.map(({ _id, num }) => ({ value: _id, label: this.$t('sale.estate', { num }) })) }] : []),
+          ...(from === 'owner' ? [{ key: 'estate', label: this.$t('cashbook.estate'), hint: this.$t('estate.shares.receipt'), type: 'select', multiple: true, required: true, items: this.estates.map(({ _id, num }) => ({ value: _id, label: this.$t('sale.estate', { num }) })) }] : []),
           { key: 'amount', label: this.$t('cashbook.amount'), type: 'money', required: true, min: 0.01 },
           { key: 'date', label: this.$t('cashbook.date'), type: 'date', required: true },
           { key: 'label', label: this.$t('cashbook.label'), required: true }

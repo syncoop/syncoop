@@ -3,7 +3,7 @@
     <h1 class="text-headline-medium mb-1">{{ $t('sale.kinds.' + sale.kind) }}</h1>
     <p class="mb-4">
       <strong>{{ condoStore.properties.name }}</strong><br />
-      {{ $t('sale.estate', { num: estate.num }) }}<br />
+      {{ $t('sale.estate', { num: sale.figures.lots?.map(row => row.num).join(', ') || estate.num }) }}<br />
       {{ $t('sale.sellers') }} : {{ sale.sellers.map(({ name }) => name).join(', ') }}<br />
       <template v-if="sale.kind !== 'opposition'">{{ $t('sale.date') }} : {{ $date(sale.date) }}</template>
       <template v-else>{{ $t('sale.received') }} : {{ $date(sale.received) }}</template>

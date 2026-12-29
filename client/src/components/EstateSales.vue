@@ -27,6 +27,7 @@
 <script>
 import FormDialog from '@/components/FormDialog.vue'
 import { formatAmount } from '@/plugins/format'
+import CondominiumService from '@/services/CondominiumService'
 import FundingService from '@/services/FundingService'
 import UIService from '@/services/UIService'
 
@@ -57,26 +58,36 @@ export default {
         this.sales = sales
       }, UIService.showRestError)
     },
-    getDescription ({ sellers, fee, sent, figures: { amount, deadline } }) {
+    getDescription ({ sellers, fee, sent, figures: { amount, deadline, lots } }) {
       return [
-        sellers.map(({ name }) => name).join(', '), amount && formatAmount(amount) + ' €', fee && this.$t('sale.fee', { amount: formatAmount(fee.amount) + ' €' }),
+        lots?.map(row => row.num).join(', '), sellers.map(({ name }) => name).join(', '), amount && formatAmount(amount) + ' €', fee && this.$t('sale.fee', { amount: formatAmount(fee.amount) + ' €' }),
         sent ? this.$t('sale.sent', { date: this.$date(sent) }) : deadline && this.$t('sale.deadline', { date: this.$date(deadline) })
       ].filter(Boolean).join(' - ')
     },
-    create (kind) {
+    async create (kind) {
+      let linked
+      try {
+        const rows = await CondominiumService.getEstates(this.condoid)
+        const current = rows.find(row => row._id === this.estateid)
+        linked = rows.filter(row => current.group && row.group === current.group && row !== current)
+      } catch (error) {
+        return UIService.showRestError(error)
+      }
       const isBefore = kind === 'before'
       const amounts = isBefore ? [] : ['deferred', 'guarantee', 'accelerated']
       this.$refs.dialog.open({
         title: this.$t(isBefore ? 'sale.before_create' : 'sale.create'),
         text: this.$t(isBefore ? 'sale.before_help' : 'sale.help'),
         fields: [
+          ...(linked.length ? [{ key: 'others', label: this.$t('estate.shares.group'), type: 'select', multiple: true,
+            items: linked.map(row => ({ value: row._id, label: row.num + (row.type ? ' - ' + this.$t('estate.type_' + row.type) : '') })) }] : []),
           { key: 'date', label: this.$t('sale.date'), type: 'date', required: true },
           ...amounts.map(key => ({ key, label: this.$t('sale.' + key), type: 'money' })),
           ...(isBefore ? [] : [{ key: 'litigation', label: this.$t('sale.litigation'), type: 'textarea' }])
         ],
         values: { date: new Date().toISOString() },
-        save: ({ date, litigation, ...values }) => FundingService.createSale(this.condoid, this.estateid, {
-          kind, date, litigation: litigation || undefined, ...getAmounts(values, amounts)
+        save: ({ date, litigation, others, ...values }) => FundingService.createSale(this.condoid, this.estateid, {
+          kind, date, estateids: [this.estateid, ...(others || [])], litigation: litigation || undefined, ...getAmounts(values, amounts)
         }),
         saved: () => this.refresh()
       })

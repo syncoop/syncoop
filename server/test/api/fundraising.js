@@ -299,6 +299,8 @@ describe('Fundraisings', () => {
       documents.generatePDF = async () => ({ _id: new ObjectId(), filetype: 'pdf' });
       expect(await service.confirmDueCalls()).to.equal(0);
       expect(await getDocuments()).to.equal(2);
+      const issued = (await get(_id)).splits.flatMap(split => split.entries).filter(entry => entry.document);
+      expect(new Set(issued.map(entry => entry.document)).size).to.equal(1);
       expect(JSON.stringify(await get(_id))).not.to.contain('pending');
     } finally {
       documents.generatePDF = generatePDF;

@@ -229,6 +229,7 @@ export default class ClosingService {
     const rest = [...this.getBalances(data, exercise, lines)].filter(([number, amount]) => amount !== 0 && RESULT_CLASSES.includes(data.number(number).nclass));
     if (rest.length > 0) {
       const result = sum(rest.map(([, amount]) => amount));
+      if (result !== 0) this.container.get('accounting').checkTotal(data.condo, data.estates);
       const parts = result === 0 ? [] : this.container.get('accounting').divideBetweenEstates(result, { type: 'fraction' }, data.estates);
       lines.push(this.toLine('Répartition du résultat ' + exercise.label, [
         ...rest.map(([number, amount]) => [id(number), -amount]), ...parts.map((amount, index) => [data.owner(data.estates[index]._id)._id, amount])

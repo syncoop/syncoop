@@ -1,3 +1,4 @@
+import { holdingKey } from './owners.js';
 import { id } from '../db/connection.js';
 import * as accountingexercises from '../db/accountingexercises.js';
 import * as accountingnumbers from '../db/accountingnumbers.js';
@@ -705,6 +706,9 @@ export default class AccountingService {
   async resolveDivision(condoid, division, estates) {
     const selected = (division?.estates || []).filter(Boolean).map(String);
     const concerned = (selected.length > 0) ? estates.filter(({ _id }) => selected.includes(_id.toString())) : estates;
+    if ((!division?.type || division.type === 'fraction') && concerned.length === estates.length) {
+      this.checkTotal(await this.container.get('condominium').getById(condoid), estates);
+    }
     if (division?.type !== 'key') {
       return { division, estates: concerned };
     }
@@ -716,9 +720,15 @@ export default class AccountingService {
     return { division: { type: 'key', shares }, estates: concerned.filter(({ _id }) => shares[_id.toString()] > 0) };
   }
 
-  /**
-   * Every estate needs a fraction. Some of them can be without residents, but not all.
-   */
+  /** A subset or a special key can legitimately have a different denominator. */
+  checkTotal(condo, estates) {
+    if (condo?.shareTotal && estates.every(row => row.fraction > 0) &&
+        Math.abs(estates.reduce((sum, row) => sum + Number(row.fraction), 0) - condo.shareTotal) > 1e-8) {
+      throw new RuleError('share_total', 'The total of the estate shares differs from the declared total.');
+    }
+  }
+
+  /** Every estate needs a fraction. Some of them can be without residents, but not all. */
   checkEstateShares(division, estates) {
     if (estates.length === 0) {
       throw new InvalidRequestError('There is no estate to charge.');
@@ -738,9 +748,27 @@ export default class AccountingService {
   divideBetweenEstates(amount, division, estates) {
     const type = division?.type || 'fraction';
     this.checkEstateShares(division, estates);
-    if (type === 'key') {
-      return divideAmount(amount, estates.map(({ _id }) => division.shares[_id.toString()]));
-    }
-    return divideAmount(amount, estates.map(estate => (type === 'equal') ? 1 : estate[(type === 'resident') ? 'resident' : 'fraction']));
+    const weights = estates.map(estate => {
+      if (type === 'key') return division.shares[String(estate._id)];
+      if (type === 'equal') return 1;
+      return Number(estate[type === 'resident' ? 'resident' : 'fraction']) || 0;
+    });
+    const groups = new Map();
+    const now = new Date();
+    estates.forEach((estate, index) => {
+      const key = holdingKey(estate, now) || index;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(index);
+    });
+    if (groups.size === estates.length) return divideAmount(amount, weights);
+    // Keep the basis of each key (including equal parts per lot). Only round at owner level first.
+    const lots = [...groups.values()];
+    const totals = divideAmount(amount, lots.map(indices => indices.reduce((sum, i) => sum + weights[i], 0)));
+    const result = [];
+    lots.forEach((indices, group) => {
+      const parts = divideAmount(totals[group], indices.map(i => weights[i]));
+      indices.forEach((i, j) => { result[i] = parts[j]; });
+    });
+    return result;
   }
 }

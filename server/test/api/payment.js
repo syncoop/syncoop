@@ -204,6 +204,60 @@ describe('Online payments', () => {
     });
   });
 
+  describe('of several lots', () => {
+    it('Should restrict each payment link to the current holding when a joint owner joins', async () => {
+      config.chargePayments = true;
+      const c = await createCondominium();
+      const token = c.admin.token;
+      const owner = await createUser();
+      const joint = await createUser();
+      const [first, second] = c.estates;
+      const path = c.base + '/estate/' + first._id;
+      await connect(c, 'stripe', 'sk_live_123');
+      const mine = async person => (await api('GET', c.base + '/payments/mine', { token: person.token })).data;
+      const body = { estateids: [first._id, second._id], type: 'user', user: { email: owner.email } };
+      expect((await api('POST', path + '/owner', { token, body })).status).to.equal(200);
+      const [original] = await mine(owner);
+      expect(original.token).to.equal((await getLinks(c))[0].token);
+      const people = [{ key: 'user:' + owner._id }, { email: joint.email }];
+      expect((await api('PUT', path + '/joint', { token, body: { people } })).status).to.equal(200);
+      expectCode(await visit(original.token), 'link_invalid');
+      const links = await mine(owner);
+      expect(links).to.have.length(2);
+      const shared = await mine(joint);
+      expect(shared).to.have.length(1);
+      expect(shared).to.eql(links.filter(item => item.target === first._id));
+    });
+
+    it('Should collect one payment for two lots, then invalidate the link on a partial sale', async () => {
+      config.chargePayments = true;
+      const c = await createCondominium(new Date(Date.now() - 30 * 86400000));
+      const token = c.admin.token;
+      const books = getBooks(c);
+      const assign = async (rows) => api('POST', c.base + '/estate/' + rows[0]._id + '/owner', {
+        token, body: { estateids: rows.map(row => row._id), type: 'user', user: { email: (await createUser()).email } }
+      });
+      expect((await assign(c.estates)).status).to.equal(200);
+      await connect(c, 'stripe', 'sk_live_123');
+      await books.write('450-1', '701', 300);
+      await books.write('450-2', '701', 100);
+      const links = await getLinks(c);
+      expect(links).to.have.length(1);
+      const [link] = links;
+      expect(link.due).to.equal(400);
+      const { data } = await visit(link.token, 'POST', '/start', { provider: 'stripe', amount: 200 });
+      providers.pay(data.url);
+      const [payment] = (await api('GET', c.base + '/payments', { token })).data;
+      await visit(link.token, 'POST', '/check', { payment: payment._id });
+      expect(await books.getBalances()).to.include({ '450-1': -150, '450-2': -50, 461: -198.25, 662: -1.75 });
+      providers.known.get(data.url.split('/').at(-1)).payment_intent.latest_charge.amount_refunded = 4000;
+      await runLater();
+      expect(await books.getBalances()).to.include({ '450-1': -180, '450-2': -60 });
+      await assign(c.estates.slice(1));
+      expectCode(await visit(link.token), 'link_invalid');
+    });
+  });
+
   describe('of an SCI', () => {
     let c, link;
     before(async () => {

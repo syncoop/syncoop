@@ -6,7 +6,7 @@ import { InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
 import { getOccurrence } from './ExpenseService.js';
 import { getTexts } from './texts.js';
-import { getPeople, isCurrentOwner } from './owners.js';
+import { holdingKey, getPeople, isCurrentOwner } from './owners.js';
 
 // Time given to the owners to pay a call
 const PAYMENT_DAYS = 14;
@@ -372,17 +372,32 @@ export default class FundraisingService {
       }
       for (const [splitindex, { entries }] of fundraising.splits.entries()) {
         let made = 0;
-        for (const entry of entries.filter(({ pending }) => pending)) {
-          try {
-            const [accountingentry] = await getByIds(fundraising.condo, [entry.accountingentries[0]]);
-            if (accountingentry?.state === 'confirmed') {
-              await this.generateFundraisingDocument(fundraising, splitindex, entry);
-              made++;
-            }
-          } catch (error) {
-            this.logger.error(error);
-            failures++;
+        const pending = entries.filter(entry => entry.pending);
+        if (!pending.length) continue;
+        try {
+          const rows = await this.container.get('estate').selection(fundraising.condo, pending.map(entry => String(entry.estate)));
+          const byId = new Map(rows.map(row => [String(row._id), row]));
+          const confirmed = new Set((await getByIds(fundraising.condo, pending.map(entry => entry.accountingentries[0])))
+            .filter(entry => entry.state === 'confirmed').map(entry => String(entry._id)));
+          const batches = new Map();
+          for (const entry of pending) {
+            if (!confirmed.has(String(entry.accountingentries[0]))) continue;
+            const key = holdingKey(byId.get(String(entry.estate))) || String(entry.estate);
+            if (!batches.has(key)) batches.set(key, []);
+            batches.get(key).push(entry);
           }
+          for (const batch of batches.values()) {
+            try {
+              await this.generateFundraisingDocument(fundraising, splitindex, batch);
+              made++;
+            } catch (error) {
+              this.logger.error(error);
+              failures++;
+            }
+          }
+        } catch (error) {
+          this.logger.error(error);
+          failures++;
         }
         if (made > 0) {
           await this.notifyManagers(fundraising, splitindex).catch((error) => this.logger.error(error));
@@ -416,31 +431,34 @@ export default class FundraisingService {
   }
 
   async generateFundraisingDocument(fundraising, splitindex, entry) {
-    this.logger.info('Generating fundraising document for fundraising #' + fundraising._id + ' and estate #' + entry.estate);
+    const entries = [entry].flat();
+    const ids = entries.map(item => String(item.estate));
+    const service = this.container.get('estate');
+    const before = await service.selection(fundraising.condo, ids);
+    const key = holdingKey(before[0]);
+    if (ids.length > 1 && (!key || before.some(row => holdingKey(row) !== key))) throw new Error('Different owners for a call.');
     const parameters = {
       condoid: fundraising.condo,
       fundraisingid: fundraising._id,
-      estateid: entry.estate,
+      estateid: ids.join(','),
       splitindex
     };
     const documents = this.container.get('document');
     const condo = await this.container.get('condominium').getById(fundraising.condo);
     const user = await this.getManagerUser(condo);
     const doc = await documents.generatePDF(fundraising.condo, 'fundraising', parameters, user);
-    // Only for the current owner of the estate: the guests have no account, so only the managers can see their document
-    const estate = await this.container.get('estate').getById(fundraising.condo, entry.estate);
-    const forusers = (estate?.owners || [])
-      .filter(owner => isCurrentOwner(owner))
-      .flatMap(getPeople)
-      .filter(({ user }) => user)
-      .map(owner => owner.user);
+    // Never share a PDF assembled across a change of ownership.
+    const rows = await service.selection(fundraising.condo, ids);
+    if (rows.some(row => holdingKey(row) !== key)) throw new Error('Ownership changed while printing.');
+    const forusers = getPeople(rows[0].owners?.findLast(item => isCurrentOwner(item))).filter(person => person.user).map(person => person.user);
+    const nums = rows.map(row => row.num).sort((a, b) => a - b).join(', ');
     const created = await documents.create(fundraising.condo, doc._id, {
-      name: this.getCallLabel(fundraising, splitindex) + (estate ? ' - ' + getTexts(user).estate + ' ' + estate.num : ''),
+      name: this.getCallLabel(fundraising, splitindex) + ' - ' + getTexts(user).estate + ' ' + nums,
       filetype: doc.filetype,
       category: 'fundraisings',
       forusers
     });
-    await fundraisings.setDocument(fundraising.condo, fundraising._id, entry.accountingentries[0], doc._id);
+    await fundraisings.setDocument(fundraising.condo, fundraising._id, entries.map(item => item.accountingentries[0]), doc._id);
     return created;
   }
 }

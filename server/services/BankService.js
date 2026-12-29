@@ -9,7 +9,7 @@ import { Connectors } from './connectors.js';
 import { cleanIban, isIban, normalize, readStatement } from './bankformats.js';
 import { isPDF, readStatementPDF } from './bankpdf.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { getPeople, isCurrentOwner } from './owners.js';
+import { holdingKey, getPeople, isCurrentOwner } from './owners.js';
 import { change } from './lock.js';
 import { CATEGORIES } from './scichart.js';
 import { addDays, getToday, toDay } from './scirules.js';
@@ -469,7 +469,7 @@ export default class BankService {
         const { firstname = '', lastname = '' } = person?.contact || {};
         names.push(firstname + ' ' + lastname, lastname);
       }
-      context.people.push({ target: estate._id, num: estate.num, owner: String(owner?.user || owner?.guest || estate._id), names, due: dues.get(estate._id.toString())?.due || 0, active: true });
+      context.people.push({ target: estate._id, num: estate.num, owner: holdingKey(estate) || String(estate._id), names, due: dues.get(estate._id.toString())?.due || 0, active: true });
     }
     return context;
   }

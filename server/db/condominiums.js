@@ -9,6 +9,7 @@ const schema = Joi.object().keys({
   type: Joi.string().valid('condominium', 'sci'), // Without type, it is a condominium
   hoa: Joi.objectId().mongoid(),
   region: Joi.string(),
+  shareTotal: Joi.number().positive().strict(),
   simplified: Joi.boolean(), // Accounts of a small condominium
   privatebalances: Joi.boolean(), // A co-owner does not see what the others owe
   registration: Joi.string(), // Number in the national register
@@ -41,6 +42,7 @@ function update(condoid, condo) {
   delete condo.created;
   delete condo.refs;
   delete condo.archived;
+  delete condo.shareTotal;
   delete condo.simplified; // Only when it is allowed
   delete condo.privatebalances;
   // Checked by their own action

@@ -6,7 +6,7 @@ import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { getAidDate, getAidPart } from './aidrules.js';
 import { InvalidRequestError, RuleError } from './errors.js';
-import { isCurrentOwner } from './owners.js';
+import { currentOwner, ownerKey, getPeople } from './owners.js';
 import { runAlone } from './lock.js';
 import { maskMobile } from './phones.js';
 import { addDays, getToday, isSettlement, toDay } from './scirules.js';
@@ -42,9 +42,9 @@ export default class LateService {
   /* ---- What is due ---- */
 
   /** One account for each estate or lease: { target, num, label, payer, lines, credit }, with everything which was due or paid in `all` and `payments`, for the interest. The lines are not all due yet. */
-  async getAccounts(condo, only = undefined) {
+  async getAccounts(condo, only = undefined, userid) {
     const isWanted = ({ _id }) => !only || isSame(_id, only);
-    return condo.type === 'sci' ? this.getLeaseAccounts(condo, isWanted) : this.getEstateAccounts(condo, isWanted);
+    return condo.type === 'sci' ? this.getLeaseAccounts(condo, isWanted) : this.getEstateAccounts(condo, isWanted, userid);
   }
 
   async getLeaseAccounts(condo, isWanted) {
@@ -71,7 +71,7 @@ export default class LateService {
     return list;
   }
 
-  async getEstateAccounts(condo, isWanted) {
+  async getEstateAccounts(condo, isWanted, userid) {
     const accounting = this.container.get('accounting');
     const years = await this.container.get('closing').getOpenYears(condo._id);
     const calls = (await fundraisings.getAll(condo._id)).flatMap(({ splits }) => splits.flatMap(({ duedate, entries }) => entries.map(({ accountingentries }) => ({ duedate, ids: accountingentries.map(String) }))));
@@ -84,7 +84,8 @@ export default class LateService {
     const fees = new Set(charged.map(({ entry }) => String(entry)));
     const list = [];
     for (const estate of (await this.container.get('condominium').getAllEstates(condo._id)).filter(isWanted).sort((a, b) => a.num - b.num)) {
-      const owner = (estate.owners || []).findLast(isCurrentOwner);
+      const owner = currentOwner(estate);
+      if (userid && !getPeople(owner).some(person => person.user && isSame(person.user, userid))) continue;
       const { contact } = (owner && (owner.user ? await this.container.get('user').getPerson(owner.user, condo._id) : await this.container.get('guest').getById(owner.guest))) || {};
       const number = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
       let called = false;
@@ -127,7 +128,7 @@ export default class LateService {
       // The next calls are not in the balance yet
       const next = items.filter(({ state, type, amount, date }) => state === 'draft' && type === 'fundraising' && amount > 0 && toDay(date) > today).map((line) => ({ ...line, remaining: line.amount, next: true }));
       list.push({
-        target: estate._id, num: estate.num, payer: owner && (owner.user ? 'user:' + owner.user : 'guest:' + owner.guest), label: [estate.num, contact && contact.firstname + ' ' + contact.lastname].filter(Boolean).join(' - '),
+        target: estate._id, num: estate.num, holding: ownerKey(owner), payer: owner && (owner.user ? 'user:' + owner.user : 'guest:' + owner.guest), label: [estate.num, contact && contact.firstname + ' ' + contact.lastname].filter(Boolean).join(' - '),
         credit: Math.max(0, -sum(confirmed.map(({ amount }) => amount))), lines: [...lines, ...next].map(({ state, claimdate, ...line }) => line), all: known.map(({ claimdate, ...line }) => ({ ...line, duedate: claimdate })), payments
       });
     }
@@ -135,12 +136,12 @@ export default class LateService {
   }
 
   /** What each owner or tenant has to pay on the given day, by identifier of the estate or the lease. */
-  async getDues(condo, date = new Date(), only = undefined) {
+  async getDues(condo, date = new Date(), only = undefined, { userid, includeHolding = false } = {}) {
     const result = new Map();
-    for (const { target, num, label, payer, lines, credit } of await this.getAccounts(condo, only)) {
+    for (const { target, num, label, payer, holding, lines, credit } of await this.getAccounts(condo, only, userid)) {
       const isDue = ({ duedate, next }) => !next && (condo.type !== 'sci' || duedate <= toDay(date));
       const due = Math.max(0, roundAmount(sum(lines.filter(isDue).map(({ remaining }) => remaining)) - (condo.type === 'sci' ? credit : 0)));
-      result.set(target.toString(), { ...(num !== undefined && { num }), ...(condo.type !== 'sci' && { owner: payer }), label, due });
+      result.set(target.toString(), { ...(num !== undefined && { num }), ...(condo.type !== 'sci' && { owner: payer, ...(includeHolding && { holding }) }), label, due });
     }
     return result;
   }

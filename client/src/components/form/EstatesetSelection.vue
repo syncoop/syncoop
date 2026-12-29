@@ -1,5 +1,5 @@
 <template>
-    <v-select v-model="estate.estateset" :label="$t('estateset.title')"
+    <v-select v-model="estate.estateset" clearable :label="$t('estateset.title')"
       :items="estatesets" item-title="address.street" item-value="_id"></v-select>
 </template>
 <script>
@@ -14,6 +14,9 @@ export default {
     CondominiumService.getEstatesets(this.condoid).then(
       (estatesets) => {
         this.estatesets = estatesets
+        if (!this.estate._id && this.estate.estateset === undefined && estatesets.length === 1) {
+          this.estate.estateset = estatesets[0]._id
+        }
       }
     )
   }

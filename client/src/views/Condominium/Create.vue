@@ -22,7 +22,7 @@
                 type="number" min="0" max="2000" :rules="[() => count !== null || $t('estate.shares.range')]"></v-text-field>
                 <template v-if="count">
                   <v-switch v-model="editShares" :label="$t('estate.shares.optional')" density="compact" hide-details class="mb-3" />
-                  <EstateSharesEditor v-if="editShares" :key="count" :rows="rows" creating class="mb-4" />
+                  <EstateSharesEditor v-if="editShares" ref="editor" :key="count" :rows="rows" creating class="mb-4" />
                 </template>
                 <v-btn type="submit" color="primary">{{ $t('form.continue') }}</v-btn>
               </v-form>
@@ -154,6 +154,7 @@ export default {
             this.sending = false
           }
         } else {
+          if (this.steppos === 1) this.form.condo.shareTotal = this.$refs.editor?.shareTotal || undefined
           this.steppos++
         }
       }

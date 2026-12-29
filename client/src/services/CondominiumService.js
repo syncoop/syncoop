@@ -107,9 +107,13 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
-  updateEstateShares (condoid, estates) {
+  setEstateGroup (condoid, ids, unlink) {
+    return this.api.put(API_URL + condoid + '/estates/group', { ids, unlink }).then(this.returnResponse)
+  }
+
+  updateEstateShares (condoid, estates, total) {
     return this.api
-      .put(API_URL + condoid + '/estates/shares', { estates })
+      .put(API_URL + condoid + '/estates/shares', { estates, total })
       .then(this.returnResponse)
   }
 

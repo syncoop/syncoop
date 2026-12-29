@@ -39,11 +39,11 @@
           hide-default-footer
       :items-per-page="-1"
         >
-          <template v-slot:item.v-num>
-            {{ estate?.num }}
+          <template v-slot:item.v-num="{ item }">
+            {{ item.num }}
           </template>
-          <template v-slot:item.v-budget="{ index }">
-            {{ budgets[index]?.label }}
+          <template v-slot:item.v-budget="{ item }">
+            {{ budgets[item.budget]?.label }}
           </template>
           <template v-slot:item.v-value="{ item }">
             <MoneyValue :value="item.credit" nomark />
@@ -58,8 +58,9 @@
         </v-data-table>
       </v-col>
     </v-row>
-    <v-row v-if="estate">
+    <v-row v-for="{ estate, account } in lots" :key="estate._id">
       <v-col>
+        <h5 v-if="lots.length > 1">{{ $t('estate.num') }} {{ estate.num }}</h5>
         <AccountingAccountHistory :condoid="condo._id" :account="account" v-if="account" view='table' />
       </v-col>
     </v-row>
@@ -89,8 +90,7 @@ export default {
     budgets: [],
     fundraisingsplit: undefined,
     entrysplits: [],
-    estate: undefined,
-    account: undefined,
+    lots: [],
     headers: []
   }),
   mounted: function () {
@@ -124,40 +124,34 @@ export default {
       }
 
       const split = fundraising.splits[Number(this.$route.query.split) || 0]
-      const splitentry = split?.entries.find(e => e.estate === this.$route.params.estateid)
-      if (splitentry) {
-        this.fundraisingsplit = split
-        splitentry.accountingentries.forEach(accountingentry => {
-          CondominiumService.getAccountingEntry(this.$route.params.condoid, accountingentry).then((entry) => {
-            if (entry.type === 'fundraising') {
-              this.entrysplits = this.entrysplits.concat(entry.splits)
-            }
-          }, UIService.showRestError)
-        })
-      }
-    }, UIService.showRestError)
-
-    CondominiumService.getEstate(this.$route.params.condoid, this.$route.params.estateid, true).then((estate) => {
-      this.estate = estate
-      if (estate?.refs?.account) {
-        // The account isn't stored until it has a movement, so it can only be found by its number
-        const { exercise, number } = estate.refs.account
-        CondominiumService.getAccountingAccountByNumber(estate.condo, exercise, number, false, { state: 'confirmed' }).then((account) => {
-          this.account = account
-        }, UIService.showRestError)
-      }
-    }, UIService.showRestError)
+      this.fundraisingsplit = split
+      const condoid = this.$route.params.condoid
+      const ids = this.$route.params.estateid.split(',')
+      return Promise.all(ids.map(async id => {
+        const call = split.entries.find(item => item.estate === id)
+        const [estate, entry] = await Promise.all([
+          CondominiumService.getEstate(condoid, id, true),
+          CondominiumService.getAccountingEntry(condoid, call.accountingentries[0])
+        ])
+        const { exercise, number } = estate.refs?.account || {}
+        const account = exercise && await CondominiumService.getAccountingAccountByNumber(condoid, exercise, number, false, { state: 'confirmed' })
+        return { estate, account, splits: entry.splits.map((line, index) => ({ ...line, num: estate.num, budget: index - 1 })) }
+      }))
+    }).then(lots => {
+      this.lots = lots
+      this.entrysplits = lots.flatMap(lot => lot.splits)
+    }).catch(UIService.showRestError)
   },
   computed: {
     ...mapStores(useCondoStore),
     contact () {
-      return this.estate?.refs?.owner?.contact
+      return this.lots[0]?.estate.refs?.owner?.contact
     },
     getBudgetSplits () {
       return this.entrysplits.filter(s => s.credit > 0)
     },
     getFundraisingcallValue () {
-      return this.entrysplits.find(s => s.debit > 0)?.debit
+      return this.entrysplits.reduce((sum, line) => sum + Math.round((line.debit || 0) * 100), 0) / 100
     }
   }
 }

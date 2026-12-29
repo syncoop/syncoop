@@ -119,15 +119,18 @@ export default class EstateSaleService {
     }).flatMap(({ splits }) => splits).filter(({ accountnumber }) => isSame(accountnumber, account)).map(({ debit = 0, credit = 0 }) => debit - credit));
   }
 
+  async saleSnapshot(condo) {
+    return { data: await this.container.get('closing').load(condo), drafts: await this.getDrafts(condo) };
+  }
+
   /** Every figure of the statement which comes from the books. */
-  async getFigures(condo, estate, date) {
+  async getFigures(condo, estate, date, snapshot) {
+    const { data, drafts } = snapshot || await this.saleSnapshot(condo);
     const closing = this.container.get('closing');
-    const data = await closing.load(condo);
     const day = toDay(date);
     if (!data.exercises.some(({ state, fromdate, todate }) => state !== 'closed' && toDay(fromdate) <= day && toDay(todate) >= day)) {
       throw new RuleError('entry_date', 'There is no open accounting year for this date.');
     }
-    const drafts = await this.getDrafts(condo);
     const { due, overpaid } = this.getDues(this.getMovements(data, estate, day, [...drafts.values()]));
     const known = new Map([...data.entries.map((entry) => [entry._id.toString(), entry]), ...drafts]);
     const future = { regular: 0, works: 0, worksfund: 0 };
@@ -208,15 +211,31 @@ export default class EstateSaleService {
     }));
   }
 
-  async create(condo, estateid, { kind = 'statement', date, deferred, guarantee, accelerated, litigation, ...opposition }) {
+  async create(condo, estateid, { kind = 'statement', estateids, date, deferred, guarantee, accelerated, litigation, ...opposition }) {
     const estate = await this.getEstate(condo, estateid);
     if (kind === 'opposition') {
       return this.createOpposition(condo, estate, opposition);
     }
     const values = sales.validate({ condo: condo._id, estate: estate._id, kind, date, deferred, guarantee, accelerated, litigation, sellers: await this.getSellers(estate), figures: {} });
     this.logger.info('Creating the statement of the sale of estate #' + estateid);
-    const figures = await this.getFigures(condo, estate, values.date);
+    const rows = estateids ? await this.container.get('estate').sameHolding(condo._id, estateids, estateid) : [estate];
+    const snapshot = await this.saleSnapshot(condo);
+    const parts = await Promise.all(rows.map(row => this.getFigures(condo, row, values.date, snapshot)));
+    const figures = rows.length === 1 ? parts[0] : this.combineFigures(rows, parts);
     return sales.create({ ...values, figures: { ...figures, ...(kind === 'before' && { condominium: await this.getSituation(condo, values.date) }) } });
+  }
+
+  combineFigures(rows, parts) {
+    const total = field => sum(parts.map(part => part[field]));
+    const columns = items => Object.fromEntries(Object.keys(items[0]).filter(key => key !== 'label').map(key => [key, sum(items.map(item => item[key]))]));
+    return {
+      lots: rows.map(row => ({ estate: row._id, num: row.num })),
+      due: columns(parts.map(part => part.due)),
+      future: columns(parts.map(part => part.future)),
+      overpaid: total('overpaid'), advances: total('advances'), worksfund: total('worksfund'), lastfund: total('lastfund'),
+      loans: parts.flatMap((part, i) => part.loans.map(loan => ({ ...loan, label: loan.label + ' (#' + rows[i].num + ')' }))),
+      years: parts[0].years.map(({ label }, i) => ({ label, ...columns(parts.map(part => part.years[i])) }))
+    };
   }
 
   /** The amounts are checked by the manager, as only they know the seniority and the mortgages. */
@@ -308,7 +327,8 @@ export default class EstateSaleService {
   }
 
   getAll(condo, estateid) {
-    return sales.getAll(condo._id, { estate: id(estateid.toString()) }, { created: -1 });
+    const estate = id(estateid.toString());
+    return sales.getAll(condo._id, { $or: [{ estate }, { 'figures.lots.estate': estate }] }, { created: -1 });
   }
 
   getById(condo, saleid) {
@@ -326,7 +346,7 @@ export default class EstateSaleService {
     const documents = this.container.get('document');
     const doc = await documents.generatePDF(condo._id, 'estatesale', { condoid: condo._id, saleid: sale._id }, user, '#estatesale');
     await documents.create(condo._id, doc._id, {
-      name: getTexts(user)[DOCUMENTS[sale.kind]] + ' - ' + getTexts(user).estate + ' ' + estate.num, filetype: doc.filetype, category: 'fundraisings', // The seller hears of the opposition from the commissaire de justice
+      name: getTexts(user)[DOCUMENTS[sale.kind]] + ' - ' + getTexts(user).estate + ' ' + (sale.figures.lots?.map(row => row.num).join(', ') || estate.num), filetype: doc.filetype, category: 'fundraisings', // The seller hears of the opposition from the commissaire de justice
       forusers: sale.kind === 'opposition' ? [] : sale.sellers.filter((seller) => seller.user).map((seller) => seller.user)
     });
     return { document: doc._id };
@@ -389,27 +409,42 @@ export default class EstateSaleService {
   }
 
   /** The new owner, and the separation of the accounts when it is asked. */
-  changeOwner(condo, estateid, { date, settle, ...owner }) {
+  changeOwner(condo, estateid, { date, settle, estateids = [String(estateid)], ...owner }) {
     const wanted = date ? new Date(date) : new Date();
     if (!(wanted <= new Date())) {
       throw new RuleError('date_future', 'The date cannot be in the future.');
     }
     return change(condo._id, async () => {
-      const estate = await this.getEstate(condo, estateid);
-      const start = (estate.owners || []).findLast(({ toDate }) => !toDate)?.fromDate;
-      if (start && toDay(wanted) < toDay(start)) {
-        throw new RuleError('owner_date', 'The date is before the start of the current owner.');
+      const service = this.container.get('estate');
+      const rows = await service.sameHolding(condo._id, estateids, estateid);
+      const buyer = await service.resolveBuyer(structuredClone(owner));
+      await service.partition(condo._id, rows);
+      const results = [];
+      for (const row of rows) {
+        results.push(await this.transfer(condo, row, wanted, settle, buyer));
       }
-      // Both on the same day
-      const day = start && wanted < start ? start : wanted;
-      const settled = settle ? await this.settle(condo, estate, day) : undefined;
-      const result = await this.container.get('estate').changeOwner(condo._id, estateid, structuredClone(owner), day);
-      if (settle) {
-        const sellers = new Set((estate.owners || []).filter(isCurrentOwner).map((item) => getKey(item) + new Date(item.fromDate).getTime()));
-        const { owners } = await this.getEstate(condo, estateid);
-        await estates.setOwners(condo._id, estate._id, owners.map((item) => (item.toDate && sellers.has(getKey(item) + new Date(item.fromDate).getTime()) ? { ...item, separated: true, ...(settled && { account: settled.number }) } : item)));
-      }
-      return { ...result, ...(settled && { settled: { account: settled.account, amount: settled.amount } }) };
+      if (results.length === 1) return results[0];
+      const accounts = results.filter(result => result.settled).map(result => result.settled.account);
+      return { updated: rows.length, ...(accounts.length && { settled: { account: accounts.join(', ') } }) };
     });
+  }
+
+  async transfer(condo, estate, wanted, settle, buyer) {
+    const estateid = estate._id;
+    const start = (estate.owners || []).findLast(({ toDate }) => !toDate)?.fromDate;
+    if (start && toDay(wanted) < toDay(start)) {
+      throw new RuleError('owner_date', 'The date is before the start of the current owner.');
+    }
+    // Both on the same day
+    const day = start && wanted < start ? start : wanted;
+    const settled = settle ? await this.settle(condo, estate, day) : undefined;
+    await this.container.get('sepa').revokeAll(condo._id, estateid);
+    const result = await estates.changeOwner(condo._id, estateid, { ...buyer, fromDate: day });
+    if (settle) {
+      const sellers = new Set((estate.owners || []).filter(item => isCurrentOwner(item)).map((item) => getKey(item) + new Date(item.fromDate).getTime()));
+      const { owners } = await this.getEstate(condo, estateid);
+      await estates.setOwners(condo._id, estate._id, owners.map((item) => (item.toDate && sellers.has(getKey(item) + new Date(item.fromDate).getTime()) ? { ...item, separated: true, ...(settled && { account: settled.number }) } : item)));
+    }
+    return { ...result, ...(settled && { settled: { account: settled.account, amount: settled.amount } }) };
   }
 }

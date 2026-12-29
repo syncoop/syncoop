@@ -75,11 +75,11 @@ function updateSplits(condoid, fundraisingid, splits) {
   }
 }
 
-function setDocument(condoid, fundraisingid, entryid, docid) {
+function setDocument(condoid, fundraisingid, entryids, docid) {
   return fundraisings.update(
     { condo: condoid, _id: fundraisingid },
     { $set: { 'splits.$[].entries.$[entry].document': docid }, $unset: { 'splits.$[].entries.$[entry].pending': '' } },
-    { arrayFilters: [{ 'entry.accountingentries': entryid }] }
+    { arrayFilters: [{ 'entry.accountingentries': { $in: entryids } }] }
   );
 }
 

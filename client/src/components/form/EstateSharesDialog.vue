@@ -3,7 +3,7 @@
     <v-card>
       <v-card-title>{{ $t('estate.shares.title') }}</v-card-title>
       <v-card-text>
-        <EstateSharesEditor v-if="show" :rows="rows" :missing="missing" :sending="sending" />
+        <EstateSharesEditor v-if="show" ref="editor" :reference="condoStore.properties.shareTotal" :rows="rows" :missing="missing" :sending="sending" />
       </v-card-text>
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
       <v-card-actions>
@@ -16,6 +16,7 @@
 </template>
 
 <script>
+import { useCondoStore } from '@/store/condo'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
 import EstateSharesEditor from './EstateSharesEditor.vue'
@@ -28,6 +29,7 @@ export default {
   props: ['condoid'],
   emits: ['saved'],
   data: () => ({
+    condoStore: useCondoStore(),
     show: false,
     sending: false,
     missing: undefined,
@@ -54,14 +56,17 @@ export default {
       )
     },
     save () {
+      const total = this.$refs.editor.shareTotal
+      if (total !== null && !(total > 0)) return
       this.sending = true
       const shares = this.rows.map(row => ({
         _id: row._id,
         ...Object.fromEntries(fields.map(field => [field, Number(row[field]) || 0]))
       }))
-      CondominiumService.updateEstateShares(this.condoid, shares).then(
+      CondominiumService.updateEstateShares(this.condoid, shares, total).then(
         () => {
           this.sending = false
+          this.condoStore.properties.shareTotal = total || undefined
           this.show = false
           this.$emit('saved')
         },

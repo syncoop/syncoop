@@ -19,6 +19,7 @@ export const payments = new Store('onlinepayments', {
   kind: Joi.string().valid('charge', 'plan').required(), // Paid to the condominium or the SCI, or to the operator of this service
   target: oid().required(), // Estate of a condominium, lease of an SCI, or order of the plan
   label: text(200).required(),
+  allocations: Joi.array().items(Joi.object({ target: oid().required(), payer: text(100).required(), amount: amount().positive().required() })),
   payer: text(100).required(), // Key of the person
   provider: text(50).required(),
   test: Joi.boolean().required(),
