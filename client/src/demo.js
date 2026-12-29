@@ -3,7 +3,7 @@ import axios from 'axios'
 
 export const profile = location.pathname.match(/^\/demo\/(copropriete|sci|location)\/?$/)?.[1]
 export const demo = { pages: [] }
-export const demoHome = '/fr/demonstration/'
+export const demoHome = '/fr/'
 export const exampleBase = () => '/condominium/' + demo.id + '/'
 
 export async function startDemo () {

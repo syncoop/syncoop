@@ -25,7 +25,7 @@ L’article est présent dans le HTML généré. Une fois Vue chargé, PublicCon
 
 Pour publier les trois visites, régler `DEMO_ENABLED=true` dans le fichier .env de Compose et reconstruire le client et le serveur. Le paramètre est désactivé par défaut. Sans Compose, passer `VITE_DEMO_ENABLED=true` à la commande de build du client et `DEMO_ENABLED=true` au lancement du serveur. Laisser les deux variables désactivées pour ne présenter que les captures.
 
-Les entrées sont `/demo/copropriete`, `/demo/sci` et `/demo/location`. Le sélecteur de profil conserve la même échéance de deux heures dans l’onglet. Quitter permet de revenir à la page des exemples. Les vues sont parcourues en mémoire, recharger la page revient au tableau de bord.
+Les entrées sont `/demo/copropriete`, `/demo/sci` et `/demo/location`. Le sélecteur de profil conserve la même échéance de deux heures dans l’onglet. Sur `/fr/`, le bouton principal ouvre directement la copropriété et chaque colonne ouvre son profil. Si la démo est désactivée, les colonnes renvoient aux captures du profil correspondant. Quitter ramène à `/fr/`. Les vues sont parcourues en mémoire, recharger la page revient au tableau de bord.
 
 L’API publique GET /demo/:profile renvoie uniquement un fichier JSON d’exemple, avec ses PDF fictifs. Elle ne délivre aucun jeton et ne consulte aucune collection. L’échéance est une limite de visite côté navigateur. Les exemples sont publics et téléchargeables. Ne jamais déposer de données personnelles ni de captures de production dans server/demo-data.
 

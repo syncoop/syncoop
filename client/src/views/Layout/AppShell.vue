@@ -32,7 +32,7 @@
             </select>
             <v-spacer />
             <v-btn href="/register" color="primary" size="small">Créer mon espace</v-btn>
-            <a href="/fr/demonstration/" @click="leaveDemo">Quitter</a>
+            <a href="/fr/" @click="leaveDemo">Quitter</a>
           </div>
           <slot></slot>
         </v-container>

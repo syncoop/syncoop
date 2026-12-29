@@ -85,10 +85,13 @@ function layout (slug, title, lead, image, body) {
 <link rel="stylesheet" href="/visuels/fr/site.css">
 </head><body><div id="app"><div class="fr-content">${body}</div></div></body></html>`
 }
+const demoPath = type => '/demo/' + (type === 'copro' ? 'copropriete' : type)
+const examplePath = (type, enabled) => enabled ? demoPath(type) : '/fr/demonstration/#' + type
+
 function demo (type, enabled) {
   const [name, example, screens] = subjects[type]
   return `<section id="${type}"><small>${example}</small><h2>${name}</h2><p>${tours[type].visit}</p>
-  ${enabled ? '<a class="cta" href="/demo/' + (type === 'copro' ? 'copropriete' : type) + '">Ouvrir en lecture seule</a>' : ''}
+  ${enabled ? '<a class="cta" href="' + demoPath(type) + '">Ouvrir en lecture seule</a>' : ''}
   <div class="grid">${screens.map(screen => picture(type + '-' + screen, true)).join('')}</div></section>`
 }
 export function generate (enabled = false) {
@@ -102,9 +105,10 @@ export function generate (enabled = false) {
   const title = 'Gestion immobilière libre pour les copropriétés, SCI et bailleurs'
   const lead = 'Choisissez votre activité pour découvrir les comptes, les assemblées et les locations dans Syncoop, en ligne ou sur votre serveur.'
   add('', title, lead, 'copro-dashboard', `<h1>${title}</h1><p class="lead">${lead}</p>
-  <a class="cta" href="/fr/demonstration/">${enabled ? 'Essayer sans inscription' : 'Voir les exemples'}</a>
+  ${enabled ? `<a class="cta" href="${demoPath('copro')}">Essayer sans inscription</a>` : ''}
   <div class="grid">${Object.entries(subjects).map(([type, [name]]) => `<article>${picture(type + '-dashboard')}<h2>${name}</h2><p>${tours[type].overview}</p>
-  ${pages.map((p, i) => p[3].startsWith(type) && i !== 9 ? links[i] : '').join('')}</article>`).join('')}</div>
+  <a class="cta" href="${examplePath(type, enabled)}">${enabled ? 'Essayer' : 'Voir l’exemple'} · ${name}</a>
+  ${pages.map((p, i) => p[3].startsWith(type) ? links[i] : '').join('')}</article>`).join('')}</div>
   <h2>Installer Syncoop</h2>${links.at(-1)}`)
   const intro = enabled ? 'Explorez les écrans de Syncoop en lecture seule avec des données fictives. Votre visite dure deux heures et ne nécessite aucun compte.' : 'Découvrez trois exemples fictifs et cliquez sur les captures pour voir les écrans en détail.'
   add('demonstration', 'Démonstration de Syncoop sans inscription', intro, 'location-dashboard',
@@ -117,7 +121,7 @@ export function generate (enabled = false) {
     const install = slug === 'auto-hebergement'
     const related = pages.map((p, i) => p[0] !== slug && (install || p[3].startsWith(type)) ? links[i] : '').join('')
     add(slug, title, lead, image, `<div class="hero"><div><small>${install ? 'Logiciel libre' : subjects[type][0]}</small><h1>${title}</h1>
-    <p class="lead">${lead}</p>${install ? '<a class="cta" href="' + repo + '#readme">Guide d’installation</a>' : '<a class="cta" href="' + (enabled ? '/demo/' + (type === 'copro' ? 'copropriete' : type) : '/fr/demonstration/#' + type) + '">' + (enabled ? 'Essayer sans inscription' : 'Voir les exemples') + '</a>'}
+    <p class="lead">${lead}</p>${install ? '<a class="cta" href="' + repo + '#readme">Guide d’installation</a>' : '<a class="cta" href="' + examplePath(type, enabled) + '">' + (enabled ? 'Essayer sans inscription' : 'Voir les exemples') + '</a>'}
     </div>${picture(image)}</div>
     ${walkthrough(guides[slug])}
     <article class="focus"><h2>${heading}</h2><p>${example}</p></article>

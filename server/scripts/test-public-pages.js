@@ -4,6 +4,14 @@ import puppeteer from 'puppeteer';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
+for (const enabled of [false, true]) {
+  const home = generate(enabled).get('fr/index.html');
+  const links = [...home.matchAll(/<a class="cta" href="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(links, enabled
+    ? ['/demo/copropriete', '/demo/copropriete', '/demo/sci', '/demo/location']
+    : ['copro', 'sci', 'location'].map(type => '/fr/demonstration/#' + type));
+}
+
 const site = await preview({
   root: path.resolve(import.meta.dirname, '../../client'),
   preview: { host: '127.0.0.1', port: 0 }
