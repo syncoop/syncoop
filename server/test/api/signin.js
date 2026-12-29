@@ -102,6 +102,8 @@ describe('Sign-in', () => {
     const user = await createUser();
     const { secret, uri } = await enable(user);
     expect(uri).to.contain('secret=' + secret);
+    const { default: config } = await import('../../config.js');
+    expect(new URL(uri).searchParams.get('image')).to.equal(config.websiteRoot + '/icon-192.png');
     for (const path of ['/user/profile', '/user/export']) {
       const { data } = await api('GET', path, { token: user.token });
       expect(JSON.stringify(data)).to.not.contain(secret);

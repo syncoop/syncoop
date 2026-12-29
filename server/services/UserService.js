@@ -315,7 +315,8 @@ export default class UserService {
     }
     const secret = totp.createSecret();
     await users.setTwoFactor(user._id, { secret });
-    return { secret, uri: totp.getUri(secret, user.contact.email) };
+    const image = config.websiteRoot + '/icon-192.png';
+    return { secret, uri: totp.getUri(secret, user.contact.email, 'Syncoop', image) };
   }
 
   /** Returns the recovery codes: only their hash is kept. */
