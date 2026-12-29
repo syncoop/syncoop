@@ -1423,7 +1423,7 @@ async function useCompany(user, call, hoa) {
       const property = properties.find(({ label }) => label === lots[index].label)._id;
       const { _id } = await call('POST', sci + '/sci/lease', { property, kind, tenants, startdate: (YEAR + 1) + '-01-01', ...(enddate && { enddate }), rent: 300, charges: 20, deposit: 300, index: { type: 'ILC', quarter: (YEAR - 1) + '-T3', value: 135 } });
       await user.go(sci + '/lease/' + _id);
-      await user.expect("Le contrat de ce bail n'est pas encore rédigé");
+      await user.expect('Aucun contrat archivé');
       if (kind === 'commercial') {
         await user.expect('06 12 34 56 78');
         await user.shot('lease-new');
@@ -1434,6 +1434,20 @@ async function useCompany(user, call, hoa) {
       }
       await user.shot('lease-form-' + kind);
       await keepDocument(company, 'lease-' + kind, () => user.press('Enregistrer'));
+      if (kind === 'commercial') {
+        const file = path.join(data, 'external-lease.pdf');
+        writeFileSync(file, createInvoicePDF({ lines: ['Loyer mensuel : 450 EUR', 'Charges : 40 EUR'] }));
+        await user.go(sci + '/lease/' + _id);
+        await user.press('Déposer un bail');
+        await user.upload('Fichier', file);
+        await user.press('Enregistrer');
+        await user.expect('PDF archivé');
+        await user.press('Vérifier le loyer et les charges');
+        await user.expect('Appliqué à partir du');
+        await user.press('Annuler');
+        const unchanged = await call('GET', sci + '/sci/lease/' + _id);
+        if (unchanged.current.rent !== 300 || unchanged.current.charges !== 20) throw new Error('Import changed lease terms');
+      }
       await call('DELETE', sci + '/sci/lease/' + _id);
     }
   });

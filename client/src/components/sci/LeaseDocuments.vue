@@ -1,6 +1,9 @@
 <template>
   <v-card>
     <v-card-title>{{ $t('sci.letters.title') }}</v-card-title>
+    <v-btn class="mx-4 mb-3" color="primary" variant="tonal" prepend-icon="mdi-file-upload-outline" :disabled="sending" @click="importContract">
+      {{ $t('sci.letters.uploadLease') }}
+    </v-btn>
     <v-alert v-if="isFarm" class="mx-4" type="info" variant="tonal">
       {{ $t('sci.rural.contract') }}
       <a href="https://entreprendre.service-public.gouv.fr/vosdroits/F32147" target="_blank" rel="noopener noreferrer">{{ $t('sci.rural.contract_link') }}</a>
@@ -14,7 +17,9 @@
       <tbody>
         <tr v-for="letter in letters" :key="letter._id">
           <td>{{ formatDay(letter.date) }}</td>
-          <td>{{ $t('sci.letters.' + letter.kind) }} {{ letter.values.figures?.period }}<div v-if="letter.sent?.length" class="text-medium-emphasis">{{ $t('sci.letters.sent', { date: formatDay(letter.sent.at(-1)) }) }}</div></td>
+          <td>{{ $t('sci.letters.' + letter.kind) }} {{ letter.values.figures?.period }}
+            <v-btn v-if="letter.imported && letter.document" size="small" variant="text" color="primary" @click="review = letter">{{ $t('sci.letters.reviewImport') }}</v-btn>
+            <div v-if="letter.sent?.length" class="text-medium-emphasis">{{ $t('sci.letters.sent', { date: formatDay(letter.sent.at(-1)) }) }}</div></td>
           <td class="text-right">
             <v-btn v-if="letter.document" icon="mdi-eye" size="small" variant="text" :title="$t('form.view')" @click="open(letter.document)"></v-btn>
             <v-btn v-if="letter.document && hasEmail" icon="mdi-email-fast" size="small" variant="text" :title="$t('sci.letters.send')" @click="send(letter)"></v-btn>
@@ -46,6 +51,32 @@
     <v-card-actions>
       <v-btn v-for="type in ['in', 'out']" :key="type" color="primary" variant="text" @click="inspect({ type })">{{ $t('sci.inspections.add_' + type) }}</v-btn>
     </v-card-actions>
+    <v-dialog :model-value="!!review" max-width="630" @update:model-value="review = null">
+      <v-card v-if="review">
+        <v-card-title>{{ $t('sci.letters.reviewImport') }}</v-card-title>
+        <v-card-text>
+          <v-alert type="success" variant="tonal" density="compact">{{ $t('sci.letters.archived') }}</v-alert>
+          <p class="my-3">{{ $t(rows.length ? 'sci.letters.checkImport' : 'sci.letters.emptyImport') }}</p>
+          <v-table v-if="rows.length" density="compact">
+            <thead><tr><th></th><th>{{ $t('sci.letters.recorded') }}</th><th>PDF</th></tr></thead>
+            <tbody>
+              <tr v-for="row in rows" :key="row.key">
+                <th>{{ $t('sci.' + row.key) }}</th>
+                <td>{{ row.current }}</td>
+                <td :class="{ 'font-weight-bold': row.modified }">{{ row.value }}</td>
+              </tr>
+            </tbody>
+          </v-table>
+          <v-btn v-if="hasChanges(['deposit', 'paymentday'])" class="mt-3 me-2" variant="tonal" color="primary" @click="applyImport('review-lease')">{{ $t('sci.letters.reviewLease') }}</v-btn>
+          <v-btn v-if="!isFarm && hasChanges(['rent', 'charges'])" class="mt-3" variant="tonal" color="primary" @click="applyImport('review-terms')">{{ $t('sci.letters.reviewTerms') }}</v-btn>
+        </v-card-text>
+        <v-card-actions>
+          <v-btn @click="open(review.document)">{{ $t('form.view') }}</v-btn>
+          <v-spacer />
+          <v-btn @click="review = null">{{ $t('form.close') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
     <FormDialog ref="dialog" />
     <InspectionDialog ref="inspection" @save="saveInspection" />
   </v-card>
@@ -63,6 +94,7 @@ import sci, { getToday } from '@/utils/sci'
 export default {
   name: 'LeaseDocuments',
   mixins: [sci],
+  emits: ['review-lease', 'review-terms'],
   components: {
     FormDialog,
     InspectionDialog
@@ -71,6 +103,7 @@ export default {
     lease: { type: Object, required: true }
   },
   data: () => ({
+    review: null,
     loaded: false,
     jointRule: undefined, // Agreement needed between several owners
     letters: [],
@@ -83,8 +116,23 @@ export default {
     hasEmail () {
       return this.lease.tenants.some(({ email }) => email)
     },
+    rows () {
+      const fields = this.review?.values.suggestions || {}
+      const rows = []
+      for (const key of ['startdate', 'rent', 'charges', 'deposit', 'paymentday']) {
+        if (fields[key] == null || (this.isFarm && key !== 'startdate') || (this.lease.kind === 'mobility' && key === 'deposit')) continue
+        const current = ['rent', 'charges'].includes(key) ? this.lease.current?.[key] : this.lease[key]
+        const format = value => {
+          if (value == null) return '—'
+          if (key === 'startdate') return this.formatDay(value)
+          return key === 'paymentday' ? value : value.toLocaleString(this.$i18n.locale, { style: 'currency', currency: 'EUR' })
+        }
+        rows.push({ key, current: format(current), value: format(fields[key]), modified: format(current) !== format(fields[key]) })
+      }
+      return rows
+    },
     hasContract () {
-      return this.letters.some(({ kind }) => kind === 'lease')
+      return this.letters.some(({ kind, document }) => kind === 'lease' && document)
     },
     kinds () {
       return [...(this.isFarm ? [] : ['lease']), 'guarantee', 'insurance', ...(this.lease.index ? ['revision'] : []), ...(this.lease.late > 0 ? ['formalnotice'] : [])]
@@ -94,6 +142,30 @@ export default {
     this.refresh()
   },
   methods: {
+    importContract () {
+      this.openForm({
+        title: this.$t('sci.letters.uploadLease'),
+        text: this.$t('sci.letters.uploadHelp'),
+        fields: [{ key: 'file', label: this.$t('docs.file'), type: 'file', accept: '.pdf,application/pdf', required: true }],
+        save: ({ file }) => {
+          const body = new FormData()
+          body.append('file', Array.isArray(file) ? file[0] : file)
+          return SCIService.post(this.condoid, '/lease/' + this.lease._id + '/contract', body)
+        },
+        saved: async letter => {
+          this.review = letter
+          await this.refresh()
+        }
+      })
+    },
+    hasChanges (keys) {
+      return this.rows.some(row => keys.includes(row.key) && row.modified)
+    },
+    applyImport (event) {
+      const suggestions = this.review.values.suggestions
+      this.review = null
+      this.$emit(event, suggestions)
+    },
     async refresh () {
       try {
         const [letters, inspections] = await Promise.all(['letters', 'inspections'].map(name => this.get('/lease/' + this.lease._id + '/' + name)))

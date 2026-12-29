@@ -18,6 +18,45 @@ describe('Rentals of an SCI', () => {
   const tenants = [{ firstname: 'Tina', lastname: 'Tenant', email: 'tina@example.com' }];
   const rent = (values = {}) => c.f('POST', '/lease', { property: c.property._id, type: 'empty', tenants, startdate: YEAR + '-01-01', rent: 500, charges: 50, deposit: 500, ...values });
   const get = async (lease) => (await c.f('GET', '/lease/' + lease._id)).data;
+  it('archives an external lease PDF privately and only proposes changes', async () => {
+    const { PDFDocument } = await import('@cantoo/pdf-lib');
+    const pdf = await PDFDocument.create();
+    pdf.addPage().drawText('Loyer mensuel hors charges : 725,50 EUR\nProvision pour charges : 75 EUR\nDépôt de garantie : 1 450 EUR\nPayable le 5 de chaque mois\nDate de prise d’effet : 01/09/2025', { x: 30, y: 760, size: 12 });
+    const lease = (await rent()).data;
+    const upload = (bytes, token = c.admin.token) => {
+      const body = new FormData();
+      body.append('file', new Blob([bytes], { type: 'application/pdf' }), 'lease.pdf');
+      return c.call(token)('POST', '/lease/' + lease._id + '/contract', body);
+    };
+    const bytes = await pdf.save();
+    expect((await upload(bytes, c.associate.token)).status).to.equal(401);
+    expect((await upload('wrong type')).status).to.equal(422);
+    const response = await upload(bytes);
+    expect(response.status, JSON.stringify(response.data)).to.equal(200);
+    const [letter] = (await c.f('GET', '/lease/' + lease._id + '/letters')).data;
+    expect(letter).to.include({ kind: 'lease', imported: true, document: response.data.document });
+    expect(letter.values.suggestions).to.eql({ rent: 725.5, charges: 75, deposit: 1450, paymentday: 5, startdate: '2025-09-01' });
+    const stored = await container.get('document').getById(c.condo._id, letter.document, { manager: true });
+    expect(stored.forusers).to.eql([]);
+    const downloaded = await container.get('document').downloadById(c.condo._id, letter.document, { manager: true });
+    expect(downloaded.content.equals(Buffer.from(bytes))).to.equal(true);
+    const unchanged = await get(lease);
+    expect(unchanged.current).to.include({ rent: 500, charges: 50 });
+    expect(unchanged.deposit).to.equal(500);
+    const scan = await PDFDocument.create();
+    scan.addPage();
+    expect((await upload(await scan.save())).data.values.suggestions).to.eql({});
+    await container.get('document').remove(c.condo._id, letter.document);
+    const removed = (await c.f('GET', '/lease/' + lease._id + '/letters')).data.find(item => item._id === letter._id);
+    expect(removed).not.to.have.property('document');
+    expect(removed.values).not.to.have.property('suggestions');
+  });
+
+  it('ignores ambiguous amounts and invalid contract dates', async () => {
+    const { readContract } = await import('../../services/leaseimport.js');
+    expect(readContract('Loyer : 500 €\nLoyer : 700 €\nDate de prise d’effet : 31/02/2025\nCharges : 80 € par an')).to.eql({});
+  });
+
   const expectCode = ({ status, data }, code) => {
     expect(status, JSON.stringify(data)).to.equal(422);
     expect(data.code).to.equal(code);

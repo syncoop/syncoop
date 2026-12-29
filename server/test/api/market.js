@@ -209,7 +209,10 @@ describe('Property acquisitions and municipal prices', () => {
       return lease.data._id;
     };
     const target = await add('Target', 999);
-    const get = async (id = target) => (await sci.f('GET', '/lease/' + id)).data.marketRent;
+    const page = (await sci.f('GET', '/lease/' + target)).data;
+    expect(page.canEstimateRent).to.equal(true);
+    expect(page).not.to.have.property('marketRent');
+    const get = async (id = target) => (await sci.f('GET', '/lease/' + id + '/market-rent')).data.marketRent;
     await add('A', 500);
     await add('B', 600);
     const elsewhere = await add('Outside', 2000, 'Unknown');

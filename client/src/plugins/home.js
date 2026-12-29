@@ -142,7 +142,7 @@ export const fr = {
     saved: '{amount} économisés', best: 'Record : {amount}', lives: 'Vies restantes',
     keys: 'Souris ou doigt : visez, et appuyez pour lancer des briques. Clavier : flèches et barre d\'espace, P pour une pause.',
     year: 'Exercice {year}', year_boss: 'Exercice {year} : du lourd arrive',
-    start: { title: 'Vous avez cassé le mur !', text: 'Mauvais moment : les taxes, les charges et les tuiles ont vu le trou. Défendez votre maison avec les briques qui restent. Les étiquettes vertes vous aident : attrapez-les. Les bleues avec un ♥ sont des amis : ne tirez pas dessus, laissez-les rentrer.', button: 'Défendre la maison' },
+    start: { title: 'Vous avez cassé le mur !', text: 'Mauvais moment : les taxes, les charges et les galères ont vu la brèche. Défendez votre maison avec les briques qui restent. Les étiquettes vertes vous aident : attrapez-les. Les bleues avec un ♥ sont des amis : ne tirez pas dessus, laissez-les rentrer.', button: 'Défendre la maison' },
     paused: { title: 'Séance suspendue', text: 'Les envahisseurs prennent un café.', button: 'Reprendre' },
     over: { title: 'Le mur est tombé', text: '{amount} économisés, et {years} exercices clôturés. Dans la vraie vie, payez-les quand même.', button: 'Reconstruire et recommencer' },
     invaders: {

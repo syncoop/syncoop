@@ -1,3 +1,4 @@
+import { inspectContract } from './leaseimport.js';
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
@@ -99,6 +100,28 @@ export default class LeaseLetterService {
     return associates.filter(({ usufruct }) => usufruct > 0).map(({ _id, name, usufruct, total }) => ({ associate: _id, name, ...(isPlain && { quota: usufruct / total }) }));
   }
 
+  async importContract(condo, leaseid, content) {
+    const lease = await sci.leases.getById(condo._id, leaseid);
+    if (!lease) return null;
+    const suggestions = await inspectContract(content);
+    const letter = await sci.letters.create({
+      condo: condo._id, lease: lease._id, kind: 'lease', imported: true, date: getToday(), values: { suggestions }
+    });
+    const documents = this.container.get('document');
+    let doc;
+    try {
+      doc = await documents.upload(condo, content, {
+        name: NAMES.lease + ' - ' + this.container.get('rental').getTenantName(lease), category: 'rentals', readers: []
+      });
+      await sci.letters.set(condo._id, letter._id, { document: doc._id });
+      return { ...letter, document: doc._id };
+    } catch (error) {
+      await sci.letters.remove(condo._id, { _id: letter._id });
+      if (doc) await documents.remove(condo._id, doc._id);
+      throw error;
+    }
+  }
+
   async create(condo, leaseid, { kind, values, call, inspection }) {
     const lease = await this.container.get('rental').getById(condo._id, sci.toId(leaseid));
     if (!lease) {
@@ -173,7 +196,7 @@ export default class LeaseLetterService {
   }
 
   forgetDocument(condoid, docid) {
-    return sci.letters.collection.update({ condo: sci.toId(condoid), document: sci.toId(docid) }, { $unset: { document: '' } });
+    return sci.letters.collection.update({ condo: sci.toId(condoid), document: sci.toId(docid) }, { $unset: { document: '', 'values.suggestions': '' } });
   }
 
   /* ---- Inspections ---- */

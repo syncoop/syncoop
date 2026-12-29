@@ -1,3 +1,4 @@
+import { receiveFile } from './route.js';
 import { estimateRent } from '../../services/market.js';
 import { connectFeed, listFeeds, refreshFeed } from '../../services/seasonconnections.js';
 import * as sci from '../../db/sci.js';
@@ -18,8 +19,8 @@ export default function (app, container) {
    * The changes are tracked with the type of the object, and are written entirely or not at all. The documents and the emails take time and
    * leave the database: they are `external`.
    */
-  const route = function (method, path, permission, handler, objecttype = undefined, external = false) {
-    app[method]('/condominium/:condoid/sci' + path, authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, permission), async (req, res) => {
+  const route = function (method, path, permission, handler, objecttype = undefined, external = false, multipart = false) {
+    app[method]('/condominium/:condoid/sci' + path, authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, permission), ...(multipart ? [receiveFile] : []), async (req, res) => {
       if (req.condo.type !== 'sci') {
         return res.sendStatus(404);
       }
@@ -83,8 +84,16 @@ export default function (app, container) {
   route('get', '/leases', 'read', async (condo, { req }) => (await rentals.getAll(condo._id)).map((lease) => hideContacts(req, lease)));
   route('get', '/lease/:itemid', 'read', async (condo, { req, itemid }) => {
     const lease = await rentals.getById(condo._id, itemid);
-    if (lease) lease.marketRent = await estimateRent(lease, container);
+    if (lease?.refs.property?.type === 'dwelling' && !lease.paymentmonths?.length) {
+      lease.canEstimateRent = (await container.get('module').getActive('market')).some(item => item.method === 'rent');
+    }
     return hideContacts(req, lease);
+  });
+  route('get', '/lease/:itemid/market-rent', 'read', async (condo, { itemid }) => {
+    const lease = await sci.leases.getById(condo._id, itemid);
+    if (!lease) return null;
+    const property = await sci.properties.getById(condo._id, lease.property);
+    return { marketRent: await estimateRent(lease, property, container) };
   });
   route('post', '/lease', 'write', (condo, { body }) => rentals.create(condo._id, body), 'scilease');
   route('put', '/lease/:itemid', 'write', (condo, { body, itemid }) => rentals.update(condo._id, itemid, body), 'scilease');
@@ -120,6 +129,7 @@ export default function (app, container) {
 
   const letters = container.get('leaseletter');
   route('get', '/lease/:itemid/letters', 'write', (condo, { itemid }) => letters.getAll(condo._id, itemid));
+  route('post', '/lease/:itemid/contract', 'write', (condo, { itemid, req }) => letters.importContract(condo, itemid, req.file?.buffer), 'scileaseletter', false, true);
   route('post', '/lease/:itemid/letter', 'write', (condo, { itemid, body }) => letters.create(condo, itemid, body), 'scileaseletter', true);
   route('get', '/letter/:itemid', 'write', (condo, { itemid }) => letters.getById(condo, itemid));
   route('post', '/letter/:itemid/send', 'write', (condo, { itemid }) => letters.send(condo, itemid), 'scileaseletter', true);

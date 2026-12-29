@@ -7,8 +7,18 @@
       <v-table density="compact">
         <tbody>
           <tr v-if="lease.kind"><th>{{ $t('sci.kind.title') }}</th><td>{{ $t('sci.kind.' + lease.kind) }}</td></tr>
-          <tr v-if="lease.current"><th>{{ $t(isFarm ? 'sci.rural.rent' : 'sci.rent') }}</th><td><MoneyValue :value="lease.current.rent" nomark /><template v-if="isFarm"> ({{ $t('sci.rural.paid', { months: months }) }})</template></td></tr>
-          <LocalRent v-if="lease.marketRent" :rent="lease.marketRent" :current="lease.current?.rent" />
+          <tr v-if="lease.current">
+            <th>{{ $t(isFarm ? 'sci.rural.rent' : 'sci.rent') }}</th>
+            <td>
+              <MoneyValue :value="lease.current.rent" nomark />
+              <template v-if="isFarm"> ({{ $t('sci.rural.paid', { months: months }) }})</template>
+              <v-btn v-else-if="lease.canEstimateRent" variant="text" color="primary" size="small" class="ms-2"
+                :icon="marketRent ? 'mdi-chevron-up' : 'mdi-calculator'" :loading="estimating" :aria-expanded="!!marketRent"
+                :title="rentAction" :aria-label="rentAction" @click="toggleRent" />
+            </td>
+          </tr>
+          <LocalRent v-if="marketRent?.rate" :rent="marketRent" :current="lease.current?.rent" />
+          <tr v-else-if="marketRent"><th>{{ $t('sci.market.referenceRent') }}</th><td>{{ $t('sci.market.none') }}</td></tr>
           <tr v-if="lease.current"><th>{{ $t(lease.flatcharges ? 'sci.kind.flat' : (isFarm ? 'sci.rural.charges' : 'sci.charges')) }}</th><td><MoneyValue :value="lease.current.charges" nomark /></td></tr>
           <tr v-if="lease.aid"><th>{{ $t('sci.aid.title') }}</th><td>{{ [$t('sci.aid.' + lease.aid.office), lease.aid.amount > 0 && formatAmount(lease.aid.amount) + ' €', lease.aid.direct && $t('sci.aid.rest', { amount: formatAmount(lease.own) + ' €' })].filter(Boolean).join(' - ') }}</td></tr>
           <tr v-if="lease.vat"><th>{{ $t('sci.vat.rate') }}</th><td>{{ lease.vat }} %</td></tr>
@@ -27,16 +37,16 @@
         <v-btn color="primary" variant="text" @click="pay">{{ $t('sci.pay') }}</v-btn>
         <v-btn variant="text" v-if="lease.late > 0" @click="$router.push({ path: '/condominium/' + condoid + '/late', query: { target: leaseid } })">{{ $t('late.title') }}</v-btn>
         <v-btn v-if="!lease.flatcharges" variant="text" @click="settle">{{ $t('sci.settle') }}</v-btn>
-        <v-btn variant="text" @click="changeTerms">{{ $t('sci.terms') }}</v-btn>
+        <v-btn variant="text" @click="changeTerms()">{{ $t('sci.terms') }}</v-btn>
         <v-btn variant="text" @click="end">{{ $t(lease.enddate ? 'sci.end_change' : 'sci.end') }}</v-btn>
-        <v-btn variant="text" @click="edit">{{ $t('form.edit') }}</v-btn>
+        <v-btn variant="text" @click="edit()">{{ $t('form.edit') }}</v-btn>
         <v-btn variant="text" color="error" @click="remove">{{ $t('form.remove') }}</v-btn>
       </v-card-actions>
     </v-card>
 
     <LeaseAid v-if="canWrite && lease.aidstate" class="mb-6" :lease="lease" :sending="sending" @change="values => run(() => put('/aid', values))" />
 
-    <LeaseDocuments v-if="canWrite" ref="documents" class="mb-6" :lease="lease" />
+    <LeaseDocuments v-if="canWrite" ref="documents" class="mb-6" :lease="lease" @review-terms="changeTerms" @review-lease="edit" />
 
     <v-card>
       <v-card-title>{{ $t('sci.calls') }}</v-card-title>
@@ -100,10 +110,15 @@ export default {
   },
   data: () => ({
     lease: undefined,
+    marketRent: null,
+    estimating: false,
     platform: undefined,
     invoices: {} // By rent
   }),
   computed: {
+    rentAction () {
+      return this.$t(this.marketRent ? 'sci.market.hideRent' : 'sci.market.estimateRent')
+    },
     leaseid () {
       return this.$route.params.leaseid
     },
@@ -141,9 +156,26 @@ export default {
       }
       return type === 'correction' && total > 0 ? 'invoice' : type
     },
+    async toggleRent () {
+      if (this.marketRent) {
+        this.marketRent = null
+        return
+      }
+      const lease = this.lease
+      this.estimating = true
+      try {
+        const { marketRent } = await this.get('/lease/' + lease._id + '/market-rent')
+        if (lease === this.lease) this.marketRent = marketRent || {}
+      } catch (error) {
+        this.showError(error)
+      } finally {
+        this.estimating = false
+      }
+    },
     async refresh () {
       try {
         this.lease = await this.get('/lease/' + this.leaseid)
+        this.marketRent = null
         if (this.canWrite && this.lease.vat) {
           const [accounts, invoices] = await Promise.all(['/einvoices/accounts', '/einvoices?direction=out'].map(path => ConnectorService.call(this.condoid, 'get', path)))
           this.platform = accounts.find(({ connected, broken }) => connected && !broken)
@@ -289,7 +321,9 @@ export default {
     getHelp (key) {
       return this.$t(key) + (this.lease.vat ? '\n\n' + this.$t('sci.correction_help') : '')
     },
-    changeTerms () {
+    changeTerms ({ rent, charges } = {}) {
+      const start = this.lease.startdate.slice(0, 10)
+      const today = getToday()
       this.openForm({
         title: this.$t('sci.terms'),
         text: this.getHelp('sci.terms_help'),
@@ -298,7 +332,7 @@ export default {
           { key: 'rent', label: this.$t(this.isFarm ? 'sci.rural.rent' : 'sci.rent'), type: 'money', required: true },
           { key: 'charges', label: this.$t(this.isFarm ? 'sci.rural.charges' : 'sci.charges'), type: 'money', required: true }
         ],
-        values: { date: getToday(), rent: this.lease.current?.rent, charges: this.lease.current?.charges },
+        values: { date: start > today ? start : today, rent: rent ?? this.lease.current?.rent, charges: charges ?? this.lease.current?.charges },
         save: values => this.put('/terms', values)
       })
     },
@@ -311,12 +345,12 @@ export default {
         save: ({ enddate }) => this.put('/end', { enddate: enddate || null })
       })
     },
-    edit () {
+    edit (suggestions = {}) {
       const { tenants, business, paymentday, deposit, renewaldate, index, note, emails, einvoice, kind, furnished, flatcharges } = this.lease
       this.openForm({
         title: this.$t('sci.lease'),
         fields: values => getLeaseFields(this.$t, values, { type: this.lease.refs.property?.type, regime: this.regime, invoiced: !!this.lease.vat, created: true }),
-        values: { kind, furnished, flatcharges, tenants, businessname: business?.name, businesssiren: business?.siren, paymentday, deposit, renewaldate, note, einvoice, ...emails, indextype: index?.type, indexquarter: index?.quarter, indexvalue: index?.value, ...getAidValues(this.lease) },
+        values: { kind, furnished, flatcharges, tenants, businessname: business?.name, businesssiren: business?.siren, paymentday: suggestions.paymentday ?? paymentday, deposit: suggestions.deposit ?? deposit, renewaldate, note, einvoice, ...emails, indextype: index?.type, indexquarter: index?.quarter, indexvalue: index?.value, ...getAidValues(this.lease) },
         save: values => this.put('', getLeaseValues(values))
       })
     },

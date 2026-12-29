@@ -45,8 +45,8 @@ async function readItems(pdf, max) {
   return (await extractTextItems(pdf, { pages: Array.from({ length: Math.min(pdf.numPages, max) }, (_, index) => index + 1) })).items;
 }
 
-export async function readPages(pdf) {
-  return (await readItems(pdf, MAX_PAGES)).map(toLines).join('\n');
+export async function readPages(pdf, max = MAX_PAGES) {
+  return (await readItems(pdf, max)).map(toLines).join('\n');
 }
 
 /** The rows of each page, with the place of their words: [{ y, size, items: [{ str, x, width, fontSize }] }]. */

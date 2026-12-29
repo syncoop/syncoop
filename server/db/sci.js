@@ -281,6 +281,7 @@ export const letters = new Store('scileaseletters', {
   date: Joi.date().required(),
   call: oid(),
   inspection: oid(),
+  imported: Joi.boolean(),
   values: Joi.object().max(60).required(),
   document: oid(),
   sent: Joi.array().items(Joi.date())

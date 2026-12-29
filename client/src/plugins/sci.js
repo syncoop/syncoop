@@ -51,6 +51,7 @@ const en = {
   energyclass: 'Energy class (DPE)',
   energyclass_help: 'The rent of a dwelling with the class F or G cannot increase.',
   market: {
+    estimateRent: 'Estimate rent', hideRent: 'Hide rent estimate',
     referenceRent: 'Estimated rent excluding charges', median: 'Median monthly rent excluding charges', month: 'month', allHomes: 'All homes',
     rentDifference: 'Current rent: {amount} ({difference} compared with the estimate).', rentMean: 'Each source has equal weight in the average per m².',
     rentPeers: '{count} comparable homes', rentRules: 'Average monthly rent per m² excluding charges for other active leases of the same kind in this SCI. Same building or municipality, same housing type and floor area within 30%.',
@@ -374,6 +375,7 @@ const fr = {
   energyclass: 'Classe énergie (DPE)',
   energyclass_help: 'Le loyer d\'un logement classé F ou G ne peut pas augmenter.',
   market: {
+    estimateRent: 'Estimer le loyer', hideRent: 'Masquer l’estimation du loyer',
     referenceRent: 'Loyer estimé hors charges', median: 'Médiane mensuelle hors charges', month: 'mois', allHomes: 'Tous logements',
     rentDifference: 'Loyer actuel de {amount} ({difference} par rapport à l’estimation).', rentMean: 'Chaque source a le même poids dans la moyenne au m².',
     rentPeers: '{count} logements comparables', rentRules: 'Moyenne des loyers mensuels hors charges au m² des autres baux actifs de même nature dans cette SCI. Même immeuble ou commune, même type de logement et surface à ±30 %.',

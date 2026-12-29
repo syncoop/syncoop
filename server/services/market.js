@@ -72,8 +72,7 @@ export async function propertyContext(condo, target) {
 
 const types = { dwelling: 'apt_maison', flat: 'appartement', house: 'maison', commercial: 'local' };
 
-export async function estimateRent(lease, container) {
-  const property = lease?.refs.property;
+export async function estimateRent(lease, property, container) {
   if (property?.type !== 'dwelling' || lease.paymentmonths?.length) return;
   const modules = (await container.get('module').getActive('market')).filter(item => item.method === 'rent');
   if (!modules.length) return;
