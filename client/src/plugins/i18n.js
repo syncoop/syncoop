@@ -41,6 +41,8 @@ const messages = {
       alpha: 'The {field} field may only contain alphabetic characters'
     },
     menu: {
+      search: 'Search the menu',
+      noResults: 'No matching pages',
       login: 'Login',
       register: 'Register',
       home: 'Home',
@@ -858,6 +860,8 @@ const messages = {
       alpha: 'Le champ {field} ne peut contenir que des lettres'
     },
     menu: {
+      search: 'Rechercher dans le menu',
+      noResults: 'Aucune rubrique trouvée',
       login: 'Authentification',
       register: 'Inscription',
       home: 'Accueil',
