@@ -8,11 +8,12 @@ Depuis la racine du dépôt, après installation des dépendances du client et d
 
 ```sh
 node server/scripts/test-browser.js client/public/visuels/fr captures
+node server/scripts/test-browser.js client/public/visuels/fr guides
 npm --prefix client run build
 node server/scripts/test-public-pages.js
 ```
 
-La première commande utilise Puppeteer et une base temporaire avec les trois exemples de développement. Elle remplace les neuf WebP. Vérifier visuellement les images avant publication. Ne jamais utiliser un compte ou un export de production pour illustrer ces pages.
+Les deux premières commandes utilisent Puppeteer sur une base temporaire. La première renouvelle les vues générales, la seconde génère les douze vues détaillées, dont le tableau des versements et la fiche de visite. Le schéma d’auto-hébergement se trouve dans `client/public/visuels/fr/installation.svg`. Vérifier visuellement les images avant publication. Ne jamais utiliser un compte ou un export de production pour illustrer ces pages.
 
 Le test de la dernière commande parcourt les pages compilées à deux largeurs, contrôle les URL canoniques, les titres principaux et les trois calculs.
 

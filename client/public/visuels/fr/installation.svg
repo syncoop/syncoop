@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="664" viewBox="0 0 960 664" role="img" aria-labelledby="title description">
+  <title id="title">Syncoop avec Docker Compose</title>
+  <desc id="description">Le navigateur accède au service web Caddy en HTTPS. Les requêtes API vont au serveur Node.js qui accède à MongoDB et aux fichiers.</desc>
+  <rect width="960" height="664" fill="#f3f8fe" rx="26"/>
+  <g font-family="system-ui,sans-serif" text-anchor="middle" fill="#163853">
+    <g font-size="29" font-weight="650">
+      <text x="480" y="58">Navigateur</text>
+      <rect x="160" y="135" width="640" height="107" rx="18" fill="#1265b5"/>
+      <text x="480" y="181" fill="white">Web · Caddy</text>
+      <rect x="160" y="310" width="640" height="107" rx="18" fill="#164164"/>
+      <text x="480" y="356" fill="white">Serveur · Node.js</text>
+      <rect x="36" y="508" width="426" height="116" rx="18" fill="#d9eaff"/>
+      <text x="249" y="555">MongoDB</text>
+      <rect x="498" y="508" width="426" height="116" rx="18" fill="#d4f1ed"/>
+      <text x="711" y="555">Volume uploads</text>
+    </g>
+    <g font-size="24">
+      <text x="545" y="105">HTTPS</text>
+      <text x="480" y="218" fill="white">Pages publiques et application Vue</text>
+      <text x="545" y="283">/api</text>
+      <text x="480" y="393" fill="white">Traitement des requêtes</text>
+      <text x="249" y="593">Données de gestion</text>
+      <text x="711" y="593">Pièces et documents</text>
+    </g>
+  </g>
+  <path d="M480 77V128m-10-10 10 10 10-10 M480 242V303m-10-10 10 10 10-10 M480 417V459H249V501m-10-10 10 10 10-10 M480 459H711V501m-10-10 10 10 10-10" fill="none" stroke="#4779a1" stroke-width="4" stroke-linejoin="round"/>
+</svg>

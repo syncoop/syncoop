@@ -8,8 +8,8 @@ export const guides = {
       ['Retrouver les soldes', 'Comparez le solde de banque du tableau de bord au dernier relevé. Contrôlez séparément les sommes dues par les copropriétaires et le fonds de travaux.'],
       ['Préparer la prochaine AG', 'Dans Gouvernance, relevez les dates du mandat et les seuils de consultation. Ouvrez ensuite l’ordre du jour pour vérifier les points à renouveler et les contrats à joindre.']
     ],
-    screen: 'copro-meeting',
-    caption: 'Dans l’assemblée des Lilas, retrouvez les trois décisions à préparer, de l’approbation des comptes à la désignation du syndic.',
+    screen: 'copro-lots',
+    caption: 'Les trois lots de la résidence et leurs tantièmes permettent de contrôler la répartition avant le premier appel.',
     faq: ['Comment retrouver une décision de l’ancien syndic ?', 'L’historique de gouvernance conserve les décisions enregistrées et renvoie à l’assemblée lorsqu’elle est liée. Pour une décision antérieure à la reprise, vous pouvez saisir sa date d’effet et ajouter une note indiquant où retrouver le procès-verbal.']
   },
   'gestion-copropriete': {
@@ -20,8 +20,8 @@ export const guides = {
       ['Avant le vote', 'Dans les pièces justificatives de l’assemblée, sélectionnez les devis et associez-les aux résolutions concernées. Un devis commun à plusieurs points ne figure qu’une fois dans la liste générale.'],
       ['Après les travaux', 'Rattachez la facture à la dépense et au budget concerné. Dans les comptes, vérifiez le règlement puis conservez le justificatif pour la revue de fin d’exercice.']
     ],
-    screen: 'copro-meeting',
-    caption: 'L’ordre du jour et les pièces de la séance donnent deux points d’entrée pour retrouver un devis.',
+    screen: 'copro-documents',
+    caption: 'Dans la liste des documents, les factures se retrouvent par nom, catégorie ou année.',
     faq: ['Un proche peut-il recevoir les notifications ?', 'Un copropriétaire peut inviter un proche à recevoir certaines notifications en copie. Après confirmation, le proche reçoit les messages concernés sans obtenir d’accès au dossier, de pièce jointe ni de lien de vote, de signature ou de paiement.']
   },
   'comptabilite-copropriete': {
@@ -32,8 +32,8 @@ export const guides = {
       ['Comparer les appels aux règlements', 'Dans l’exemple, les deux premiers versements de 900 € et 700 € couvrent 1 600 €. Il reste 400 € à encaisser sur cet appel. Vérifiez la date d’exigibilité avant de préparer une relance.'],
       ['Distinguer les dépenses', 'La facture d’eau de 180 € est rattachée au budget courant. La cotisation de 500 € au fonds de travaux a son propre budget. Ces montants répondent à deux questions différentes lors de la revue des comptes.']
     ],
-    screen: 'copro-dashboard',
-    caption: 'Le tableau de bord affiche le solde bancaire de la résidence. Pour comprendre ce montant, consultez le détail des mouvements du compte.',
+    screen: 'copro-expenses',
+    caption: 'La dépense de 180 € de la Compagnie des Eaux apparaît dans la liste des factures de la résidence.',
     faq: ['Comment préparer les comptes pour l’AG ?', 'Sélectionnez l’exercice clôturé pour préparer les comptes à joindre à la convocation. Vérifiez les annexes, puis associez les factures à partager. Après le vote, l’approbation peut être enregistrée depuis les décisions adoptées.']
   },
   'assemblee-generale': {
@@ -44,8 +44,8 @@ export const guides = {
       ['Budget prévisionnel', 'Vérifiez les dates de l’exercice proposé et le total du budget. Si la ventilation comptable manque après le vote, répartissez le montant par compte et par clé avant de l’enregistrer.'],
       ['Désignation du syndic', 'Relisez le nom du candidat, les dates du mandat et les honoraires. Le montant TTC est calculé à partir du forfait HT et du taux de TVA. Pensez à joindre le contrat au point concerné.']
     ],
-    screen: 'copro-accounting',
-    caption: 'L’exercice dont les comptes sont soumis au vote peut différer de celui du budget à venir. Vérifiez les deux périodes dans la comptabilité.',
+    screen: 'copro-papers',
+    caption: 'Dans les pièces justificatives, le gestionnaire sélectionne les documents à partager et les rattache aux points de l’ordre du jour.',
     faq: ['Quelles décisions peut-on appliquer après la séance ?', 'Après clôture, le gestionnaire sélectionne les décisions reconnues parmi celles qui ont été adoptées. Les mandats, seuils et budgets peuvent ainsi être repris. Une résolution amendée demande une vérification manuelle et les appels de fonds restent en brouillon.']
   },
   'gestion-sci': {
@@ -68,8 +68,8 @@ export const guides = {
       ['Contrôler une réparation', 'La facture de plomberie de 240 € concerne la boutique. L’exemple enregistre 40 € de TVA. Vérifiez le montant total, la ventilation et le rattachement au bien à partir de la pièce.'],
       ['Passer des opérations au résultat', 'Consultez les états de l’exercice puis les formulaires disponibles pour la société. Avant de reprendre un montant, vérifiez l’exercice sélectionné et les opérations restant à confirmer.']
     ],
-    screen: 'sci-dashboard',
-    caption: 'Les indicateurs de trésorerie et de loyers en retard orientent les vérifications à faire avant la clôture.',
+    screen: 'sci-operations',
+    caption: 'Les lignes de l’exercice permettent de distinguer les versements de la boutique de ceux de l’appartement.',
     faq: ['Où retrouver les investissements de la SCI ?', 'L’onglet des immobilisations regroupe les éléments enregistrés pour les biens de la société. Vous pouvez y contrôler leur valeur et leur durée avant d’examiner les amortissements de l’exercice.']
   },
   'gestion-locative': {
@@ -81,8 +81,8 @@ export const guides = {
       ['Suivre le paiement', 'Comparez les échéances et les règlements du locataire. Si une somme manque, ouvrez le détail du bail pour retrouver la période concernée avant de préparer une relance.'],
       ['Préparer la régularisation', 'Pour la maison, consultez les provisions versées sur la période et les charges à répartir. Vérifiez le détail du calcul avant de communiquer le solde au locataire.']
     ],
-    screen: 'location-dashboard',
-    caption: 'Depuis le tableau de bord du bailleur, passez des loyers en retard aux baux concernés.',
+    screen: 'location-lease',
+    caption: 'La fiche du deux-pièces indique le loyer de 750 €, le forfait de charges de 50 € et le dépôt de garantie.',
     faq: ['Où retrouver les documents d’une location ?', 'La fiche du bail permet de consulter les échéances et de retrouver les documents liés à la location, notamment les courriers et les états des lieux. Les documents du propriétaire restent accessibles dans son dossier.']
   },
   lmnp: {
@@ -93,8 +93,8 @@ export const guides = {
       ['Retrouver les immobilisations', 'Pour le deux-pièces acheté 140 000 €, le dossier distingue 20 000 € de terrain et 120 000 € de construction. Le mobilier de 7 000 € est enregistré sur une ligne distincte. Ces valeurs sont propres à l’exemple.'],
       ['Lire la comparaison', 'Dans le résultat, repérez le régime utilisé, les recettes retenues et les amortissements pris en compte. Vérifiez aussi l’indication d’exercice estimé ou clôturé avant de comparer les montants.']
     ],
-    screen: 'location-seasonal',
-    caption: 'Les séjours du studio expliquent la part des recettes issue de la location de courte durée.',
+    screen: 'location-assets',
+    caption: 'Le tableau des immobilisations distingue le terrain, la construction et le mobilier pour chaque logement.',
     faq: ['Pourquoi les loyers de la maison ne figurent-ils pas dans ce total ?', 'Le bail de la maison est enregistré en location nue. Ses recettes se consultent dans le volet des revenus fonciers du même dossier.']
   },
   'location-saisonniere': {
@@ -106,8 +106,8 @@ export const guides = {
       ['Comparer les plateformes', 'Le dossier comporte aussi des séjours en juillet et en août. Comparez les nuitées, le montant brut, les frais et le net par plateforme pour expliquer les écarts entre les mois.'],
       ['Retrouver le total annuel', 'Les recettes de location et de ménage du studio s’élèvent à 5 895 € sur les trois mois. Le total des virements est inférieur puisque les commissions ont été retenues.']
     ],
-    screen: 'location-dashboard',
-    caption: 'Le studio de vacances et les logements loués à l’année partagent le même dossier de bailleur.',
+    screen: 'location-payouts',
+    caption: 'La ligne de juin détaille les 14 nuitées, les frais de ménage, la commission et le versement net de 953 €.',
     faq: ['Que peut-on vérifier pour chaque logement ?', 'Le récapitulatif par bien indique notamment les nuitées, le prix moyen et le taux d’occupation calculés à partir des périodes saisies. Vérifiez les dates et le nombre de nuits lorsque plusieurs plateformes sont utilisées.']
   },
   'auto-hebergement': {
@@ -118,8 +118,6 @@ export const guides = {
       ['Préparer la configuration', 'Copiez le modèle .env.example et renseignez le domaine, les secrets et la messagerie. Le service web distribue l’interface et transmet les requêtes de l’application à l’API Node.js. MongoDB stocke les données et un volume conserve les fichiers envoyés.'],
       ['Contrôler les sauvegardes', 'Le point de contrôle /api/health permet de surveiller la base, les tâches et les sauvegardes. Copiez les archives quotidiennes hors du serveur, puis testez la restauration sur une installation vierge. Ouvrez un dossier et un justificatif pour vérifier le résultat.']
     ],
-    screen: 'copro-dashboard',
-    caption: 'Une seule installation permet de passer des baux d’une SCI au tableau de bord d’une copropriété, selon les droits de l’utilisateur.',
     faq: ['Faut-il charger les exemples dans ma base ?', 'Non. La démonstration facultative lit des fichiers fictifs fournis avec le serveur. Elle reste désactivée par défaut. Pour l’afficher, activez DEMO_ENABLED dans la configuration Compose et reconstruisez le client et le serveur.']
   }
 }

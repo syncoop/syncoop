@@ -6,9 +6,9 @@ const repo = 'https://github.com/syncoop/syncoop'
 const path = slug => '/fr/' + (slug ? slug + '/' : '')
 const anchor = (slug, text) => `<a href="${path(slug)}">${text}</a>`
 const subjects = {
-  copro: ['Copropriété', 'Résidence des Lilas', ['dashboard', 'accounting', 'meeting']],
-  sci: ['SCI', 'SCI du Rhin', ['dashboard', 'accounting', 'rentals']],
-  location: ['Location en nom propre', 'Locations de Chloé', ['dashboard', 'rentals', 'seasonal']]
+  copro: ['Copropriété', 'Résidence des Lilas', ['lots', 'calls', 'papers']],
+  sci: ['SCI', 'SCI du Rhin', ['rentals', 'operations', 'results']],
+  location: ['Location en nom propre', 'Locations de Chloé', ['lease', 'seasonal', 'furnished']]
 }
 const tours = {
   copro: {
@@ -24,12 +24,35 @@ const tours = {
     visit: 'Comparez le forfait de charges du deux-pièces aux provisions de la maison. Dans les locations saisonnières, retrouvez les 14 nuitées de juin et vérifiez comment la commission ramène le versement à 953 €.'
   }
 }
-const labels = { dashboard: 'Tableau de bord', accounting: 'Comptabilité', meeting: 'Assemblée générale', rentals: 'Baux', seasonal: 'Séjours' }
+const labels = {
+  dashboard: 'Tableau de bord',
+  accounting: 'Comptabilité',
+  meeting: 'Ordre du jour de l’assemblée générale',
+  rentals: 'Baux et échéances',
+  seasonal: 'Revenus par logement et par plateforme',
+  visits: 'Inspection de la toiture',
+  lots: 'Lots, propriétaires et tantièmes',
+  documents: 'Classement des factures',
+  calls: 'Quotes-parts des lots sur l’appel de fonds',
+  expenses: 'Dépenses de la copropriété',
+  papers: 'Sélection des justificatifs de l’assemblée',
+  results: 'Comptes annuels de la SCI',
+  operations: 'Journal des opérations de la SCI',
+  lease: 'Bail du deux-pièces meublé',
+  furnished: 'Comparaison du micro-BIC et du régime réel',
+  assets: 'Immobilisations et amortissements',
+  payouts: 'Détail des versements saisonniers'
+}
 function picture (name, lazy = false) {
+  if (name === 'installation') {
+    return `<figure><a href="/visuels/fr/installation.svg"><img src="/visuels/fr/installation.svg" width="960" height="664" alt="Caddy transmet les requêtes à l’API Node.js qui accède à MongoDB et au volume des documents."></a><figcaption>Architecture de Syncoop avec Docker Compose</figcaption></figure>`
+  }
   const [type, screen] = name.split('-')
+  if (!subjects[type] || !labels[screen]) throw new Error('Unknown screenshot: ' + name)
   const caption = labels[screen] + ' · ' + subjects[type][1]
   const src = '/visuels/fr/' + name + '.webp'
-  return `<figure><a href="${src}"><img width="1440" height="970" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} src="${src}" alt="${caption} dans Syncoop"></a><figcaption>${caption} · Données fictives</figcaption></figure>`
+  const dimensions = name === 'location-payouts' ? 'width="1128" height="171"' : 'width="1440" height="970"'
+  return `<figure><a href="${src}"><img ${dimensions} ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} src="${src}" alt="${caption} dans Syncoop"></a><figcaption>${caption} · Données fictives</figcaption></figure>`
 }
 function walkthrough (guide) {
   const { title, intro, steps, screen, caption, table } = guide
@@ -39,8 +62,13 @@ function walkthrough (guide) {
   </table></div>` : ''
   return `<section class="walkthrough">
     <small>Exemple pratique</small><h2>${title}</h2><p>${intro}</p>${rows}
-    <div class="columns"><ol>${steps.map(([action, detail]) => `<li><h3>${action}</h3><p>${detail}</p></li>`).join('')}</ol>
-    <div>${picture(screen, true)}<p class="reading">${caption}</p></div></div>
+    <div class="columns${screen === 'location-payouts' ? ' full-table' : ''}"><ol>${steps.map(([action, detail]) => `<li><h3>${action}</h3><p>${detail}</p></li>`).join('')}</ol>
+    ${screen ? `<div>${picture(screen, true)}<p class="reading">${caption}</p></div>` : `<div class="focus">
+      <h3>Où sont conservées les données ?</h3>
+      <dl><dt><code>database</code></dt><dd>Base MongoDB des dossiers et des écritures.</dd>
+      <dt><code>uploads</code></dt><dd>Documents et justificatifs déposés dans Syncoop.</dd>
+      <dt><code>backups</code></dt><dd>Archives quotidiennes. Le paramètre BACKUP_PATH permet de choisir un autre emplacement.</dd></dl>
+    </div>`}</div>
   </section>`
 }
 
@@ -53,7 +81,7 @@ function layout (slug, title, lead, image, body) {
 <link rel="canonical" href="${url}"><link rel="icon" href="/favicon.ico">
 <meta property="og:type" content="website"><meta property="og:url" content="${url}">
 <meta property="og:title" content="${title} | Syncoop"><meta property="og:description" content="${lead}">
-<meta property="og:image" content="${brand}/visuels/fr/${image}.webp">
+<meta property="og:image" content="${brand}/visuels/fr/${image === 'installation' ? 'installation.svg' : image + '.webp'}">
 <link rel="stylesheet" href="/visuels/fr/site.css">
 </head><body><div id="app"><div class="fr-content">${body}</div></div></body></html>`
 }

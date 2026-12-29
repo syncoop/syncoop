@@ -1,5 +1,5 @@
 // Use the built application in a real browser, with its own database: every page is opened, and the main actions are done with the mouse and the keyboard.
-// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example|captures: only this part]
+// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example|captures|guides: only this part]
 import { execFileSync, spawn } from 'node:child_process';
 import { createCipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -346,6 +346,65 @@ async function exportExamples() {
     writeFileSync(path.join(output, slug + '.json'), json + '\n');
     await user.page.browserContext().close();
   }
+}
+
+async function captureGuides() {
+  if (!output) throw new Error('Provide an output directory');
+  const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
+  const call = api(session.accessToken);
+  const user = await openPage(JSON.stringify(session));
+  const { page } = user;
+  await page.setViewport({ width: 1440, height: 970 });
+  const capture = async (name, route, prepare) => {
+    try {
+      await user.go(route);
+      if (prepare) await prepare();
+      await page.evaluate(() => document.fonts.ready);
+      await wait(750);
+      const text = await page.$eval('main', el => el.innerText.replace(/\s+/g, ' '));
+      console.log(name, text.slice(0, 115), text.slice(-60));
+      const frame = name === 'location-payouts' ? (await page.$$('main table')).at(-1) : page;
+      await frame.screenshot({ path: path.join(output, name + '.webp'), quality: 90 });
+    } catch (error) { problems.push(name + ': ' + error.message); }
+  };
+  const condo = await db.collection('condominiums').findOne({ name: 'Résidence des Lilas' });
+  const sci = await db.collection('condominiums').findOne({ name: 'SCI du Rhin' });
+  const owner = await db.collection('condominiums').findOne({ name: 'Locations de Chloé' });
+  const base = '/condominium/' + condo._id;
+  const rental = '/condominium/' + owner._id;
+  const meeting = await db.collection('assemblies').findOne({ condo: condo._id });
+  const fund = (await call('GET', base + '/fundraisings')).find(f => f.state === 'published');
+  const lease = (await call('GET', rental + '/sci/leases')).find(l => l.kind === 'furnished');
+  await capture('copro-lots', base + '/details');
+  await capture('copro-expenses', base + '/expenses');
+  await capture('copro-calls', base + '/worksfund?call=' + fund._id, () => user.press('Quotes-parts'));
+  await capture('copro-papers', base + '/meeting/' + meeting._id, () => user.press('Pièces justificatives'));
+  await capture('copro-documents', base + '/document');
+  await capture('sci-results', '/condominium/' + sci._id + '/result?tab=accounts');
+  await capture('sci-operations', '/condominium/' + sci._id + '/operations', async () => {
+    await page.click('main .v-select .v-field');
+    await page.waitForSelector('.v-overlay--active .v-list-item');
+    await page.evaluate(year => [...document.querySelectorAll('.v-overlay--active .v-list-item')].find(item => item.innerText.trim() === year).click(), String(YEAR - 1));
+    await user.expect('Loyer boutique');
+  });
+  await capture('location-lease', rental + '/lease/' + lease._id);
+  await capture('location-furnished', rental + '/result?tab=furnished');
+  await capture('location-assets', rental + '/result?tab=assets');
+  await capture('location-payouts', rental + '/seasonal', async () => {
+    await user.expect('Booking');
+    await user.expect('953,00');
+  });
+  for (const [title, offset, done] of [['Contrôle des accès', -28, true], ['Inspection de la toiture', -7, true], ['Suivi de l’infiltration', 12, false]]) {
+    await call('POST', '/hoa/' + condo.hoa + '/visits/' + condo._id + '/record', {
+      kind: 'visit', condo: String(condo._id), title, date: day(offset), done,
+      checks: [{ label: title, ok: offset === -28 }]
+    });
+  }
+  await capture('copro-visits', base + '/visits', async () => {
+    await user.expect('Inspection de la toiture');
+    await page.evaluate(() => [...document.querySelectorAll('main .v-list-item')].find(item => item.innerText.includes('Inspection de la toiture')).click());
+  });
+  await user.page.browserContext().close();
 }
 
 async function captureExamples() {
@@ -2102,7 +2161,9 @@ try {
   db = mongo.db();
   const { terms, processing } = Object.fromEntries([...readFileSync(path.join(server, 'config.js'), 'utf8').matchAll(/(terms|processing): '([\d-]+)'/g)].map(([, key, value]) => [key, value]));
   browser = await puppeteer.launch({ headless: true, browser: process.env.BROWSER_NAME || 'chrome', ...(process.env.BROWSER_PATH && { executablePath: process.env.BROWSER_PATH }), args: (process.env.BROWSER_ARGUMENTS || '').split(' ').filter(Boolean) });
-  if (only === 'demo-data') {
+  if (only === 'guides') {
+    await captureGuides();
+  } else if (only === 'demo-data') {
     await exportExamples();
   } else if (only === 'captures') {
     await captureExamples();

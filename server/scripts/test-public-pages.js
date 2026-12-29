@@ -18,6 +18,7 @@ try {
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()); });
   for (const width of [375, 1440]) {
     await page.setViewport({ width, height: 900 });
+    const used = new Set();
     for (const key of generate().keys()) {
       if (!key.endsWith('html')) continue;
       const url = '/' + key.replace('index.html', '');
@@ -31,6 +32,22 @@ try {
       assert.ok(await page.$('.v-app-bar .top-logo-link'));
       assert.ok(await page.$('.app-footer a[href="/legal"]'));
       assert.ok(await page.$('.v-app-bar .v-btn'));
+      const pictures = await page.$$eval('.fr-content figure img', async images => {
+        await Promise.all(images.map(image => {
+          image.loading = 'eager';
+          return image.decode();
+        }));
+        return images.map(image => image.getAttribute('src'));
+      });
+      if (url === '/fr/auto-hebergement/') {
+        assert.deepEqual(pictures, ['/visuels/fr/installation.svg']);
+      } else if (await page.$('.walkthrough')) {
+        assert.equal(pictures.length, 2, url);
+        for (const src of pictures) {
+          assert.ok(!used.has(src), 'Repeated guide screenshot ' + src);
+          used.add(src);
+        }
+      }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), url);
     }
     console.log('OK', width);

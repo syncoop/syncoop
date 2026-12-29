@@ -26,6 +26,8 @@
   .walkthrough>p,.focus p,.questions p{max-width:78ch}
   .walkthrough h2{margin-top:.45rem}
   .walkthrough .columns{margin:2rem 0 0;grid-template-columns:repeat(2,minmax(0,1fr));gap:2rem}
+  .walkthrough .columns.full-table{grid-template-columns:minmax(0,1fr);gap:0}
+  .full-table ol{max-width:78ch}
   .walkthrough ol{padding-left:1.55rem}
   .walkthrough li{padding-left:.4rem;margin-bottom:1.4rem}
   .walkthrough li::marker{font-weight:700;color:#1265b5}
@@ -34,6 +36,8 @@
   .reading{color:#395673;font-size:.95rem}
   .numbers,.focus{background:white;border:1px solid #d5e2ef;border-radius:.85rem}
   .focus{padding:clamp(1rem,3vw,2rem);margin-block:1.2rem}
+  .focus dt{margin-top:1rem;font-weight:700;color:#095ca6}
+  .focus dd{margin:0}
   .focus p{margin-bottom:0}
   .questions article{margin-top:1.4rem}
   table{width:100%;border-collapse:collapse;font-size:clamp(.85rem,2vw,1rem)}
