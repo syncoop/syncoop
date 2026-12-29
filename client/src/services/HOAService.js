@@ -9,6 +9,22 @@ class HOAService extends BaseService {
     super(API_URL)
   }
 
+  officeReport (hoa, record) {
+    return this.api.get(API_URL + hoa + '/office/record/' + record + '/report', { responseType: 'blob' }).then(this.returnResponse)
+  }
+
+  officeFile (hoa, record, file, upload) {
+    const url = API_URL + hoa + '/office/record/' + record + '/files'
+    if (!upload) return this.api.get(url + '/' + file, { responseType: 'blob' }).then(this.returnResponse)
+    const form = new FormData()
+    form.append('file', upload)
+    return this.api.post(url, form, { headers: { 'Content-Type': 'multipart/form-data' } }).then(this.returnResponse)
+  }
+
+  office (hoa, path = '', data) {
+    return this.api({ url: API_URL + hoa + '/office' + path, method: !data ? 'get' : path === '/portfolio' ? 'put' : 'post', data }).then(this.returnResponse)
+  }
+
   openSupport (hoa, reason, proof = {}) {
     return this.api.post(API_URL + hoa + '/support', { reason, ...proof }).then(this.returnResponse)
   }
@@ -97,9 +113,9 @@ class HOAService extends BaseService {
       .then(this.returnResponse)
   }
 
-  addManager (hoaid, email, role) {
+  addManager (hoaid, email, role, restricted) {
     return this.api
-      .post(API_URL + hoaid + '/manager', { email, role })
+      .post(API_URL + hoaid + '/manager', { email, role, restricted })
       .then(this.returnResponse)
   }
 

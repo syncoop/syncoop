@@ -672,6 +672,10 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  notificationCopies (condo, email, remove) {
+    return this.api({ url: API_URL + condo + '/copies' + (remove ? '/' + remove : ''), method: remove ? 'delete' : email ? 'post' : 'get', data: email ? { email } : undefined }).then(this.returnResponse)
+  }
+
   sendFundraising (condoid, fundraisingid, index) {
     return this.api
       .post(API_URL + condoid + '/fundraising/' + fundraisingid + '/send', { index })

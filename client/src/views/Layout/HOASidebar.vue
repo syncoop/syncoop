@@ -13,20 +13,23 @@
   </v-navigation-drawer>
 </template>
 <script>
+import { useAuthStore } from '@/store/auth'
+import { support } from '@/services/support'
 import ConnectorService from '@/services/ConnectorService'
 import SectionHeader from './SectionHeader.vue'
 
 export default {
+  inject: ['organisation'],
   components: { SectionHeader },
   data: () => ({
     hasPlan: false
   }),
   watch: {
     /** Only the owner of the organisation can order it, when there is one. */
-    '$route.params.hoaid': {
+    'organisation._id': {
       immediate: true,
       async handler (hoaid) {
-        this.hasPlan = !!hoaid && await ConnectorService.callOrganisation(hoaid, 'get', '/plan').then(({ enabled }) => enabled, () => false)
+        this.hasPlan = !!hoaid && !support.value && this.organisation.owner === useAuthStore().user?._id && await ConnectorService.callOrganisation(hoaid, 'get', '/plan').then(({ enabled }) => enabled, () => false)
       }
     }
   },

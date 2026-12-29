@@ -102,6 +102,12 @@ const routes = [
         component: () => import('../views/Sign.vue')
       },
       {
+        path: 'copies',
+        name: 'Email copies',
+        meta: { breadCrumb: 'copies.title' },
+        component: () => import('../views/CopyInvitation.vue')
+      },
+      {
         path: 'delivery/:token',
         name: 'Digital Delivery',
         meta: { breadCrumb: 'mail.tracked' },

@@ -25,6 +25,7 @@
         <v-text-field v-model="email" :disabled="sending" :label="$t('user.email')" :hint="$t('hoa.managers.hint')" persistent-hint
           :rules="$rules('required|email', $t('user.email'))" validate-on="submit" required></v-text-field>
         <v-select v-model="role" class="mt-3" :items="roles" item-title="label" item-value="value" :label="$t('hoa.managers.role')" :disabled="sending"></v-select>
+        <v-checkbox v-if="organisation?.profile === 'professional'" v-model="restricted" :label="$t('office.restricted')" />
         <v-btn class="mt-3" type="submit" :disabled="sending" color="primary" variant="text">{{ $t('form.add') }}</v-btn>
       </v-form>
     </v-card-text>
@@ -52,8 +53,10 @@ import UIService from '@/services/UIService'
 
 export default {
   name: 'HOAManagers',
+  inject: { organisation: { default: null } },
   props: ['hoaid'],
   data: () => ({
+    restricted: true,
     managers: [],
     email: null,
     role: 'manager',
@@ -92,7 +95,7 @@ export default {
       }
     },
     async add () {
-      if (await this.change(HOAService.addManager(this.hoaid, this.email, this.role))) {
+      if (await this.change(HOAService.addManager(this.hoaid, this.email, this.role, this.restricted))) {
         this.$refs.form.reset()
         this.$nextTick(() => {
           this.role = 'manager'

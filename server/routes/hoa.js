@@ -1,3 +1,4 @@
+import { officeRoutes } from './office.js';
 import { allocate } from '../services/subscriptions.js';
 import config from '../config.js';
 import { getOrganisation } from '../services/PlanService.js';
@@ -7,6 +8,7 @@ import { sendError } from './errors.js';
 export default function (app, container) {
   const authService = container.get('authentication');
   const hoas = container.get('hoa');
+  officeRoutes(app, container);
 
   const trackHOA = function (req, hoa, action) {
     container.get('track').create({
@@ -104,7 +106,7 @@ export default function (app, container) {
   });
 
   app.post('/hoa/:hoaid/manager', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
-    hoas.addManager(req.hoa, req.body?.email, req.body?.role).then((managers) => {
+    hoas.addManager(req.hoa, req.body?.email, req.body?.role, req.body?.restricted).then((managers) => {
       res.json(managers);
       trackHOA(req, req.params.hoaid, 'manageradded');
     }).catch((error) => sendError(res, error));
@@ -206,11 +208,11 @@ export default function (app, container) {
   planRoute('post', '/check', (hoa, { body }) => plan.checkPayment(hoa, body.payment));
 
   app.get('/hoa/:hoaid/overview', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {
-    hoas.getOverview(req.params.hoaid).then((entities) => res.json(entities)).catch((error) => sendError(res, error));
+    hoas.getOverview(req.params.hoaid, req.user._id).then((entities) => res.json(entities)).catch((error) => sendError(res, error));
   });
 
   app.get('/hoa/:hoaid/condominiums', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'read'), (req, res) => {
-    hoas.getAllCondominiums(req.params.hoaid, req.query.archived === 'true').then((condominiums) => container.get('picture').addCovers(condominiums)).then((condominiums) => {
+    hoas.getAllCondominiums(req.params.hoaid, req.query.archived === 'true', req.user._id).then((condominiums) => container.get('picture').addCovers(condominiums)).then((condominiums) => {
       res.json(condominiums);
     }).catch((error) => sendError(res, error));
   });

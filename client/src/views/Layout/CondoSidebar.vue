@@ -29,6 +29,7 @@
 import { mapStores } from 'pinia'
 import SectionHeader from './SectionHeader.vue'
 import { useCondoStore } from '@/store/condo'
+import { support } from '@/services/support'
 import ConnectorService from '@/services/ConnectorService'
 
 function normalize (value) {
@@ -120,7 +121,7 @@ export default {
     managed: {
       immediate: true,
       async handler (condoid) {
-        this.hasPlan = !!condoid && await ConnectorService.call(condoid, 'get', '/plan').then(({ enabled }) => enabled, () => false)
+        this.hasPlan = !!condoid && !support.value && await ConnectorService.call(condoid, 'get', '/plan').then(({ enabled }) => enabled, () => false)
       }
     }
   },

@@ -29,7 +29,7 @@ function toKnown(font, value) {
   }).join('');
 }
 
-function toLines(font, value, size, width) {
+export function toLines(font, value, size, width) {
   const lines = [''];
   for (const word of toKnown(font, value).split(' ')) {
     const next = lines.at(-1) ? lines.at(-1) + ' ' + word : word;

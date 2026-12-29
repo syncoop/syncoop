@@ -505,6 +505,73 @@ async function useExample() {
   });
 }
 
+async function useOffice(user, call, hoa) {
+  let building;
+  await step('professional portfolio, mandate and inspections', async () => {
+    const base = '/hoa/' + hoa._id;
+    await call('POST', base + '/properties', { name: 'Syndicat des Lilas', address, profile: 'professional', siren: '732829320' });
+    const condo = await call('POST', base + '/condominium', { condo: { name: 'Parc Monceau', region: 'fr', unit_surface: 'meter', unit_money: 'euro' }, estatesets: [{ type: 'building', address }], nbestates: 0, exercise: { fromdate: new Date(YEAR, 0, 1).toISOString() } });
+    building = '/condominium/' + condo._id;
+    await call('POST', base + '/office/record', { kind: 'mandate', condo: condo._id, title: 'Forfait annuel', date: YEAR + '-01-01', end: YEAR + '-12-31', annual: 2400, rate: 20, visits: 4, interval: 3 });
+    await user.go(base + '/dashboard');
+    await user.expect('Forfait annuel');
+    await user.shot('office');
+    await user.press('Honoraires');
+    await user.expect('Décision à justifier');
+    await user.press('Visites');
+    await user.press('Ajouter');
+    await user.fill('Intitulé', 'Visite de printemps');
+    await user.press('Enregistrer');
+    await user.expect('Visite de printemps');
+    await user.page.keyboard.down('Control');
+    await user.page.keyboard.press('k');
+    await user.page.keyboard.up('Control');
+    await user.page.waitForSelector('.v-dialog input');
+    await user.page.type('.v-dialog input', 'Monceau');
+    await user.page.waitForSelector('.v-dialog .v-list-item');
+    await user.page.keyboard.press('Escape');
+  });
+  await step('co-owner invites a relative without an account', async () => {
+    const { terms } = await db.collection('users').findOne({ username: 'manager' });
+    const email = 'familyowner@example.com';
+    await api()('POST', '/auth/register', { username: 'familyowner', password: PASSWORD, contact: { firstname: 'Jean', lastname: 'Test', email }, language: 'fr', terms: terms.version });
+    await db.collection('users').updateOne({ username: 'familyowner' }, { $set: { state: 'active' } });
+    const [set] = await call('GET', building + '/estatesets');
+    const lot = await call('POST', building + '/estate', { type: 'appartment', num: 1, area: 50, fraction: 1000, resident: 1, owners: [], estateset: set._id });
+    await call('POST', building + '/estate/' + lot._id + '/owner', { type: 'user', user: { email } });
+    const session = await api()('POST', '/auth/login', { username: 'familyowner', password: PASSWORD });
+    const owner = await openPage(JSON.stringify(session));
+    await owner.go(building + '/dashboard');
+    await owner.press('Proches en copie');
+    await owner.page.type('main input[type=email]', 'relative@example.com');
+    await owner.press('Inviter');
+    await owner.expect('En attente');
+    const invite = emails.find(text => text.includes('relative@example.com') && text.includes('/copies#accept/'));
+    if (!invite) throw new Error('No invitation delivered');
+    const guest = await openPage();
+    await guest.go(invite.match(new RegExp('/copies#accept/[0-9a-f]{64}'))[0]);
+    await guest.press('Accepter les notifications');
+    await guest.expect('Adresse confirmée');
+    await owner.page.reload({ waitUntil: 'networkidle0' });
+    await owner.press('Proches en copie');
+    await owner.expect('Confirmée');
+    await guest.page.browserContext().close();
+    await owner.page.browserContext().close();
+  });
+  await step('recent two-factor sign-in opens read-only support', async () => {
+    const owner = await db.collection('users').findOne({ username: 'modern' });
+    await db.collection('hoas').insertOne({ name: 'Cabinet distant', owner: owner._id, users: [], address });
+    await user.go('/admin/organisations');
+    await user.press('Cabinet distant');
+    await user.page.waitForSelector('.v-dialog input');
+    await user.page.type('.v-dialog input', 'Ticket 12345');
+    await user.press('Ouvrir un accès support');
+    await user.page.waitForSelector('.v-system-bar .v-btn');
+    await user.expect('Cabinet distant');
+    await user.press('Terminer l’accès');
+  });
+}
+
 /** Import, bank, direct debits, calls for funds and every page of a condominium. */
 async function useCondominium(user, call, hoa) {
   let condo;
@@ -2283,7 +2350,7 @@ try {
   // A condominium and an SCI at the same time, as two people would do
   const session = await user.page.evaluate(() => localStorage.getItem('user'));
   const [other, third] = [await openPage(session), await openPage(session)];
-  const parts = { condominium: () => useCondominium(user, call, hoa), company: () => useCompany(other, call, hoa), owner: () => useOwner(third, call), example: useExample };
+  const parts = { ...(only === 'office' && { office: () => useOffice(user, call, hoa) }), condominium: () => useCondominium(user, call, hoa), company: () => useCompany(other, call, hoa), owner: () => useOwner(third, call), example: useExample };
   if (only && !parts[only]) {
     throw new Error('Unknown part: ' + only);
   }

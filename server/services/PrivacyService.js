@@ -59,6 +59,7 @@ export default class PrivacyService {
       payments: await find('onlinepayments', { payer: 'user:' + user }, { label: 1, provider: 1, amount: 1, refunded: 1, state: 1, method: 1, date: 1, created: 1 }),
       orders: await find('planorders', { user }, { condo: 1, reference: 1, name: 1, total: 1, state: 1, created: 1 }),
       applications: await find('oauthgrants', { user }, { name: 1, client: 1, scopes: 1, created: 1, used: 1 }),
+      notificationCopies: await find('notificationCopies', { user }, { condo: 1, email: 1, confirmed: 1, expires: 1 }),
       passkeys: await this.container.get('passkey').getAll(user),
       drives: await find('drives', { condo: user }, { condo: 0 }),
       vaults: await this.container.get('vault').export(user),
@@ -141,6 +142,7 @@ export default class PrivacyService {
       await db.get('polls').updateAll({ 'answers.user': user._id }, { $pull: { answers: { user: user._id } } });
       await db.get('messages').remove({ $or: [{ fromuser: user._id }, { foruser: user._id }] });
       await db.get('notifications').remove({ user: user._id });
+      await db.get('notificationCopies').remove({ user: user._id });
       await db.get('supportTickets').remove({ user: user._id });
       await db.get('planorders').updateAll({ user: user._id }, { $unset: { user: '' } });
       await db.get('users').remove({ _id: user._id });

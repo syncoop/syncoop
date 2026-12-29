@@ -1,3 +1,4 @@
+import { officeLabels } from './office'
 import * as operations from './operations'
 import * as home from './home'
 import { createI18n } from 'vue-i18n'
@@ -26,6 +27,14 @@ import signin from './signin'
 import sms from './sms'
 const messages = {
   en: {
+    copies: {
+      title: 'Email copies', help: 'Invite up to five people for this condominium. Once confirmed, they will receive copies of your email notifications about documents, meetings, messages and events. Document titles are visible. No account, document or voting access is granted.',
+      invite: 'Invite', active: 'Confirmed', pending: 'Pending · 48 hours', accept: 'Accept notifications', stop: 'Unsubscribe',
+      info: 'You will receive condominium notifications by email without account access. You can unsubscribe from any copy.',
+      done: 'Address confirmed.', stopped: 'You will no longer receive these copies.', invalid: 'This link has expired or was already used.',
+      error: 'Could not update recipients. Check the address, existing invitations and email service availability.'
+    },
+    office: officeLabels(1),
     ops: operations.en,
     auditLog: {
       otp: 'Authenticator code', mailCode: 'Code sent by email', resend: 'Resend code', key: 'Confirm with a passkey', invalid: 'Invalid or already used code.',
@@ -857,6 +866,14 @@ const messages = {
     }
   },
   fr: {
+    copies: {
+      title: 'Proches en copie', help: 'Invitez jusqu’à cinq personnes pour cette copropriété. Après confirmation, elles recevront les avis de documents, d’AG, de messages et de vie de l’immeuble que vous recevez par e-mail. Les intitulés des documents seront visibles. Aucun accès au compte, aux pièces ou au vote.',
+      invite: 'Inviter', active: 'Confirmée', pending: 'En attente · 48 h', accept: 'Accepter les notifications', stop: 'Me désinscrire',
+      info: 'Vous recevrez les notifications de copropriété par e-mail, sans accès au compte. Vous pourrez vous désinscrire depuis chaque copie.',
+      done: 'Adresse confirmée.', stopped: 'Vous ne recevrez plus ces copies.', invalid: 'Ce lien a expiré ou a déjà été utilisé.',
+      error: 'Impossible de modifier les destinataires. Vérifiez l’adresse, les invitations existantes et la disponibilité du service e-mail.'
+    },
+    office: officeLabels(0),
     ops: operations.fr,
     auditLog: {
       otp: 'Code de l’application d’authentification', mailCode: 'Code envoyé par e-mail', resend: 'Renvoyer le code', key: 'Confirmer par clé d’accès', invalid: 'Code incorrect ou déjà utilisé.',

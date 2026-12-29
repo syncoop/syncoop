@@ -1,3 +1,4 @@
+import { visible, portfolios } from './portfolio.js';
 import * as estates from '../db/estates.js';
 import { allocate } from './subscriptions.js';
 import { supportRead } from './audit.js';
@@ -189,7 +190,7 @@ export default class HOAService {
   }
 
   /** Only the users who confirmed their email address can manage an association. */
-  async addManager(hoa, email, role = 'manager') {
+  async addManager(hoa, email, role = 'manager', restricted = false) {
     if (typeof email !== 'string' || !email.includes('@')) {
       throw new InvalidRequestError('An email address is required.');
     }
@@ -202,7 +203,12 @@ export default class HOAService {
       throw new RuleError('manager_exists', 'This user is already a manager.');
     }
     this.logger.info('Adding ' + role + ' #' + user._id + ' to HOA #' + hoa._id);
-    await allocate(hoa._id, 'collaborators', () => hoas.addUser(hoa._id, user._id, list));
+    await allocate(hoa._id, 'collaborators', async () => {
+      const result = await hoas.addUser(hoa._id, user._id, list);
+      if (result.matched && restricted && hoa.profile === 'professional') {
+        await portfolios.update({ hoa: hoa._id, user: String(user._id) }, { $set: { all: false, entities: [], job: 'standard', cover: [], from: null, until: null } }, { upsert: true });
+      }
+    });
     return this.getManagers(hoa._id);
   }
 
@@ -228,7 +234,10 @@ export default class HOAService {
       return null;
     }
     this.logger.info('Removing manager #' + userid + ' from HOA #' + hoa._id);
-    await hoas.removeUser(hoa._id, manager);
+    await db.transaction(async () => {
+      await hoas.removeUser(hoa._id, manager);
+      await portfolios.remove({ hoa: hoa._id, user: String(manager) });
+    });
     return this.getManagers(hoa._id);
   }
 
@@ -333,10 +342,10 @@ export default class HOAService {
   }
 
   /** What needs attention in each condominium and SCI of the association. */
-  async getOverview(hoaid) {
+  async getOverview(hoaid, user) {
     const accounting = this.container.get('accounting');
     const result = [];
-    for (const condo of await this.getAllCondominiums(hoaid)) {
+    for (const condo of await this.getAllCondominiums(hoaid, false, user)) {
       const { _id, name, type = 'condominium' } = condo;
       const tasks = (await this.container.get('task').getSuggestions(condo, hoaid, true)).map(({ type, count, label, date, target }) => ({ type, count, label, date, target }));
       const waiting = await this.container.get('task').isWaiting(condo);
@@ -353,7 +362,8 @@ export default class HOAService {
     return result;
   }
 
-  async getAllCondominiums(hoaid, archived = false) {
-    return (await condominiums.getAllByHOA(id(hoaid.toString()))).filter((condo) => !!condo.archived === archived);
+  async getAllCondominiums(hoaid, archived = false, user) {
+    const entities = (await condominiums.getAllByHOA(id(hoaid.toString()))).filter((condo) => !!condo.archived === archived);
+    return user ? visible(await this.getById(hoaid), user, entities) : entities;
   }
 }

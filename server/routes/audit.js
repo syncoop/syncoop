@@ -12,26 +12,31 @@ export default function auditRoutes(app, container, logger) {
   const attempts = createLimiter({ minutes: 15, limit: 10, shared: true, failures: true, key: req => [req.user._id] });
   app.post('/hoa/:hoaid/support', ...admin, attempts, async (req, res) => {
     const { strong, start } = req.user.session;
-    if (!strong || !req.sessionId || !start) {
+    if (!req.sessionId || !start) {
       return res.status(401).json({ code: 'strong_login_required' });
     }
     const reason = typeof req.body?.reason === 'string' && req.body.reason.trim();
+    const stepUp = !strong || Date.now() >= (start + 300) * 1000;
+    const account = stepUp && await users.getById(id(req.user._id), true);
+    const method = account?.twofactor?.enabled && (account.twofactor.method || 'app');
+    const challenge = async () => {
+      const keys = await container.get('passkey').getAll(req.user._id);
+      return res.status(401).json({ code: 'strong_login_required', method, passkey: keys.length > 0 });
+    };
+    if (stepUp && !req.body?.code && !req.body?.passkey) return challenge();
     if (!reason || reason.length < 5 || reason.length > 300 || /[\r\n]/.test(reason)) return res.sendStatus(400);
     const hoa = await hoas.getById(id(req.params.hoaid));
     if (!hoa) return res.sendStatus(404);
-    if (Date.now() >= (start + 300) * 1000) {
-      const account = await users.getById(id(req.user._id), true);
-      const method = account.twofactor?.enabled && (account.twofactor.method || 'app');
+    // A browser session may predate the activation of a second factor.
+    // Elevate only this grant, never the session or its original sign-in time.
+    if (stepUp) {
       const { code, passkey } = req.body;
       const verified = passkey
         ? await container.get('passkey').verify(passkey, req.user._id).catch(() => false)
         : method && typeof code === 'string' && /^\d{6}$/.test(code) && await container.get('user').checkTwoFactor(account, code);
-      if (!verified) {
-        const keys = await container.get('passkey').getAll(req.user._id);
-        return res.status(401).json({ code: 'strong_login_required', method, passkey: keys.length > 0 });
-      }
+      if (!verified) return challenge();
     }
-    res.set('Cache-Control', 'no-store').json(await openSupport(req, String(hoa._id), reason));
+    res.set('Cache-Control', 'no-store').json(await openSupport(req, String(hoa._id), reason, stepUp));
   });
 
   app.delete('/hoa/support/current', ...admin, async (req, res) => {

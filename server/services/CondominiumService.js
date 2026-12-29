@@ -1,3 +1,4 @@
+import { portfolios, allows, specialist, managers, visible } from './portfolio.js';
 import { supportRead } from './audit.js';
 import db, { id } from '../db/connection.js';
 import * as hoas from '../db/hoas.js';
@@ -55,11 +56,13 @@ export default class CondominiumService {
       let permissions = [];
       if (adminRead) return ['read', 'audit', ...(hoa.twofactor ? ['twofactor'] : [])];
       let authorized = (hoa.owner.toString() === userid.toString());
+      const profile = !authorized && await portfolios.findOne({ hoa: hoa._id, user: String(userid) });
+      const assigned = !specialist(profile) && allows(profile, condoid);
       if (authorized) {
         permissions.push('read');
         permissions.push('write');
       } else {
-        if (hoa.users) {
+        if (assigned && hoa.users) {
           hoa.users.forEach((u) => {
             if (u.toString() === userid.toString()) {
               permissions.push('read');
@@ -71,7 +74,7 @@ export default class CondominiumService {
       }
 
       // The accountants see everything, unlike the co-owners, but cannot change anything
-      if (!authorized && (hoa.accountants || []).some((u) => u.toString() === userid.toString())) {
+      if (assigned && !authorized && (hoa.accountants || []).some((u) => u.toString() === userid.toString())) {
         permissions.push('read');
         permissions.push('audit');
         authorized = true;
@@ -116,7 +119,7 @@ export default class CondominiumService {
     const user = id(userid.toString());
     const [owned, companies, organisations] = await Promise.all([estates.getCurrentlyOwnedEstates(user), this.container.get('sci').getAllByUser(userid), hoas.getAllByUser(user)]);
     const own = await Promise.all([...new Set(owned.map(({ condo }) => condo.toString()))].map((condoid) => this.getById(condoid)));
-    const managed = await Promise.all(organisations.map(({ _id }) => condominiums.getAllByHOA(_id)));
+    const managed = await Promise.all(organisations.map(async hoa => visible(hoa, user, await condominiums.getAllByHOA(hoa._id))));
     const found = new Map([...own, ...companies, ...managed.flat()].filter((condo) => condo && !condo.archived).map((condo) => [condo._id.toString(), condo]));
     // The organisation asks for the two-step sign-in: only what is needed to open the page which explains it
     const isLocked = ({ hoa }) => !secured && organisations.some(({ _id, twofactor }) => twofactor && String(_id) === String(hoa));
@@ -184,7 +187,7 @@ export default class CondominiumService {
   /** Identifiers of the users who manage the condominium. */
   async getManagers(condo) {
     const hoa = await hoas.getById(id(condo.hoa.toString()));
-    return [hoa.owner, ...(hoa.users || [])].map(manager => manager.toString());
+    return managers(hoa, condo._id);
   }
 
   /** Retrieve an owner or a manager of the condominium, nobody else. */

@@ -39,12 +39,12 @@ export function observe(logger) {
   };
 }
 
-export async function openSupport(req, hoa, reason) {
+export async function openSupport(req, hoa, reason, stepUp = false) {
   const grant = randomUUID();
   const expires = new Date(Date.now() + 30 * 60000);
   req.auditScope = { hoa, support: true };
   await record(req, 'support.open', { reason, expires });
-  await grants.insert({ grant, hoa, actor: req.user._id, sid: req.sessionId, expires });
+  await grants.insert({ grant, hoa, actor: req.user._id, sid: req.sessionId, expires, stepUp });
   return { grant, expires };
 }
 
@@ -62,7 +62,8 @@ export async function supportRead(req, res, hoa, permission) {
   const grant = req.headers?.['x-support-grant'];
   if (!grant) return false;
   const allowed = permission === 'read' && req.method === 'GET' && req.user.roles.includes('ROLE_ADMIN') &&
-    req.sessionId && req.user.session.strong && await grants.findOne({
+    req.sessionId && await grants.findOne({
+      ...(!req.user.session.strong && { stepUp: true }),
       grant, hoa, actor: req.user._id, sid: req.sessionId, expires: { $gt: new Date() }
     });
   if (!allowed) {

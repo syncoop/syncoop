@@ -1,6 +1,7 @@
 <template>
   <AppShell>
     <template #search>
+      <OfficeSearch v-if="section && parent?.profile === 'professional'" :key="parent._id" :hoa="parent._id" compact />
       <CondoSearch v-if="section" :key="condoStore.id" />
     </template>
     <template v-slot:sidebar="{ opened, toggle }">
@@ -20,11 +21,13 @@ import UIService from '@/services/UIService'
 import AppShell from './AppShell.vue'
 import DashboardContent from './Content.vue'
 import Sidebar from './CondoSidebar.vue'
+import OfficeSearch from '../HOA/OfficeSearch.vue'
 import CondoSearch from './CondoSearch.vue'
 
 export default {
   components: {
     AppShell,
+    OfficeSearch,
     CondoSearch,
     DashboardContent,
     Sidebar

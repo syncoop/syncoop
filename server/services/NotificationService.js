@@ -1,3 +1,4 @@
+import { notifyCopies } from './notificationCopies.js';
 import { id } from '../db/connection.js';
 import * as notifications from '../db/notifications.js';
 
@@ -38,6 +39,7 @@ export default class NotificationService {
               const contact = this.container.get('externalcontact');
               const condo = notif.condo && await this.container.get('condominium').getById(notif.condo);
               contact.sendToUser(user, 'notification', { ...notif, condoname: condo?.name });
+              await notifyCopies(contact, user, condo, notif).catch(error => this.logger.error(error));
             }
           });
         }

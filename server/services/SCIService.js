@@ -1,3 +1,4 @@
+import { visible } from './portfolio.js';
 import { allocate } from './subscriptions.js';
 import db, { id } from '../db/connection.js';
 import * as condominiums from '../db/condominiums.js';
@@ -277,7 +278,7 @@ export default class SCIService {
     const managed = [];
     for (const hoa of await hoas.getAllByUser(user)) {
       if (isSame(hoa.owner, user) || (hoa.users || []).some((manager) => isSame(manager, user))) {
-        for (const condo of (await condominiums.getAllByHOA(hoa._id)).filter(({ type }) => type !== 'sci')) {
+        for (const condo of (await visible(hoa, user, await condominiums.getAllByHOA(hoa._id))).filter(({ type }) => type !== 'sci')) {
           managed.push(...await estates.getAllByCondo(condo._id));
         }
       }

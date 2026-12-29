@@ -1,4 +1,9 @@
 {
+  "copy_invite": "Invitation à recevoir des notifications",
+  "copy_request": "vous invite à recevoir une copie des notifications de sa copropriété. Cette invitation expire dans 48 heures. Ignorez ce message pour la décliner.",
+  "copy_accept": "Vérifier mon adresse",
+  "copy_info": "Cette copie est informative. Elle ne donne aucun accès au compte du copropriétaire.",
+  "copy_stop": "Me désinscrire",
   "greetings": "Bonjour",
   "confirmation": "Pour activer votre compte, merci de confirmer votre adresse e-mail.",
   "confirmlink": "Confirmer mon compte",

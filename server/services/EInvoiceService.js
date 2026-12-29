@@ -2,7 +2,7 @@ import * as hoas from '../db/hoas.js';
 import Joi from 'joi';
 import * as models from '../db/models.js';
 import * as condominiums from '../db/condominiums.js';
-import { id } from '../db/connection.js';
+import db, { id } from '../db/connection.js';
 import { connectors as accounts, einvoices } from '../db/connectors.js';
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
@@ -124,7 +124,7 @@ export default class EInvoiceService {
     });
   }
 
-  async sendFee(hoa, body) {
+  async sendFee(hoa, body, reserve) {
     const { error, value } = Joi.object({
       number: Joi.string().trim().max(80).required(),
       label: Joi.string().trim().max(200).required(),
@@ -147,11 +147,11 @@ export default class EInvoiceService {
     return runAlone('fee' + hoa._id, async () => {
       const platform = await this.getPlatform(hoa._id);
       if (!platform) throw new RuleError('connector_missing', 'This provider is not connected.');
-      return this.submit(hoa, platform, invoice, { fee: number, test: platform.test }, { billing: invoice });
+      return this.submit(hoa, platform, invoice, { fee: number, test: platform.test }, { billing: invoice }, reserve);
     });
   }
 
-  async submit(condo, platform, invoice, source, details) {
+  async submit(condo, platform, invoice, source, details, reserve) {
     const [previous] = await einvoices.getAll(condo._id, source);
     if (previous?.fee) throw new RuleError('einvoice_sent', 'This number is already reserved.');
     // What was sent to the test platform can be sent again for real
@@ -166,10 +166,15 @@ export default class EInvoiceService {
     const { date } = invoice;
     if (previous) await einvoices.remove(condo._id, source);
     const { total, tax, isCredit } = getAmounts(invoice);
-    const created = await einvoices.create({
+    const save = () => einvoices.create({
       condo: condo._id, direction: 'out', provider: platform.provider, test: platform.test, state: 'sending', events: [], number: invoice.number, date, duedate: invoice.duedate, credit: isCredit,
       partner: { name: invoice.buyer.name, siren: invoice.buyer.siren }, total, vat: tax, ...source, ...details, collected: 0, checked: new Date()
     });
+    const created = reserve && !platform.test ? await db.transaction(async () => {
+      const row = await save();
+      await reserve(row);
+      return row;
+    }) : await save();
     try {
       const { reference, state, reason } = await this.getProvider(platform.provider).send(await this.connectors.getCredentials(condo._id, platform.provider), {
         id: created._id.toString(), xml: buildInvoice(invoice), createPDF: () => this.createPDF(invoice), reference: known?.reference

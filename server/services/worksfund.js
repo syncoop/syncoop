@@ -22,12 +22,12 @@ export function suspended(condo, date = getToday()) {
   return records.findOne({ condo: id(condo), type: 'pause', from: { $lte: day }, until: { $gte: day } });
 }
 
-async function resolutions(condo) {
+export async function resolutions(condo, includeText = false) {
   const meetings = await db.get('assemblies').find({ condo, state: 'closed' }, { sort: { date: -1 } });
   return meetings.flatMap(meeting => {
     const adopted = new Set(getResults(meeting).items.filter(item => item.adopted).map(item => String(item.agendaitem)));
     return meeting.agenda.filter(item => adopted.has(String(item._id))).map(item => ({
-      _id: item._id, meeting: meeting._id, date: meeting.date, label: meeting.label + ' · ' + item.label
+      _id: item._id, meeting: meeting._id, date: meeting.date, label: meeting.label + ' · ' + item.label, ...(includeText && { condo: meeting.condo, description: item.description, mention: item.mention })
     }));
   });
 }

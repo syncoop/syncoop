@@ -196,6 +196,19 @@ describe('Electronic invoices', () => {
       expect(sent.data).to.include({ number: fee.number, total: 120, vat: 20, direction: 'out' });
       expect(sent.data.reference).to.exist;
       expectCode(await f('POST', '/fees', fee), 'einvoice_sent');
+      // A period can only be sent once, even with a different invoice number.
+      const unit = new ObjectId(c.condo._id);
+      await context.db.collection('condominiums').updateOne({ _id: unit }, { $set: { siren: '732829320' } });
+      const { insertedId: document } = await context.db.collection('documents').insertOne({ condo: unit, name: 'Minutes' });
+      const office = (path, body) => api(body ? 'POST' : 'GET', base + '/office' + path, { token, body });
+      const record = { condo: String(unit), kind: 'mandate', title: 'Agency', date: '2025-01-01', end: '2025-12-31', annual: 1200, rate: 20, visits: 1, interval: 1, documents: [String(document)], prior: 'AG 2024-12-01 #3' };
+      expect((await office('/record', record)).status).to.equal(200);
+      const selected = (await office('')).data.fees.slice(0, 2).map(({ key, version }) => ({ key, version }));
+      const batch = { selected, prefix: 'HON-', first: 2, due: fee.duedate };
+      const result = await office('/issue', batch);
+      expect(result.data, JSON.stringify(result.data)).to.eql({ count: 2 });
+      expect((await office('/issue', { ...batch, first: 4 })).status).to.equal(400);
+      expect((await office('')).data.invoices).to.have.length(2);
       platform.state.received = [getInvoice(99991)];
       await f('POST', '/read');
       expect((await f('GET', '')).data.some(item => item.number === 'F99991')).to.equal(true);

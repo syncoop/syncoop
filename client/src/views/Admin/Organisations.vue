@@ -12,7 +12,7 @@
       <v-card :title="selected?.name">
         <v-card-text>
           <p class="mb-4">{{ $t('auditLog.info') }}</p>
-          <v-text-field v-model="reason" :hint="$t('auditLog.reason')" persistent-hint maxlength="300" counter />
+          <v-text-field v-model="reason" :label="$t('auditLog.reason')" maxlength="300" counter />
           <v-text-field v-if="method" v-model="otp" class="mt-4" :label="$t(method === 'email' ? 'auditLog.mailCode' : 'auditLog.otp')" autocomplete="one-time-code" inputmode="numeric" maxlength="6" :error-messages="invalid ? [$t('auditLog.invalid')] : []" @input="invalid = false" @keyup.enter="open()" />
           <v-btn v-if="method === 'email'" :disabled="opening" @click="sendCode">{{ $t('auditLog.resend') }}</v-btn>
           <v-btn v-if="passkey" :disabled="opening" @click="open(true)">{{ $t('auditLog.key') }}</v-btn>
@@ -53,6 +53,7 @@ export default {
     async open (key = false) {
       if (this.opening || this.reason.trim().length < 5 || (!key && this.method && !/^\d{6}$/.test(this.otp))) return
       const { _id, name } = this.selected
+      this.denied = false
       this.opening = true
       try {
         const proof = key ? await UserService.confirmPasskey() : { code: this.otp || undefined }
@@ -67,7 +68,7 @@ export default {
           this.passkey = error.data.passkey
           this.invalid = !!this.otp || key
           if (first && this.method === 'email') await this.sendCode()
-        } else if (error.data?.code === 'strong_login_required' || error.message === 'Unauthorized request') this.denied = true
+        } else if (error.data?.code === 'strong_login_required') this.denied = true
         else UIService.showRestError(error)
       } finally {
         this.otp = ''

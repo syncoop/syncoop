@@ -1,4 +1,9 @@
 {
+  "copy_invite": "Invitation to receive notifications",
+  "copy_request": "invites you to receive copies of their condominium notifications. This invitation expires in 48 hours. Ignore it to decline.",
+  "copy_accept": "Verify my address",
+  "copy_info": "This copy is for information only. It grants no access to the owner’s account.",
+  "copy_stop": "Unsubscribe",
   "greetings": "Hi",
   "confirmation": "To activate your account, please confirm your email address.",
   "confirmlink": "Confirm my account",

@@ -1,3 +1,5 @@
+import { manageCopies, answerCopy } from '../../services/notificationCopies.js';
+import { createLimiter } from '../limits.js';
 import { sendError } from '../errors.js';
 import estatesetRoutes from './estateset.js';
 import marketRoutes from './market.js';
@@ -30,6 +32,16 @@ export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
 
+  const invites = createLimiter({ minutes: 60, limit: 10, shared: true, key: req => [req.user._id] });
+  for (const method of ['get', 'post', 'delete']) {
+    app[method]('/condominium/:condoid/copies' + (method === 'delete' ? '/:copy' : ''), authService.authenticateAccessToken,
+      (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), ...(method === 'post' ? [invites] : []),
+      (req, res) => manageCopies(container, req).then(rows => res.set('Cache-Control', 'no-store').json(rows)).catch(error => sendError(res, error)));
+  }
+  app.post('/copies', createLimiter({ minutes: 15, limit: 60, key: () => [] }), (req, res) => {
+    answerCopy(req.body || {}).then(ok => res.json({ ok })).catch(error => sendError(res, error));
+  });
+
   const track = function (req, action) {
     container.get('track').create({
       user: req.user._id,
@@ -55,7 +67,7 @@ export default function (app, container) {
     container.get('hoa').getById(req.condo.hoa).then((hoa) => {
       if (hoa == null) return res.sendStatus(404);
       const { _id, name, address, look } = hoa;
-      res.json({ _id, name, address, look });
+      res.json({ _id, name, address, look, ...(hoa.profile === 'professional' && { profile: hoa.profile }) });
     }).catch((error) => sendError(res, error));
   });
 

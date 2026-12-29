@@ -36,6 +36,17 @@ describe('Organisation directory', () => {
     // An old strong session can prove presence for a single support grant.
     const { default: container } = await import('../../container.js');
     const account = await context.db.collection('users').findOne({ username: admin.username });
+    const interactive = container.get('authentication').createSession(account);
+    const elevate = code => api('POST', path + '/support', { token: interactive.accessToken, body: { reason, code } });
+    expect((await elevate()).data).to.include({ method: 'app', code: 'strong_login_required' });
+    await context.db.collection('users').updateOne({ username: admin.username }, { $set: { 'twofactor.counter': 1 } });
+    const once = await elevate(totp.getCode(secret, totp.getCounter()));
+    expect(once.status).to.equal(200);
+    const scoped = { token: interactive.accessToken, headers: { 'X-Support-Grant': once.data.grant } };
+    expect((await api('GET', path, scoped)).status).to.equal(200);
+    expect((await api('GET', '/hoa/audit/events', scoped)).status).to.equal(403);
+    expect((await api('POST', path + '/properties', { ...scoped, body: {} })).status).to.equal(403);
+    expect((await elevate()).status).to.equal(401);
     const stale = container.get('authentication').createSession(account, { strong: true, start: Math.floor(Date.now() / 1000) - 301 });
     const confirm = code => api('POST', path + '/support', { token: stale.accessToken, body: { reason, code } });
     expect((await confirm()).data).to.include({ method: 'app', code: 'strong_login_required' });

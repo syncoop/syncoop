@@ -1,0 +1,25 @@
+import db from '../db/connection.js';
+
+export const portfolios = db.get('portfolios');
+portfolios.createIndex({ hoa: 1, user: 1 }, { unique: true });
+
+export function allows(profile, condo, day = new Date().toISOString().slice(0, 10)) {
+  return !profile || profile.all || profile.entities.includes(String(condo)) ||
+    (profile.from <= day && day <= profile.until && profile.cover.includes(String(condo)));
+}
+
+export const specialist = profile => ['technical', 'litigation', 'assistant'].includes(profile?.job);
+
+export async function visible(hoa, user, entities) {
+  if (!user || String(hoa.owner) === String(user)) return entities;
+  const profile = await portfolios.findOne({ hoa: hoa._id, user: String(user) });
+  return specialist(profile) ? [] : entities.filter(entity => allows(profile, entity._id));
+}
+
+export async function managers(hoa, condo) {
+  const profiles = await portfolios.find({ hoa: hoa._id });
+  return [hoa.owner, ...(hoa.users || []).filter(user => {
+    const profile = profiles.find(row => row.user === String(user));
+    return !specialist(profile) && allows(profile, condo);
+  })].map(String);
+}

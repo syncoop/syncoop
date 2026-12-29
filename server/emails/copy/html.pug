@@ -1,0 +1,16 @@
+extends ../layout
+
+block title
+  = invite ? t('copy_invite') : t(title)
+
+block content
+  if invite
+    p(style=text)= ownerName + ' ' + t('copy_request')
+    +button(t('copy_accept'))
+  else
+    p(style=text)= condoname
+    if label
+      p(style=text)= label
+    p(style=small)= t('copy_info')
+    +button(t('copy_stop'))
+  +fallback

@@ -5,6 +5,7 @@
     <GuideCard ref="guide" :condoid="$route.params.condoid" />
     <PayNow :condoid="$route.params.condoid" />
     <ContactSharing />
+    <NotificationCopies v-if="estates.length && !condo.archived && !condoStore.isSCI" :key="condoStore.id" :condo="condoStore.id" />
     <h4 class="text-headline-small mt-8 mb-4">{{ $t('condo.overview') }}</h4>
     <div class="card-grid">
       <LinkCard :title="$t('accounting.balance.title') + ' ' + $t('condo.title')" icon="mdi-bank" :to="'/condominium/' + $route.params.condoid + '/accounting/exercise/' + condo.refs?.account?.exercise + '/account/' + condo.refs?.account?._id">
@@ -48,6 +49,7 @@
 </template>
 
 <script>
+import NotificationCopies from '@/components/NotificationCopies.vue'
 import LinkCard from '@/components/LinkCard.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
@@ -65,6 +67,7 @@ export default {
   name: 'CondoDashboard',
   components: {
     ReferenceDocuments,
+    NotificationCopies,
     LinkCard,
     ContactSharing,
     GuideCard,

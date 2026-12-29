@@ -1,0 +1,109 @@
+import { ObjectId } from 'mongodb';
+import { context } from '../setup.js';
+import { expect } from 'chai';
+import { api, createCondominium, createUser } from '../helpers.js';
+
+describe('Professional office', () => {
+  let c, root, call, mandate;
+  beforeEach(async () => {
+    c = await createCondominium();
+    root = '/hoa/' + c.hoa._id;
+    call = (path = '', body, token = c.admin.token) => api(!body ? 'GET' : path === '/portfolio' ? 'PUT' : 'POST', root + '/office' + path, { token, body });
+    expect((await call()).status).to.equal(403);
+    expect((await api('POST', root + '/properties', { token: c.admin.token, body: { name: 'Agency', profile: 'professional', siren: '732829320' } })).status).to.equal(200);
+    mandate = { kind: 'mandate', condo: c.condo._id, title: 'Mandate', date: '2025-01-01', end: '2025-12-31', annual: 1000, rate: 20, interval: 3, visits: 4 };
+  });
+
+  it('prepares exact instalments, checks dates and versions, and keeps history', async () => {
+    const saved = await call('/record', mandate);
+    expect(saved.status, JSON.stringify(saved.data)).to.equal(200);
+    expect((await call('/record', mandate)).status).to.equal(400);
+    const update = { ...mandate, _id: saved.data._id, version: 1, revision: '2025-07-01', revised: 1200, termination: '2025-11-15' };
+    expect((await call('/record', update)).status).to.equal(200);
+    expect((await call('/record', update)).status).to.equal(400);
+    expect((await call('/record/' + saved.data._id)).data).to.have.length(2);
+    expect((await call()).data.fees.map(row => row.amount)).to.eql([250, 250, 300, 150]);
+    const { schedule } = await import('../../services/office.js');
+    expect(schedule({ ...mandate, interval: 1 }).reduce((sum, row) => sum + Math.round(row.amount * 100), 0)).to.equal(100000);
+    const extra = { kind: 'extra', condo: mandate.condo, mandate: update._id, title: 'Works', amount: 40, rate: 20, date: '2025-10-01' };
+    expect((await call('/record', extra)).status).to.equal(200);
+    expect((await call('/record', { ...extra, date: '2025-12-01' })).status).to.equal(400);
+  });
+
+  it('links the actual vote of a closed meeting to the proposed fee', async () => {
+    const { data: meeting } = await api('POST', c.base + '/meeting/assembly', { token: c.admin.token, body: { label: 'AG', type: 'ordinary', date: new Date(Date.now() + 40 * 86400000).toISOString() } });
+    const { data: m } = await call('/record', mandate);
+    const send = () => call('/record/' + m._id + '/agenda', { assembly: meeting._id, version: 1 });
+    const proposal = await send();
+    expect(proposal.status, JSON.stringify(proposal.data)).to.equal(200);
+    expect(proposal.data.description).to.include('1200,00 € TTC');
+    expect((await send()).status).to.equal(400);
+    expect((await call()).data.fees[0].approved).to.equal(false);
+    const vote = choice => context.db.collection('assemblies').updateOne({ _id: new ObjectId(meeting._id) }, { $set: { state: 'closed', totalweight: 100, participants: [{ owner: new ObjectId(), estates: [], fraction: 100, weight: 100, code: 'x', attend: true, votes: { [proposal.data.item]: choice } }] } });
+    await vote('refused');
+    expect((await call()).data.fees[0].approved).to.equal(false);
+    await vote('voted');
+    expect((await call()).data.fees[0].approved).to.equal(true);
+    expect((await call('/record', { ...mandate, _id: m._id, version: 2, annual: 1300 })).status).to.equal(200);
+    expect((await call()).data.fees[0].approved).to.equal(false);
+  });
+
+  it('keeps internal case files separate and shares a visit only with selected co-owners', async () => {
+    const owner = await createUser();
+    const other = await createUser();
+    for (const [i, user] of [owner, other].entries()) {
+      await api('POST', c.base + '/estate/' + c.estates[i]._id + '/owner', { token: c.admin.token, body: { type: 'user', user: { email: user.email } } });
+    }
+    const base = { condo: mandate.condo, date: mandate.date, title: 'Reception', notes: 'Internal only' };
+    const visit = await call('/record', { ...base, kind: 'visit', done: true, checks: [{ label: 'Door', ok: false }] });
+    const path = '/record/' + visit.data._id;
+    const link = { readers: [owner._id], version: 1 };
+    expect((await call(path + '/report')).data.slice(0, 4)).to.equal('%PDF');
+    expect((await call(path + '/share', { ...link, readers: [] })).status).to.equal(400);
+    const sent = await call(path + '/share', link);
+    expect(sent.status, JSON.stringify(sent.data)).to.equal(200);
+    expect((await call(path + '/share', link)).status).to.equal(400);
+    const available = async token => (await api('GET', c.base + '/document', { token })).data.some(d => d._id === sent.data._id);
+    expect(await available(owner.token)).to.equal(true);
+    expect(await available(other.token)).to.equal(false);
+    const dispute = await call('/record', { ...base, kind: 'dispute', stage: 'open', costs: 10, amount: 150 });
+    const url = '/record/' + dispute.data._id;
+    const body = new FormData();
+    body.append('file', new Blob(['%PDF-1.4']), 'reference.pdf');
+    expect((await call(url + '/files', body)).status).to.equal(200);
+    expect((await call(url + '/report')).data.slice(0, 4)).to.equal('%PDF');
+    expect((await call(url + '/share', link)).status).to.equal(400);
+    expect((await call(url + '/report', undefined, owner.token)).status).to.equal(401);
+  });
+
+  it('limits lists, direct access, replacements, search and specialist duties', async () => {
+    const user = await createUser();
+    const token = user.token;
+    await api('POST', root + '/manager', { token: c.admin.token, body: { email: user.email } });
+    const profile = { user: user._id, job: 'standard', all: false, entities: [], cover: [] };
+    const search = () => call('/search', { query: 'condominium' }, token);
+    expect((await search()).data.count).to.equal(1);
+    expect((await call('/portfolio', profile, token)).status).to.equal(401);
+    expect((await call('/portfolio', profile)).status).to.equal(200);
+    expect((await search()).data.count).to.equal(0);
+    for (const path of ['/overview', '/condominiums']) expect((await api('GET', root + path, { token })).data).to.eql([]);
+    const direct = () => api('GET', c.base + '/properties', { token });
+    expect((await direct()).status).to.equal(401);
+    await call('/portfolio', { ...profile, cover: [mandate.condo], from: '2020-01-01', until: '2099-12-31' });
+    expect((await direct()).status).to.equal(200);
+    await call('/portfolio', { ...profile, job: 'technical', entities: [mandate.condo] });
+    expect((await direct()).status).to.equal(401);
+    expect((await call('/record', mandate, token)).status).to.equal(400);
+    const visit = { kind: 'visit', condo: mandate.condo, date: '2025-04-01', title: 'Inspection', done: true, checks: [{ label: 'Roof', ok: false }] };
+    const saved = await call('/record', visit, token);
+    expect(saved.status, JSON.stringify(saved.data)).to.equal(200);
+    const url = '/record/' + saved.data._id + '/incident';
+    expect((await call(url, {}, token)).status).to.equal(200);
+    expect((await call(url, {}, token)).status).to.equal(400);
+    const dispute = { kind: 'dispute', condo: mandate.condo, date: visit.date, title: 'Case', stage: 'open', amount: 500, costs: 25, payments: [{ date: visit.date, amount: 50, paid: true }] };
+    const record = await call('/record', dispute);
+    expect(record.status).to.equal(200);
+    expect((await call('/record/' + record.data._id, undefined, token)).status).to.equal(400);
+    expect((await call('', undefined, token)).data.items).to.have.length(1);
+  });
+});
