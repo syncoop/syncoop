@@ -30,13 +30,13 @@ export default function (app, container) {
     try {
       return JSON.parse(value || '{}') ?? {};
     } catch {
-      throw new InvalidRequestError('The balances are not valid.');
+      throw new InvalidRequestError('Invalid import options.');
     }
   };
 
-  route('/import/preview', (req, file) => imports.preview(req.condo, file));
+  route('/import/preview', (req, file) => imports.preview(req.condo, file, { suggest: req.body?.suggest === '1', mapping: req.body?.mapping && parse(req.body.mapping) }));
   route('/import', async (req, file) => {
-    const result = await imports.apply(req.condo, file, { balances: parse(req.body?.balances) });
+    const result = await imports.apply(req.condo, file, { balances: parse(req.body?.balances), mapping: req.body?.mapping && parse(req.body.mapping) });
     container.get('track').create({ user: req.user._id, condo: req.params.condoid, action: 'imported', objecttype: 'condominium', objectid: req.params.condoid });
     return result;
   });

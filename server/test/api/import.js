@@ -47,9 +47,11 @@ describe('Import of a condominium', () => {
   let books;
   let owner;
   const HEAD = ['Lot', 'Type', 'Surface', 'Tantièmes', 'Occupants', 'Nom', 'Prénom', 'E-mail', 'Téléphone', 'Solde dû', 'Clé Ascenseur'];
-  const send = (path, content, balances) => {
+  const send = (path, content, balances, mapping, suggest) => {
     const body = new FormData();
     body.append('file', new Blob([content]), 'lots.xlsx');
+    if (mapping) body.append('mapping', JSON.stringify(mapping));
+    if (suggest) body.append('suggest', '1');
     if (balances) body.append('balances', JSON.stringify(balances));
     return api('POST', c.base + path, { token: c.admin.token, body });
   };
@@ -58,6 +60,20 @@ describe('Import of a condominium', () => {
     c = await createCondominium();
     books = getBooks(c);
     owner = await createUser();
+  });
+
+  it('previews custom headers and uses the same mapping at import', async () => {
+    const file = 'Ref;Parts A;Client;Reste;Clé Garage\n12;1000;Martin;25;20';
+    const { data } = await send('/import/preview', file, null, null, true);
+    expect(data.incomplete).to.equal(true);
+    const mapping = { start: 0, fields: ['num', 'fraction', 'lastname', 'balance', null] };
+    expect((await send('/import/preview', file, null, mapping)).data.totals.balance).to.equal(25);
+    expect((await send('/import', file, { 105: 25 }, { start: 0, fields: ['num', 'fraction', 'num', null, null] })).status).to.equal(400);
+    const previous = c;
+    c = await createCondominium();
+    try {
+      expect((await send('/import', file, { 105: 25 }, mapping)).status).to.equal(200);
+    } finally { c = previous; }
   });
 
   it('Should explain what to correct', async () => {

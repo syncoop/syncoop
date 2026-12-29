@@ -6,16 +6,19 @@
     <v-data-table :headers="headers" :items="rows" :sort-by="[{ key: 'fullname' }]">
       <template v-slot:item.attendance="{ item }">
         {{ item.attendance }}
+        <v-chip size="small" v-if="item.participant.remote || (!item.participant.attend && item.participant.remoteRequested)">{{ $t(item.participant.remote ? 'live.remote' : 'live.requested') }}</v-chip>
         <v-icon v-if="item.participant.voted" color="success" size="small" :title="$t('meeting.assembly.voteconfirmed')">mdi-check-circle</v-icon>
       </template>
       <template v-slot:item.actions="{ item: { participant } }">
         <template v-if="canAttend(participant)">
-          <v-btn v-if="!participant.attend" color="primary" size="small" class="ma-1" :disabled="sending" @click="attend(participant, { type: 'self' })">{{ $t('meeting.assembly.attend') }}</v-btn>
+          <v-btn v-if="assembly.conference && assembly.state === 'published'" size="small" class="ma-1" @click="attend(participant, { type: 'self', remote: true })">{{ $t('live.request') }}</v-btn>
+          <v-btn v-if="!participant.attend || participant.remoteRequested" color="primary" size="small" class="ma-1" :disabled="sending" @click="attend(participant, { type: 'self' })">{{ $t('meeting.assembly.attend') }}</v-btn>
           <v-btn size="small" class="ma-1" :disabled="sending" @click="showProcurationDialog(participant)">{{ $t('meeting.assembly.procuration_define') }}</v-btn>
           <v-btn v-if="participant.attend || participant.procuration || participant.correspondence" size="small" class="ma-1" :disabled="sending" @click="attend(participant, { type: 'absent' })">{{ $t('meeting.assembly.absent') }}</v-btn>
           <v-btn v-if="condoStore.hasWritePermission && assembly.correspondencedeadline" size="small" class="ma-1" prepend-icon="mdi-email-check" :disabled="sending" @click="showCorrespondenceDialog(participant)">{{ $t('meeting.assembly.correspondence') }}</v-btn>
         </template>
         <template v-if="assembly.state === 'opened' && condoStore.hasWritePermission && participant.code">
+          <v-btn v-if="assembly.conference && !participant.left && (participant.attend || participant.procuration || participant.remoteRequested)" size="small" class="ma-1" @click="presence(participant)">{{ $t(participant.remote ? 'live.physical' : 'live.verify') }}</v-btn>
           <v-btn v-if="participant.left || !isThere(participant)" size="small" class="ma-1" prepend-icon="mdi-login" @click="move(participant, 'arrival')">{{ $t('meeting.assembly.arrival') }}</v-btn>
           <v-btn v-else-if="!participant.correspondence" size="small" class="ma-1" prepend-icon="mdi-logout" @click="move(participant, 'departure')">{{ $t('meeting.assembly.departure') }}</v-btn>
         </template>
@@ -122,6 +125,14 @@ export default {
       return attend || !!procuration || !!correspondence
     },
     /** The minutes say who arrived or left, and before which vote. */
+    async presence (participant) {
+      try {
+        await ConnectorService.call(this.assembly.condo, 'post', '/meeting/assembly/' + this.assembly._id + '/live', { action: 'presence', code: participant.code, remote: !participant.remote })
+        this.$emit('changed')
+      } catch (error) {
+        UIService.showRestError(error)
+      }
+    },
     move (participant, type) {
       const items = this.assembly.agenda.filter(({ majority, ended }) => majority !== 'none' && !ended).map(({ _id, label }) => ({ value: _id, label }))
       this.$refs.dialog.open({

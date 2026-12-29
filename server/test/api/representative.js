@@ -25,9 +25,9 @@ describe('Representatives and convening letters', () => {
     externalcontact.sendRepresentative = sendRepresentative;
   });
 
-  const create = async (states = ['published']) => {
+  const create = async (states = ['published'], guided = false) => {
     emails = [];
-    const body = { label: 'Yearly', type: 'ordinary', date: '2030-06-01T12:00:00Z', place: 'Town hall' };
+    const body = { guided, label: 'Yearly', type: 'ordinary', date: '2030-06-01T12:00:00Z', place: 'Town hall' };
     const { data: assembly } = await api('POST', c.base + '/meeting/assembly', { token, body });
     const url = c.base + '/meeting/assembly/' + assembly._id;
     const { data: { _id: item } } = await api('POST', url + '/agenda/create', { token, body: { level: 0, label: 'Item', description: 'D', majority: 'absolute', state: 'opened' } });
@@ -47,6 +47,28 @@ describe('Representatives and convening letters', () => {
     return { status: response.status, data: await response.json().catch(() => undefined) };
   };
   const received = (count) => waitFor(() => emails.length >= count, 'Missing email');
+
+  it('Synchronizes a guided ballot through the authorized representative stream', async () => {
+    const a = await create(undefined, true);
+    await a.attend(0, guest('Live', 'live@test.com'));
+    await received(1);
+    const key = emails[0].token;
+    await a.setState('opened');
+    const stream = await fetch(context.baseUrl + '/vote/live/events', { headers: { 'Vote-Token': key }, signal: AbortSignal.timeout(6000) });
+    expect(stream.status).to.equal(200);
+    const reader = stream.body.getReader();
+    try {
+      await reader.read();
+      for (const [revision, action] of ['present', 'open'].entries()) {
+        await api('POST', a.url + '/live', { token, body: { action, revision, item: a.item } });
+        expect(new TextDecoder().decode((await reader.read()).value)).to.include(revision ? 'vote.opened' : 'agenda.presented');
+      }
+      expect((await link('GET', '', key)).data.assembly.live.phase).to.equal('voting');
+      expect((await link('POST', '/' + a.codes[0] + '/item/' + a.item, key, { vote: 'voted' })).status).to.equal(200);
+    } finally {
+      await reader.cancel();
+    }
+  });
 
   it('Should let a representative without account vote for all the co-owners they represent', async () => {
     const a = await create();

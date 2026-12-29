@@ -27,6 +27,7 @@
             <template v-if="participant.procuration"><strong>{{ getName(participant.refs.procuration) }}</strong><br />{{ getAddress(participant.refs.procuration) }}</template>
             <template v-else-if="participant.correspondence">{{ $t('meeting.assembly.correspondence_received', { date: $date(participant.correspondence + 'T00:00') }) }}</template>
             <template v-else-if="assembly.state === 'closed'">{{ $t(participant.attend ? 'meeting.assembly.present' : 'meeting.assembly.absent') }}</template>
+            <div v-if="participant.remote">{{ $t('live.remote') }}</div>
           </td>
           <td>
             <template v-if="getSignature(participant)">

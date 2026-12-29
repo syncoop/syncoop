@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <v-form @submit.prevent="$validated($event, onSubmit)">
+    <v-form @submit.prevent="submitForm">
       <v-card>
         <v-card-title>{{ $t('expense.title') }}</v-card-title>
         <v-card-text>
@@ -54,8 +54,9 @@
           </v-expansion-panels>
         </v-card-text>
 
-        <v-card-actions>
+        <v-card-actions class="flex-wrap">
           <v-btn type="submit" :disabled="sending" color="primary" v-if="!expenseid" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn v-if="!expenseid && expense.frequency.type === 'once' && condoStore.hasWritePermission" type="submit" value="review" :disabled="sending" variant="tonal">{{ $t('expense.submit') }}</v-btn>
           <v-btn type="submit" :disabled="sending" color="primary" v-if="expenseid" variant="text">{{ $t('form.update.button') }}</v-btn>
         </v-card-actions>
       </v-card>
@@ -75,6 +76,7 @@ import Division from './Division.vue'
 import EstateSharesDialog from './EstateSharesDialog.vue'
 import InvoiceFile from './InvoiceFile.vue'
 import GenericDeleteButton from './GenericDeleteButton.vue'
+import BankService from '@/services/BankService'
 import ExpenseService from '@/services/ExpenseService'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -154,7 +156,11 @@ export default {
         this.expense.category = category
       }
     },
-    async onSubmit () {
+    submitForm (event) {
+      const review = event.submitter?.value === 'review'
+      this.$validated(event, () => this.onSubmit(review))
+    },
+    async onSubmit (review = false) {
       this.showSuccess = false
       this.sending = true
       try {
@@ -172,9 +178,12 @@ export default {
           error => this.onSubmitError(error, this.$t('error.form.update'))
         )
       } else {
-        CondominiumService.createExpense(this.condoid, this.expense).then(
+        const request = review === true
+          ? BankService.call(this.condoid, 'post', '/expense-reviews', this.expense)
+          : CondominiumService.createExpense(this.condoid, this.expense)
+        request.then(
           (number) => {
-            this.$router.push('/condominium/' + this.condoid + '/expenses')
+            this.$router.push('/condominium/' + this.condoid + '/expenses' + (review === true ? '?tab=reviews' : ''))
           },
           error => this.onSubmitError(error)
         )

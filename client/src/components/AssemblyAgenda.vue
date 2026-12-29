@@ -1,8 +1,11 @@
 <template>
   <div class="d-flex flex-column">
+    <ResolutionLibrary v-if="!readOnly" :assembly="assembly" @changed="$emit('changed')" />
+    <AssemblyPreparation v-if="isDraft" :assembly="assembly" @changed="$emit('changed')" />
     <div v-for="(item, index) in assembly.agenda" :key="item._id">
-      <AssemblyAgendaItem :section="sections[index]" :agendaitem="item" :meetingstate="assembly.state" :canEdit="!readOnly"
+      <AssemblyAgendaItem :section="sections[index]" :agendaitem="item" :meetingstate="assembly.state" :live="assembly.live" :canEdit="!readOnly"
         :result="getResult(item)" :participants="assembly.participants" @changed="$emit('changed')" />
+      <AssemblyAttachments :assembly="assembly" :item="item" />
       <div class="d-flex justify-end ma-5" v-if="isDraft">
         <v-btn color="error" @click="removeAgendaItem(index)">{{ $t("form.remove") }}</v-btn>
       </div>
@@ -33,8 +36,11 @@
   </div>
 </template>
 <script>
+import AssemblyAttachments from '@/components/AssemblyAttachments.vue'
+import ResolutionLibrary from '@/components/ResolutionLibrary.vue'
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
+import AssemblyPreparation from './AssemblyPreparation.vue'
 import AssemblyAgendaItem from '@/components/AssemblyAgendaItem.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -44,7 +50,10 @@ export default {
   props: ['assembly', 'readOnly'],
   emits: ['changed'],
   components: {
-    AssemblyAgendaItem
+    AssemblyAttachments,
+    ResolutionLibrary,
+    AssemblyAgendaItem,
+    AssemblyPreparation
   },
   data: () => ({
     agendaindex: -1,

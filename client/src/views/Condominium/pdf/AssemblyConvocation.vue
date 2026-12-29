@@ -24,6 +24,7 @@
           <tbody>
             <tr><th>{{ $t('meeting.assembly.date') }}</th><td>{{ $moment(assembly.date) }}</td></tr>
             <tr><th>{{ $t('meeting.assembly.place') }}</th><td>{{ assembly.place || blank }}</td></tr>
+            <tr v-if="assembly.conference"><th>{{ $t(assembly.remoteOnly ? 'live.only' : 'live.remote') }}</th><td>{{ $t('live.invite') }} <span v-if="assembly.region === 'fr'">{{ $t('live.deadline') }}</span></td></tr>
             <tr v-if="addresses"><th>{{ $t('meeting.assembly.letter_buildings') }}</th><td>{{ addresses }}</td></tr>
             <tr><th>{{ $t('meeting.assembly.votes') }}</th><td>{{ $t('meeting.assembly.votecount', { count: participant.weight, total: assembly.totalweight }) }}</td></tr>
           </tbody>

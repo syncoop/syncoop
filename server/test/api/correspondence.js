@@ -15,8 +15,8 @@ describe('Votes by correspondence', () => {
   const RECEIVED = { type: 'correspondence', date: '2026-01-05' };
   const day = (days) => new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
 
-  const create = async ({ majorities = ['simple'], states = ['published'], date = '2030-06-10T22:30:00Z' } = {}) => {
-    const { data: assembly } = await api('POST', c.base + '/meeting/assembly', { token, body: { label: 'Yearly', type: 'ordinary', date } });
+  const create = async ({ guided = false, majorities = ['simple'], states = ['published'], date = '2030-06-10T22:30:00Z' } = {}) => {
+    const { data: assembly } = await api('POST', c.base + '/meeting/assembly', { token, body: { guided, label: 'Yearly', type: 'ordinary', date } });
     const url = c.base + '/meeting/assembly/' + assembly._id;
     const items = [];
     for (const majority of majorities) {
@@ -32,6 +32,33 @@ describe('Votes by correspondence', () => {
     const own = async (index, as) => (await get(as)).participants.find(({ owner }) => owner === users[index]._id);
     return { url, items, setState, send, get, own };
   };
+
+  it('Preserves a closed guided result when a postal voter arrives before the next item', async () => {
+    const a = await create({ guided: true, majorities: ['simple', 'simple'] });
+    const [first, next] = a.items;
+    await a.send(0, '/attendance', RECEIVED);
+    for (const item of a.items) await a.send(0, '/vote/' + item, { vote: 'refused' });
+    expect((await a.send(0, '/vote', {})).status).to.equal(200);
+    await a.setState('opened');
+    let revision = 0;
+    async function command(action, item) {
+      const response = await api('POST', a.url + '/live', { token, body: { action, item, revision: revision++, note: 'Microphone' } });
+      expect(response.status, JSON.stringify(response.data)).to.equal(200);
+    }
+    await command('present', first);
+    await command('open', first);
+    await command('incident', first);
+    await command('close', first);
+    expect((await a.send(0, '/attendance', { type: 'self' })).status).to.equal(200);
+    await command('present', next);
+    await command('open', next);
+    await a.send(0, '/vote/' + next, { vote: 'voted' }, users[0]);
+    await command('close', next);
+    const data = await a.get();
+    expect(data.results.items.map(i => [i.for.count, i.against.count])).to.deep.equal([[0, 1], [1, 0]]);
+    expect(data.history.find(e => e.action === 'incident')).to.include({ item: first, note: 'Microphone' });
+    expect(await a.get(users[0])).not.to.have.property('history');
+  });
 
   it('Should record the votes before the assembly, and count them apart', async () => {
     const a = await create();

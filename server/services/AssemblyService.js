@@ -1,3 +1,4 @@
+import { publish } from './AssemblyLiveService.js';
 import crypto from 'node:crypto';
 import config from '../config.js';
 import { id } from '../db/connection.js';
@@ -9,6 +10,13 @@ import { SCI_REGION } from './scirules.js';
 import { getTexts } from './texts.js';
 import { isCurrentOwner } from './owners.js';
 import { getMobile, maskMobile } from './phones.js';
+
+function options({ guided = false, conference = '', remoteOnly = false }) {
+  if (conference && (!URL.canParse(conference) || new URL(conference).protocol !== 'https:' ||
+      new URL(conference).username || new URL(conference).password)) throw new InvalidRequestError('Invalid conference URL.');
+  if (remoteOnly && !conference) throw new InvalidRequestError('Missing conference URL.');
+  return { guided, conference, remoteOnly };
+}
 
 const TRANSITIONS = {
   draft: ['published', 'canceled'],
@@ -86,8 +94,14 @@ export function getResults(assembly) {
     attendance[key] = add(attendance[key], participant);
   });
   const items = assembly.agenda.filter(isVotable).map((item) => {
+    if (item.ballot?.closedAt) {
+      const result = { ...item.ballot.result };
+      if (item.ended || !isSame(assembly.live?.item, item._id) || assembly.live?.phase !== 'results') delete result.secondvote;
+      return result;
+    }
     const votes = { for: none(), against: none(), abstention: none() };
     assembly.participants.forEach((participant) => {
+      if (assembly.guided && !isConfirmed(participant, item)) return;
       const choice = CHOICES[participant.votes[item._id.toString()]];
       if (choice && !isIgnored(participant, item)) {
         votes[choice] = add(votes[choice], participant, item);
@@ -158,10 +172,12 @@ export default class AssemblyService {
     return getTemplates(region);
   }
 
-  async create(condoid, { label, type, date, place, consultation }, createfrom = undefined) {
+  async create(condoid, { label, type, date, place, consultation, ...settings }, createfrom = undefined) {
     const { region = 'en' } = await this.container.get('condominium').getById(condoid);
+    if (settings.remoteOnly && region === 'fr') throw new RuleError('live_physical', 'Keep a physical meeting option.');
     const assembly = {
       region,
+      ...options(settings),
       label,
       type,
       date: date ? new Date(date) : undefined,
@@ -215,7 +231,25 @@ export default class AssemblyService {
     if (assembly.state === 'closed' || (isManager && assembly.state === 'opened')) {
       assembly.results = getResults(assembly);
     }
+    if (assembly.preparation) {
+      if (isManager) {
+        assembly.preparedAccounts = assembly.preparation.accounts;
+        assembly.prepared = assembly.preparation.rows.some(row => assembly.agenda.some(item => isSame(row.id, item._id) && item.description === row.rendered && item.state === 'opened'));
+      }
+      delete assembly.preparation;
+    }
+    if (!isManager) {
+      delete assembly.history;
+      if (!['published', 'opened'].includes(assembly.state) ||
+        !assembly.participants.some(p => isSame(p.owner, userid) || isSame(p.procuration, userid))) delete assembly.paperLinks;
+      assembly.participants.forEach(p => { if (!isSame(p.owner, userid)) delete p.remoteRequested; });
+      if (!assembly.participants.some(p => isSame(p.owner, userid) || isSame(p.procuration, userid))) delete assembly.conference;
+    }
+    if (assembly.guided && assembly.state === 'opened' && isManager) {
+      assembly.results.items = assembly.results.items.filter(result => assembly.agenda.some(i => i.ballot?.closedAt && isSame(i._id, result.agendaitem)));
+    }
     assembly.correspondencedeadline = getDeadline(assembly);
+    if (assembly.conference && assembly.region === 'fr') assembly.remoteDeadline = getDeadline(assembly);
     assembly.participants.forEach((participant) => {
       const concerned = isSame(participant.owner, userid) || isSame(participant.procuration, userid);
       participant.voted = (!!participant.correspondence || !['draft', 'published'].includes(assembly.state)) && hasVoted(assembly, participant);
@@ -240,10 +274,13 @@ export default class AssemblyService {
     return { _id };
   }
 
-  async update(condoid, assemblyid, { label, type, date, place, consultation }) {
+  async update(condoid, assemblyid, { label, type, date, place, consultation, ...settings }) {
+    if (settings.remoteOnly && (await this.getById(condoid, assemblyid))?.region === 'fr') {
+      throw new RuleError('live_physical', 'Keep a physical meeting option.');
+    }
     this.logger.info('Updating assembly #' + assemblyid);
     const res = await assemblies.update(
-      id(condoid.toString()), id(assemblyid.toString()), { label, type, date: new Date(date), place: place ?? '', consultation: consultation ?? '' }, ['draft', 'published']
+      id(condoid.toString()), id(assemblyid.toString()), { ...options(settings), label, type, date: new Date(date), place: place ?? '', consultation: consultation ?? '' }, ['draft', 'published']
     );
     if (!res.matched) {
       const assembly = await this.getById(condoid, assemblyid);
@@ -252,6 +289,7 @@ export default class AssemblyService {
       }
       throw new RuleError('assembly_state', 'The assembly cannot change anymore.');
     }
+    publish(assemblyid, 'agenda.updated');
     return res;
   }
 
@@ -259,6 +297,13 @@ export default class AssemblyService {
     const assembly = await this.getById(condoid, assemblyid);
     if (!assembly) {
       return null;
+    }
+    if (state === 'published' && assembly.remoteOnly && assembly.region === 'fr') {
+      throw new RuleError('live_physical', 'Keep a physical meeting option.');
+    }
+    if (state === 'closed' && assembly.guided && (['voting', 'suspended'].includes(assembly.live?.phase) ||
+      assembly.agenda.some(item => isActive(item) && !item.ballot?.closedAt))) {
+      throw new RuleError('live_incomplete', 'Close or withdraw every ballot first.');
     }
     if (!TRANSITIONS[assembly.state]?.includes(state)) {
       throw new RuleError('assembly_state', 'The assembly cannot be changed from `' + assembly.state + '` to `' + state + '`.');
@@ -286,7 +331,7 @@ export default class AssemblyService {
         // The votes are only known now
         await this.checkProcurations({ ...assembly, region, participants, totalweight });
       }
-      res = await assemblies.updateState(assembly, state, { participants, totalweight, region, ...(state === 'opened' && { opendate: new Date() }) });
+      res = await assemblies.updateState(assembly, state, { participants, totalweight, region, ...(state === 'opened' && { opendate: new Date(), ...(assembly.guided && { live: { phase: 'waiting', revision: 0 } }) }) });
     } else {
       res = await assemblies.updateState(assembly, state, (state === 'closed') ? { closedate: new Date() } : {});
     }
@@ -294,6 +339,7 @@ export default class AssemblyService {
       throw new RuleError('assembly_changed', 'The assembly changed in the meantime, please try again.');
     }
     this.logger.info('Assembly #' + assemblyid + ' state updated to `' + state + '`');
+    publish(assemblyid, state === 'opened' ? 'assembly.started' : 'assembly.closed');
     if (NOTIFICATIONS[state]) {
       await this.notifyParticipants(await this.getById(condoid, assemblyid), NOTIFICATIONS[state]).catch((error) => this.logger.error(error));
     }
@@ -316,7 +362,7 @@ export default class AssemblyService {
     }
     const item = assembly.agenda[index];
     const majority = getResults(assembly).items.find((result) => isSame(result.agendaitem, item._id))?.secondvote;
-    if (assembly.state !== 'opened' || !majority) {
+    if (assembly.state !== 'opened' || !majority || (assembly.guided && !item.ballot?.closedAt)) {
       throw new RuleError('secondvote_refused', 'This item cannot have a second vote.');
     }
     this.logger.info('Starting a second vote for agenda item #' + agendaitemid + ' of assembly #' + assemblyid);
@@ -327,6 +373,7 @@ export default class AssemblyService {
     if (!res.matched) {
       throw new RuleError('assembly_changed', 'The assembly changed in the meantime, please try again.');
     }
+    publish(assemblyid, 'agenda.updated');
     await this.notifyParticipants(assembly, 'secondvote').catch((error) => this.logger.error(error));
     return this.getById(condoid, assemblyid, true);
   }
@@ -501,7 +548,7 @@ export default class AssemblyService {
     return {
       condo: condo.name,
       representative: { contact: { firstname: person?.contact.firstname, lastname: person?.contact.lastname } },
-      assembly: { label, type, date, place, state, totalweight, agenda },
+      assembly: { label, type, date, place, state, totalweight, agenda, paperLinks: ['opened', 'published'].includes(state) ? assembly.paperLinks : undefined, live: assembly.live, guided: assembly.guided, conference: assembly.conference },
       participants: represented,
       // Whether they still have to sign the attendance sheet
       sheet: state === 'opened' && !!sheet?.electronic && !attendancesheet && !sheet.signed.some((signer) => isSame(signer, participants[0].procuration))
@@ -637,7 +684,60 @@ export default class AssemblyService {
     if (!res.matched) {
       throw new RuleError('assembly_state', 'This item cannot change anymore.');
     }
+    publish(assemblyid, 'agenda.updated');
     return res;
+  }
+
+  async control(condoid, assemblyid, actor, { action, item, revision, note, code, remote }) {
+    const assembly = await this.getById(condoid, assemblyid);
+    const conflict = () => { throw new RuleError('assembly_changed', 'Refresh the current session.'); };
+    if (!assembly || assembly.state !== 'opened') conflict();
+    if (action === 'presence') {
+      const participant = assembly.participants.find(p => p.code === code);
+      if (!assembly.conference || !participant || typeof remote !== 'boolean' || !(participant.attend || participant.procuration || participant.remoteRequested)) conflict();
+      if (!(await assemblies.remotePresence(assembly, participant, remote)).matched) conflict();
+      publish(assemblyid, 'attendance.updated');
+      return;
+    }
+    const { live, agenda } = assembly;
+    if (!assembly.guided || !live || revision !== live.revision) conflict();
+    const updated = agenda.slice();
+    const current = agenda.find(i => isSame(i._id, live.item));
+    const selected = agenda.find(i => String(i._id) === item);
+    const next = { ...live, revision: revision + 1 };
+    const date = new Date();
+    const changes = {};
+    const event = { action, actor, date, item: live.item };
+    if (action === 'incident' && typeof note === 'string' && note.trim() && note.length <= 1000) {
+      event.note = note.trim();
+    } else if (action === 'suspend' && live.phase !== 'suspended') {
+      next.previous = live.phase;
+      next.phase = 'suspended';
+    } else if (action === 'resume' && live.phase === 'suspended') {
+      next.phase = live.previous;
+      delete next.previous;
+    } else if (action === 'present' && !['voting', 'suspended'].includes(live.phase) && selected?.state === 'opened' && !selected.ended && !selected.ballot) {
+      next.item = event.item = selected._id;
+      next.phase = 'discussion';
+    } else if (action === 'open' && selected && selected === current && isActive(current) && live.phase === 'discussion' && !current.ballot) {
+      next.phase = 'voting';
+      updated[agenda.indexOf(current)] = { ...current, ballot: { openedAt: date } };
+    } else if (action === 'close' && selected && selected === current && live.phase === 'voting') {
+      const result = getResults(assembly).items.find(r => isSame(r.agendaitem, current._id));
+      const participants = assembly.participants.map(p => {
+        if (isConfirmed(p, current)) return p;
+        const votes = { ...p.votes };
+        delete votes[current._id];
+        return { ...p, votes };
+      });
+      changes.participants = participants;
+      next.phase = 'results';
+      updated[agenda.indexOf(current)] = { ...current, ballot: { ...current.ballot, closedAt: date, result } };
+    } else conflict();
+    // Compare the original agenda, including any amendments made by another manager.
+    if (!(await assemblies.changeLive(assembly, next, { ...changes, agenda: updated }, event)).matched) conflict();
+    publish(assemblyid, ({ open: 'vote.opened', close: 'vote.closed', suspend: 'assembly.suspended',
+      resume: 'assembly.resumed', present: 'agenda.presented', incident: 'agenda.updated' })[action]);
   }
 
   getById(condoid, assemblyid, withRefs = false) {
@@ -672,11 +772,18 @@ export default class AssemblyService {
    * received by correspondence. They are not taken into account anymore if the co-owner or their representative finally attends.
    */
   async updateParticipantAttendance(assembly, participant, attendance, isManager = false) {
+    if (!isManager && assembly.state === 'opened' && participant.remoteRequested && !participant.attend) {
+      throw new RuleError('attendance_closed', 'The manager must verify your attendance.');
+    }
     if (!isManager && (participant.correspondence || attendance?.type === 'correspondence')) {
       throw new RuleError('correspondence_manager', 'Only a manager can change a vote by correspondence.');
     }
     this.logger.info('Updating the attendance of participant #' + participant.owner + ' for assembly #' + assembly._id);
     const values = { attend: attendance?.type === 'self' };
+    if (attendance?.type === 'self' && attendance.remote && assembly.conference && assembly.state === 'published') {
+      values.remoteRequested = new Date();
+      values.attend = false;
+    }
     if (attendance?.type === 'user') {
       const email = attendance.user?.email;
       const user = (typeof email === 'string') ? await this.container.get('user').getByEmail(email) : null;
@@ -711,6 +818,7 @@ export default class AssemblyService {
       // In the background: the attendance is saved, whatever happens to the email
       this.tellRepresentative(assembly, values.procuration, attendance.type === 'user').catch((error) => this.logger.error(error));
     }
+    publish(assembly._id, 'attendance.updated');
     return res;
   }
 
@@ -744,6 +852,14 @@ export default class AssemblyService {
     if (vote !== undefined && !Object.hasOwn(CHOICES, vote)) {
       throw new InvalidRequestError('Unknown vote.');
     }
+    if (assembly.guided && assembly.state === 'opened') {
+      if (!vote || (participant.remoteRequested && !participant.attend) || !isSame(assembly.live?.item, agendaitemid) || assembly.live.phase !== 'voting' ||
+          !(await assemblies.castLive(assembly, participant, assembly.live.item, vote)).matched) {
+        throw new RuleError('vote_closed', 'This vote is closed or already confirmed.');
+      }
+      publish(assembly._id, 'vote.progress', true);
+      return { matched: 1 };
+    }
     if (vote !== undefined && participant.left) {
       throw new RuleError('participant_left', 'This person left the assembly.');
     }
@@ -773,6 +889,7 @@ export default class AssemblyService {
     if (type === 'arrival' && absent) {
       await this.updateParticipantAttendance(assembly, participant, { type: 'self' }, true);
     }
+    publish(assembly._id, 'attendance.updated');
     return res;
   }
 
@@ -798,6 +915,7 @@ export default class AssemblyService {
   }
 
   async confirmParticipantVotes(assembly, participant) {
+    if (assembly.guided && assembly.state === 'opened') throw new RuleError('vote_closed', 'Confirm one item at a time.');
     const items = assembly.agenda.filter((item) => isActive(item) && !isConfirmed(participant, item));
     if (items.some((item) => !participant.votes[item._id.toString()])) {
       throw new RuleError('vote_missing', 'Some votes are missing.');

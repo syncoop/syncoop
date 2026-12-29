@@ -1,3 +1,7 @@
+import GovernanceService, { governance } from '../../services/GovernanceService.js';
+import { listTemplates, saveTemplate, deleteTemplate, addTemplate } from '../../services/ResolutionLibrary.js';
+import AssemblyPreparationService from '../../services/AssemblyPreparationService.js';
+import { subscribe } from '../../services/AssemblyLiveService.js';
 import { sendError } from '../errors.js';
 import { createLimiter } from '../limits.js';
 import { createRouter } from './route.js';
@@ -77,7 +81,7 @@ export default function (app, container) {
   });
 
   app.get('/condominium/:condoid/meeting/assembly/:assemblyid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
-    assemblies.getById(req.params.condoid, req.params.assemblyid, req.query.withRefs).then(async (assembly) => {
+    assemblies.getById(req.params.condoid, req.params.assemblyid, req.query.withRefs === 'true').then(async (assembly) => {
       if (assembly == null || !canSee(req, assembly)) return res.sendStatus(404);
       res.json(assemblies.prepareForUser(assembly, req.user._id, await isManager(req)));
     }).catch((error) => sendError(res, error));
@@ -155,10 +159,62 @@ export default function (app, container) {
     }
   }
 
+  const live = '/condominium/:condoid/meeting/assembly/:assemblyid/live';
+  const permission = right => (req, res, next) => condominiums.checkCondoPermissions(req, res, next, right);
+  const preparation = new AssemblyPreparationService(container);
+  const draft = '/condominium/:condoid/meeting/assembly/:assemblyid/preparation';
+  app.get(draft, authService.authenticateAccessToken, permission('write'), async (req, res) => {
+    try {
+      res.json(await preparation.options(await preparation.load(req.params.condoid, req.params.assemblyid)));
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+  app.post(draft, authService.authenticateAccessToken, permission('write'), async (req, res) => {
+    try {
+      const assembly = await preparation.load(req.params.condoid, req.params.assemblyid);
+      const result = await preparation.apply(assembly, req.body || {});
+      if (result.ok) track(req, assembly._id, 'updated');
+      res.json(result);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  app.get(live + '/events', authService.authenticateAccessToken, permission('read'), async (req, res) => {
+    try {
+      const assembly = await assemblies.getById(req.params.condoid, req.params.assemblyid);
+      if (!assembly || !['published', 'opened'].includes(assembly.state)) return res.sendStatus(404);
+      subscribe(assembly, res, await isManager(req));
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+  app.get('/vote/live/events', checkLink, (req, res) => {
+    if (!['published', 'opened'].includes(req.link.assembly.state)) return res.sendStatus(404);
+    subscribe(req.link.assembly, res);
+  });
+  app.post(live, authService.authenticateAccessToken, permission('write'), (req, res) => {
+    assemblies.control(req.params.condoid, req.params.assemblyid, req.user._id, req.body || {}).then(() => {
+      res.json({ ok: true });
+      track(req, req.params.assemblyid, 'updated');
+    }).catch(error => sendError(res, error));
+  });
+
   const trackLink = function (req, action) {
     const { condo, _id } = req.link.assembly;
     container.get('track').create({ condo, action, objecttype: 'assembly', objectid: _id });
   }
+
+  app.get('/vote/papers/:docid', checkLink, async (req, res) => {
+    try {
+      const { assembly, participants } = req.link;
+      const condo = await condominiums.getById(assembly.condo);
+      const file = await service.download(condo, assembly._id, req.params.docid, { user: participants[0].procuration });
+      if (!file) return res.sendStatus(404);
+      res.set('Cache-Control', 'no-store').attachment('document.' + file.filetype).send(file.content);
+    } catch (error) { sendError(res, error); }
+  });
 
   app.get('/vote', checkLink, (req, res) => {
     assemblies.prepareForLink(req.link).then((ballot) => res.json(ballot)).catch((error) => sendError(res, error));
@@ -283,6 +339,18 @@ export default function (app, container) {
   sheets('post', '/:itemid/sheet/sign', (condo, { itemid, body, user }) => sheet.signOnDevice(condo, itemid, user, body), { action: 'sheetsigned' });
   sheets('post', '/:itemid/sheet/finish', (condo, { itemid, body, user }) => sheet.finish(condo, itemid, user, body), { action: 'attendancesheet' });
   sheets('delete', '/:itemid/sheet/:person', (condo, { itemid, person }) => sheet.removeSignature(condo, itemid, person), { action: 'updated' });
+
+  const management = createRouter(app, container, 'meeting', 'assembly');
+  const decisions = new GovernanceService(container);
+  management('get', '/governance', condo => governance(condo._id));
+  management('post', '/governance', (condo, { body, reader }) => decisions.record(condo, reader.user, body), { action: 'created' });
+  management('get', '/assembly/:itemid/decisions', (condo, { itemid }) => decisions.decisions(condo, itemid));
+  management('post', '/assembly/:itemid/decisions', (condo, { itemid, reader, body }) => decisions.apply(condo, itemid, reader.user, body.choices), { action: 'updated' });
+  management('get', '/library', condo => listTemplates(condo));
+  management('post', '/library', (condo, { body }) => saveTemplate(condo, body), { action: 'created' });
+  management('put', '/library/:itemid', (condo, { body, itemid }) => saveTemplate(condo, body, itemid), { action: 'updated' });
+  management('delete', '/library/:itemid', (condo, { itemid }) => deleteTemplate(condo, itemid), { action: 'deleted' });
+  management('post', '/assembly/:itemid/library/:template', (condo, { itemid, template }) => addTemplate(container, condo, itemid, template), { action: 'updated' });
 
   const papers = createRouter(app, container, 'meeting/assembly', 'assembly');
   const service = container.get('assemblypaper');

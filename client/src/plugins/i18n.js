@@ -456,6 +456,9 @@ const messages = {
       trialbalance: 'Trial Balance'
     },
     expense: {
+      reviews: 'Invoice reviews', submit: 'Submit for review', approve: 'Approve and record', refuse: 'Decline', reason: 'Reason for declining',
+      pending: 'Awaiting review', approved: 'Recorded', refused: 'Declined', history: 'Past decisions', empty: 'No pending invoices',
+      over: 'This invoice alone exceeds the budget of {amount}.',
       title: 'Expense',
       label: 'Label',
       value: 'Value',
@@ -1295,6 +1298,9 @@ const messages = {
       trialbalance: 'Balance des comptes'
     },
     expense: {
+      reviews: 'Validation des factures', submit: 'Soumettre pour validation', approve: 'Valider et comptabiliser', refuse: 'Refuser', reason: 'Motif du refus',
+      pending: 'À valider', approved: 'Comptabilisée', refused: 'Refusée', history: 'Décisions précédentes', empty: 'Aucune facture à valider',
+      over: 'Cette facture dépasse à elle seule le budget de {amount}.',
       title: 'Dépense',
       label: 'Libellé',
       value: 'Montant',

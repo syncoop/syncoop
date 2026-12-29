@@ -633,7 +633,13 @@ async function useCondominium(user, call, hoa) {
     writeFileSync(file, '\ufeffLot;Type;Surface;Tantièmes;Nom;Prénom;E-mail;Solde dû\r\n1;Appartement;65,5;600;Dupont;Claude;claude@example.com;300\r\n2;Commerce;40;400;Martin;Alex;;0\r\n');
     await user.go(base + '/details');
     await user.press('Importer depuis un tableur');
+    if (only === 'review') writeFileSync(file, 'Référence;Parts A;Nom;Solde dû\r\n1;600;Dupont;300\r\n2;400;Martin;0\r\n');
     await user.upload('Tableur', file);
+    if (only === 'review') {
+      await user.pick('1 · Référence', 'Numéro de lot');
+      await user.pick('2 · Parts A', 'Tantièmes');
+      await user.press('Vérifier l’aperçu');
+    }
     await user.expect('2 lot(s)');
     await user.fill('512 - Banque', 700);
     await user.fill('105 - Fonds de travaux', 1000);
@@ -642,6 +648,22 @@ async function useCondominium(user, call, hoa) {
     await user.expect('Dupont');
   });
 
+  if (only === 'review') {
+    await step('submit an invoice and record it once', async () => {
+      await user.go(base + '/expense/create');
+      await user.upload('Fichier de la facture (PDF ou photo)', path.join(data, 'invoice.pdf'));
+      await user.press('Lire la facture');
+      await user.expect('Vérifiez');
+      await user.pick('Catégorie de dépense', 'Eau');
+      await user.press('Soumettre pour validation');
+      await user.expect('Valider et comptabiliser');
+      if ((await call('GET', base + '/expenses')).length) throw new Error('Already posted');
+      await user.press('Valider et comptabiliser');
+      await user.expect('Décisions précédentes');
+      if ((await call('GET', base + '/expenses')).length !== 1) throw new Error('Not posted once');
+    });
+    return;
+  }
   await step('bank statement', async () => {
     const file = path.join(data, 'bank.csv');
     const date = (offset) => day(offset).split('-').reverse().join('/');
@@ -2365,7 +2387,7 @@ try {
   // A condominium and an SCI at the same time, as two people would do
   const session = await user.page.evaluate(() => localStorage.getItem('user'));
   const [other, third] = [await openPage(session), await openPage(session)];
-  const parts = { ...(only === 'office' && { office: () => useOffice(user, call, hoa) }), condominium: () => useCondominium(user, call, hoa), company: () => useCompany(other, call, hoa), owner: () => useOwner(third, call), example: useExample };
+  const parts = { ...(only === 'review' && { review: () => useCondominium(user, call, hoa) }), ...(only === 'office' && { office: () => useOffice(user, call, hoa) }), condominium: () => useCondominium(user, call, hoa), company: () => useCompany(other, call, hoa), owner: () => useOwner(third, call), example: useExample };
   if (only && !parts[only]) {
     throw new Error('Unknown part: ' + only);
   }

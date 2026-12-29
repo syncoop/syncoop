@@ -40,7 +40,7 @@ export default class FundraisingService {
     });
   }
 
-  async createFundraising(condoid, create) {
+  async createFundraising(condoid, create, reserve = 0) {
     this.logger.info('Creating new fundraising for condominium #' + condoid, create);
     const exercise = await this.container.get('closing').getWorkingExercise(condoid);
     if (!exercise) {
@@ -62,7 +62,7 @@ export default class FundraisingService {
       throw new RuleError('works_finished', 'These works are finished.');
     }
     // Amount of each call, by budget
-    const amounts = budgets.map((budget) => divideAmount(budget.amount, dates.map(() => 1)));
+    const amounts = budgets.map((budget) => divideAmount(budget.amount - reserve, dates.map(() => 1)));
 
     return fundraisings.create({
       condo: id(condoid.toString()),

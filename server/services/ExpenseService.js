@@ -1,10 +1,13 @@
-import { id } from '../db/connection.js';
+import db, { id } from '../db/connection.js';
 import * as expenses from '../db/expenses.js';
 import * as categories from '../db/expensecategories.js';
 import { getClass, getDefaultCategories, getRegions } from './condochart.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
 import { getToday, toDay } from './scirules.js';
+
+const reviews = db.get('expenseReviews');
+reviews.createIndex({ condo: 1, submitted: -1 });
 
 export const DEFAULT_REGION = 'en';
 
@@ -101,6 +104,57 @@ export default class ExpenseService {
       expense.frequency.factor = Number(expense.frequency.factor);
     }
     sanitizeDivision(expense.division);
+  }
+
+  async listReviews(condo) {
+    const rows = await reviews.find({ condo: condo._id }, { sort: { submitted: -1 } });
+    if (!rows.length) return [];
+    const managers = await this.container.get('hoa').getManagers(condo.hoa);
+    const name = key => {
+      const person = managers.find(m => String(m._id) === String(key))?.contact;
+      return person && [person.firstname, person.lastname].join(' ');
+    };
+    return rows.map(row => ({ ...row, authorName: name(row.author), reviewerName: name(row.reviewer) }));
+  }
+
+  submitReview(condo, values, user) {
+    return change(condo._id, async () => {
+      const expense = structuredClone(values);
+      this.sanitizeExpense(condo._id, expense);
+      expenses.validate(expense);
+      if (expense.frequency.type !== 'once' || !(expense.amount > 0)) throw new InvalidRequestError('Expected a one-time expense.');
+      await this.container.get('invoice').checkDocument(condo._id, expense.document);
+      await this.checkYear(expense);
+      if (expense.document && await reviews.findOne({ condo: condo._id, 'expense.document': expense.document, state: 'pending' })) {
+        throw new InvalidRequestError('Already submitted.');
+      }
+      return reviews.insert({ condo: condo._id, expense, author: user._id, submitted: new Date(), state: 'pending' });
+    });
+  }
+
+  decideReview(condo, key, { state, reason }, user) {
+    if (!['approved', 'refused'].includes(state) || (state === 'refused' && (typeof reason !== 'string' || !reason.trim() || reason.length > 500))) {
+      throw new InvalidRequestError('Invalid decision.');
+    }
+    return change(condo._id, async () => {
+      const query = { condo: condo._id, _id: id(key), state: 'pending' };
+      const row = await reviews.findOne(query);
+      if (!row) return null;
+      const decision = { state, decided: new Date(), reviewer: user._id };
+      if (state === 'approved') {
+        const { document } = row.expense;
+        if (document && await db.get('expenses').findOne({ condo: condo._id, document, removed: { $exists: false } })) {
+          throw new InvalidRequestError('Already recorded.');
+        }
+        // Revalidate the snapshot through the usual creation path in the same transaction.
+        const created = await this.createExpense(condo._id, JSON.parse(JSON.stringify(row.expense)));
+        decision.record = created._id;
+      } else {
+        decision.reason = reason.trim();
+      }
+      await reviews.update(query, { $set: decision });
+      return decision;
+    });
   }
 
   createExpense(condoid, values) {

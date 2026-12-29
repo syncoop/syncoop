@@ -5,7 +5,8 @@
       <v-card-title class="text-wrap">{{ $t('meeting.assembly.' + assembly.type) }}: {{ assembly.label }}</v-card-title>
       <v-card-subtitle class="text-wrap">{{ [ballot.condo, $datetime(assembly.date), assembly.place].filter(Boolean).join(' - ') }}</v-card-subtitle>
       <v-card-text>
-        <p class="mb-4">{{ $t('meeting.assembly.link_welcome', { name: getName(ballot.representative) }) }}</p>
+        <AssemblyLive :assembly="assembly" :refresh="refresh" :token="token" @connection="connected = $event" />
+      <p class="mb-4">{{ $t('meeting.assembly.link_welcome', { name: getName(ballot.representative) }) }}</p>
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
 
         <SheetSignButton v-if="ballot.sheet" :name="getName(ballot.representative)" :save="signSheet" @signed="refresh" />
@@ -17,7 +18,7 @@
             </v-expansion-panel-title>
             <v-expansion-panel-text>
               <p v-if="participant.voted">{{ $t('meeting.assembly.voteconfirmed') }}</p>
-              <AssemblyBallot v-else :assembly="assembly" :participant="participant" :sending="sending"
+              <AssemblyBallot v-else :token="token" :key="assembly.live?.item" :connected="connected" :assembly="assembly" :participant="participant" :sending="sending"
                 @vote="(item, value) => send('setVote', participant.code, item._id, value)" @confirm="send('confirmVotes', participant.code)" />
             </v-expansion-panel-text>
           </v-expansion-panel>
@@ -33,6 +34,7 @@
           <div v-for="({ _id, label, description }, index) in assembly.agenda" :key="_id" class="mb-3">
             <strong>{{ sections[index] }} {{ label }}</strong>
             <p class="agenda-description">{{ description }}</p>
+            <AssemblyAttachments :assembly="assembly" :item="assembly.agenda[index]" :token="token" />
           </div>
         </template>
 
@@ -43,6 +45,8 @@
 </template>
 
 <script>
+import AssemblyAttachments from '@/components/AssemblyAttachments.vue'
+import AssemblyLive from '@/components/AssemblyLive.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import AssemblyBallot from '@/components/AssemblyBallot.vue'
@@ -56,10 +60,13 @@ import { getName, getSections } from '@/utils/assembly'
 export default {
   name: 'RepresentativeVote',
   components: {
+    AssemblyAttachments,
+    AssemblyLive,
     AssemblyBallot,
     SheetSignButton
   },
   data: () => ({
+    connected: false,
     token: undefined,
     ballot: undefined,
     invalid: false,
@@ -99,16 +106,19 @@ export default {
     signSheet (image) {
       return SignatureService.signSheet(this.token, image)
     },
-    async refresh () {
+    async refresh (live = false) {
       try {
-        this.ballot = await VoteService.getBallot(this.token)
+        const ballot = await VoteService.getBallot(this.token)
+        if (this.ballot?.assembly.live?.revision > ballot.assembly.live?.revision) return
+        this.ballot = ballot
       } catch (error) {
         if (error?.data?.code === 'link_invalid') {
           this.ballot = undefined
           this.invalid = true
-        } else {
+        } else if (live !== true) {
           UIService.showRestError(error)
         }
+        return false
       }
     },
     async send (method, ...params) {

@@ -15,13 +15,20 @@
     </v-card-title>
     <v-card-subtitle v-if="assembly.date">{{ $datetime(assembly.date) }}<template v-if="assembly.place"> - {{ assembly.place }}</template> - {{ $t('meeting.assembly.' + assembly.type + '_descr') }}</v-card-subtitle>
     <v-card-text>
-      <v-alert v-if="ownParticipants.length > 0" type="info" variant="tonal" class="mb-4">
+      <AssemblyLive :assembly="assembly" :refresh="refresh" :manager="canWrite" @connection="connected = $event">
+        <div v-for="p in ownParticipants" :key="p.code + assembly.live.item" class="mb-4">
+          <strong>{{ getName(p.refs?.owner) }} · {{ $t('meeting.assembly.votecount', { count: p.weight, total: assembly.totalweight }) }}</strong>
+          <AssemblyBallot :assembly="assembly" :participant="p" :connected="connected" :sending="sending" @vote="(item, choice) => cast(p, item, choice)" />
+        </div>
+      </AssemblyLive>
+      <v-alert v-if="ownParticipants.length > 0 && !assembly.live" type="info" variant="tonal" class="mb-4">
         {{ $t(assembly.state === 'opened' ? 'meeting.assembly.vote_todo' : 'meeting.assembly.attendance_todo') }}
         <div>
           <v-btn v-for="participant in ownParticipants" :key="participant.owner" class="mt-2 mr-2" color="primary" size="small" prepend-icon="mdi-vote" @click="$router.push(getVoteLink(participant))">{{ getName(participant.refs?.owner) }}</v-btn>
         </div>
       </v-alert>
       <SheetSignButton v-if="canSignSheet" :name="authStore.user?.contact ? authStore.user.contact.firstname + ' ' + authStore.user.contact.lastname : undefined" :save="signSheet" @signed="refresh" />
+      <AssemblyChecks v-if="canWrite && ['draft', 'published'].includes(assembly.state)" :assembly="assembly" @go="tab = $event" />
       <v-tabs v-model="tab">
         <v-tab value="agenda">
           {{ $t('meeting.assembly.agenda') }}
@@ -32,6 +39,7 @@
         <v-tab value="results" v-if="assembly.results">
           {{ $t('meeting.assembly.stats') }}
         </v-tab>
+        <v-tab v-if="canWrite && assembly.region === 'fr' && assembly.state === 'closed'" value="decisions">{{ $t('ag.decisions') }}</v-tab>
         <v-tab value="papers" v-if="hasPapers">
           {{ $t('meeting.assembly.papers') }}
         </v-tab>
@@ -54,6 +62,9 @@
         </v-tabs-window-item>
         <v-tabs-window-item value="results" v-if="assembly.results">
           <AssemblyResults :assembly="assembly" />
+        </v-tabs-window-item>
+        <v-tabs-window-item v-if="canWrite && assembly.region === 'fr' && assembly.state === 'closed'" value="decisions">
+          <AssemblyDecisions :key="assembly._id" :assembly="assembly" />
         </v-tabs-window-item>
         <v-tabs-window-item value="papers" v-if="hasPapers">
           <AssemblyPapers :assembly="assembly" @changed="refresh" />
@@ -148,6 +159,10 @@
 </template>
 
 <script>
+import AssemblyDecisions from '@/components/AssemblyDecisions.vue'
+import AssemblyChecks from '@/components/AssemblyChecks.vue'
+import AssemblyBallot from '@/components/AssemblyBallot.vue'
+import AssemblyLive from '@/components/AssemblyLive.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import { useCondoStore } from '@/store/condo'
@@ -184,6 +199,10 @@ const ACTIONS = {
 export default {
   name: 'Assembly',
   components: {
+    AssemblyDecisions,
+    AssemblyChecks,
+    AssemblyLive,
+    AssemblyBallot,
     AssemblyAgenda,
     AssemblyGuide,
     AssemblyPapers,
@@ -196,6 +215,7 @@ export default {
     SheetSignButton
   },
   data: () => ({
+    connected: false,
     tab: 'agenda',
     sending: false,
     statediag: false,
@@ -245,7 +265,7 @@ export default {
       return (this.assembly.participants || []).filter(({ refs }) => !refs?.owner?.contact?.address?.street).map(({ refs }) => getName(refs?.owner)).join(', ')
     },
     incomplete () {
-      return !this.assembly.place || (this.assembly.region === 'fr' && !this.assembly.consultation)
+      return (!this.assembly.remoteOnly && !this.assembly.place) || (this.assembly.region === 'fr' && !this.assembly.consultation)
     },
     actions () {
       return ACTIONS[this.assembly.state] || []
@@ -265,7 +285,7 @@ export default {
     ownParticipants () {
       const userid = this.authStore.user?._id
       return (this.assembly.participants || []).filter(({ owner, procuration, correspondence, attend, voted }) => (procuration || owner) === userid && !correspondence &&
-        ((this.assembly.state === 'opened' && !voted) || (this.assembly.state === 'published' && !attend && !procuration)))
+        ((this.assembly.state === 'opened' && (!voted || this.assembly.live)) || (this.assembly.state === 'published' && !attend && !procuration)))
     }
   },
   mounted: function () {
@@ -273,16 +293,37 @@ export default {
   },
   methods: {
     getName,
+    async cast (participant, item, choice) {
+      this.sending = true
+      try {
+        await CondominiumService.setAssemblyParticipantVote(this.assembly.condo, this.assembly._id, participant.code, choice, item._id)
+      } catch (error) {
+        UIService.showRestError(error)
+      } finally {
+        await this.refresh()
+        this.sending = false
+      }
+    },
     getVoteLink ({ code }) {
       return '/condominium/' + this.assembly.condo + '/meeting/' + this.assembly._id + '/participant/' + encodeURIComponent(code) + '/vote'
     },
-    refresh () {
-      return CondominiumService.getAssembly(this.$route.params.condoid, this.$route.params.assemblyid, true).then(
-        (assembly) => {
-          this.assembly = assembly
-        },
-        UIService.showRestError
-      )
+    async refresh (live = false) {
+      const { condoid, assemblyid } = this.$route.params
+      try {
+        const reuse = live === true && this.assembly.state === 'opened'
+        const assembly = await CondominiumService.getAssembly(condoid, assemblyid, !reuse)
+        if (reuse) {
+          const previous = this.assembly.participants
+          if (assembly.participants.some((p, index) => previous[index]?.owner !== p.owner || previous[index]?.procuration !== p.procuration)) return this.refresh()
+          assembly.participants.forEach((p, index) => { p.refs = previous[index].refs })
+          assembly.refs = this.assembly.refs
+        }
+        if (this.assembly.live?.revision > assembly.live?.revision || (this.assembly.state === 'closed' && assembly.state === 'opened')) return
+        this.assembly = assembly
+      } catch (error) {
+        if (live !== true) UIService.showRestError(error)
+        return false
+      }
     },
     async openMinutes () {
       try {
@@ -329,7 +370,8 @@ export default {
       try {
         const exercises = await CondominiumService.getAccountingExercises(this.assembly.condo)
         this.years = exercises.filter(({ state }) => state === 'closed').sort((a, b) => b.fromdate.localeCompare(a.fromdate))
-        this.accounts = this.assembly.type === 'ordinary' && !this.years[0]?.approval ? this.years[0]?._id : undefined
+        this.accounts = this.years.find(year => year._id === this.assembly.preparedAccounts)?._id ??
+          (this.assembly.type === 'ordinary' && !this.years[0]?.approval ? this.years[0]?._id : undefined)
         this.convocationdiag = true
       } catch (error) {
         UIService.showRestError(error)

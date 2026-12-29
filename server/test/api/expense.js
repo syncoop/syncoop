@@ -33,6 +33,27 @@ describe('Expenses', () => {
     }, 'No opened exercise');
   });
 
+  it('only books approved invoices, once and in the right building', async () => {
+    const path = c.base + '/expense-reviews';
+    const body = { category, label: 'Water', fromdate: month(1), amount: 120, frequency: { type: 'once', factor: 1 }, division: { type: 'fraction' } };
+    const submit = async () => (await api('POST', path, { token, body })).data._id;
+    const first = await submit();
+    const decide = (key, state, reason) => api('POST', path + '/' + key, { token, body: { state, reason } });
+    expect((await decide(first, 'refused')).status).to.equal(400);
+    expect((await decide(first, 'refused', 'Wrong price')).status).to.equal(200);
+    expect((await decide(first, 'approved')).status).to.equal(404);
+    const next = await submit();
+    const other = await createCondominium();
+    expect((await api('POST', other.base + '/expense-reviews/' + next, { token: other.admin.token, body: { state: 'approved' } })).status).to.equal(404);
+    expect((await api('GET', c.base + '/expenses', { token })).data).to.have.length(0);
+    const responses = await Promise.all([decide(next, 'approved'), decide(next, 'approved')]);
+    expect(responses.map(r => r.status).sort()).to.eql([200, 404]);
+    expect((await api('GET', c.base + '/expenses', { token })).data).to.have.length(1);
+    const list = await api('GET', path, { token });
+    expect(list.data[0].state).to.equal('approved');
+    expect(list.data[1].reason).to.equal('Wrong price');
+  });
+
   const create = async (values = {}) => {
     const res = await api('POST', c.base + '/expense', {
       token,

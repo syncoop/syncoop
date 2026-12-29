@@ -51,7 +51,13 @@ describe('Accounts and supporting documents of an assembly', function () {
     expect(data.documents[0]).to.include({ _id: t.document, label: 'Water', amount: 100, type: 'invoice', chosen: false });
     expect(data.documents[0].exercises).to.deep.equal([(await t.books.getExercise())._id]);
     expect((await t.books.call('PUT', papers, { documents: [String(new ObjectId())] })).status).to.equal(400);
-    expect((await t.books.call('PUT', papers, { documents: [t.document] })).status).to.equal(200);
+    await t.books.call('POST', t.url + '/agenda/create', { level: 0, label: 'Budget', description: 'D', majority: 'simple', state: 'opened' });
+    const links = (await t.books.call('GET', t.url)).data.agenda.map(i => ({ item: i._id, document: t.document }));
+    expect((await t.books.call('PUT', papers, { documents: [], links: [{ ...links[0], item: String(new ObjectId()) }] })).status).to.equal(400);
+    expect((await t.books.call('PUT', papers, { documents: [], links })).status).to.equal(200);
+    const saved = (await t.books.call('GET', t.url)).data;
+    expect(saved.paperLinks).to.have.length(2);
+    expect(saved.papers).to.deep.equal([t.document]);
     // Not before the agenda is published
     expect((await t.as(owner, 'GET', papers)).status).to.equal(404);
     await t.setState('published');
@@ -65,6 +71,16 @@ describe('Accounts and supporting documents of an assembly', function () {
     expect((await t.as(owner, 'GET', '/document/' + t.document)).status).to.equal(404);
     const other = await addInvoice(t.c.condo._id, 'Private');
     expect((await t.as(owner, 'GET', papers + '/' + other)).status).to.equal(404);
+    const proxy = new ObjectId((await createUser())._id);
+    const collection = context.db.collection('assemblies');
+    const filter = { _id: new ObjectId(t.assembly) };
+    await collection.updateOne(filter, { $set: { 'participants.0.procuration': proxy } });
+    const headers = { 'Vote-Token': container.get('assembly').getLinkToken(t.assembly, proxy) };
+    const download = async doc => (await fetch(context.baseUrl + '/vote/papers/' + doc, { headers })).status;
+    expect(await download(t.document)).to.equal(200);
+    expect(await download(other)).to.equal(404);
+    await collection.updateOne(filter, { $unset: { 'participants.0.procuration': '' } });
+    expect(await download(t.document)).to.be.greaterThan(399);
     expect((await api('PUT', t.c.base + papers, { token: owner.token, body: { documents: [] } })).status).to.equal(401);
     expect((await t.as(await createUser(), 'GET', papers)).status).to.equal(401);
     await t.setState('opened');

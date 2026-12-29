@@ -13,13 +13,25 @@ describe('Content of the emails', () => {
     const models = readdirSync(path.resolve(import.meta.dirname, '../../emails'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name);
     for (const model of models) {
       for (const locale of ['en', 'fr']) {
-        const { subject, html, text } = render(model, { ...locals, locale });
+        const { subject, html, text } = render(model, { ...locals, locale, ...(model === 'copy' && { invite: false, title: 'notif.newmsg' }) });
         expect(subject, model).to.match(/^\S.*\S$/);
         expect(html, model).to.include('Zoé &lt;b&gt;').and.to.include('cid:logo@syncoop');
         expect(text, model).to.include('Zoé <b>,').and.not.to.match(/<\/|&amp;|cid:|\n{3}/);
       }
     }
     expect(render('confirmregister', { ...locals, locale: 'fr' }).text).to.include('Confirmer mon compte [https://a.example/x?a=1&b=2]');
+  });
+
+  it('renders invitations and notification copies without a recipient name', () => {
+    for (const locale of ['en', 'fr']) {
+      const fields = { ...locals, locale, user: { contact: { firstname: '' } } };
+      const invite = render('copy', { ...fields, invite: true, ownerName: 'Camille' });
+      const notice = render('copy', { ...fields, invite: false, title: 'notif.newmsg', label: '' });
+      expect(invite.subject).to.match(/^Invitation/);
+      expect(invite.text).to.include('Camille');
+      expect(notice.subject).to.match(/message/i);
+      expect(notice.text).to.include(locale === 'fr' ? 'Me désinscrire' : 'Unsubscribe');
+    }
   });
 
   it('Should not read an entity twice', () => {

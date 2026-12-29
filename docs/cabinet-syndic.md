@@ -37,3 +37,15 @@ Un dossier de contentieux regroupe le lot, les intervenants, le principal, les f
 Le copropriétaire ouvre **Proches en copie** depuis le tableau de bord de l'immeuble. Il peut inviter jusqu'à cinq adresses, y compris les invitations en attente. L'invitation reste valable 48 heures. La confirmation et la désinscription demandent une action explicite du destinataire.
 
 Les copies suivent les préférences e-mail du copropriétaire. Elles concernent les nouveaux documents, les notifications d'AG, les messages, les événements, les sondages et les interventions partagées. Elles incluent les intitulés, sauf celui des messages privés. Chaque proche reçoit un envoi individuel. Il ne reçoit aucun accès ni pièce jointe, aucun lien de vote, de signature ou de paiement. Les envois officiels suivent leurs circuits habituels. Le contrôle de propriété est refait à chaque notification éligible.
+
+## Validation des factures
+
+Dans **Budgets et Dépenses**, ouvrir une nouvelle dépense ponctuelle. **Créer** conserve la saisie directe. **Soumettre pour validation** place la facture dans l’onglet **Validation des factures** sans écriture comptable. Le justificatif chargé est déjà conservé dans les documents.
+
+Un gestionnaire, y compris celui qui a proposé la dépense, peut la valider ou indiquer un motif de refus. Les comptables peuvent consulter les décisions. Vérifier la pièce et les alertes de doublon avant validation. L’avertissement de budget compare la facture seule au montant du budget sélectionné. **Valider et comptabiliser** utilise le circuit comptable habituel sans déclencher de virement. En cas de refus, saisir une nouvelle proposition corrigée.
+
+## Reprise d’une copropriété
+
+Dans les détails d’une copropriété sans écritures, choisir **Importer depuis un tableur**. Préparer un CSV ou la première feuille d’un XLSX avec une ligne par lot. Garder les en-têtes sur la première ligne pour un export personnalisé. Utiliser **Associer les colonnes** pour corriger les champs et **Vérifier l’aperçu** pour recalculer les résultats. Le numéro de lot et les tantièmes sont obligatoires. Les colonnes de répartition supplémentaires commencent par « Clé » suivi du nom de la clé.
+
+Vérifier les premiers lots, les totaux et les soldes individuels (positifs pour les sommes dues). Saisir les soldes collectifs dont la banque et le fonds de travaux (105). Une différence non nulle bloque l’import. Les contrats et les fiches fournisseurs restent à reprendre séparément.

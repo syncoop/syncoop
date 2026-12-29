@@ -22,6 +22,9 @@ const agendanoteschema = Joi.object().keys({
   amended: Joi.boolean() // During the assembly
 }).min(1);
 const pubschema = Joi.object().keys({
+  guided: Joi.boolean(),
+  conference: Joi.string().uri({ scheme: ['https'] }).max(2048).allow(''),
+  remoteOnly: Joi.boolean(),
   label: Joi.string().required(),
   type: Joi.string().required().valid('ordinary', 'extraordinary'),
   date: Joi.date().required(),
@@ -39,6 +42,8 @@ const participantsschema = Joi.array().items(Joi.object().keys({
   code: Joi.string().required(),
   procuration: Joi.objectId().mongoid(),
   attend: Joi.boolean(),
+  remoteRequested: Joi.date(),
+  remote: Joi.boolean(),
   left: Joi.boolean(), // During the assembly
   correspondence: Joi.string().isoDate(), // Day the form to vote by correspondence was received
   confirmed: Joi.array().items(Joi.objectId().mongoid()), // Agenda items whose vote cannot change anymore
@@ -63,6 +68,7 @@ const schema = pubschema.keys({
   agenda: Joi.array().items(agendaitemschema.keys({
     _id: Joi.objectId().mongoid().required(),
     ended: Joi.boolean(),
+    ballot: Joi.object().unknown(),
     amended: Joi.boolean(),
     secondof: Joi.objectId().mongoid()
   }))
@@ -107,6 +113,20 @@ async function createAgendaItem(condoid, assid, agendaitem) {
   return res.matched ? item._id : undefined;
 }
 
+export function previousDecisions(condo, before, labels) {
+  return assemblies.find({ condo, state: 'closed', date: { $lt: before },
+    $or: [{ 'agenda.label': { $in: labels } }, { 'preparation.rows.threshold': { $exists: true } }]
+  }, { sort: { date: -1, _id: -1 }, projection: {
+    date: 1, label: 1, region: 1, agenda: 1, participants: 1, totalweight: 1, 'preparation.rows': 1
+  } });
+}
+
+export function savePreparation({ condo, _id, agenda, preparation }, updated, values) {
+  Joi.assert(updated, schema.extract('agenda'));
+  return assemblies.update({ condo, _id, state: 'draft', agenda, preparation: preparation ?? null },
+    { $set: { agenda: updated, preparation: values } });
+}
+
 /** Not once the convening letters exist, they would be wrong. */
 async function update(condoid, assid, assembly, states) {
   Joi.assert(assembly, pubschema);
@@ -117,6 +137,9 @@ async function update(condoid, assid, assembly, states) {
 async function updateState(assembly, state, { participants, ...values } = {}) {
   Joi.assert(state, stateschema);
   const query = { condo: assembly.condo, _id: assembly._id, state: assembly.state };
+  if (state === 'published') query.agenda = assembly.agenda;
+  query.guided = assembly.guided ?? null;
+  if (assembly.guided) Object.assign(query, { agenda: assembly.agenda, live: assembly.live ?? null, participants: assembly.participants });
   const changes = { ...values, state };
   if (participants) {
     Joi.assert(participants, participantsschema);
@@ -126,11 +149,34 @@ async function updateState(assembly, state, { participants, ...values } = {}) {
   return assemblies.update(query, { $set: changes });
 }
 
-/** Only if no vote was recorded in the meantime: the result of the first vote is the reason of the second one. */
+/** Compare the snapshot used to compute the tally with the document at commit time. */
+export function changeLive({ condo, _id, agenda, participants, live }, next, changes, event) {
+  return assemblies.update({ condo, _id, state: 'opened', guided: true, agenda, participants, live: live ?? null },
+    { $set: { ...changes, live: next }, $push: { history: event } });
+}
+
+export function castLive({ condo, _id }, participant, item, vote) {
+  const voter = { code: participant.code, left: { $ne: true }, confirmed: { $ne: item },
+    procuration: participant.procuration ?? null, correspondence: null, $or: [{ remoteRequested: null }, { attend: true }] };
+  return assemblies.update({
+    condo, _id, state: 'opened', guided: true, 'live.phase': 'voting', 'live.item': item,
+    participants: { $elemMatch: voter }
+  }, {
+    $set: { ['participants.$[p].votes.' + item]: vote, ...(!participant.procuration && { 'participants.$[p].attend': true }) },
+    $addToSet: { 'participants.$[p].confirmed': item }
+  }, { arrayFilters: [{ 'p.code': participant.code }] });
+}
+
+export function remotePresence({ condo, _id, conference }, { code, procuration }, remote) {
+  return assemblies.update({ condo, _id, state: 'opened', conference, participants: { $elemMatch: { code, procuration: procuration ?? null, correspondence: null, left: { $ne: true } } } },
+    { $set: { 'participants.$.remote': remote, ...(!procuration && { 'participants.$.attend': true }) } });
+}
+
 async function startSecondVote(assembly, agenda) {
   Joi.assert(agenda, schema.extract('agenda'));
   const { condo, _id, participants, agenda: previous } = assembly;
-  return assemblies.update({ condo, _id, state: 'opened', participants, agenda: previous }, { $set: { agenda } });
+  return assemblies.update({ condo, _id, state: 'opened', participants, agenda: previous, ...(assembly.guided && { live: assembly.live }) },
+    { $set: { agenda, ...(assembly.guided && { live: { phase: 'discussion', item: agenda.find(i => String(i.secondof) === String(assembly.live.item))._id, revision: assembly.live.revision + 1 } }) } });
 }
 
 /**
@@ -149,19 +195,20 @@ function unsetDocument(condoid, key, docid) {
   return assemblies.update({ condo: condoid, [key]: docid }, { $unset: { [key]: '' } });
 }
 
-function setPapers(condoid, assid, papers, states) {
-  return assemblies.update({ condo: condoid, _id: assid, state: { $in: states } }, { $set: { papers } });
+function setPapers(assembly, papers, links, states) {
+  const { condo, _id, agenda } = assembly;
+  return assemblies.update({ condo, _id, agenda, state: { $in: states } }, { $set: { papers, paperLinks: links } });
 }
 
 function forgetPaper(condoid, docid) {
-  return assemblies.updateAll({ condo: condoid, papers: docid }, { $pull: { papers: docid } });
+  return assemblies.updateAll({ condo: condoid, papers: docid }, { $pull: { papers: docid, paperLinks: { document: docid } } });
 }
 
 /** Until the participant confirmed some votes, except for the ones received by correspondence. The votes of the ended items are final. */
-function updateParticipantAttendance({ condo, _id, agenda }, { code, votes }, { attend, ...values }, resetvotes) {
+function updateParticipantAttendance({ condo, _id, agenda, guided, state }, { code, votes, confirmed = [] }, { attend, ...values }, resetvotes) {
   const set = { 'participants.$.attend': attend };
   const unset = {};
-  ['procuration', 'correspondence'].forEach((key) => {
+  ['procuration', 'correspondence', 'remoteRequested', 'remote'].forEach((key) => {
     if (values[key]) {
       set['participants.$.' + key] = values[key];
     } else {
@@ -175,17 +222,18 @@ function updateParticipantAttendance({ condo, _id, agenda }, { code, votes }, { 
     participants: { $elemMatch: { code, $or: [{ 'confirmed.0': { $exists: false } }, { correspondence: { $exists: true } }] } }
   };
   if (resetvotes) {
-    const ended = agenda.filter((item) => item.ended).map((item) => item._id);
+    const ended = agenda.filter((item) => item.ended || item.ballot?.closedAt).map((item) => item._id);
     set['participants.$.votes'] = Object.fromEntries(ended.map(String).filter((key) => votes[key]).map((key) => [key, votes[key]]));
-    set['participants.$.confirmed'] = [];
+    set['participants.$.confirmed'] = guided ? confirmed.filter(item => ended.some(done => String(done) === String(item))) : [];
     // Not if another item ended in the meantime
     query.agenda = { $not: { $elemMatch: { ended: true, _id: { $nin: ended } } } };
   }
+  if (guided) Object.assign(query, { agenda, state });
   return assemblies.update(query, { $set: set, $unset: unset });
 }
 
 /** The forms received by correspondence can be recorded before the assembly. */
-const votesOpened = (code) => ({ $or: [{ state: 'opened' }, { state: 'published', participants: { $elemMatch: { code, correspondence: { $exists: true } } } }] });
+const votesOpened = (code) => ({ $or: [{ state: 'opened', guided: { $ne: true } }, { state: 'published', participants: { $elemMatch: { code, correspondence: { $exists: true } } } }] });
 
 /** The confirmed votes cannot change anymore. */
 function confirmParticipantVotes(condoid, assid, code, agendaitemids) {
@@ -216,7 +264,7 @@ async function updateAgendaItem(condoid, assid, agendaitemid, agendaitem, isDraf
   Joi.assert(agendaitem, isDraft ? agendaitemschema : agendanoteschema);
   const states = isDraft ? ['draft'] : ['published', 'opened'];
   // The result of an ended item is final
-  const query = { _id: agendaitemid, ...((agendaitem.state || agendaitem.amended !== undefined) && { ended: { $ne: true } }) };
+  const query = { _id: agendaitemid, ...((agendaitem.state || agendaitem.amended !== undefined) && { ended: { $ne: true }, ballot: null }) };
   return assemblies.update(
     { condo: condoid, _id: assid, state: { $in: states }, agenda: { $elemMatch: query } },
     { $set: Object.fromEntries(Object.entries(agendaitem).map(([key, value]) => ['agenda.$.' + key, value])) }
@@ -259,7 +307,7 @@ function removeById(condoid, assid, states) {
 }
 
 function removeAgendaItem(condoid, assid, agendaitemid) {
-  return assemblies.update({ condo: condoid, _id: assid, state: 'draft' }, { $pull: { agenda: { _id: agendaitemid } } });
+  return assemblies.update({ condo: condoid, _id: assid, state: 'draft' }, { $pull: { agenda: { _id: agendaitemid }, paperLinks: { item: agendaitemid } } });
 }
 
 export {

@@ -7,12 +7,12 @@
       <v-chip v-if="agendaitem.amended" size="small" class="mr-2">{{ $t('meeting.assembly.amended') }}</v-chip>
       <v-chip v-if="withdrawn" size="small">{{ $t('meeting.assembly.withdrawn') }}</v-chip>
       <v-chip v-else-if="agendaitem.ended" size="small">{{ $t('meeting.assembly.ended') }}</v-chip>
-      <v-chip v-else-if="result && meetingstate === 'closed'" :color="result.adopted ? 'success' : 'error'" size="small">{{ $t(result.adopted ? 'meeting.assembly.adopted' : 'meeting.assembly.rejected') }}</v-chip>
+      <v-chip v-else-if="result && (meetingstate === 'closed' || agendaitem.ballot?.closedAt)" :color="result.adopted ? 'success' : 'error'" size="small">{{ $t(result.adopted ? 'meeting.assembly.adopted' : 'meeting.assembly.rejected') }}</v-chip>
     </v-card-title>
     <v-card-subtitle>{{ $t('meeting.assembly.majority_' + agendaitem.majority) }}</v-card-subtitle>
 
     <v-card-actions v-if="canEdit">
-      <v-btn v-if="meetingstate === 'opened' && votable" @click="openVotes" color="primary" :disabled="sending" variant="elevated" prepend-icon="mdi-vote">
+      <v-btn v-if="meetingstate === 'opened' && votable && (!live || (live.phase === 'voting' && live.item === agendaitem._id))" @click="openVotes" color="primary" :disabled="sending" variant="elevated" prepend-icon="mdi-vote">
         {{ $t('meeting.assembly.recordvotes') }}
       </v-btn>
       <v-btn v-if="meetingstate === 'opened' && result?.secondvote" @click="showSecondDialog = true" :disabled="sending" variant="elevated" prepend-icon="mdi-numeric-2-circle">
@@ -21,10 +21,10 @@
       <v-btn v-if="running" @click="openEdit(true)" :disabled="sending" variant="elevated" prepend-icon="mdi-text-box">
         {{ $t('meeting.assembly.addmention') }}
       </v-btn>
-      <v-btn v-if="running && !agendaitem.ended" @click="update({ state: withdrawn ? 'opened' : 'notapplicable' })" :disabled="sending" variant="text">
+      <v-btn v-if="running && !agendaitem.ended && !agendaitem.ballot" @click="update({ state: withdrawn ? 'opened' : 'notapplicable' })" :disabled="sending" variant="text">
         {{ $t(withdrawn ? 'meeting.assembly.restore' : 'meeting.assembly.withdraw') }}
       </v-btn>
-      <v-btn v-if="meetingstate === 'opened' && votable && correspondence" @click="update({ amended: !agendaitem.amended })" :disabled="sending" :title="$t('meeting.assembly.amended_descr')" variant="text">
+      <v-btn v-if="meetingstate === 'opened' && votable && correspondence && !agendaitem.ballot" @click="update({ amended: !agendaitem.amended })" :disabled="sending" :title="$t('meeting.assembly.amended_descr')" variant="text">
         {{ $t(agendaitem.amended ? 'meeting.assembly.amend_undo' : 'meeting.assembly.amend') }}
       </v-btn>
       <v-btn v-if="meetingstate === 'draft'" @click="openEdit(false)" :disabled="sending" variant="elevated" prepend-icon="mdi-pencil">
@@ -80,7 +80,7 @@
     <v-card>
       <v-card-title>{{ $t('meeting.assembly.recordvotes') }}: {{ agendaitem.label }}</v-card-title>
       <v-card-text>
-        <p class="mb-4">{{ $t('meeting.assembly.recordvotes_descr') }}</p>
+        <p class="mb-4">{{ $t(live ? 'live.final' : 'meeting.assembly.recordvotes_descr') }}</p>
         <v-table density="compact">
           <tbody>
             <tr v-for="participant in participants" :key="participant.owner">
@@ -90,7 +90,7 @@
                 <div v-else-if="participant.correspondence" class="text-medium-emphasis">{{ $t('meeting.assembly.correspondence_received', { date: $date(participant.correspondence + 'T00:00') }) }}</div>
               </td>
               <td class="text-right">
-                <VoteChoice v-model="votes[participant.owner]" :disabled="sending || isConfirmed(participant, agendaitem)" />
+                <VoteChoice v-model="votes[participant.owner]" :disabled="sending || isConfirmed(participant, agendaitem) || !!(live && (participant.correspondence || participant.left || (participant.remoteRequested && !participant.attend)))" />
               </td>
             </tr>
           </tbody>
@@ -114,7 +114,7 @@ import UIService from '@/services/UIService'
 import { getName, isConfirmed, isVotable } from '@/utils/assembly'
 
 export default {
-  props: ['section', 'agendaitem', 'meetingstate', 'canEdit', 'result', 'participants'],
+  props: ['live', 'section', 'agendaitem', 'meetingstate', 'canEdit', 'result', 'participants'],
   emits: ['changed'],
   components: {
     VoteChoice
@@ -174,6 +174,7 @@ export default {
     saveVotes () {
       // Only the ones changed here: the other participants can vote at the same time
       const changes = this.participants
+        .filter(p => !this.live || (!isConfirmed(p, this.agendaitem) && this.votes[p.owner]))
         .filter(({ owner, votes }) => (votes?.[this.agendaitem._id] || null) !== (this.votes[owner] || null))
         .map(({ owner }) => [owner, this.votes[owner] || null])
       return this.send(CondominiumService.updateAssemblyAgendaItemVotes(

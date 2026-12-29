@@ -74,6 +74,47 @@ describe('Assemblies', () => {
     return { assembly, items };
   };
 
+  it('Streams the guided ballot and locks its confirmed votes', async () => {
+    const a = await create({ guided: true, conference: 'https://example.org/room' });
+    const item = await addItem(a, 'Accounts');
+    const otherItem = await addItem(a, 'Budget');
+    await setState(a, 'published');
+    await participate(a, owner, '/attendance', { type: 'self', remote: true });
+    expect((await setState(a, 'opened')).status).to.equal(200);
+    expect(getOwn(await get(a), owner).remoteRequested).to.be.a('string');
+    const control = (action, revision, as = token) => api('POST', url(a) + '/live', { token: as, body: { action, revision, item } });
+    const cast = (id = item) => participate(a, owner, '/vote/' + id, { vote: 'voted' });
+    const stream = await fetch(context.baseUrl + url(a) + '/live/events', { headers: { Authorization: 'Bearer ' + owner.token }, signal: AbortSignal.timeout(6000) });
+    expect(stream.headers.get('content-type')).to.include('text/event-stream');
+    const reader = stream.body.getReader();
+    const read = async () => new TextDecoder().decode((await reader.read()).value);
+    try {
+      expect(await read()).to.include('session.connected');
+      expect((await control('present', 0, owner.token)).status).not.to.equal(200);
+      expect((await control('present', 0)).status).to.equal(200);
+      expect(await read()).to.include('agenda.presented');
+      expect((await cast()).data.code).to.equal('vote_closed');
+      expect((await control('open', 0)).data.code).to.equal('assembly_changed');
+      expect((await control('open', 1)).status).to.equal(200);
+      expect(await read()).to.include('vote.opened');
+      expect((await cast()).data.code).to.equal('vote_closed');
+      expect((await api('POST', url(a) + '/live', { token, body: { action: 'presence', code: getOwn(a, owner).code, remote: true } })).status).to.equal(200);
+      expect(getOwn(await get(a), owner).remote).to.equal(true);
+      expect((await cast(otherItem)).data.code).to.equal('vote_closed');
+      await control('suspend', 2);
+      expect((await cast()).data.code).to.equal('vote_closed');
+      await control('resume', 3);
+      expect((await cast()).status).to.equal(200);
+      expect((await cast()).data.code).to.equal('vote_closed');
+      expect((await control('close', 4)).status).to.equal(200);
+      expect((await get(a, owner)).agenda[0].ballot.result.for.count).to.equal(1);
+      expect((await participate(a, other, '/vote/' + item, { vote: 'refused' })).data.code).to.equal('vote_closed');
+      expect((await setState(a, 'closed')).status).not.to.equal(200);
+    } finally {
+      await reader.cancel();
+    }
+  });
+
   it('Should accept to change a vote until all of them are confirmed', async () => {
     const { assembly, items } = await createOpened(['simple', 'simple', 'none']);
     const vote = (path, value) => participate(assembly, owner, '/vote' + path, { vote: value });

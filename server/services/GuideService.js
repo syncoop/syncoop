@@ -1,3 +1,4 @@
+import { findIncomplete } from './assemblytemplates.js';
 import * as assemblies from '../db/assemblies.js';
 import { getReferenceTags } from '../db/documents.js';
 import { mailings } from '../db/mail.js';
@@ -101,7 +102,7 @@ export default class GuideService {
     const challenge = isOver && isFrench && minutes && notified.count > 0 ? addMonths(notified.received || notified.sent, 2) : undefined;
     const steps = [
       { key: 'details', done: !!day && !!place && (!isFrench || !!consultation), date: notice },
-      { key: 'agenda', done: agenda.length > 0, date: notice },
+      { key: 'agenda', done: agenda.length > 0 && !findIncomplete(agenda), date: notice },
       ...checks.filter(({ key }) => key.startsWith('doc_')),
       { key: 'publish', done: !isDraft, date: notice },
       { key: 'convocation', done: !!convocation, date: notice },

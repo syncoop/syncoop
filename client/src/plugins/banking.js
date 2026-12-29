@@ -116,7 +116,10 @@ const en = {
   },
   import: {
     title: 'Import from a spreadsheet',
-    help: 'For a condominium managed elsewhere until now: one line by lot, with its owner and their balance. Fill in the template, then check the result before the import.',
+    mapping: 'Match columns', verify: 'Check the preview', required: 'Select the lot number and shares. Use each field only once. Clear a selection to ignore a column.',
+    fields: 'Lot number~Type~Area~Shares~Occupants~First name~Last name~Email~Phone~Street~Postal code~City~Country~Balance due',
+    sample: 'First lots to import',
+    help: 'For a condominium managed elsewhere until now: one line by lot, with its owner and their balance. Check the columns of your file or use the template.',
     template: 'Download the template',
     file: 'Spreadsheet (CSV or XLSX)',
     line: 'Line {line}:',
@@ -371,7 +374,10 @@ const fr = {
   },
   import: {
     title: 'Importer depuis un tableur',
-    help: 'Pour une copropriété gérée ailleurs jusqu\'ici : une ligne par lot, avec son propriétaire et son solde. Remplissez le modèle, puis vérifiez le résultat avant l\'import.',
+    mapping: 'Associer les colonnes', verify: 'Vérifier l’aperçu', required: 'Associez le numéro de lot et les tantièmes. Utilisez chaque champ une seule fois. Effacez une sélection pour ignorer la colonne.',
+    fields: 'Numéro de lot~Type~Surface~Tantièmes~Occupants~Prénom~Nom~E-mail~Téléphone~Rue~Code postal~Ville~Pays~Solde dû',
+    sample: 'Premiers lots à importer',
+    help: 'Pour une copropriété gérée ailleurs jusqu\'ici : une ligne par lot, avec son propriétaire et son solde. Vérifiez les colonnes de votre fichier ou utilisez le modèle.',
     template: 'Télécharger le modèle',
     file: 'Tableur (CSV ou XLSX)',
     line: 'Ligne {line} :',

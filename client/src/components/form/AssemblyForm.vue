@@ -17,6 +17,13 @@
             <v-time-picker v-if="showMenuTime" v-model="time" format="24hr" @update:minute="showMenuTime = false"></v-time-picker>
           </v-menu>
           <v-text-field v-model="form.place" maxlength="500" :disabled="sending" :label="$t('meeting.assembly.place')" prepend-icon="mdi-map-marker"></v-text-field>
+          <v-checkbox v-model="form.guided" :disabled="sending" :label="$t('live.guided')" hide-details />
+          <v-text-field v-model.trim="form.conference" prepend-icon="mdi-video" :label="$t('live.link')" type="url" maxlength="2048"
+            :disabled="sending" :rules="[value => !value || /^https:\/\//i.test(value) || 'HTTPS']" @update:model-value="value => { if (!value) form.remoteOnly = false }" />
+          <template v-if="form.conference">
+            <v-checkbox v-if="(assembly?.region || condoStore.properties.region) !== 'fr'" v-model="form.remoteOnly" :label="$t('live.only')" hide-details />
+            <v-alert type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('live.check') }}</v-alert>
+          </template>
           <v-textarea v-model="form.consultation" maxlength="1000" rows="2" auto-grow :disabled="sending" :label="$t('meeting.assembly.consultation')"
             :hint="$t('meeting.assembly.consultation_descr')" persistent-hint prepend-icon="mdi-folder-eye" class="mb-4"></v-textarea>
           <v-select v-if="!assembly" v-model="createfrom" :label="$t('meeting.assembly.createfrom')"
@@ -40,6 +47,8 @@
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useCondoStore } from '@/store/condo'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -82,6 +91,7 @@ export default {
     }
   },
   computed: {
+    ...mapStores(useCondoStore),
     form () {
       return this.assembly || this.newAssembly
     },

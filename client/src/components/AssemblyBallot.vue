@@ -1,11 +1,23 @@
 <template>
   <div>
+    <template v-if="assembly.live">
+      <template v-if="assembly.live.phase === 'voting' && active">
+        <p v-if="isConfirmed(participant, active)">{{ $t('meeting.assembly.voteconfirmed') }}</p>
+        <p v-else-if="participant.remoteRequested && !participant.attend">{{ $t('live.pending') }}</p>
+        <template v-else-if="!participant.left && !participant.correspondence">
+          <VoteChoice v-model="choice" :disabled="sending || !connected" />
+          <v-btn class="mt-3" color="primary" :disabled="!connected || !choice || sending" @click="$emit('vote', active, choice)">{{ $t('live.confirm') }}</v-btn>
+        </template>
+      </template>
+    </template>
+    <template v-else>
     <p class="mb-4">{{ $t('meeting.assembly.vote_descr') }}</p>
     <v-card v-for="{ item, section } in items" :key="item._id" variant="outlined" class="mb-4">
       <v-card-title class="text-wrap">{{ section }} {{ item.label }}<template v-if="item.secondof"> - {{ $t('meeting.assembly.secondvote') }}</template></v-card-title>
       <v-card-subtitle>{{ $t('meeting.assembly.majority_' + item.majority) }}</v-card-subtitle>
       <v-card-text>
         <p class="ballot-description mb-3">{{ item.description }}</p>
+        <AssemblyAttachments :assembly="assembly" :item="item" :token="token" />
         <VoteChoice v-if="isVotable(item)" :model-value="participant.votes[item._id] || null" :disabled="sending || isConfirmed(participant, item)" @update:model-value="vote(item, $event)" />
         <span v-else class="text-medium-emphasis">{{ $t('meeting.assembly.novote_item') }}</span>
       </v-card-text>
@@ -24,10 +36,12 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+    </template>
   </div>
 </template>
 
 <script>
+import AssemblyAttachments from './AssemblyAttachments.vue'
 import VoteChoice from './form/VoteChoice.vue'
 import { getSections, isConfirmed, isVotable } from '@/utils/assembly'
 
@@ -35,14 +49,19 @@ import { getSections, isConfirmed, isVotable } from '@/utils/assembly'
 export default {
   name: 'AssemblyBallot',
   components: {
+    AssemblyAttachments,
     VoteChoice
   },
-  props: ['assembly', 'participant', 'sending'],
+  props: ['token', 'connected', 'assembly', 'participant', 'sending'],
   emits: ['vote', 'confirm'],
   data: () => ({
+    choice: null,
     votediag: false
   }),
   computed: {
+    active () {
+      return this.assembly.agenda.find(item => item._id === this.assembly.live?.item)
+    },
     items () {
       const sections = getSections(this.assembly.agenda)
       return this.assembly.agenda.map((item, index) => ({ item, section: sections[index] })).filter(({ item }) => item.state === 'opened' && !item.ended)

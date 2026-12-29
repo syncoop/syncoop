@@ -19,13 +19,16 @@
       </thead>
       <tbody>
         <tr v-for="participant in participants" :key="participant.owner">
-          <td>{{ getName(participant.refs.owner) }}</td>
+          <td>{{ getName(participant.refs.owner) }} <span v-if="participant.remote">({{ $t("live.remote") }})</span></td>
           <td>{{ getAttendance(participant) }}</td>
           <td class="number">{{ participant.weight }}</td>
         </tr>
       </tbody>
     </table>
 
+    <p v-for="(entry, index) in assembly.history?.filter(e => e.action === 'incident')" :key="'incident-' + index">
+      {{ $t('live.incident') }} · {{ $moment(entry.date) }} · {{ assembly.agenda.find(i => i._id === entry.item)?.label }} — {{ entry.note }}
+    </p>
     <template v-if="assembly.movements?.length">
       <h3 class="text-title-medium mt-6 mb-2">{{ $t('meeting.assembly.movements') }}</h3>
       <p v-for="(movement, index) in assembly.movements" :key="index">{{ $moment(movement.date) }}: {{ $t('meeting.assembly.movement_' + movement.type, { name: getOwner(movement.owner) }) }}<template v-if="movement.agendaitem"> ({{ $t('meeting.assembly.movement_before', { label: assembly.agenda.find(({ _id }) => _id === movement.agendaitem)?.label }) }})</template></p>

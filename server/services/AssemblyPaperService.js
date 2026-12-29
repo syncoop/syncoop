@@ -1,6 +1,7 @@
 import * as accountingentries from '../db/accountingentries.js';
 import * as assemblies from '../db/assemblies.js';
 import { id } from '../db/connection.js';
+import { publish } from './AssemblyLiveService.js';
 import * as expenses from '../db/expenses.js';
 import { contracts } from '../db/management.js';
 import { operations } from '../db/sci.js';
@@ -55,6 +56,12 @@ export default class AssemblyPaperService {
         files.set(String(document), { _id: document, type: 'contract', label, date: startdate, exercises: [] });
       }
     }
+    // Uploaded documents (quotes, plans, photos) are only shared by explicit selection.
+    for (const doc of await this.container.get('document').getAll(condo._id, { manager: true })) {
+      if (doc.uploaded && !doc.forusers && !files.has(String(doc._id))) {
+        files.set(String(doc._id), { _id: doc._id, type: 'file', label: doc.name, filetype: doc.filetype, date: doc.created, exercises: [] });
+      }
+    }
     return [...files.values()].sort((a, b) => a.date - b.date);
   }
 
@@ -74,12 +81,12 @@ export default class AssemblyPaperService {
     const { papers = [], state, accounts } = assembly;
     const list = (await this.getCandidates(condo, exercises)).map((file) => ({ ...file, chosen: papers.some((paper) => isSame(paper, file._id)) }));
     if (!reader.manager) {
-      return { documents: list.filter(({ chosen }) => chosen).map(({ _id, type, label, amount, date }) => ({ _id, type, label, amount, date })) };
+      return { documents: list.filter(({ chosen }) => chosen).map(({ _id, type, label, amount, date, filetype }) => ({ _id, type, label, amount, date, filetype })) };
     }
     return { documents: list, exercises: exercises.map(({ _id, label, state: exercisestate }) => ({ _id, label, closed: exercisestate === 'closed' })), accounts, editable: EDITABLE.includes(state) };
   }
 
-  async save(condo, assemblyid, { documents }) {
+  async save(condo, assemblyid, { documents, links }) {
     const assembly = await this.container.get('assembly').getById(condo._id, assemblyid);
     if (!assembly) {
       return null;
@@ -89,11 +96,23 @@ export default class AssemblyPaperService {
       throw new InvalidRequestError('Unknown document.');
     }
     this.logger.info('Choosing the supporting documents of assembly #' + assemblyid);
-    const { matched } = await assemblies.setPapers(condo._id, assembly._id, [...new Set(documents.map(String))].map((document) => id(document)), EDITABLE);
+    const selected = new Set(documents.map(String));
+    links ??= (assembly.paperLinks || []).filter(l => selected.has(String(l.document)));
+    if (!Array.isArray(links) || links.length > 2000) throw new InvalidRequestError('Invalid attachments.');
+    const associations = new Map();
+    for (const link of links) {
+      const file = known.find(f => isSame(f._id, link?.document));
+      const item = assembly.agenda.find(i => isSame(i._id, link?.item));
+      if (!file || !item) throw new InvalidRequestError('Unknown attachment or resolution.');
+      selected.add(String(file._id));
+      associations.set(item._id + ':' + file._id, { item: item._id, document: file._id, label: file.label, filetype: file.filetype || 'pdf' });
+    }
+    const { matched } = await assemblies.setPapers(assembly, [...selected].map(key => id(key)), [...associations.values()], EDITABLE);
     if (!matched) {
       throw new RuleError('assembly_state', 'The assembly is over.');
     }
-    return { papers: documents.length };
+    publish(assemblyid, 'agenda.updated');
+    return { papers: selected.size };
   }
 
   async download(condo, assemblyid, docid, reader) {

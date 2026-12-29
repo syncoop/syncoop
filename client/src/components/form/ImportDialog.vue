@@ -6,6 +6,21 @@
         <p class="mb-4">{{ $t('import.help') }}</p>
         <v-btn variant="text" prepend-icon="mdi-download" class="mb-4" @click="downloadTemplate">{{ $t('import.template') }}</v-btn>
         <v-file-input v-model="file" accept=".csv,.xlsx" :label="$t('import.file')" :disabled="sending" @update:model-value="check"></v-file-input>
+        <v-expansion-panels v-if="columns" v-model="panel" class="mb-3">
+          <v-expansion-panel :title="$t('import.mapping')">
+            <v-expansion-panel-text>
+              <p class="mb-3">{{ $t('import.required') }}</p>
+              <v-row density="compact">
+                <template v-for="(header, i) in columns.headers" :key="i">
+                  <v-col v-if="!columns.keys.includes(i)" cols="12" sm="6">
+                    <v-select v-model="columns.fields[i]" :items="fields" :label="(i + 1) + ' · ' + header" :hint="columns.sample[i]" persistent-hint density="compact" clearable :disabled="sending" @update:model-value="preview = undefined" />
+                  </v-col>
+                </template>
+              </v-row>
+              <v-btn class="mt-3" :disabled="sending || !mapped" @click="check(true)">{{ $t('import.verify') }}</v-btn>
+            </v-expansion-panel-text>
+          </v-expansion-panel>
+        </v-expansion-panels>
         <template v-if="preview">
           <v-alert v-if="preview.used" type="error" variant="tonal" class="mb-4">{{ $t('error.codes.import_used') }}</v-alert>
           <v-alert v-if="preview.errors.length > 0" type="error" variant="tonal" class="mb-4">
@@ -13,6 +28,13 @@
           </v-alert>
           <v-alert v-else-if="!preview.used" type="success" variant="tonal" class="mb-4">{{ $t('import.found', preview.totals) }} {{ $t('import.found_balance', { amount: formatAmount(preview.totals.balance) }) }}</v-alert>
           <template v-if="valid">
+            <v-table density="compact">
+              <caption>{{ $t('import.sample') }}</caption>
+              <thead><tr><th v-for="i in [0, 6, 3, 13]" :key="i">{{ fields[i].title }}</th></tr></thead>
+              <tbody><tr v-for="lot in preview.lots.slice(0, 5)" :key="lot.num">
+                <td>{{ lot.num }}</td><td>{{ lot.owner?.lastname }} {{ lot.owner?.firstname }}</td><td>{{ lot.fraction }}</td><td>{{ formatAmount(lot.balance) }}</td>
+              </tr></tbody>
+            </v-table>
             <h4 class="text-title-large mt-4">{{ $t('import.balances') }}</h4>
             <p class="mb-4">{{ $t('import.balances_help') }}</p>
             <v-row density="compact">
@@ -59,11 +81,24 @@ export default {
     shown: false,
     sending: false,
     file: null,
+    columns: null,
+    panel: undefined,
     preview: undefined,
     balances: {},
     codes: [...DEBITS, ...CREDITS]
   }),
   computed: {
+    fields () {
+      const labels = this.$t('import.fields').split('~')
+      return 'num type area fraction resident firstname lastname email phone street postalcode city country balance'.split(' ').map((value, i) => ({ value, title: labels[i] }))
+    },
+    mapped () {
+      const used = this.columns.fields.filter(Boolean)
+      return used.includes('num') && used.includes('fraction') && new Set(used).size === used.length
+    },
+    mapping () {
+      return JSON.stringify({ start: this.columns.start, fields: this.columns.fields })
+    },
     valid () {
       return !!this.preview && !this.preview.used && this.preview.errors.length === 0
     },
@@ -76,7 +111,7 @@ export default {
   methods: {
     formatAmount,
     open () {
-      Object.assign(this, { file: null, preview: undefined, balances: {}, shown: true })
+      Object.assign(this, { file: null, columns: null, preview: undefined, balances: {}, shown: true })
     },
     downloadTemplate () {
       // With its mark, a spreadsheet reads the accents
@@ -91,18 +126,25 @@ export default {
       }
       this.sending = false
     },
-    check () {
+    check (remap) {
+      if (remap !== true) {
+        this.columns = null
+        this.balances = {}
+      }
       this.preview = undefined
       if (this.file) {
         this.run(async () => {
-          this.preview = await BankService.upload(this.condoid, '/import/preview', this.file)
+          const result = await BankService.upload(this.condoid, '/import/preview', this.file, { suggest: '1', ...(this.columns && { mapping: this.mapping }) })
+          this.columns = result.columns
+          this.panel = result.incomplete || result.errors.length ? 0 : undefined
+          if (!result.incomplete) this.preview = result
         })
       }
     },
     save () {
       const balances = Object.fromEntries(Object.entries(this.balances).filter(([, value]) => Number(value)).map(([code, value]) => [code, Number(value)]))
       this.run(async () => {
-        await BankService.upload(this.condoid, '/import', this.file, { balances: JSON.stringify(balances) })
+        await BankService.upload(this.condoid, '/import', this.file, { balances: JSON.stringify(balances), mapping: this.mapping })
         this.shown = false
         this.$emit('saved')
       })

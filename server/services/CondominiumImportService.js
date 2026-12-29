@@ -48,11 +48,12 @@ export default class CondominiumImportService {
   }
 
   /** What would be created, with everything to correct before. The keys are the columns which start with "Clé". */
-  async read(condo, buffer) {
+  async read(condo, buffer, { mapping, suggest } = {}) {
     const rows = await readRows(buffer);
     const names = new Map();
     const keys = [];
-    const start = rows.findIndex((row) => {
+    let best = -1;
+    const detect = (row, index) => {
       names.clear();
       keys.length = 0;
       row.forEach((cell, index) => {
@@ -65,14 +66,42 @@ export default class CondominiumImportService {
           names.set(column, index);
         }
       });
+      if (row.length >= 2 && best < 0) {
+        best = index;
+      }
       return names.has('num') && names.has('fraction');
-    });
+    };
+    let start = rows.findIndex(detect);
+    if (mapping) {
+      start = mapping.start;
+      if (!Number.isInteger(start) || !rows[start] || !Array.isArray(mapping.fields) || mapping.fields.length !== rows[start].length) {
+        throw new InvalidRequestError('Invalid header.');
+      }
+      detect(rows[start], start);
+      names.clear();
+      mapping.fields.forEach((field, index) => {
+        if (field === null) return;
+        if (typeof field !== 'string' || !Object.hasOwn(COLUMNS, field) || names.has(field) || keys.some(k => k.index === index)) {
+          throw new InvalidRequestError('Invalid column.');
+        }
+        names.set(field, index);
+      });
+      if (!names.has('num') || !names.has('fraction')) start = -1;
+    } else if (start === -1 && suggest && best >= 0) {
+      start = best;
+      detect(rows[start], start);
+    }
     if (start === -1) {
       throw new RuleError('import_columns', 'The columns are not recognized: at least the number of the lot and its shares are required.');
     }
     if (rows.length - start > MAX_ROWS) {
       throw new RuleError('import_file', 'The spreadsheet has too many lines.');
     }
+    const columns = {
+      start, headers: rows[start], sample: rows[start + 1] || [], keys: keys.map(k => k.index),
+      fields: rows[start].map((_, i) => [...names].find(([, index]) => index === i)?.[0] ?? null)
+    };
+    if (!names.has('num') || !names.has('fraction')) return { columns, incomplete: true };
     const errors = [];
     const lots = [];
     const seen = new Set();
@@ -131,7 +160,7 @@ export default class CondominiumImportService {
         })
       });
     }
-    if (lots.length === 0) {
+    if (lots.length === 0 && !(suggest && errors.length)) {
       throw new RuleError('import_columns', 'There is no lot.');
     }
     const people = this.getPeople(lots);
@@ -142,7 +171,7 @@ export default class CondominiumImportService {
       }
     }
     return {
-      lots, keys: keys.map(({ label }) => label), errors, used: await this.isUsed(condo),
+      columns, lots, keys: keys.map(({ label }) => label), errors, used: await this.isUsed(condo),
       totals: { lots: lots.length, owners: people.size, users: [...people.values()].filter(({ user }) => user).length, fraction: sum(lots.map(({ fraction }) => fraction)), balance: sum(lots.map(({ balance }) => balance)) }, people
     };
   }
@@ -165,14 +194,14 @@ export default class CondominiumImportService {
     return await countEntries({ condo: condo._id }) > 0;
   }
 
-  async preview(condo, buffer) {
-    const { people, ...result } = await this.read(condo, buffer);
+  async preview(condo, buffer, options) {
+    const { people, ...result } = await this.read(condo, buffer, options);
     return result;
   }
 
   /** Everything is created, or nothing. The balances must be complete: what the condominium has is what it owes. */
-  async apply(condo, buffer, { balances = {} } = {}) {
-    const { lots, errors, keys, people, used } = await this.read(condo, buffer);
+  async apply(condo, buffer, { balances = {}, mapping } = {}) {
+    const { lots, errors, keys, people, used } = await this.read(condo, buffer, { mapping });
     if (used) {
       throw new RuleError('import_used', 'The condominium already has entries in its books.');
     }
@@ -189,6 +218,7 @@ export default class CondominiumImportService {
       throw Object.assign(new RuleError('import_balance', 'The balances are not equal: ' + difference), { details: { difference } });
     }
     return change(condo._id, async () => {
+      if (await this.isUsed(condo)) throw new RuleError('import_used', 'Already imported.');
       const accounting = this.container.get('accounting');
       const estateService = this.container.get('estate');
       const [estateset] = await this.container.get('condominium').getAllEstatesets(condo._id);

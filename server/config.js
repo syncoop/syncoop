@@ -18,6 +18,9 @@ export function getSmtpSettings(env) {
   return settings;
 }
 
+// Optional starting points for draft resolutions. Zero is a valid explicit threshold.
+const threshold = (value, fallback) => /^\d{1,12}([.,]\d{1,2})?$/.test(value || '') ? Number(value.replace(',', '.')) : fallback;
+
 const isOn = (value) => value === 'true';
 const getNumber = (value, missing = 0) => (value ? Number(value) : missing);
 
@@ -172,6 +175,10 @@ export default {
   passwordMin: Number(process.env.PASSWORD_MIN) || 12,
   tokenSecret: tokenSecret,
   session: getSession(process.env),
+  assemblyThresholds: {
+    consultation: threshold(process.env.ASSEMBLY_CONSULTATION_EUR, 1000),
+    concurrence: threshold(process.env.ASSEMBLY_COMPETITION_EUR, 3000)
+  },
   timeZone: process.env.TIME_ZONE || 'Europe/Paris', // Of the dates written in the emails
   email: {
     enabled: true,

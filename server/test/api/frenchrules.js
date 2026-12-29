@@ -13,7 +13,7 @@ describe('French assemblies', () => {
   });
 
   /** An assembly with one owner by fraction, and the given majorities. */
-  const start = async (fractions, majorities = ['simple'], states = ['published', 'opened']) => {
+  const start = async (fractions, majorities = ['simple'], states = ['published', 'opened'], guided = false) => {
     const c = await createCondominium();
     const token = c.admin.token;
     const estates = [...c.estates];
@@ -26,7 +26,7 @@ describe('French assemblies', () => {
     for (const index of fractions.keys()) {
       await api('POST', c.base + '/estate/' + estates[index]._id + '/owner', { token, body: { type: 'user', user: { email: users[index].email } } });
     }
-    const { data: created } = await api('POST', c.base + '/meeting/assembly', { token, body: { label: 'Yearly', type: 'ordinary', date: new Date().toISOString() } });
+    const { data: created } = await api('POST', c.base + '/meeting/assembly', { token, body: { guided, label: 'Yearly', type: 'ordinary', date: new Date().toISOString() } });
     const url = c.base + '/meeting/assembly/' + created._id;
     const items = [];
     for (const majority of majorities) {
@@ -45,6 +45,26 @@ describe('French assemblies', () => {
   };
   const guest = (firstname) => ({ type: 'guest', guest: { contact: { firstname, lastname: 'Guest' } } });
   const represent = (user) => ({ type: 'user', user: { email: user.email } });
+
+  it('Freezes a guided first ballot and presents the second ballot immediately', async () => {
+    const a = await start([350, 330, 320], ['absolute'], undefined, true);
+    const item = a.items[0];
+    const command = (action, revision, id = item) => api('POST', a.url + '/live', { token: a.token, body: { action, revision, item: id } });
+    await command('present', 0);
+    await command('open', 1);
+    expect((await a.vote(item, ['voted', 'refused', 'skipped'])).status).to.equal(200);
+    expect((await a.second(item)).status).not.to.equal(200);
+    await command('close', 2);
+    const second = await a.second(item);
+    expect(second.status, JSON.stringify(second.data)).to.equal(200);
+    const next = second.data.agenda[1]._id;
+    expect(second.data.live).to.include({ item: next, phase: 'discussion', revision: 4 });
+    await command('open', 4, next);
+    await a.vote(next, ['voted', 'voted', 'refused']);
+    await command('close', 5, next);
+    expect((await a.setState('closed')).status).to.equal(200);
+    expect((await a.get()).results.items.map(i => i.for.weight)).to.deep.equal([350, 680]);
+  });
 
   it('Should reduce the votes of a co-owner who has more than half of them', async () => {
     const a = await start([600, 300, 100]);

@@ -11,6 +11,7 @@
       <v-tab value="keys">
         {{ $t('sharekey.list') }}
       </v-tab>
+      <v-tab v-if="condoStore.canAudit && !condoStore.isSCI" value="governance">{{ $t('ag.governance') }}</v-tab>
       <v-tab value="properties" v-if="condoStore.hasWritePermission">
         {{ $t('form.properties') }}
       </v-tab>
@@ -25,6 +26,9 @@
       <v-tabs-window-item value="keys">
         <ShareKeys :condoid="$route.params.condoid" :items="estates" :readOnly="!condoStore.hasWritePermission" />
       </v-tabs-window-item>
+      <v-tabs-window-item v-if="condoStore.canAudit && !condoStore.isSCI" value="governance">
+        <Governance :key="$route.params.condoid" :condoid="$route.params.condoid" :readonly="!condoStore.hasWritePermission" />
+      </v-tabs-window-item>
       <v-tabs-window-item value="properties" v-if="condoStore.hasWritePermission">
         <CondoForm :condoid="$route.params.condoid" />
       </v-tabs-window-item>
@@ -33,6 +37,7 @@
 </template>
 
 <script>
+import Governance from '@/components/Governance.vue'
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import Estates from '../../components/Estates.vue'
@@ -49,6 +54,7 @@ export default {
   }),
   name: 'CondoDetails',
   components: {
+    Governance,
     Estates,
     Estatesets,
     CondoForm,

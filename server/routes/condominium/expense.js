@@ -1,9 +1,19 @@
+import { createRouter } from './route.js';
 import { sendError } from '../errors.js';
 
 export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const expenses = container.get('expense');
+
+  const reviews = createRouter(app, container, 'expense-reviews', 'expense');
+  reviews('get', '', condo => expenses.listReviews(condo));
+  reviews('post', '', (condo, { body, user }) => expenses.submitReview(condo, body, user));
+  reviews('post', '/:itemid', async (condo, { itemid, body, user }) => {
+    const result = await expenses.decideReview(condo, itemid, body, user);
+    if (result?.record) container.get('track').create({ user: user._id, condo: String(condo._id), action: 'created', objecttype: 'expense', objectid: result.record });
+    return result;
+  });
 
   const track = function (req, expense, action) {
     container.get('track').create({
