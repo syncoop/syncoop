@@ -12,6 +12,7 @@
         <v-col cols="12" sm="6"><v-autocomplete v-model="condo" :items="condos" item-title="name" item-value="id" :label="label('condo')" clearable density="compact" hide-details /></v-col>
         <v-col cols="12" sm="6"><v-select v-model="person" :items="data.members" item-title="name" item-value="id" :label="label('person')" clearable density="compact" hide-details /></v-col>
       </v-row>
+      <Indicators v-if="data.full" :ids="condos.filter(c => inScope(c.id)).map(c => c.id)" />
       <v-row density="compact" class="my-3">
         <v-col v-for="tile in tiles" :key="tile.key" cols="6" md="3">
           <v-card variant="tonal" height="100%" class="pa-3" :color="tab === tile.key ? 'primary' : undefined" @click="tab = tile.key">
@@ -64,9 +65,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { ref, computed, onMounted, watch } from 'vue'
 import api from '@/services/HOAService'
 import { clean, options, today, useOfficeText } from './officeText'
+import Indicators from '@/components/Indicators.vue'
 import OfficeSearch from './OfficeSearch.vue'
 import OfficeRecord from './OfficeRecord.vue'
 import OfficeFees from './OfficeFees.vue'
@@ -145,5 +148,10 @@ async function saveProfile () {
     await refresh()
   } catch { error.value = true } finally { busy.value = false }
 }
+const route = useRoute()
+watch([() => route.query.mandate, () => !!data.value], ([key]) => {
+  const match = key && data.value?.items.find(row => row.kind === 'mandate' && row._id === key)
+  if (match) edit(match)
+})
 onMounted(refresh)
 </script>

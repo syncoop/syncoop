@@ -42,6 +42,8 @@ describe('Late payments', () => {
     await books.write('512', '450-1', 100);
     const account = await getOne();
     expect(account).to.include({ late: 200, step: 'friendly', num: 1 });
+    const indicators = await api('GET', c.base + '/indicators', { token: c.admin.token });
+    expect(indicators.data).to.include({ due: 300, arrears: 200, lateLots: 1 });
     expect(account.lines.map(({ remaining }) => remaining)).to.eql([200, 50]);
     expect((await api('GET', c.base + '/tasks', { token: c.admin.token })).data.suggestions).to.deep.include({ type: 'late_friendly', count: 1 });
     expect(sent).to.eql([]);

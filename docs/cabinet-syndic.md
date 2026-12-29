@@ -63,3 +63,16 @@ Vérifier la pièce et les alertes de doublon. L’avertissement de budget compa
 Dans les détails d’une copropriété sans écritures, choisir **Importer depuis un tableur**. Préparer un CSV ou la première feuille d’un XLSX avec une ligne par lot. Garder les en-têtes sur la première ligne pour un export personnalisé. Utiliser **Associer les colonnes** pour corriger les champs et **Vérifier l’aperçu** pour recalculer les résultats. Le numéro de lot et les tantièmes sont obligatoires. Les colonnes de répartition supplémentaires commencent par « Clé » suivi du nom de la clé.
 
 Vérifier les premiers lots, les totaux et les soldes individuels (positifs pour les sommes dues). Saisir les soldes collectifs dont la banque et le fonds de travaux (105). Une différence non nulle bloque l’import. Les contrats et les fiches fournisseurs restent à reprendre séparément.
+
+## Indicateurs
+
+Sur le tableau de bord de la copropriété, les indicateurs apparaissent dans **Vue d’ensemble** à côté du solde. Dans le cabinet, ouvrir **Indicateurs** pour comparer les immeubles. Les gestionnaires et comptables voient les immeubles auxquels ils ont accès. Dans le cabinet, la sélection de copropriété et de responsable détermine les immeubles inclus. Les totaux sont séparés par devise. **Exporter en CSV** reprend le périmètre affiché.
+
+- Les impayés correspondent au solde des sommes dont la date d’échéance est passée, sur les exercices ouverts. Le taux divise ce solde par le montant initial de ces échéances. Le nombre de lots en retard est indiqué à côté.
+- Le solde reprend le compte bancaire principal, sans déduction des sommes affectées. La consommation du budget compare les charges courantes confirmées au budget voté de l’exercice ouvert, hors travaux. Un tiret indique une valeur indisponible. Le total bancaire ou budgétaire reste vide si un immeuble du groupe n’a pas les données correspondantes.
+- Les factures à traiter comprennent les demandes en attente et les avis favorables restant à comptabiliser. Les AG comptées sont les brouillons. Le délai moyen porte sur les incidents résolus ces 365 derniers jours.
+- Les échéances à 90 jours retiennent le préavis des contrats renouvelables ou la fin de contrat et la fin du mandat du syndic.
+
+## Appels de fonds côté bailleur
+
+Dans **Opérations** de la location ou de la SCI liée, utiliser **Appels de fonds à confirmer**. Le filtre apparaît lorsque des brouillons issus des appels sont présents pour la période et le statut choisis. Le total porte sur ces brouillons avant recherche supplémentaire. Vérifier le règlement et renseigner la part récupérable avant de confirmer. Une nouvelle transmission du même appel pour le même bien ne crée pas de deuxième opération.

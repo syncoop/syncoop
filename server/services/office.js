@@ -116,10 +116,8 @@ export async function office(ctx, includeCounts = true) {
   const processing = [];
   if (cabinet && includeCounts) {
     for (const condo of ctx.condos) {
-      const accounts = await ctx.container.get('late').getAccounts(condo);
-      for (const account of accounts) {
-        const late = account.lines.filter(l => l.duedate < today() && l.remaining > 0).reduce((sum, l) => sum + Math.round(l.remaining * 100), 0);
-        if (late) arrears.push({ condo: condo._id, _id: account.target, num: account.num, late: late / 100 });
+      for (const { target, num, late } of await ctx.container.get('late').getArrears(condo)) {
+        if (late) arrears.push({ condo: condo._id, _id: target, num, late });
       }
     }
     const incoming = await db.get('einvoices').find({ ...query, direction: 'in', state: 'received' }, { projection: { condo: 1, number: 1 } });

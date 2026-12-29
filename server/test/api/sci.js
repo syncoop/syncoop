@@ -245,6 +245,7 @@ describe('SCI', () => {
     const found = (await c.f('GET', '/operations')).data.filter(({ category }) => category === 'condo_provisions');
     expect(found.map(({ amount, state }) => [amount, state])).to.have.deep.members([[600, 'draft'], [400, 'draft']]);
     expect(found.every(item => item.property === linked.data._id)).to.equal(true);
+    expect(found.every(item => item.source.startsWith('call:'))).to.equal(true);
     expect(found[0].label).to.include('My condominium');
   });
 });

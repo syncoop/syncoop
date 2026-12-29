@@ -15,6 +15,7 @@
         <div class="mb-3">{{ $t('accounting.balance.description') }}</div>
         <MoneyValue class="text-headline-small text-no-wrap" :value="money" colored />
       </LinkCard>
+      <Indicators v-if="condoStore.canAudit && !demo && !condoStore.isSCI" tiles :ids="[condoStore.id]" :reviews="condoStore.properties.invoiceReviews" />
     </div>
 
     <template v-if="estates.length > 0">
@@ -54,6 +55,7 @@
 <script>
 import { demo, profile } from '@/demo'
 import NotificationCopies from '@/components/NotificationCopies.vue'
+import Indicators from '@/components/Indicators.vue'
 import LinkCard from '@/components/LinkCard.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
@@ -73,6 +75,7 @@ export default {
     ReferenceDocuments,
     NotificationCopies,
     LinkCard,
+    Indicators,
     ContactSharing,
     GuideCard,
     MoneyValue,

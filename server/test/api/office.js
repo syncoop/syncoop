@@ -14,6 +14,30 @@ describe('Professional office', () => {
     mandate = { kind: 'mandate', condo: c.condo._id, title: 'Mandate', date: '2025-01-01', end: '2025-12-31', annual: 1000, rate: 20, interval: 3, visits: 4 };
   });
 
+  it('reports the building figures and limits them to managers and accountants', async () => {
+    const user = await createUser();
+    const token = c.admin.token;
+    const get = token => api('GET', c.base + '/indicators', { token });
+    await api('POST', c.base + '/estate/' + c.estates[0]._id + '/owner', { token, body: { type: 'user', user: { email: user.email } } });
+    expect((await get(user.token)).status).to.equal(401);
+    await api('POST', root + '/manager', { token, body: { email: user.email, role: 'accountant' } });
+    expect((await get(user.token)).status).to.equal(200);
+    await call('/portfolio', { user: user._id, job: 'standard', all: false, entities: [], cover: [] });
+    expect((await get(user.token)).status).to.equal(401);
+    const condo = new ObjectId(c.condo._id);
+    const now = new Date();
+    const ago = new Date(now.getTime() - 3 * 86400000);
+    await context.db.collection('matters').insertOne({ condo, type: 'incident', state: 'done', num: 1, events: [{ date: ago }, { state: 'done', date: now }] });
+    await context.db.collection('contracts').insertOne({ condo, label: 'Lift', enddate: new Date(now.getTime() + 10 * 86400000) });
+    await context.db.collection('expenseReviews').insertOne({ condo, state: 'pending' });
+    await api('POST', c.base + '/properties', { token, body: { name: 'Building', invoiceReviews: true } });
+    await context.db.collection('votedbudgets').insertOne({ condo, year: new Date((await api('GET', c.base + '/accounting/exercise/current', { token })).data.todate).getUTCFullYear(), lines: [{ amount: 400 }] });
+    const res = await get(token);
+    expect(res.status, JSON.stringify(res.data)).to.equal(200);
+    expect(res.data).to.include({ lots: c.estates.length, resolved: 1, days: 3, reviews: 1, budget: 400, spent: 0, arrears: 0 });
+    expect(res.data.deadlines.map(d => d.label)).to.eql(['Lift']);
+  });
+
   it('limits the building view to its own visits across management profiles', async () => {
     const visit = { kind: 'visit', condo: mandate.condo, date: '2025-04-01', title: 'Inspection', done: false };
     const path = root + '/visits/' + mandate.condo;

@@ -1,3 +1,4 @@
+import { indicators } from '../../services/indicators.js';
 import { templates } from '../../db/management.js';
 import { InvalidRequestError } from '../../services/errors.js';
 import { buildCalendar, identify } from '../../services/calendarfile.js';
@@ -9,6 +10,9 @@ import { createRouter, receiveFile } from './route.js';
 /** Daily management of a condominium or an SCI: the same routes for both. */
 export default function (app, container) {
   const get = (name) => container.get(name);
+
+  const dashboard = createRouter(app, container, 'indicators');
+  dashboard('get', '', condo => indicators(container, condo));
 
   const places = createRouter(app, container, 'places');
   places('get', '', (condo) => getPlaces(container, condo), { everybody: true });

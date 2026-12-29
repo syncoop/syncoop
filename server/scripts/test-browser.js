@@ -685,6 +685,10 @@ async function useOffice(user, call, hoa) {
     await user.go(base + '/dashboard');
     await user.expect('Forfait annuel');
     await user.shot('office');
+    await user.press('Indicateurs');
+    await user.expect('Budget consommé');
+    await user.shot('office-indicators');
+    await user.press('Indicateurs');
     await user.press('Honoraires');
     await user.expect('Décision à justifier');
     await user.press('Visites');
@@ -702,6 +706,20 @@ async function useOffice(user, call, hoa) {
   });
   await step('visits from the condominium sidebar', async () => {
     await user.go(building + '/dashboard');
+    await user.expect('Budget consommé');
+    await user.page.waitForSelector('main .card-grid .link-card-icon[href$="/late"]');
+    const showCards = () => user.page.evaluate(() => {
+      const grid = document.querySelector('main .card-grid');
+      window.scrollBy(0, grid.getBoundingClientRect().top - 160);
+    });
+    await showCards();
+    await user.shot('condo-indicators');
+    try {
+      await user.page.setViewport({ width: 390, height: 844 });
+      await wait(500);
+      await showCards();
+      await user.shot('condo-indicators-mobile');
+    } finally { await user.page.setViewport({ width: 1400, height: 1000 }); }
     const link = 'a[href="' + building + '/visits"]';
     await user.page.waitForSelector(link);
     await user.page.evaluate(selector => document.querySelector(selector).click(), link);
@@ -714,6 +732,32 @@ async function useOffice(user, call, hoa) {
     await user.expect('Forfait annuel');
     await user.press('Visites');
     await user.expect('Visite automnale');
+  });
+  await step('consolidate building indicators', async () => {
+    const base = '/hoa/' + hoa._id;
+    await call('POST', base + '/condominium', { condo: { name: 'Parc Nord', region: 'fr', unit_surface: 'meter', unit_money: 'euro' }, estatesets: [{ type: 'building', address }], nbestates: 0, exercise: { fromdate: new Date(YEAR, 0, 1).toISOString() } });
+    await user.go(building + '/dashboard');
+    await user.go(base + '/dashboard');
+    await user.press('Indicateurs');
+    await user.expect('Total · EUR');
+    await user.expect('Parc Nord');
+    await user.press('Exporter en CSV');
+    await user.pick('Copropriété', 'Parc Nord');
+    await user.expect('Budget consommé');
+    if ((await user.text()).includes('Total · EUR')) throw new Error('Unfiltered totals');
+  });
+  await step('filter linked calls in rental operations', async () => {
+    const created = await call('POST', '/hoa/' + hoa._id + '/sci', { name: 'SCI du Parc', company: { regime: 'is', siren: '732829320', capital: 1000, manager: 'Camille Test', address }, exercise: { fromdate: YEAR + '-01-01', todate: YEAR + '-12-31' }, associates: [{ firstname: 'Camille', lastname: 'Test', email: 'manager@example.com', shares: 100 }] });
+    const condo = new ObjectId(created._id);
+    const draft = { condo, date: new Date(YEAR + '-01-01'), category: 'condo_provisions', amount: 116, state: 'draft' };
+    await db.collection('scioperations').insertMany([{ ...draft, label: 'Appel lié', source: 'call:' + condo + ':' + condo }, { ...draft, label: 'Saisie libre' }]);
+    await user.go('/condominium/' + condo + '/operations');
+    await user.expect('Saisie libre');
+    await user.press('Appels de fonds à confirmer (1)');
+    await user.expect('Appel lié');
+    if ((await user.text()).includes('Saisie libre')) throw new Error('Unlinked operation in calls filter');
+    await user.press('Appels de fonds à confirmer (1)');
+    await user.expect('Saisie libre');
   });
   await step('co-owner invites a relative without an account', async () => {
     const { terms } = await db.collection('users').findOne({ username: 'manager' });

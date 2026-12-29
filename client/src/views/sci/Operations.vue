@@ -11,7 +11,12 @@
         <v-btn v-if="canWrite" variant="tonal" color="primary" @click="readInvoice">{{ $t('invoice.from') }}</v-btn>
         <v-btn v-if="canWrite" color="primary" @click="edit()">{{ $t('form.add') }}</v-btn>
       </div>
-      <ListFilter v-model="shown" :items="operations" :texts="getTexts" :selects="selects" />
+      <div v-if="calls.length || callsOnly" class="px-4 pb-2 d-flex align-center flex-wrap ga-2">
+        <v-btn :variant="callsOnly ? 'flat' : 'tonal'" :aria-pressed="callsOnly" color="primary" :prepend-icon="callsOnly ? 'mdi-filter-remove' : 'mdi-filter'" @click="callsOnly = !callsOnly">{{ $t('sci.pendingCalls') }} ({{ calls.length }})</v-btn>
+        <MoneyValue :value="calls.reduce((sum, item) => sum + item.amount, 0)" nomark />
+        <p v-if="callsOnly" class="text-body-small">{{ $t('sci.checkCalls') }}</p>
+      </div>
+      <ListFilter v-model="shown" :items="callsOnly ? calls : operations" :texts="getTexts" :selects="selects" />
       <v-data-table v-if="operations.length > 0" density="compact" :headers="headers" :items="shown" item-value="_id" :items-per-page="25" :no-data-text="$t('form.nodata')">
         <template v-slot:item.date="{ item }">{{ formatDay(item.date) }}</template>
         <template v-slot:item.label="{ item }">
@@ -58,6 +63,7 @@ export default {
     MoneyValue
   },
   data: () => ({
+    callsOnly: false,
     operations: [],
     shown: [],
     categories: [],
@@ -73,6 +79,9 @@ export default {
     loaded: false
   }),
   computed: {
+    calls () {
+      return this.operations.filter(op => op.state === 'draft' && op.source?.startsWith('call:'))
+    },
     lists () {
       const { categories, properties, associates, leases, loans, keys, documents } = this
       return { categories, properties, associates, leases, loans, keys, documents, personal: true, vat: isVatLiable(this.condoStore.properties.company) }

@@ -61,6 +61,7 @@ export default {
     ShareKeys
   },
   mounted: function () {
+    if (this.condoStore.canAudit && this.$route.query.tab === 'governance') this.tab = 'governance'
     CondominiumService.getEstates(this.$route.params.condoid, undefined, true).then((estates) => {
       this.estates = estates.map(({ _id, num }) => ({ _id, label: this.$t('estate.title') + ' ' + num }))
     }, UIService.showRestError)

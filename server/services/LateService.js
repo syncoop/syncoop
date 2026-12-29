@@ -71,7 +71,12 @@ export default class LateService {
     return list;
   }
 
-  async getEstateAccounts(condo, isWanted, userid) {
+  // Amounts past due on open years, with the same allocation of payments as reminders.
+  getArrears(condo, date = getToday()) {
+    return this.getEstateAccounts(condo, () => true, undefined, date);
+  }
+
+  async getEstateAccounts(condo, isWanted, userid, summaryDate) {
     const accounting = this.container.get('accounting');
     const years = await this.container.get('closing').getOpenYears(condo._id);
     const calls = (await fundraisings.getAll(condo._id)).flatMap(({ splits }) => splits.flatMap(({ duedate, entries }) => entries.map(({ accountingentries }) => ({ duedate, ids: accountingentries.map(String) }))));
@@ -86,7 +91,7 @@ export default class LateService {
     for (const estate of (await this.container.get('condominium').getAllEstates(condo._id)).filter(isWanted).sort((a, b) => a.num - b.num)) {
       const owner = currentOwner(estate);
       if (userid && !getPeople(owner).some(person => person.user && isSame(person.user, userid))) continue;
-      const { contact } = (owner && (owner.user ? await this.container.get('user').getPerson(owner.user, condo._id) : await this.container.get('guest').getById(owner.guest))) || {};
+      const { contact } = (!summaryDate && owner && (owner.user ? await this.container.get('user').getPerson(owner.user, condo._id) : await this.container.get('guest').getById(owner.guest))) || {};
       const number = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
       let called = false;
       const read = async (year) => {
@@ -125,6 +130,11 @@ export default class LateService {
       const known = confirmed.filter(({ amount }) => amount > 0);
       const payments = confirmed.filter(({ amount }) => amount < 0).map(({ date, amount }) => ({ date, amount: -amount }));
       const lines = settle(known, sum(payments.map(({ amount }) => amount))).filter(({ remaining }) => remaining > 0);
+      if (summaryDate) {
+        const overdue = line => line.duedate < summaryDate;
+        list.push({ target: estate._id, num: estate.num, due: sum(known.filter(overdue).map(l => l.amount)), late: sum(lines.filter(overdue).map(l => l.remaining)) });
+        continue;
+      }
       // The next calls are not in the balance yet
       const next = items.filter(({ state, type, amount, date }) => state === 'draft' && type === 'fundraising' && amount > 0 && toDay(date) > today).map((line) => ({ ...line, remaining: line.amount, next: true }));
       list.push({

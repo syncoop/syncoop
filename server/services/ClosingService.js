@@ -47,14 +47,30 @@ export default class ClosingService {
     this.logger = container.get('logger');
   }
 
-  /** Everything the calculations need about the condominium. */
-  async load(condo) {
+  /** The indicator for a single year does not need the names of the owners or earlier exercises. */
+  async movementData(condo, exercise) {
     const accounting = this.container.get('accounting');
     const numbers = [...await accounting.getAllAccountingNumbers(condo.region, undefined, undefined, null), ...await accounting.getAllAccountingNumbers(condo.region, undefined, undefined, condo._id)];
+    const byId = new Map(numbers.map((number) => [number._id.toString(), number]));
+    const entries = exercise
+      ? await accounting.getAllEntriesOnExercise(condo._id, exercise._id, undefined, undefined, undefined, 'confirmed')
+      : await accountingentries.getAllConfirmed(condo._id);
+    return {
+      numbers, entries,
+      budgets: await budgets.getAll(condo._id),
+      expenses: new Map((await expenses.getAll(condo._id, true)).map((expense) => [expense._id.toString(), expense])),
+      number: (numberid) => byId.get(String(numberid)) || { code: '???', label: '' }
+    };
+  }
+
+  /** Everything the calculations need about the condominium. */
+  async load(condo) {
+    const movements = await this.movementData(condo);
+    const { numbers } = movements;
+    const accounting = this.container.get('accounting');
     const estates = await this.container.get('condominium').getAllEstates(condo._id);
     estates.sort((a, b) => a.num - b.num);
     const exercises = (await accounting.getAllExercises(condo._id)).filter(({ state }) => state !== 'canceled').sort((a, b) => a.fromdate - b.fromdate);
-    const all = await accountingentries.getAllConfirmed(condo._id);
     const people = new Map();
     for (const { user, guest } of estates.flatMap(({ owners }) => owners || [])) {
       const person = await this.container.get(user ? 'user' : 'guest').getById(user || guest);
@@ -62,18 +78,14 @@ export default class ClosingService {
         people.set(String(user || guest), person.contact.firstname + ' ' + person.contact.lastname);
       }
     }
-    const byId = new Map(numbers.map((number) => [number._id.toString(), number]));
     const list = await fundings.getAll(condo._id, {}, { date: 1 });
     for (const funding of list) {
       funding.resolved = await accounting.resolveDivision(condo._id, funding.division, estates);
     }
     return {
       fundings: list,
-      condo, estates, people, exercises, numbers, entries: all,
-      budgets: await budgets.getAll(condo._id),
+      ...movements, condo, estates, people, exercises,
       fundraisings: (await fundraisings.getAll(condo._id)).filter(({ state }) => state === 'published'),
-      expenses: new Map((await expenses.getAll(condo._id, true)).map((expense) => [expense._id.toString(), expense])),
-      number: (numberid) => byId.get(String(numberid)) || { code: '???', label: '' },
       find: (code) => {
         const number = numbers.find((item) => item.code === code && !item.condo);
         if (!number) {
