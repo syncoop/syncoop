@@ -10,6 +10,9 @@
           <RegionSelection :region="form.region" :disabled="sending" @change="regionChanged" />
           <v-switch v-if="!condoStore.isSCI && condoStore.hasWritePermission" v-model="form.ownerBroadcasts"
             :label="$t('message.allowBroadcasts')" color="primary" :disabled="sending" hide-details />
+          <v-switch v-if="!condoStore.isSCI && condoStore.hasWritePermission" v-model="form.invoiceReviews"
+            :label="$t('expense.enableReviews')" color="primary" :disabled="sending" hide-details />
+          <p v-if="form.invoiceReviews" class="text-body-small">{{ $t('expense.reviewHelp') }}</p>
         </v-card-text>
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -72,7 +75,7 @@ export default {
 
       CondominiumService.updateCondo(this.condoid, this.form).then(
         () => {
-          if (this.condoStore.id === this.condoid) this.condoStore.properties.name = this.form.name
+          if (this.condoStore.id === this.condoid) Object.assign(this.condoStore.properties, { name: this.form.name, invoiceReviews: this.form.invoiceReviews })
           this.showSuccess = true
           this.sending = false
         },

@@ -348,6 +348,9 @@ export default function (app, container) {
   const management = createRouter(app, container, 'meeting', 'assembly');
   const decisions = new GovernanceService(container);
   management('get', '/governance', condo => governance(condo._id));
+  management('get', '/governance/owners', condo => decisions.owners(condo));
+  management('get', '/governance/elections', condo => decisions.elections(condo));
+  management('put', '/governance/:itemid/reviewer', (condo, { itemid, body }) => decisions.linkCouncil(condo, itemid, body.user), { action: 'updated' });
   management('post', '/governance', (condo, { body, reader }) => decisions.record(condo, reader.user, body), { action: 'created' });
   management('get', '/assembly/:itemid/decisions', (condo, { itemid }) => decisions.decisions(condo, itemid));
   management('post', '/assembly/:itemid/decisions', (condo, { itemid, reader, body }) => decisions.apply(condo, itemid, reader.user, body.choices), { action: 'updated' });

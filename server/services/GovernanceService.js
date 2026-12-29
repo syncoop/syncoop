@@ -5,7 +5,7 @@ import { getResults } from './AssemblyService.js';
 import { getVariableKeys } from './assemblytemplates.js';
 import { getDay } from './assemblyrules.js';
 import { change } from './lock.js';
-import { InvalidRequestError, RuleError } from './errors.js';
+import { RuleError } from './errors.js';
 
 const records = db.get('governance');
 records.createIndex({ condo: 1, assembly: 1, item: 1 }, { unique: true, partialFilterExpression: { assembly: { $exists: true } } });
@@ -20,7 +20,10 @@ const manual = Joi.object({
   start: day.required(), end: day, name: Joi.string().trim().max(500), amount: Joi.number().min(0).precision(2).strict(),
   enabled: Joi.boolean(), note: Joi.string().trim().max(1000).allow('')
 });
-const mandates = ['manager', 'member', 'chair'];
+const council = ['member', 'chair'];
+const mandates = ['manager', ...council];
+const identity = row => row.reviewUser || row.guest;
+const samePerson = (a, b) => identity(a) && identity(b) ? identity(a) === identity(b) : a.name.toLowerCase() === b.name.toLowerCase();
 
 export async function governance(condo) {
   const history = await records.find({ condo }, { sort: { start: -1, created: -1 } });
@@ -29,7 +32,7 @@ export async function governance(condo) {
   const seen = new Set();
   for (const record of history) {
     if (record.start > today || ![...mandates, 'consultation', 'competition', 'video'].includes(record.type)) continue;
-    const key = record.type === 'member' ? 'member:' + record.name.toLowerCase() : record.type;
+    const key = record.type === 'member' ? 'member:' + (identity(record) || record.name.toLowerCase()) : record.type;
     if (seen.has(key)) continue;
     seen.add(key);
     if (!record.end || record.end >= today) current.push(record);
@@ -63,19 +66,7 @@ export default class GovernanceService {
     this.container = container;
   }
 
-  record(condo, user, body) {
-    const { error, value } = manual.validate(body);
-    if (error || iso(value.start) !== value.start || (value.end && (iso(value.end) !== value.end || value.end < value.start)) ||
-        (mandates.includes(value.type) && (!value.name || !value.end)) ||
-        (['competition', 'consultation'].includes(value.type) && value.amount == null) ||
-        (value.type === 'video' && typeof value.enabled !== 'boolean')) throw new InvalidRequestError('Invalid record.');
-    return records.insert({ ...value, condo: condo._id, created: new Date(), actor: user });
-  }
-
-  async decisions(condo, assemblyid) {
-    const assembly = await this.container.get('assembly').getById(condo._id, assemblyid);
-    if (assembly?.state !== 'closed' || assembly.region !== 'fr') return null;
-    const done = await records.find({ condo: condo._id, assembly: assembly._id });
+  adopted(assembly, done) {
     const results = getResults(assembly).items;
     const actions = [];
     for (const item of assembly.agenda) {
@@ -87,6 +78,94 @@ export default class GovernanceService {
       actions.push({ item: item._id, label: item.label, description: item.description, mention: item.mention,
         done: done.find(d => same(d.item, item._id)), ...(decision || { type: 'manual' }) });
     }
+    return actions;
+  }
+
+  async owners(condo) {
+    const service = this.container.get('condominium');
+    const users = await this.container.get('document').getMembers(condo);
+    const guests = await service.getCurrentOwners(condo._id, false, true);
+    for (const { owner } of guests) {
+      const contact = (await this.container.get('guest').getById(owner))?.contact;
+      if (contact) users.push({ _id: owner, name: [contact.firstname, contact.lastname].filter(Boolean).join(' '), guest: true });
+    }
+    return users;
+  }
+
+  async elections(condo) {
+    const meetings = await db.get('assemblies').find({ condo: condo._id, state: 'closed', region: 'fr' }, { sort: { date: -1 } });
+    const done = await records.find({ condo: condo._id, assembly: { $exists: true } });
+    return meetings.flatMap(meeting => this.adopted(meeting, done.filter(r => same(r.assembly, meeting._id)))
+      .filter(a => !a.done && ['member', 'manual'].includes(a.type))
+      .map(a => ({ ...a, assembly: meeting._id, meeting: meeting.label, date: getDay(meeting.date) })));
+  }
+
+  async councilPerson(condo, person) {
+    if (!person) return {};
+    const service = this.container.get('condominium');
+    if ((await service.getCurrentOwners(condo._id, true, false)).some(o => o.owner === person)) return { reviewUser: person };
+    if ((await service.getCurrentOwners(condo._id, false, true)).some(o => o.owner === person)) return { guest: person };
+    fail();
+  }
+
+  async linkCouncil(condo, key, user) {
+    return change(condo._id, async () => {
+      const { current } = await governance(condo._id);
+      const mandate = current.find(r => same(r._id, key) && council.includes(r.type));
+      if (!mandate || (user !== null && !user)) fail();
+      const linked = await this.councilPerson(condo, user);
+      if (user && current.some(r => r.type === mandate.type && identity(r) === user && !same(r._id, key))) fail();
+      const unset = Object.fromEntries(['reviewUser', 'guest'].filter(k => !linked[k]).map(k => [k, '']));
+      return records.update({ condo: condo._id, _id: mandate._id }, { ...(user && { $set: linked }), $unset: unset });
+    });
+  }
+
+  // Both entry points use the same elected name, dates, identity checks and resolution reference.
+  async saveCouncil(condo, actor, fields, action, assembly) {
+    const election = action?.type === 'member' ? action : null;
+    const type = election ? 'member' : fields.type;
+    const { error, value } = manual.validate({ type, name: election?.name || fields.name,
+      start: election?.start || fields.start, end: election?.end || fields.end, note: fields.note });
+    if (error || !council.includes(type) || !value.name || !value.end || value.end < value.start ||
+      iso(value.start) !== value.start || iso(value.end) !== value.end) fail();
+    const linked = await this.councilPerson(condo, fields.person);
+    const entry = { ...value, ...linked, condo: condo._id, actor, created: new Date() };
+    const source = action ? { assembly: id(String(assembly)), item: action.item, label: action.label } : {};
+    const existing = await records.find({ condo: condo._id, type, start: value.start, end: value.end });
+    const matches = existing.filter(row => samePerson(row, entry));
+    if (matches.length > 1) fail();
+    const [previous] = matches;
+    if (previous) {
+      if (!action || previous.assembly) fail();
+      const update = { ...source, ...linked, name: entry.name, linkedBy: actor, linkedAt: new Date() };
+      await records.update({ condo: condo._id, _id: previous._id }, { $set: update });
+      return { ...previous, ...update };
+    }
+    return records.insert({ ...entry, ...source });
+  }
+
+  record(condo, user, body) {
+    if (council.includes(body?.type)) {
+      return change(condo._id, async () => {
+        if (!body.item) return this.saveCouncil(condo, user, body);
+        const action = (await this.elections(condo)).find(a => same(a.item, body.item) && same(a.assembly, body.assembly));
+        if (!action) fail();
+        return this.saveCouncil(condo, user, body, action, action.assembly);
+      });
+    }
+    const { error, value } = manual.validate(body);
+    if (error || iso(value.start) !== value.start || (value.end && (iso(value.end) !== value.end || value.end < value.start)) ||
+        (mandates.includes(value.type) && (!value.name || !value.end)) ||
+        (['competition', 'consultation'].includes(value.type) && value.amount == null) ||
+        (value.type === 'video' && typeof value.enabled !== 'boolean')) throw new RuleError('governance_invalid', 'Check the effective date, mandate details and amount.');
+    return records.insert({ ...value, condo: condo._id, created: new Date(), actor: user });
+  }
+
+  async decisions(condo, assemblyid) {
+    const assembly = await this.container.get('assembly').getById(condo._id, assemblyid);
+    if (assembly?.state !== 'closed' || assembly.region !== 'fr') return null;
+    const done = await records.find({ condo: condo._id, assembly: assembly._id });
+    const actions = this.adopted(assembly, done);
     const has = type => actions.some(a => a.type === type && !a.done);
     const exercises = has('accounts') ? await this.container.get('accounting').getAllExercises(condo._id, 'closed') : [];
     const budgets = has('fund') ? await this.container.get('budget').getAll(condo._id, 'worksfund') : [];
@@ -105,7 +184,7 @@ export default class GovernanceService {
         a.blocked = a.lines.length > 0 && Math.round(a.amount * 100) !== Math.round(a.lines.reduce((n, l) => n + l.amount, 0) * 100);
       }
     }
-    return { actions, budgets: budgets.map(({ _id, label, amount }) => ({ _id, label, amount })),
+    return { actions, owners: has('member') ? await this.owners(condo) : [], budgets: budgets.map(({ _id, label, amount }) => ({ _id, label, amount })),
       numbers: numbers.filter(n => !/^(661|67|68)/.test(n.code)).map(({ _id, label, code }) => ({ _id, label: code + ' ' + label })),
       keys: keys.map(({ _id, label }) => ({ _id, label })) };
   }
@@ -130,6 +209,10 @@ export default class GovernanceService {
         }
         if (seen.has(type) && !['member', 'works'].includes(type)) fail();
         seen.add(type);
+        if (council.includes(type)) {
+          action.done = await this.saveCouncil(condo, user, choice, action, assemblyid);
+          continue;
+        }
         if (mandates.includes(type)) {
           const name = action.name || (typeof choice.name === 'string' && choice.name.trim());
           if (!name || name.length > 500 || !end || end < start) fail();

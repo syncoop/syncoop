@@ -5,7 +5,7 @@
       <v-tab value="expenses">
         {{ $t('expense.title') }}
       </v-tab>
-      <v-tab v-if="condoStore.canAudit" value="reviews">{{ $t('expense.reviews') }}</v-tab>
+      <v-tab v-if="showReviews" value="reviews">{{ $t('expense.reviews') }}</v-tab>
       <v-tab value="budgets">
         {{ $t('budget.title') }}
       </v-tab>
@@ -17,7 +17,7 @@
       <v-tabs-window-item value="expenses">
         <Expenses :key="revision" :condoid="$route.params.condoid" :readOnly="!condoStore.hasWritePermission" />
       </v-tabs-window-item>
-      <v-tabs-window-item v-if="condoStore.canAudit" value="reviews">
+      <v-tabs-window-item v-if="showReviews" value="reviews">
         <ExpenseReviews v-if="tab === 'reviews'" :key="condoStore.id" @recorded="revision++" />
       </v-tabs-window-item>
       <v-tabs-window-item value="budgets">
@@ -39,7 +39,12 @@ import Fundings from '@/components/Fundings.vue'
 
 export default {
   data () {
-    return { revision: 0, tab: this.$route.query.tab === 'reviews' ? 'reviews' : 'expenses' }
+    return { revision: 0, tab: this.$route.query.tab === 'reviews' && useCondoStore().properties.invoiceReviews ? 'reviews' : 'expenses' }
+  },
+  watch: {
+    '$route.query.tab' (value) {
+      if (value === 'reviews' && this.showReviews) this.tab = value
+    }
   },
   components: {
     ExpenseReviews,
@@ -48,7 +53,10 @@ export default {
     Fundings
   },
   computed: {
-    ...mapStores(useCondoStore)
+    ...mapStores(useCondoStore),
+    showReviews () {
+      return this.condoStore.properties.invoiceReviews && (this.condoStore.canAudit || this.condoStore.properties.refs?.reviewCouncil || this.$route.query.tab === 'reviews')
+    }
   }
 }
 </script>

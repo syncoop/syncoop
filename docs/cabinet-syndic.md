@@ -38,11 +38,25 @@ Le copropriétaire ouvre **Proches en copie** depuis le tableau de bord de l'imm
 
 Les copies suivent les préférences e-mail du copropriétaire. Elles concernent les nouveaux documents, les notifications d'AG, les messages, les événements, les sondages et les interventions partagées. Elles incluent les intitulés, sauf celui des messages privés. Chaque proche reçoit un envoi individuel. Il ne reçoit aucun accès ni pièce jointe, aucun lien de vote, de signature ou de paiement. Les envois officiels suivent leurs circuits habituels. Le contrôle de propriété est refait à chaque notification éligible.
 
+## Conseil syndical
+
+Dans **Détails Copropriété → Gouvernance → Conseil syndical**, cliquer sur **Ajouter un membre**. Choisir le copropriétaire ou saisir le nom de la personne élue, préciser sa fonction et les dates du mandat. La gestion du conseil est disponible même quand la validation des factures est désactivée. Les copropriétaires sans compte peuvent figurer dans le conseil. Seuls les comptes liés peuvent recevoir une demande de validation.
+
+Pour une élection adoptée en AG clôturée, choisir la résolution dans ce formulaire ou appliquer la décision depuis l’AG. Les deux chemins enregistrent le même mandat. Lorsqu’une élection est reconnue, le nom renseigné dans la résolution et les dates sont repris du vote. Pour une résolution libre, vérifier le texte et saisir les informations du mandat.
+
+Une résolution déjà appliquée est retirée des choix. Une fiche manuelle de même fonction, mêmes dates et même personne est complétée avec la référence de l’AG. Vérifier les homonymes lorsque le rapprochement repose sur le nom. Le lien vers le compte peut être modifié dans la liste des mandats en cours.
+
 ## Validation des factures
 
-Dans **Budgets et Dépenses**, ouvrir une nouvelle dépense ponctuelle. **Créer** conserve la saisie directe. **Soumettre pour validation** place la facture dans l’onglet **Validation des factures** sans écriture comptable. Le justificatif chargé est déjà conservé dans les documents.
+Dans **Détails Copropriété → Propriétés**, activer la validation des factures et enregistrer. L’option est désactivée par défaut. Pour solliciter le conseil syndical, ouvrir **Gouvernance** et associer les mandats en cours aux comptes des copropriétaires concernés. Vérifier l’identité de chaque conseiller avant de lui donner accès aux justificatifs.
 
-Un gestionnaire, y compris celui qui a proposé la dépense, peut la valider ou indiquer un motif de refus. Les comptables peuvent consulter les décisions. Vérifier la pièce et les alertes de doublon avant validation. L’avertissement de budget compare la facture seule au montant du budget sélectionné. **Valider et comptabiliser** utilise le circuit comptable habituel sans déclencher de virement. En cas de refus, saisir une nouvelle proposition corrigée.
+Dans **Budgets et Dépenses**, ouvrir une nouvelle dépense ponctuelle. Laisser le valideur vide pour créer directement la dépense. Sélectionner un autre gestionnaire ou le conseil syndical puis **Soumettre pour validation** pour demander une décision avant comptabilisation. Les destinataires sont avertis selon leurs préférences de notification.
+
+- Le gestionnaire désigné peut valider et comptabiliser ou refuser avec un motif.
+- Les conseillers liés au moment de l’envoi peuvent consulter la facture et son justificatif tant que la demande est en attente et leur mandat actif. La première réponse clôt la consultation. Un avis favorable permet ensuite à un gestionnaire de comptabiliser. Un refus doit être motivé.
+- Dans **Validation des factures**, le gestionnaire peut retirer une demande en attente si le destinataire est indisponible. Pour changer de destinataire, soumettre une nouvelle demande. La désactivation masque les demandes et suspend leur traitement jusqu’à réactivation.
+
+Vérifier la pièce et les alertes de doublon. L’avertissement de budget compare la facture seule au montant du budget sélectionné. La comptabilisation ne déclenche aucun virement.
 
 ## Reprise d’une copropriété
 

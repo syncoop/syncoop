@@ -188,7 +188,7 @@ async function openPage(session = undefined) {
     },
     upload: async (label, file) => (await find((label) => [...document.querySelectorAll('.v-file-input')].filter((item) => item.innerText.includes(label)).pop()?.querySelector('input[type=file]'), 'the file ' + label, label)).uploadFile(file),
     pick: async (label, option) => {
-      const field = await find((label) => [...document.querySelectorAll('.v-select')].filter((item) => item.offsetParent && [...item.querySelectorAll('label')].some((other) => other.innerText.trim() === label)).pop()?.querySelector('.v-field'), 'the list ' + label, label);
+      const field = await find((label) => [...document.querySelectorAll('.v-select, .v-autocomplete')].filter((item) => item.offsetParent && [...item.querySelectorAll('label')].some((other) => other.innerText.trim() === label)).pop()?.querySelector('.v-field'), 'the list ' + label, label);
       await field.click();
       const item = await find((option) => {
         const items = [...document.querySelectorAll('.v-overlay .v-list-item')].filter((other) => other.offsetParent);
@@ -818,17 +818,75 @@ async function useCondominium(user, call, hoa) {
   });
 
   if (only === 'review') {
+    await step('add a council member without invoice reviews', async () => {
+      await user.press('Gouvernance');
+      await user.press('Ajouter un membre');
+      await user.pick('Copropriétaire (facultatif)', 'Dupont');
+      await user.pick('Fonction', 'Présidence du conseil syndical');
+      await user.pick('Fonction', 'Membre du conseil syndical');
+      await user.page.evaluate(end => {
+        const dates = [...document.querySelectorAll('main input[type=date]')].filter(el => el.offsetParent);
+        const field = dates.at(-1);
+        field.value = end;
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }, (YEAR + 1) + '-12-31');
+      await user.press('Enregistrer');
+      await user.expect('Membre du conseil syndical');
+      const { current } = await call('GET', base + '/meeting/governance');
+      if (!current.some(m => m.type === 'member' && m.guest && m.name.includes('Dupont'))) throw new Error('Missing council mandate');
+      await user.shot('council');
+    });
+    await step('record governance decisions outside the council', async () => {
+      for (const [type, label] of [['manager', 'Syndic'], ['consultation', 'Seuil de consultation'], ['competition', 'Seuil de mise en concurrence'], ['video', 'Participation en visioconférence']]) {
+        await user.press('Enregistrer une décision');
+        if (type !== 'manager') await user.pick('Type de décision', label);
+        if (type === 'consultation') {
+          await user.press('Enregistrer');
+          await user.expect('Le champ Prise d’effet est obligatoire');
+          await user.expect('Le champ Montant TTC en euros est obligatoire');
+        }
+        await user.page.evaluate(year => {
+          const inputs = [...document.querySelectorAll('main form input')].filter(el => el.offsetParent);
+          const set = (input, value) => {
+            input.value = value;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          };
+          inputs.filter(el => el.type === 'date').forEach((el, i) => set(el, (year + i) + '-01-01'));
+          const name = inputs.find(el => el.type === 'text' && !el.closest('.v-select'));
+          if (name) set(name, 'Cabinet Test');
+        }, YEAR);
+        if (type !== 'video') await user.fill('Montant TTC en euros', type === 'competition' ? '1 234,56' : '1234.56');
+        const result = user.page.waitForResponse(response => response.url().endsWith('/meeting/governance') && response.request().method() === 'POST');
+        await user.press('Enregistrer');
+        const response = await result;
+        if (!response.ok()) throw new Error('Rejected decision ' + response.request().postData());
+        const row = await response.json();
+        if (row.type !== type || (type === 'video' ? row.enabled !== false : row.amount !== 1234.56)) throw new Error('Wrong decision ' + JSON.stringify(row));
+      }
+    });
     await step('submit an invoice and record it once', async () => {
+      const { terms } = await db.collection('users').findOne({ username: 'manager' });
+      const email = 'reviewer@example.com';
+      await api()('POST', '/auth/register', { username: 'reviewer', password: PASSWORD, contact: { firstname: 'Aya', lastname: 'Test', email }, language: 'fr', terms: terms.version });
+      await db.collection('users').updateOne({ username: 'reviewer' }, { $set: { state: 'active' } });
+      await call('POST', '/hoa/' + hoa._id + '/manager', { email });
+      await call('POST', base + '/properties', { name: condo.name, invoiceReviews: true });
+      await user.go('/hoa/' + hoa._id + '/dashboard');
       await user.go(base + '/expense/create');
       await user.upload('Fichier de la facture (PDF ou photo)', path.join(data, 'invoice.pdf'));
       await user.press('Lire la facture');
       await user.expect('Vérifiez');
       await user.pick('Catégorie de dépense', 'Eau');
+      await user.pick('Valideur (facultatif)', 'Aya Test');
       await user.press('Soumettre pour validation');
-      await user.expect('Valider et comptabiliser');
+      await user.expect('Retirer la demande');
+      const session = await api()('POST', '/auth/login', { username: 'reviewer', password: PASSWORD });
+      const reviewer = await openPage(JSON.stringify(session));
+      await reviewer.go(base + '/expenses?tab=reviews');
+      await reviewer.expect('Valider et comptabiliser');
       if ((await call('GET', base + '/expenses')).length) throw new Error('Already posted');
-      await user.press('Valider et comptabiliser');
-      await user.expect('Décisions précédentes');
+      await reviewer.press('Valider et comptabiliser');
+      await reviewer.expect('Décisions précédentes');
       if ((await call('GET', base + '/expenses')).length !== 1) throw new Error('Not posted once');
     });
     return;

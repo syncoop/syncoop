@@ -22,6 +22,12 @@ const en = {
     splits: 'Number of instalments',
     number: 'Expense account',
     apply: 'Apply selection',
+    council: 'Condominium council', addMember: 'Add a member', noMembers: 'No current council mandates.',
+    councilOwner: 'Co-owner (optional)', role: 'Role', resolution: 'Adopted resolution (optional)', guestOwner: 'No account',
+    councilHelp: 'Choose a co-owner or enter the elected person’s name. Check the identity against the minutes before linking an account.',
+    councilAccess: 'Linked accounts can review invoices submitted to the council.', manualElection: 'Check the resolution and enter the role and dates from the minutes.',
+    kind: 'Decision type', invalidEnd: 'The mandate cannot end before its effective date.',
+    invalidAmount: 'Enter a non-negative amount with up to two decimal places.',
     record: 'Record a decision',
     start: 'Effective date',
     end: 'Term ends',
@@ -150,6 +156,7 @@ const en = {
   },
   error: {
     codes: {
+      governance_invalid: 'Check the effective date, mandate details and amount.',
       decision_invalid: 'Check the selected decisions and amounts. A decision may already have been applied.',
       live_physical: 'Keep an in-person option for French condominiums.',
       live_incomplete: 'Close or withdraw each ballot before closing the meeting.',
@@ -181,6 +188,12 @@ const fr = {
     splits: 'Nombre d’échéances',
     number: 'Compte de charges',
     apply: 'Appliquer la sélection',
+    council: 'Conseil syndical', addMember: 'Ajouter un membre', noMembers: 'Aucun mandat en cours au conseil syndical.',
+    councilOwner: 'Copropriétaire (facultatif)', role: 'Fonction', resolution: 'Résolution adoptée (facultatif)', guestOwner: 'Sans compte',
+    councilHelp: 'Sélectionnez un copropriétaire ou saisissez le nom de la personne élue. Vérifiez son identité dans le procès-verbal avant de lier un compte.',
+    councilAccess: 'Les comptes liés peuvent examiner les factures soumises au conseil syndical.', manualElection: 'Vérifiez la résolution et reprenez la fonction et les dates figurant au procès-verbal.',
+    kind: 'Type de décision', invalidEnd: 'La fin du mandat ne peut pas précéder la prise d’effet.',
+    invalidAmount: 'Saisissez un montant positif ou nul avec deux décimales au maximum.',
     record: 'Enregistrer une décision',
     start: 'Prise d’effet',
     end: 'Fin du mandat',
@@ -309,6 +322,7 @@ const fr = {
   },
   error: {
     codes: {
+      governance_invalid: 'Vérifiez la prise d’effet, les informations du mandat et le montant.',
       decision_invalid: 'Vérifiez les décisions sélectionnées et leurs montants. Une décision peut déjà avoir été appliquée.',
       live_physical: 'Conservez une possibilité de participation en salle pour les copropriétés françaises.',
       live_incomplete: 'Clôturez ou retirez chaque résolution avant de terminer la séance.',

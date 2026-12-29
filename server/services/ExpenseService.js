@@ -1,3 +1,4 @@
+import { governance } from './GovernanceService.js';
 import db, { id } from '../db/connection.js';
 import * as expenses from '../db/expenses.js';
 import * as categories from '../db/expensecategories.js';
@@ -106,41 +107,105 @@ export default class ExpenseService {
     sanitizeDivision(expense.division);
   }
 
-  async listReviews(condo) {
-    const rows = await reviews.find({ condo: condo._id }, { sort: { submitted: -1 } });
-    if (!rows.length) return [];
-    const managers = await this.container.get('hoa').getManagers(condo.hoa);
-    const name = key => {
-      const person = managers.find(m => String(m._id) === String(key))?.contact;
-      return person && [person.firstname, person.lastname].join(' ');
-    };
-    return rows.map(row => ({ ...row, authorName: name(row.author), reviewerName: name(row.reviewer) }));
+  async council(condo) {
+    if (!condo.invoiceReviews || condo.type === 'sci') return [];
+    const { current } = await governance(condo._id);
+    const seats = current.filter(r => ['member', 'chair'].includes(r.type) && r.reviewUser);
+    if (!seats.length) return [];
+    const owners = await this.container.get('condominium').getCurrentOwners(condo._id, true, false);
+    return seats.filter(r => owners.some(o => o.owner === r.reviewUser)).map(r => ({ user: r.reviewUser, seat: String(r._id) }));
   }
 
-  submitReview(condo, values, user) {
-    return change(condo._id, async () => {
+  async reviewers(condo, author) {
+    if (!condo.invoiceReviews || condo.type === 'sci') return [];
+    const allowed = await this.container.get('condominium').getManagers(condo);
+    const managers = await this.container.get('hoa').getManagers(condo.hoa);
+    const options = managers.filter(m => allowed.includes(String(m._id)) && String(m._id) !== String(author))
+      .map(m => ({ value: String(m._id), name: [m.contact.firstname, m.contact.lastname].join(' ') }));
+    if ((await this.council(condo)).some(m => m.user !== String(author))) options.push({ value: 'council' });
+    return options;
+  }
+
+  async notifyReview(condo, users, key, label) {
+    if (!users.length) return;
+    try {
+      await this.container.get('notification').pushNotificationToUsers(users, {
+        condo: condo._id, title: 'notif.' + key, description: 'notif.' + key + '_descr',
+        label, category: 'other', icon: 'receipt', route: '/condominium/' + condo._id + '/expenses?tab=reviews'
+      });
+    } catch (error) { this.logger.error(error); }
+  }
+
+  async listReviews(condo, user, manager, key) {
+    if (!condo.invoiceReviews || condo.type === 'sci') return [];
+    const me = String(user._id);
+    const council = (await this.council(condo)).filter(m => m.user === me);
+    if (!manager && !council.length) return [];
+    const filter = { condo: condo._id, ...(key && { _id: id(key) }), ...(!manager && { state: 'pending', 'seats.user': me }) };
+    const rows = await reviews.find(filter, { sort: { submitted: -1 } });
+    return rows.flatMap(row => {
+      const mine = row.seats?.some(m => m.user === me && council.some(c => c.seat === m.seat));
+      const canAdvise = !!mine && row.state === 'pending' && String(row.author) !== me;
+      if (!manager) {
+        if (!canAdvise) return [];
+        const { label, amount, fromdate, invoice, document } = row.expense;
+        return [{ _id: row._id, state: row.state, submitted: row.submitted, canAdvise, expense: { label, amount, fromdate, invoice, document } }];
+      }
+      return [{ ...row, canWithdraw: row.state === 'pending', canAdvise, canDecide: row.state === 'endorsed' || (row.assigned === me && String(row.author) !== me) }];
+    });
+  }
+
+  async reviewFile(condo, key, user) {
+    const [row] = await this.listReviews(condo, user, false, key);
+    if (!row?.expense.document) return null;
+    return this.container.get('document').downloadById(condo._id, row.expense.document, { manager: true });
+  }
+
+  async submitReview(condo, { assigned, ...values }, user) {
+    const choice = (await this.reviewers(condo, user._id)).find(m => m.value === assigned);
+    if (!choice) throw new InvalidRequestError('Choose another reviewer.');
+    const seats = assigned === 'council' ? (await this.council(condo)).filter(m => m.user !== String(user._id)) : undefined;
+    if (seats && !seats.length) throw new InvalidRequestError('No council reviewer.');
+    const row = await change(condo._id, async () => {
       const expense = structuredClone(values);
       this.sanitizeExpense(condo._id, expense);
       expenses.validate(expense);
       if (expense.frequency.type !== 'once' || !(expense.amount > 0)) throw new InvalidRequestError('Expected a one-time expense.');
       await this.container.get('invoice').checkDocument(condo._id, expense.document);
       await this.checkYear(expense);
-      if (expense.document && await reviews.findOne({ condo: condo._id, 'expense.document': expense.document, state: 'pending' })) {
+      if (expense.document && await reviews.findOne({ condo: condo._id, 'expense.document': expense.document, state: { $in: ['pending', 'endorsed'] } })) {
         throw new InvalidRequestError('Already submitted.');
       }
-      return reviews.insert({ condo: condo._id, expense, author: user._id, submitted: new Date(), state: 'pending' });
+      return reviews.insert({ assigned, assignedName: choice.name, ...(seats && { seats }), authorName: await this.reviewName(user), condo: condo._id, expense, author: user._id, submitted: new Date(), state: 'pending' });
     });
+    await this.notifyReview(condo, seats ? seats.map(m => m.user) : [assigned], 'invoiceReview', row.expense.label);
+    return row;
   }
 
-  decideReview(condo, key, { state, reason }, user) {
-    if (!['approved', 'refused'].includes(state) || (state === 'refused' && (typeof reason !== 'string' || !reason.trim() || reason.length > 500))) {
+  async reviewName(user) {
+    const { contact } = await this.container.get('user').getById(user._id);
+    return [contact.firstname, contact.lastname].join(' ');
+  }
+
+
+  async decideReview(condo, key, { state, reason }, user, advice = false) {
+    if (!condo.invoiceReviews || condo.type === 'sci') return null;
+    if (!(advice ? ['approved', 'refused'] : ['approved', 'refused', 'withdrawn']).includes(state) || (state === 'refused' && (typeof reason !== 'string' || !reason.trim() || reason.length > 500))) {
       throw new InvalidRequestError('Invalid decision.');
     }
-    return change(condo._id, async () => {
-      const query = { condo: condo._id, _id: id(key), state: 'pending' };
+    const decisionResult = await change(condo._id, async () => {
+      const query = { condo: condo._id, _id: id(key), state: { $in: ['pending', 'endorsed'] } };
       const row = await reviews.findOne(query);
       if (!row) return null;
-      const decision = { state, decided: new Date(), reviewer: user._id };
+      const [access] = await this.listReviews(condo, user, !advice, key);
+      const allowed = advice ? access?.canAdvise : state === 'withdrawn' ? access?.canWithdraw : access?.canDecide;
+      if (!allowed) return null;
+      const decision = { state, decided: new Date(), reviewer: user._id, reviewerName: await this.reviewName(user) };
+      if (advice && state === 'approved') {
+        const endorsement = { state: 'endorsed', endorsedBy: decision.reviewerName, endorsedAt: decision.decided, advisor: user._id };
+        await reviews.update(query, { $set: endorsement });
+        return { result: { state: 'endorsed' }, row };
+      }
       if (state === 'approved') {
         const { document } = row.expense;
         if (document && await db.get('expenses').findOne({ condo: condo._id, document, removed: { $exists: false } })) {
@@ -149,12 +214,18 @@ export default class ExpenseService {
         // Revalidate the snapshot through the usual creation path in the same transaction.
         const created = await this.createExpense(condo._id, JSON.parse(JSON.stringify(row.expense)));
         decision.record = created._id;
-      } else {
+      } else if (state === 'refused') {
         decision.reason = reason.trim();
       }
       await reviews.update(query, { $set: decision });
-      return decision;
+      return { result: decision, row };
     });
+    if (!decisionResult) return null;
+    const { result, row } = decisionResult;
+    const managers = await this.container.get('condominium').getManagers(condo);
+    const author = String(row.author);
+    await this.notifyReview(condo, managers.includes(author) ? [author] : managers, 'invoiceDecision', row.expense.label);
+    return result;
   }
 
   createExpense(condoid, values) {

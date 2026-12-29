@@ -1,7 +1,8 @@
+import { createInvoicePDF } from '../invoicefile.js';
 import { ObjectId } from 'mongodb';
 import { expect } from 'chai';
 import { context } from '../setup.js';
-import { api, createCondominium, waitFor } from '../helpers.js';
+import { api, createCondominium, createUser, waitFor } from '../helpers.js';
 
 const day = (value) => new Date(value).toISOString().slice(0, 10);
 
@@ -36,9 +37,16 @@ describe('Expenses', () => {
   it('only books approved invoices, once and in the right building', async () => {
     const path = c.base + '/expense-reviews';
     const body = { category, label: 'Water', fromdate: month(1), amount: 120, frequency: { type: 'once', factor: 1 }, division: { type: 'fraction' } };
+    const reviewer = await createUser();
+    await api('POST', '/hoa/' + c.hoa._id + '/manager', { token, body: { email: reviewer.email } });
+    body.assigned = reviewer._id;
+    expect((await api('POST', path, { token, body })).status).to.equal(400);
+    expect((await api('POST', c.base + '/properties', { token, body: { name: 'Test', invoiceReviews: true } })).status).to.equal(200);
+    expect((await api('POST', path, { token, body: { ...body, assigned: c.admin._id } })).status).to.equal(400);
     const submit = async () => (await api('POST', path, { token, body })).data._id;
     const first = await submit();
-    const decide = (key, state, reason) => api('POST', path + '/' + key, { token, body: { state, reason } });
+    expect((await api('POST', path + '/' + first, { token, body: { state: 'approved' } })).status).to.equal(404);
+    const decide = (key, state, reason) => api('POST', path + '/' + key, { token: reviewer.token, body: { state, reason } });
     expect((await decide(first, 'refused')).status).to.equal(400);
     expect((await decide(first, 'refused', 'Wrong price')).status).to.equal(200);
     expect((await decide(first, 'approved')).status).to.equal(404);
@@ -52,6 +60,50 @@ describe('Expenses', () => {
     const list = await api('GET', path, { token });
     expect(list.data[0].state).to.equal('approved');
     expect(list.data[1].reason).to.equal('Wrong price');
+  });
+
+  it('limits council access to assigned invoices and reserves posting for managers', async () => {
+    const path = c.base + '/expense-reviews';
+    const member = await createUser();
+    const other = await createUser();
+    for (const [i, owner] of [member, other].entries()) {
+      await api('POST', c.base + '/estate/' + c.estates[i]._id + '/owner', { token, body: { type: 'user', user: { email: owner.email } } });
+    }
+    await api('POST', c.base + '/properties', { token, body: { name: 'Test', invoiceReviews: true } });
+    const governance = c.base + '/meeting/governance';
+    const seat = await api('POST', governance, { token, body: { type: 'member', name: 'Council', start: '2020-01-01', end: '2099-01-01' } });
+    const link = user => api('PUT', governance + '/' + seat.data._id + '/reviewer', { token, body: { user } });
+    expect((await link(member._id)).status).to.equal(200);
+    const form = new FormData();
+    form.append('name', 'Water');
+    form.append('file', new Blob([createInvoicePDF({ lines: ['Water'] })]), 'water.pdf');
+    const doc = await api('POST', c.base + '/invoice', { token, body: form });
+    expect(doc.status).to.equal(200);
+    const body = { document: doc.data._id, assigned: 'council', category, label: 'Water', note: 'Internal', fromdate: month(1), amount: 120, frequency: { type: 'once', factor: 1 }, division: { type: 'fraction' } };
+    const sent = await api('POST', path, { token, body });
+    expect(sent.status, JSON.stringify(sent.data)).to.equal(200);
+    const decision = path + '/' + sent.data._id;
+    const act = (who, suffix = '') => api('POST', decision + suffix, { token: who, body: { state: 'approved' } });
+    const list = async user => (await api('GET', path, { token: user.token })).data;
+    const file = who => api('GET', decision + '/file', { token: who.token });
+    expect((await file(member)).data).to.match(/^%PDF/);
+    expect((await file(other)).status).to.equal(404);
+    expect(await list(other)).to.eql([]);
+    expect((await list(member))[0].expense).not.to.have.property('note');
+    expect(await context.db.collection('notifications').countDocuments({ user: new ObjectId(member._id), title: 'notif.invoiceReview' })).to.equal(1);
+    expect((await act(token)).status).to.equal(404);
+    expect((await act(other.token, '/advice')).status).to.equal(404);
+    expect((await act(member.token)).status).to.equal(401);
+    await link(null);
+    expect((await file(member)).status).to.equal(404);
+    expect(await list(member)).to.eql([]);
+    expect((await act(member.token, '/advice')).status).to.equal(404);
+    await link(member._id);
+    expect((await act(member.token, '/advice')).data.state).to.equal('endorsed');
+    expect((await api('GET', c.base + '/expenses', { token })).data).to.have.length(0);
+    expect((await file(member)).status).to.equal(404);
+    expect((await act(token)).status).to.equal(200);
+    expect((await act(token)).status).to.equal(404);
   });
 
   const create = async (values = {}) => {

@@ -52,11 +52,17 @@
               </v-expansion-panel-text>
             </v-expansion-panel>
           </v-expansion-panels>
+          <template v-if="canSubmit">
+            <v-select v-if="reviewers.length" v-model="assigned" class="mt-4" :label="$t('expense.assigned')" :items="reviewers"
+              :item-title="r => r.name || $t('expense.council')" clearable :disabled="sending" hide-details />
+            <p v-else class="mt-3">{{ $t('expense.noReviewer') }}</p>
+            <v-alert v-if="assigned === 'council'" class="mt-3" type="info" variant="tonal">{{ $t('expense.shareReview') }}</v-alert>
+          </template>
         </v-card-text>
 
         <v-card-actions class="flex-wrap">
-          <v-btn type="submit" :disabled="sending" color="primary" v-if="!expenseid" variant="text">{{ $t('form.create') }}</v-btn>
-          <v-btn v-if="!expenseid && expense.frequency.type === 'once' && condoStore.hasWritePermission" type="submit" value="review" :disabled="sending" variant="tonal">{{ $t('expense.submit') }}</v-btn>
+          <v-btn type="submit" :disabled="sending" color="primary" v-if="!expenseid && !assigned" variant="text">{{ $t('form.create') }}</v-btn>
+          <v-btn v-if="canSubmit && assigned" type="submit" value="review" :disabled="sending" variant="tonal">{{ $t('expense.submit') }}</v-btn>
           <v-btn type="submit" :disabled="sending" color="primary" v-if="expenseid" variant="text">{{ $t('form.update.button') }}</v-btn>
         </v-card-actions>
       </v-card>
@@ -93,6 +99,8 @@ export default {
     InvoiceFile
   },
   data: () => ({
+    assigned: null,
+    reviewers: [],
     showSuccess: false,
     sending: false,
     locale: {},
@@ -112,9 +120,13 @@ export default {
     frequencyUnit: undefined
   }),
   computed: {
-    ...mapStores(useCondoStore)
+    ...mapStores(useCondoStore),
+    canSubmit () {
+      return !this.expenseid && this.expense.frequency.type === 'once' && this.condoStore.hasWritePermission && this.condoStore.properties.invoiceReviews
+    }
   },
   mounted: function () {
+    if (this.canSubmit) BankService.call(this.condoid, 'get', '/expense-reviews/reviewers').then(rows => { this.reviewers = rows }, UIService.showRestError)
     this.locale = this.condoStore.locale
     ExpenseService.getCategories(this.locale.region).then(
       (categories) => {
@@ -157,7 +169,7 @@ export default {
       }
     },
     submitForm (event) {
-      const review = event.submitter?.value === 'review'
+      const review = !!(this.canSubmit && this.assigned)
       this.$validated(event, () => this.onSubmit(review))
     },
     async onSubmit (review = false) {
@@ -179,7 +191,7 @@ export default {
         )
       } else {
         const request = review === true
-          ? BankService.call(this.condoid, 'post', '/expense-reviews', this.expense)
+          ? BankService.call(this.condoid, 'post', '/expense-reviews', { ...this.expense, assigned: this.assigned })
           : CondominiumService.createExpense(this.condoid, this.expense)
         request.then(
           (number) => {
@@ -213,6 +225,7 @@ export default {
       )
     },
     changeFrequency () {
+      this.assigned = null
       if (this.expense.frequency.type !== 'once') {
         this.frequencyUnit = this.$t('expense.frequency.type_' + this.expense.frequency.type + '_unit')
       } else {

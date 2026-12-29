@@ -456,6 +456,11 @@ const messages = {
       trialbalance: 'Trial Balance'
     },
     expense: {
+      enableReviews: 'Enable invoice reviews', reviewHelp: 'Choose a different manager or the council for each invoice. Link current council mandates to owner accounts under Governance.',
+      assigned: 'Reviewer (optional)', council: 'Condominium council', councilAccount: 'Council reviewer account',
+      noReviewer: 'Add another manager or link an owner account to an active council mandate under Governance.',
+      shareReview: 'The invoice and attachment will be shared with eligible council members. The first reply counts. A manager records the expense after a favourable opinion.',
+      advise: 'Give a favourable opinion', endorsed: 'Favourable opinion', withdrawn: 'Withdrawn', withdraw: 'Withdraw request',
       reviews: 'Invoice reviews', submit: 'Submit for review', approve: 'Approve and record', refuse: 'Decline', reason: 'Reason for declining',
       pending: 'Awaiting review', approved: 'Recorded', refused: 'Declined', history: 'Past decisions', empty: 'No pending invoices',
       over: 'This invoice alone exceeds the budget of {amount}.',
@@ -755,6 +760,10 @@ const messages = {
       newcall_descr: 'The documents of the estates are available.',
       newdoc: 'New document available',
       newdoc_descr: 'A new document is available on your folder.',
+      invoiceReview: 'Invoice awaiting review',
+      invoiceReview_descr: 'Your review of an invoice is requested.',
+      invoiceDecision: 'Invoice decision',
+      invoiceDecision_descr: 'Check the decision in invoice reviews.',
       newmsg: 'New message',
       newmsg_descr: 'You received a new message.'
     },
@@ -1298,6 +1307,11 @@ const messages = {
       trialbalance: 'Balance des comptes'
     },
     expense: {
+      enableReviews: 'Activer la validation des factures', reviewHelp: 'Choisissez un autre gestionnaire ou le conseil syndical pour chaque facture. Dans Gouvernance, associez les mandats en cours aux comptes des copropriétaires.',
+      assigned: 'Valideur (facultatif)', council: 'Conseil syndical', councilAccount: 'Compte du conseiller pour les factures',
+      noReviewer: 'Ajoutez un autre gestionnaire ou associez un copropriétaire à un mandat du conseil en cours dans Gouvernance.',
+      shareReview: 'Les conseillers habilités recevront la facture et son justificatif. La première réponse compte. Après un avis favorable, un gestionnaire comptabilise la dépense.',
+      advise: 'Donner un avis favorable', endorsed: 'Avis favorable', withdrawn: 'Retirée', withdraw: 'Retirer la demande',
       reviews: 'Validation des factures', submit: 'Soumettre pour validation', approve: 'Valider et comptabiliser', refuse: 'Refuser', reason: 'Motif du refus',
       pending: 'À valider', approved: 'Comptabilisée', refused: 'Refusée', history: 'Décisions précédentes', empty: 'Aucune facture à valider',
       over: 'Cette facture dépasse à elle seule le budget de {amount}.',
@@ -1597,6 +1611,10 @@ const messages = {
       newcall_descr: 'Les documents des lots sont disponibles.',
       newdoc: 'Nouveau document disponible',
       newdoc_descr: 'Un nouveau document est disponible dans votre dossier.',
+      invoiceReview: 'Facture à examiner',
+      invoiceReview_descr: 'Votre avis est demandé sur une facture.',
+      invoiceDecision: 'Décision sur une facture',
+      invoiceDecision_descr: 'Consultez la décision dans la validation des factures.',
       newmsg: 'Nouveau message',
       newmsg_descr: 'Vous avez reçu un nouveau message.'
     },

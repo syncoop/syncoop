@@ -7,7 +7,10 @@ export default function (app, container) {
   const expenses = container.get('expense');
 
   const reviews = createRouter(app, container, 'expense-reviews', 'expense');
-  reviews('get', '', condo => expenses.listReviews(condo));
+  reviews('get', '', (condo, { user, reader }) => expenses.listReviews(condo, user, reader.manager), { everybody: true });
+  reviews('get', '/reviewers', (condo, { user }) => expenses.reviewers(condo, user._id));
+  reviews('get', '/:itemid/file', (condo, { user, itemid }) => expenses.reviewFile(condo, itemid, user), { everybody: true });
+  reviews('post', '/:itemid/advice', (condo, { itemid, body, user }) => expenses.decideReview(condo, itemid, body, user, true), { open: true });
   reviews('post', '', (condo, { body, user }) => expenses.submitReview(condo, body, user));
   reviews('post', '/:itemid', async (condo, { itemid, body, user }) => {
     const result = await expenses.decideReview(condo, itemid, body, user);

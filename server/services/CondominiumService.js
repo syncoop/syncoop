@@ -157,6 +157,7 @@ export default class CondominiumService {
     if (userid) {
       condo.refs.permissions = permissions ?? await this.getCondoPermissionsForUser(condo, userid);
       if (condo.type !== 'sci' && condo.refs.permissions.includes('participate') && !condo.refs.permissions.includes('write')) {
+        if (condo.invoiceReviews) condo.refs.reviewCouncil = (await this.container.get('expense').council(condo)).some(m => m.user === String(userid));
         condo.refs.manager = (await this.getManagers(condo))[0];
       }
       if (await this.isKnown(condo, 'user', userid)) {

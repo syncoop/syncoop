@@ -10,7 +10,7 @@
       <span v-if="a.done"> {{ $t('ag.done') }} {{ $date(a.done.created) }} {{ a.done.name }}</span>
       <p v-else-if="a.blocked">{{ $t(a.type === 'fund' ? 'ag.multiple' : 'ag.blocked') }}</p>
       <div v-if="selected.includes(a.item)" class="mt-4">
-        <v-text-field v-if="a.type === 'member' && !a.name" v-model="inputs[a.item].name" :label="$t('ag.elected')" />
+        <CouncilMandate v-if="a.type === 'member'" v-model="inputs[a.item]" :owners="plan.owners" :election="a" />
         <v-select v-if="a.type === 'fund' && plan.budgets.length" v-model="inputs[a.item].target" :items="plan.budgets" :item-title="b => b.label + ' · ' + b.amount + ' €'" item-value="_id" :label="$t('ag.replace')" />
         <v-select v-if="a.type === 'works'" v-model="inputs[a.item].key" clearable :items="plan.keys" item-title="label" item-value="_id" :label="$t('ag.key')" />
         <template v-if="a.type === 'calls'">
@@ -34,6 +34,7 @@
 </template>
 <script setup>
 import { computed, ref, onMounted } from 'vue'
+import CouncilMandate from './CouncilMandate.vue'
 import ConnectorService from '@/services/ConnectorService'
 import UIService from '@/services/UIService'
 
