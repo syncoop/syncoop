@@ -1,5 +1,5 @@
 // Use the built application in a real browser, with its own database: every page is opened, and the main actions are done with the mouse and the keyboard.
-// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example: only this part]
+// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example|captures: only this part]
 import { execFileSync, spawn } from 'node:child_process';
 import { createCipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -260,6 +260,30 @@ async function step(name, action) {
     state = 'FAILED';
   }
   console.log(state + ' ' + name + ' (' + ((Date.now() - time) / 1000).toFixed(1) + ' s)');
+}
+
+async function captureExamples() {
+  if (!output) throw new Error('Provide an output directory');
+  mkdirSync(output, { recursive: true });
+  const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
+  const user = await openPage(JSON.stringify(session));
+  await user.page.setViewport({ width: 1440, height: 970 });
+  for (const [name, pages] of [
+    ['Résidence des Lilas', ['dashboard', 'accounting', 'meeting']],
+    ['SCI du Rhin', ['dashboard', 'accounting', 'rentals']],
+    ['Locations de Chloé', ['dashboard', 'rentals', 'seasonal']]
+  ]) {
+    const { _id } = await db.collection('condominiums').findOne({ name });
+    const prefix = name.startsWith('SCI') ? 'sci' : name.startsWith('Locations') ? 'location' : 'copro';
+    for (const view of pages) {
+      const route = view === 'meeting' ? 'meeting/' + (await db.collection('assemblies').findOne({ condo: _id }))._id : view;
+      await user.go('/condominium/' + _id + '/' + route);
+      await user.page.evaluate(() => document.fonts.ready);
+      await wait(800);
+      console.log(prefix, view, (await user.text()).slice(-100));
+      await user.page.screenshot({ path: path.join(output, prefix + '-' + view + '.webp'), quality: 88 });
+    }
+  }
 }
 
 /** The example of the development: the accounts and the supporting documents of the annual assemblies. */
@@ -1992,6 +2016,33 @@ try {
   db = mongo.db();
   const { terms, processing } = Object.fromEntries([...readFileSync(path.join(server, 'config.js'), 'utf8').matchAll(/(terms|processing): '([\d-]+)'/g)].map(([, key, value]) => [key, value]));
   browser = await puppeteer.launch({ headless: true, browser: process.env.BROWSER_NAME || 'chrome', ...(process.env.BROWSER_PATH && { executablePath: process.env.BROWSER_PATH }), args: (process.env.BROWSER_ARGUMENTS || '').split(' ').filter(Boolean) });
+  if (only === 'captures') {
+    await captureExamples();
+  } else {
+    await runScenarios(terms, processing);
+  }
+  await mongo.close();
+} catch (error) {
+  problems.push(error.stack);
+} finally {
+  await browser?.close();
+  for (const child of processes.reverse()) {
+    if (child.exitCode === null) {
+      child.kill();
+      await Promise.race([ended(child), wait(5000)]);
+    }
+  }
+}
+if (problems.length > 0) {
+  console.error([...new Set(problems)].join('\n'));
+  console.error('The logs are in ' + data);
+  process.exit(1);
+}
+rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+console.log(only ? 'This part works in the browser.' : 'Everything works in the browser.');
+process.exit();
+
+async function runScenarios(terms, processing) {
   const user = await openPage();
   let secret;
   let call;
@@ -2392,23 +2443,4 @@ try {
     throw new Error('Unknown part: ' + only);
   }
   await Promise.all((only ? [parts[only]] : Object.values(parts)).map((part) => part()));
-  await mongo.close();
-} catch (error) {
-  problems.push(error.stack);
-} finally {
-  await browser?.close();
-  for (const child of processes.reverse()) {
-    if (child.exitCode === null) {
-      child.kill();
-      await Promise.race([ended(child), wait(5000)]);
-    }
-  }
 }
-if (problems.length > 0) {
-  console.error([...new Set(problems)].join('\n'));
-  console.error('The logs are in ' + data);
-  process.exit(1);
-}
-rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
-console.log(only ? 'This part works in the browser.' : 'Everything works in the browser.');
-process.exit();

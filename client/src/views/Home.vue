@@ -7,6 +7,7 @@
         <div class="d-flex flex-wrap ga-3">
           <v-btn v-if="authStore.status.loggedIn" color="primary" size="large" to="/user/dashboard">{{ $t('home.dashboard_button') }}</v-btn>
           <template v-else>
+            <v-btn v-if="$i18n.locale.startsWith('fr')" color="primary" variant="tonal" size="large" href="/fr/">{{ $t('home.explore') }}</v-btn>
             <v-btn color="primary" size="large" to="/register">{{ $t('home.action_button') }}</v-btn>
             <v-btn color="primary" size="large" variant="outlined" to="/login">{{ $t('home.login_button') }}</v-btn>
           </template>

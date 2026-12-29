@@ -23,6 +23,11 @@
 	handle @calendars {
 		import backend
 	}
+	@french path /fr /fr/*
+	handle @french {
+		root * /srv
+		file_server
+	}
 	handle {
 		root * /srv
 		@assets path /assets/*

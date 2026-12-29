@@ -1,3 +1,4 @@
+import { generate } from './scripts/public-site.mjs'
 import process from 'node:process'
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
@@ -10,6 +11,24 @@ const proxy = target?.startsWith('http') ? Object.fromEntries(['^/mcp$', '^/oaut
 
 export default defineConfig({
   plugins: [
+    {
+      name: 'syncoop-public-pages',
+      generateBundle () {
+        for (const [fileName, source] of generate()) this.emitFile({ type: 'asset', fileName, source })
+      },
+      configureServer (server) {
+        server.middlewares.use((req, res, next) => {
+          const path = req.url.split('?')[0].slice(1)
+          if (!['fr', 'sitemap.xml', 'robots.txt'].includes(path) && !path.startsWith('fr/')) return next()
+          const file = path.startsWith('fr') ? path.replace(/[/]?$/, '/index.html') : path
+          const content = generate().get(file)
+          if (!content) return next()
+          const type = file.endsWith('.xml') ? 'application/xml' : file.endsWith('.txt') ? 'text/plain' : 'text/html'
+          res.setHeader('Content-Type', type + '; charset=utf-8')
+          res.end(content)
+        })
+      }
+    },
     vue(),
     vuetify({ autoImport: true })
   ],
