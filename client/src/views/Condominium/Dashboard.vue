@@ -16,18 +16,29 @@
     <template v-if="estates.length > 0">
       <h4 class="text-headline-small mt-8 mb-4">{{ $t('estate.my') }}</h4>
       <div class="card-grid">
-        <template v-for="lots in estateGroups" :key="lots[0]._id">
-          <LinkCard v-if="lots.length === 1" :title="$t('estate.title') + ' #' + lots[0].num" icon="mdi-door" :to="accountLink(lots[0])">
+        <template v-for="{ lots, rentals } in estateGroups" :key="lots[0]._id">
+          <LinkCard :title="lotTitle(lots)" icon="mdi-door" :to="lots.length === 1 ? accountLink(lots[0]) : undefined">
             <div class="mb-3">{{ $t('accounting.balance.description') }}</div>
-            <MoneyValue v-if="lots[0].refs?.account" class="text-headline-small text-no-wrap" :value="lots[0].refs.account.balance?.current" colored />
-          </LinkCard>
-          <LinkCard v-else :title="$t('estate.shares.group')" icon="mdi-link">
-            <div class="mb-3">{{ $t('accounting.balance.description') }}</div>
-            <div v-for="lot in lots" :key="lot._id" class="d-flex flex-wrap justify-space-between align-center ga-2 py-1">
-              <router-link v-if="accountLink(lot)" :to="accountLink(lot)">{{ $t('estate.title') }} #{{ lot.num }}</router-link>
-              <span v-else>{{ $t('estate.title') }} #{{ lot.num }}</span>
-              <MoneyValue v-if="lot.refs?.account" :value="lot.refs.account.balance?.current" colored />
-            </div>
+            <template v-if="lots.length === 1">
+              <MoneyValue v-if="lots[0].refs?.account" class="text-headline-small text-no-wrap" :value="lots[0].refs.account.balance?.current" colored />
+            </template>
+            <template v-else>
+              <div v-for="lot in lots" :key="lot._id" class="d-flex flex-wrap justify-space-between align-center ga-2 py-1">
+                <router-link v-if="accountLink(lot)" :to="accountLink(lot)">{{ lotTitle([lot]) }}</router-link>
+                <span v-else>{{ lotTitle([lot]) }}</span>
+                <MoneyValue v-if="lot.refs?.account" :value="lot.refs.account.balance?.current" colored />
+              </div>
+            </template>
+            <template v-if="!condo.archived && !condoStore.isSCI" #actions>
+              <v-btn v-for="rental in rentals" :key="rental._id" class="text-wrap h-auto py-2" variant="text" color="primary" prepend-icon="mdi-home-outline"
+                :to="{ name: 'Condo Dashboard', params: { condoid: rental._id } }">
+                {{ $t('estate.openRental') }}<template v-if="rentals.length > 1"> · {{ rental.name }}</template>
+              </v-btn>
+              <v-btn v-if="!rentals.length" class="text-wrap h-auto py-2" variant="text" color="primary" prepend-icon="mdi-home-plus-outline"
+                :to="{ name: 'Owner Create', query: { source: condo._id, lots: lots.map(lot => lot._id).join(',') } }">
+                {{ $t('estate.rental') }}
+              </v-btn>
+            </template>
           </LinkCard>
         </template>
       </div>
@@ -74,7 +85,13 @@ export default {
         if (!groups.has(key)) groups.set(key, [])
         groups.get(key).push(lot)
       }
-      return [...groups.values()]
+      return [...groups.values()].map(lots => {
+        const rentals = new Map()
+        for (const lot of lots) {
+          for (const rental of lot.refs?.rentals || []) rentals.set(rental._id, rental)
+        }
+        return { lots, rentals: [...rentals.values()] }
+      })
     },
     /** The money on the bank account is a debit. */
     money () {
@@ -82,6 +99,10 @@ export default {
     }
   },
   methods: {
+    lotTitle (lots) {
+      const numbers = new Intl.ListFormat(this.$i18n.locale).format(lots.map(lot => String(lot.num)))
+      return this.$t('estate.numbered', { numbers }, lots.length)
+    },
     accountLink (lot) {
       const account = lot.refs?.account
       if (account?.exercise && account._id) return '/condominium/' + this.$route.params.condoid + '/accounting/exercise/' + account.exercise + '/account/' + account._id
@@ -93,7 +114,7 @@ export default {
       CondominiumService.getTasks(this.$route.params.condoid).then(this.uiStore.showWork, UIService.showRestError)
     }
 
-    CondominiumService.getEstates(this.$route.params.condoid, undefined, true, this.authStore.user._id).then(
+    CondominiumService.getEstates(this.$route.params.condoid, undefined, true, this.authStore.user._id, true).then(
       (estates) => {
         this.estates = estates
       },

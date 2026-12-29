@@ -8,7 +8,7 @@ import { count as countEntries } from '../db/accountingentries.js';
 import { orders } from '../db/connectors.js';
 import { mailings } from '../db/mail.js';
 import { signatures } from '../db/signatures.js';
-import { associates } from '../db/sci.js';
+import { associates, properties } from '../db/sci.js';
 import { RuleError } from './errors.js';
 import { getPeople, isCurrentOwner } from './owners.js';
 
@@ -121,6 +121,24 @@ export default class CondominiumService {
     // The organisation asks for the two-step sign-in: only what is needed to open the page which explains it
     const isLocked = ({ hoa }) => !secured && organisations.some(({ _id, twofactor }) => twofactor && String(_id) === String(hoa));
     return [...found.values()].map((condo) => (isLocked(condo) ? { _id: condo._id, name: condo.name, type: condo.type } : condo)).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** Only show rentals the current user can open, including those linked via an annex. */
+  async addRentalLinks(condoid, lots, user) {
+    if (!lots.length) return;
+    const rentals = (await this.getAll(user)).filter(row => row.type === 'sci' && row.company?.regime === 'bic');
+    if (!rentals.length) return;
+    const links = await properties.collection.find({
+      condo: { $in: rentals.map(row => row._id) }, 'link.condo': condoid, saledate: { $exists: false }
+    }, { projection: { condo: 1, link: 1 } });
+    const byId = new Map(lots.map(lot => [String(lot._id), lot]));
+    for (const { condo, link } of links) {
+      const { name } = rentals.find(row => String(row._id) === String(condo));
+      for (const key of [link.estate, ...(link.annexes || [])]) {
+        const lot = byId.get(String(key));
+        if (lot) (lot.refs.rentals ||= []).push({ _id: condo, name });
+      }
+    }
   }
 
   async getCondoExtendedInfo (condo, userid = undefined, permissions) {

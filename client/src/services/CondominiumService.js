@@ -39,7 +39,7 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
-  getEstates (condoid, estatesetid = undefined, principalsOnly = false, owner = undefined) {
+  getEstates (condoid, estatesetid = undefined, principalsOnly = false, owner = undefined, withRentals = false) {
     let apiurl
     if (estatesetid) {
       apiurl = API_URL + condoid + '/estateset/' + estatesetid + '/estates'
@@ -52,6 +52,7 @@ class CondominiumService extends BaseService {
     }
     if (owner) {
       apiurl += '&owner=' + owner
+      if (withRentals) apiurl += '&withRentals=true'
     }
 
     return this.api

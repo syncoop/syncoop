@@ -134,7 +134,7 @@ export default function (app, container) {
   });
 
   app.post('/hoa/:hoaid/sci', authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
-    container.get('sci').create(req.params.hoaid, req.body ?? {}).then((condo) => {
+    container.get('sci').create(req.params.hoaid, req.body ?? {}, req.user._id).then((condo) => {
       res.json(condo);
       trackCondo(req, condo._id, 'created');
     }).catch((error) => sendError(res, error));

@@ -13,7 +13,8 @@
           <span>{{ $t('sci.purchaseprice') }} · {{ property.purchaseprice.toLocaleString($i18n.locale) }} €</span>
         </template>
       </PropertyMarket>
-      <div v-if="property.link">{{ $t('sci.linked') }}</div>
+      <div v-if="property.link?.annexes?.length">{{ $t('sci.linkedAnnexes', property.link.annexes.length) }}</div>
+      <div v-else-if="property.link">{{ $t('sci.linked') }}</div>
       <div v-if="property.saledate">{{ $t('sci.sold', { date: formatDay(property.saledate) }) }}</div>
       <PrivateFiles kind="property" :target="property" :files="privateFiles" @change="$emit('files')" @owners="$emit('owners')" />
     </v-card-text>

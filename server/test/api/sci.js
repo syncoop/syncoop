@@ -172,14 +172,62 @@ describe('SCI', () => {
     expect(results.items.some(({ secondvote }) => secondvote)).to.equal(false);
   });
 
+  it('Should create one personal rental with its main lot and annexes', async () => {
+    const source = await createCondominium();
+    const ids = [source.estates[0]._id];
+    for (const [num, type] of [[3, 'cellar'], [4, 'parking_space']]) {
+      const { data } = await api('POST', source.base + '/estate', {
+        token: source.admin.token, body: { type, num, area: 10, fraction: 20 }
+      });
+      ids.push(data._id);
+    }
+    const token = c.admin.token;
+    const create = () => api('POST', '/hoa/' + c.hoa._id + '/sci', { token, body: {
+      name: 'Rental', company: { regime: 'bic' }, exercise: { fromdate: '2025-01-01' },
+      associates: [{ email: c.admin.email, shares: 100 }], rentalLots: { condo: source.condo._id, ids }
+    } });
+    for (const key of ids) {
+      expectCode(await create(), 'link_refused');
+      await api('POST', source.base + '/estate/' + key + '/owner', { token: source.admin.token, body: { type: 'user', user: { email: c.admin.email } } });
+    }
+    const result = await create();
+    expect(result.status, JSON.stringify(result.data)).to.equal(200);
+    const { data } = await api('GET', '/condominium/' + result.data._id + '/sci/properties', { token });
+    expect(data).to.have.length(1);
+    expect(data[0].link).to.deep.equal({ condo: source.condo._id, estate: ids[0], annexes: ids.slice(1) });
+    expect(data[0].area).to.equal(50);
+    const dashboard = async (session = token) => (await api('GET', source.base + '/estates?owner=' + c.admin._id + '&withRentals=true', { token: session })).data;
+    const lots = await dashboard();
+    expect(lots).to.have.length(3);
+    for (const lot of lots) expect(lot.refs.rentals).to.deep.equal([{ _id: result.data._id, name: 'Rental' }]);
+    for (const lot of await dashboard(source.admin.token)) expect(lot.refs).not.to.have.property('rentals');
+    const update = annexes => api('PUT', '/condominium/' + result.data._id + '/sci/property/' + data[0]._id, {
+      token, body: { label: 'Apartment', type: 'dwelling', link: { ...data[0].link, annexes } }
+    });
+    expectCode(await update([ids[0]]), 'link_duplicate');
+    expectCode(await update([ids[1], ids[1]]), 'link_duplicate');
+    expectCode(await update([source.estates[1]._id]), 'link_refused');
+    expect((await update([ids[1]])).status).to.equal(200);
+    expect((await dashboard()).find(lot => lot._id === ids[2]).refs).not.to.have.property('rentals');
+    expect((await update(ids.slice(1))).status).to.equal(200);
+    expect((await api('DELETE', '/condominium/' + result.data._id, { token })).status).to.equal(200);
+    for (const lot of await dashboard()) expect(lot.refs).not.to.have.property('rentals');
+  });
+
   it('Should prepare the expense of the SCI for the calls of its estate', async () => {
     const condo = await createCondominium();
     const estate = condo.estates[0];
     const link = { condo: condo.condo._id, estate: estate._id };
     expectCode(await c.f('POST', '/property', { label: 'Linked', type: 'dwelling', link }), 'link_refused');
     await api('POST', condo.base + '/estate/' + estate._id + '/owner', { token: condo.admin.token, body: { type: 'user', user: { email: c.admin.email } } });
-    expect((await c.f('GET', '/linkable')).data.map((item) => item.estate)).to.deep.equal([estate._id]);
-    expect((await c.f('POST', '/property', { label: 'Linked', type: 'dwelling', link })).status).to.equal(200);
+    expect((await c.f('GET', '/linkable')).data.filter(item => item.condo === link.condo).map(item => item.estate)).to.deep.equal([estate._id]);
+    const annex = condo.estates[1]._id;
+    const values = { label: 'Linked', type: 'dwelling', link: { ...link, annexes: [annex] } };
+    expectCode(await c.f('POST', '/property', values), 'link_refused');
+    await api('POST', condo.base + '/estate/' + annex + '/owner', { token: condo.admin.token, body: { type: 'user', user: { email: c.admin.email } } });
+    const linked = await c.f('POST', '/property', values);
+    expect(linked.status).to.equal(200);
+    expectCode(await c.f('POST', '/property', { ...values, link: { ...link, estate: annex } }), 'link_duplicate');
 
     const { default: container } = await import('../../container.js');
     const documents = container.get('document');
@@ -195,7 +243,8 @@ describe('SCI', () => {
       documents.generatePDF = generate;
     }
     const found = (await c.f('GET', '/operations')).data.filter(({ category }) => category === 'condo_provisions');
-    expect(found.map(({ amount, state }) => [amount, state])).to.deep.equal([[600, 'draft']]);
+    expect(found.map(({ amount, state }) => [amount, state])).to.have.deep.members([[600, 'draft'], [400, 'draft']]);
+    expect(found.every(item => item.property === linked.data._id)).to.equal(true);
     expect(found[0].label).to.include('My condominium');
   });
 });

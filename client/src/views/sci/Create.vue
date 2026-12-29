@@ -5,6 +5,16 @@
       <v-card-text>
         <v-alert v-if="isOwner" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.owner.help') }}</v-alert>
         <v-text-field v-model="form.name" :label="nameLabel" :rules="$rules('required', nameLabel)" :disabled="sending"></v-text-field>
+        <template v-if="source">
+          <v-alert v-if="sourceError" type="error">{{ $t('error.codes.link_refused') }}</v-alert>
+          <v-progress-linear v-else-if="!mainLot" indeterminate />
+          <template v-else>
+            <p class="mb-3">{{ sourceName }} · {{ $t('sci.oneRental') }}</p>
+            <v-select :model-value="mainLot" :items="lots" :label="$t('sci.mainLot')" :disabled="sending" @update:model-value="swapMain" />
+            <v-select v-if="lots.length > 1" v-model="annexes" multiple chips closable-chips :disabled="sending"
+              :items="lots.filter(item => item.value !== mainLot)" :label="$t('sci.annexes')" />
+          </template>
+        </template>
         <template v-if="isOwner">
           <v-radio-group v-model="form.company.micro" :label="$t('sci.regime')" :disabled="sending">
             <v-radio v-for="micro in [false, true]" :key="micro" :value="micro" :label="$t(micro ? 'sci.owner.micro' : 'sci.owner.real')"></v-radio>
@@ -42,7 +52,7 @@
       </v-card-text>
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
       <v-card-actions>
-        <v-btn type="submit" color="primary" variant="text" :disabled="sending || !ready">{{ $t('form.create') }}</v-btn>
+        <v-btn type="submit" color="primary" variant="text" :disabled="sending || !ready || !!source && !mainLot">{{ $t('form.create') }}</v-btn>
       </v-card-actions>
     </v-card>
   </v-form>
@@ -54,6 +64,8 @@ import PeopleFields from '@/components/form/PeopleFields.vue'
 import ProfileAddress from '@/components/form/ProfileAddress.vue'
 import OrganisationTarget from '@/components/form/OrganisationTarget.vue'
 import SCIService from '@/services/SCIService'
+import CondominiumService from '@/services/CondominiumService'
+import { useAuthStore } from '@/store/auth'
 import UserService from '@/services/UserService'
 import UIService from '@/services/UIService'
 
@@ -73,6 +85,12 @@ export default {
       associates: [{}]
     },
     loadingProfile: false,
+    source: null,
+    sourceName: '',
+    sourceError: false,
+    lots: [],
+    mainLot: null,
+    annexes: [],
     ready: false,
     selected: undefined,
     reference: false,
@@ -111,9 +129,43 @@ export default {
     if (this.isOwner) {
       Object.assign(this.form.company, { regime: 'bic', micro: false })
       this.form.associates = [{ shares: 100 }]
+      if (this.$route.query.source) this.loadLots()
     }
   },
   methods: {
+    async loadLots () {
+      const { source, lots } = this.$route.query
+      this.source = source
+      try {
+        if (typeof source !== 'string' || !/^[a-f0-9]{24}$/.test(source) || typeof lots !== 'string') throw new Error()
+        const [condo, owned] = await Promise.all([
+          CondominiumService.getCondo(source),
+          CondominiumService.getEstates(source, undefined, false, useAuthStore().user._id)
+        ])
+        const ids = lots.split(',')
+        const selected = owned.filter(lot => ids.includes(lot._id)).sort((a, b) => a.num - b.num)
+        if (condo.archived || condo.type === 'sci' || selected.length !== ids.length) throw new Error()
+        this.sourceName = condo.name
+        this.lots = selected.map(lot => ({
+          value: lot._id,
+          title: this.$t('estate.numbered', { numbers: lot.num }, 1) + (lot.type ? ' · ' + this.$t('estate.type_' + lot.type) : '')
+        }))
+        this.mainLot = (selected.find(lot => lot.type === 'appartment') || selected[0])._id
+        this.annexes = ids.filter(key => key !== this.mainLot)
+        if (!this.form.name) this.form.name = this.rentalName()
+      } catch {
+        this.sourceError = true
+      }
+    },
+    rentalName () {
+      return this.sourceName + ' – ' + this.lots.find(item => item.value === this.mainLot).title
+    },
+    swapMain (value) {
+      const automatic = this.form.name === this.rentalName()
+      this.annexes = [this.mainLot, ...this.annexes].filter(key => key !== value)
+      this.mainLot = value
+      if (automatic) this.form.name = this.rentalName()
+    },
     async useProfile (person) {
       this.loadingProfile = true
       try {
@@ -129,12 +181,13 @@ export default {
       }
     },
     async onSubmit () {
-      if (!this.ready || this.sending || this.loadingProfile) return
+      if (!this.ready || this.sending || this.loadingProfile || (this.source && !this.mainLot)) return
       this.sending = true
       try {
         const { address, ...company } = this.form.company
         const hoaid = this.$route.params.hoaid || await this.$refs.target.resolve(this.form.name, address)
-        const { _id } = await SCIService.create(hoaid, { ...this.form, company: { ...company, ...(address.street && { address }) } })
+        const rentalLots = this.source ? { condo: this.source, ids: [this.mainLot, ...this.annexes] } : undefined
+        const { _id } = await SCIService.create(hoaid, { ...this.form, rentalLots, company: { ...company, ...(address.street && { address }) } })
         this.$router.push('/condominium/' + _id + '/dashboard' + (this.reference ? '?reference=articles_of_association' : ''))
       } catch (error) {
         UIService.showRestError(error, this.$t('error.creation'))

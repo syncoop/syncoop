@@ -253,6 +253,9 @@ const messages = {
       }
     },
     estate: {
+      numbered: 'Lot no. {numbers} | Lots no. {numbers}',
+      rental: 'Create a personal rental',
+      openRental: 'Open my rental',
       title: 'Real Estate',
       num: 'Num',
       summary: 'Summary',
@@ -1067,6 +1070,9 @@ const messages = {
       }
     },
     estate: {
+      numbered: 'Lot n° {numbers} | Lots n° {numbers}',
+      rental: 'Créer une location en nom propre',
+      openRental: 'Accéder à ma location',
       title: 'Lot',
       num: 'Num',
       summary: 'Résumé',

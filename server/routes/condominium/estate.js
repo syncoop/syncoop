@@ -26,6 +26,9 @@ export default function (app, container) {
       const { owner } = req.query;
       if (owner) {
         estates = estates.filter(({ owners = [] }) => owners.some((item) => isCurrentOwner(item) && getPeople(item).some(({ user }) => String(user) === owner)));
+        if (owner === String(req.user._id) && req.query.withRentals === 'true') {
+          await condominiums.addRentalLinks(req.condo._id, estates, req.user);
+        }
       }
       res.json(seesAll(req) ? estates : estates.map((estate) => condominiums.hidePastOwners(reader ? reader.getEstate(estate) : estate)));
     }).catch((error) => sendError(res, error));

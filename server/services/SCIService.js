@@ -41,7 +41,7 @@ export default class SCIService {
     return { fromdate: from, todate: last, label: last.getUTCFullYear().toString() };
   }
 
-  async create(hoaid, { name, company, exercise, associates }) {
+  async create(hoaid, { name, company, exercise, associates, rentalLots }, userid) {
     if (!String(name ?? '').trim() || !exercise?.fromdate || Number.isNaN(new Date(exercise.fromdate).getTime())) {
       throw new InvalidRequestError('The name and the first day of the accounting year are required.');
     }
@@ -61,7 +61,34 @@ export default class SCIService {
     }
     await this.ensureChart();
     this.logger.info('Creating new SCI for HOA #' + hoaid);
-    return allocate(hoaid, 'entities', () => this.write(hoaid, name, values, first, people));
+    return allocate(hoaid, 'entities', async () => {
+      const property = rentalLots === undefined ? null : await this.rentalProperty(rentalLots, userid, values.regime);
+      const condo = await this.write(hoaid, name, values, first, people);
+      if (property) await sci.properties.create({ ...property, condo: condo._id });
+      return condo;
+    });
+  }
+
+  async rentalProperty(selection, userid, regime) {
+    const { condo, ids } = selection || {};
+    if (regime !== 'bic' || !userid || typeof condo !== 'string' || !/^[a-f0-9]{24}$/.test(condo) ||
+        !Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length) {
+      throw new InvalidRequestError('Invalid rental lots.');
+    }
+    const source = await condominiums.getById(id(condo));
+    const owned = await estates.getCurrentlyOwnedEstates(id(String(userid)), id(condo));
+    const lots = new Map(owned.map(lot => [String(lot._id), lot]));
+    if (!source || source.archived || source.type === 'sci' || ids.some(key => !lots.has(key))) {
+      throw new RuleError('link_refused', 'The estate is not yours.');
+    }
+    const lot = lots.get(ids[0]);
+    const type = lot.type === 'parking_space' ? 'parking' : lot.type === 'appartment' ? 'dwelling' : 'other';
+    return {
+      label: 'Lot n° ' + lot.num, type,
+      link: { condo: source._id, estate: lot._id, annexes: ids.slice(1).map(key => lots.get(key)._id) },
+      ...(type === 'dwelling' && { dwellingtype: 'flat' }),
+      ...(lot.area > 0 && source.unit_surface !== 'feet' && { area: lot.area })
+    };
   }
 
   async write(hoaid, name, values, first, people) {
@@ -277,13 +304,21 @@ export default class SCIService {
       delete property.share;
     }
     const link = property.link;
-    if (link && !(previous?.link && isSame(previous.link.estate, link.estate) && isSame(previous.link.condo, link.condo))) {
-      if (!(await this.getLinkableEstates(userid)).some(({ estate, condo }) => isSame(estate, link.estate) && isSame(condo, link.condo))) {
+    if (!link) return property;
+    const ids = [link.estate, ...(link.annexes || [])];
+    if (new Set(ids.map(String)).size !== ids.length) throw new RuleError('link_duplicate', 'Duplicate lot.');
+    const before = previous?.link;
+    const retained = before && isSame(before.condo, link.condo) ? [before.estate, ...(before.annexes || [])].map(String) : [];
+    const added = ids.filter(key => !retained.includes(String(key)));
+    if (added.length) {
+      const allowed = await this.getLinkableEstates(userid);
+      if (added.some(key => !allowed.some(({ estate, condo }) => isSame(estate, key) && isSame(condo, link.condo)))) {
         throw new RuleError('link_refused', 'The estate is not yours.');
       }
     }
-    if (link && !property.saledate && await sci.properties.count(condoid, {
-      'link.estate': link.estate, saledate: { $exists: false }, ...(previous && { _id: { $ne: previous._id } })
+    if (!property.saledate && await sci.properties.count(condoid, {
+      $or: [{ 'link.estate': { $in: ids } }, { 'link.annexes': { $in: ids } }],
+      saledate: { $exists: false }, ...(previous && { _id: { $ne: previous._id } })
     })) {
       throw new RuleError('link_duplicate', 'This lot is already linked to another active property.');
     }
@@ -407,7 +442,9 @@ export default class SCIService {
     const condominium = this.container.get('condominium');
     const origin = await condominium.getById(estate.condo);
     const allowed = [...await condominium.getManagers(origin), ...(estate.owners || []).filter((owner) => isCurrentOwner(owner)).flatMap(getPeople).filter(({ user }) => user).map(({ user }) => user.toString())];
-    for (const property of await sci.properties.collection.find({ 'link.estate': estate._id })) {
+    for (const property of await sci.properties.collection.find({
+      'link.condo': estate.condo, $or: [{ 'link.estate': estate._id }, { 'link.annexes': estate._id }]
+    })) {
       const condo = await condominiums.getById(property.condo);
       if (!(amount > 0) || !condo || condo.archived || !(await condominium.getManagers(condo)).some((manager) => allowed.includes(manager))) {
         continue;

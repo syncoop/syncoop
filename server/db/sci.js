@@ -154,7 +154,7 @@ export const properties = new Store('sciproperties', {
   purchasedate: Joi.date(),
   purchaseprice: amount().min(0.01).precision(2),
   saledate: Joi.date(),
-  link: Joi.object().keys({ condo: oid().required(), estate: oid().required() }), // Estate of a condominium managed here
+  link: Joi.object().keys({ condo: oid().required(), estate: oid().required(), annexes: Joi.array().items(oid()) }),
   // Rented to tourists: registration number, end of the classification, and nights allowed by year for a main home
   tourism: Joi.object().keys({
     number: Joi.string().trim().uppercase().pattern(/^[0-9A-Z]{13}$/), classifieduntil: Joi.date(), mainhome: Joi.boolean(), limit: Joi.number().integer().min(1).max(366),

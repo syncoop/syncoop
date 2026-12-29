@@ -392,12 +392,19 @@ export default {
         this.showError(error)
       }
       const current = property?.link
-      if (current && !linkable.some(({ estate }) => estate === current.estate)) {
-        linkable = [...linkable, { ...current, label: this.$t('sci.linked') }]
+      for (const estate of current ? [current.estate, ...(current.annexes || [])] : []) {
+        if (!linkable.some(item => item.estate === estate)) {
+          linkable.push({ estate, condo: current.condo, label: this.$t('sci.linked') })
+        }
+      }
+      const options = items => items.map(({ estate, label }) => ({ value: estate, label }))
+      const annexOptions = estate => {
+        const condo = linkable.find(item => item.estate === estate)?.condo
+        return linkable.filter(item => item.condo === condo && item.estate !== estate)
       }
       this.openForm({
         title: this.$t('sci.property'),
-        fields: ({ type, tourist, mainhome, building }) => [
+        fields: ({ type, tourist, mainhome, building, estate }) => [
           { key: 'label', label: this.$t('sci.label'), required: true },
           ...(this.buildings.length > 0 ? [{ key: 'building', label: this.$t('sci.building.title'), type: 'select', items: this.buildings.map(({ _id, label }) => ({ value: _id, label })) }] : []),
           ...(building ? [{ key: 'share', label: this.$t('sci.building.share'), type: 'number', hint: this.$t('sci.building.share_help') }] : []),
@@ -415,15 +422,22 @@ export default {
             { key: 'mainhome', label: this.$t('sci.seasonal.mainhome'), type: 'checkbox' },
             ...(mainhome ? [{ key: 'limit', label: this.$t('sci.seasonal.limit'), hint: this.$t('sci.seasonal.limit_help'), type: 'number', step: 1, min: 1, max: 366 }] : [])
           ] : []),
-          ...(linkable.length > 0 ? [{ key: 'estate', label: this.$t('sci.link'), type: 'select', items: linkable.map(({ estate, label }) => ({ value: estate, label })), hint: this.$t('sci.link_help') }] : []),
+          ...(linkable.length > 0 ? [{ key: 'estate', label: this.$t('sci.link'), type: 'select', items: options(linkable), hint: this.$t('sci.link_help') }] : []),
+          ...(estate && annexOptions(estate).length ? [{ key: 'annexes', label: this.$t('sci.annexes'), type: 'select', multiple: true, items: options(annexOptions(estate)) }] : []),
           ...(building ? [] : [{ key: 'address', label: this.$t('sci.address_property'), type: 'address' }])
         ],
-        values: { type: 'dwelling', limit: 120, building: parent?._id, purchasedate: parent?.purchasedate, ...property, ...property?.tourism, tourist: !!property?.tourism, estate: current?.estate, address: property?.address || { country: 'FR' } },
-        save: ({ estate, link, tourist, tourism, number, classifieduntil, services, mainhome, limit, ...values }) => {
+        values: { type: 'dwelling', limit: 120, building: parent?._id, purchasedate: parent?.purchasedate, ...property, ...property?.tourism, tourist: !!property?.tourism, estate: current?.estate, annexes: current?.annexes || [], address: property?.address || { country: 'FR' } },
+        changed: values => {
+          const valid = annexOptions(values.estate)
+          if (values.annexes?.some(key => !valid.some(item => item.estate === key))) {
+            values.annexes = values.annexes.filter(key => valid.some(item => item.estate === key))
+          }
+        },
+        save: ({ estate, annexes, link, tourist, tourism, number, classifieduntil, services, mainhome, limit, ...values }) => {
           const target = linkable.find(item => item.estate === estate) || (estate && link)
           if (values.type !== 'dwelling') delete values.dwellingtype
           const isTourist = tourist && values.type === 'dwelling'
-          const body = { ...values, ...(isTourist && { tourism: { number: (number || '').replace(/\s/g, ''), classifieduntil, services: !!services, mainhome: !!mainhome, ...(mainhome && { limit }) } }), ...(target && { link: { condo: target.condo, estate: target.estate } }) }
+          const body = { ...values, ...(isTourist && { tourism: { number: (number || '').replace(/\s/g, ''), classifieduntil, services: !!services, mainhome: !!mainhome, ...(mainhome && { limit }) } }), ...(target && { link: { condo: target.condo, estate: target.estate, annexes: annexes || [] } }) }
           return property ? SCIService.put(this.condoid, '/property/' + property._id, body) : SCIService.post(this.condoid, '/property', body)
         }
       })
