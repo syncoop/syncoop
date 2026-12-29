@@ -34,6 +34,7 @@
 
     <v-card-text>
       <div class="agenda-description">{{ agendaitem.description }}</div>
+      <AssemblyEstimate :estimate="agendaitem.estimate" />
       <p v-if="agendaitem.amended" class="mt-3">{{ $t('meeting.assembly.amended_descr') }}</p>
       <p v-if="agendaitem.mention" class="mt-3"><strong>{{ $t('meeting.assembly.mention') }}:</strong> {{ agendaitem.mention }}</p>
     </v-card-text>
@@ -108,6 +109,7 @@
 <script>
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
+import AssemblyEstimate from './AssemblyEstimate.vue'
 import VoteChoice from '@/components/form/VoteChoice.vue'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
@@ -117,6 +119,7 @@ export default {
   props: ['live', 'section', 'agendaitem', 'meetingstate', 'canEdit', 'result', 'participants'],
   emits: ['changed'],
   components: {
+    AssemblyEstimate,
     VoteChoice
   },
   data: () => ({

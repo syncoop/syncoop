@@ -7,7 +7,7 @@ import { api, createCondominium, createUser } from '../helpers.js';
 const PUBLIC = [
   'get /', 'get /health', 'post /auth/login', 'post /auth/twofactor', 'post /auth/twofactor/code', 'post /auth/passkey', 'post /auth/passkey/options', 'post /auth/register', 'put /auth/confirm/:username/:code', 'put /auth/confirmemail/:code',
   'post /copies', 'get /vote', 'get /delivery', 'get /sign', 'post /sign', 'get /pay', 'put /auth/lostpassword/:email', 'post /auth/resetpassword/:email/:code',
-  'get /modules/public', 'post /oauth/register', 'post /oauth/token', 'post /oauth/revoke'
+  'get /modules/public', 'get /demo/:profile', 'post /oauth/register', 'post /oauth/token', 'post /oauth/revoke'
 ];
 // The CalDAV discovery redirect accepts every method. Its destination checks credentials.
 const isPublic = (route) => PUBLIC.includes(route) || route.endsWith(' /.well-known/caldav') || /^\w+ \/(vote|representative|delivery|sign|pay)\//.test(route);
@@ -35,6 +35,10 @@ describe('Isolation', function () {
   it('Should know all the routes', () => {
     expect(routes.length).to.be.greaterThan(150);
     expect(routes.filter(({ name }) => isPublic(name)).length).to.be.greaterThan(PUBLIC.length - 1);
+  });
+
+  it('Should return 404 for an unknown public demo profile', async () => {
+    expect((await api('GET', '/demo/admin')).status).to.equal(404);
   });
 
   it('Should refuse everything without session', async () => {

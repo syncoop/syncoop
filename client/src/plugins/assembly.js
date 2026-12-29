@@ -1,6 +1,9 @@
 /** Names of the agendas ready to complete, see server/services/assemblytemplates.js. */
 const en = {
   ag: {
+    estimate: 'Your estimated share',
+    gross: 'Gross amount before any use of the works fund',
+    generalShares: 'General ownership shares',
     multiple: 'Multiple works fund budgets exist. Allocate the contribution manually.',
     link: 'Link to resolutions',
     file: 'File',
@@ -157,6 +160,9 @@ const en = {
 
 const fr = {
   ag: {
+    estimate: 'Votre quote-part estimée',
+    gross: 'Montant brut, hors mobilisation éventuelle du fonds de travaux',
+    generalShares: 'Tantièmes généraux',
     multiple: 'Plusieurs budgets de fonds de travaux existent. Répartissez la cotisation manuellement.',
     link: 'Lier aux résolutions',
     file: 'Fichier',

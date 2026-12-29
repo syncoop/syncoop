@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { ObjectId } from 'mongodb';
 import { getAgenda, getTemplates, getVariableKeys } from '../../services/assemblytemplates.js';
 import { expectCode } from '../books.js';
-import { api, createCondominium } from '../helpers.js';
+import { api, createCondominium, createUser } from '../helpers.js';
 import { context } from '../setup.js';
 
 describe('Templates of the assemblies', () => {
@@ -12,6 +12,59 @@ describe('Templates of the assemblies', () => {
     token = c.admin.token;
   });
   const create = (type, createfrom) => api('POST', c.base + '/meeting/assembly?createfrom=' + createfrom, { token, body: { label: 'AG', type, date: '2027-05-01T12:00:00Z' } });
+
+  it('Shows only personal gross shares on owner detail and ballot responses', async () => {
+    const owner = await createUser();
+    const condo = new ObjectId(c.condo._id);
+    await api('POST', c.base + '/estate/' + c.estates[0]._id + '/owner', { token, body: { type: 'user', user: { email: owner.email } } });
+    const key = { condo, label: 'Roof', shares: c.estates.map((e, i) => ({ item: new ObjectId(e._id), value: i ? 875 : 125 })) };
+    await context.db.collection('sharekeys').insertOne(key);
+    const { data: a } = await create('extraordinary', 'fr-works');
+    const base = c.base + '/meeting/assembly/' + a._id;
+    const url = base + '/preparation';
+    const { data } = await api('GET', url, { token });
+    const fields = { 'travaux.montant': '32000', 'travaux.description': 'Roof', 'devis.ttc': '30000',
+      'devis.date': '2026-03-01', 'devis.entreprise': 'ABC', 'financement.cle': 'Roof',
+      'financement.fonds': '8000', 'financement.echeances': '2027' };
+    const values = Object.fromEntries(data.rows.flatMap(r => r.fields).map(f => [f.name, fields[f.key] || '']));
+    expect((await api('POST', url, { token, body: { version: data.version, values } })).status).to.equal(200);
+    const collection = context.db.collection('assemblies');
+    const filter = { _id: new ObjectId(a._id) };
+    await collection.updateOne(filter, { $set: { state: 'published' } });
+    const read = async (user, path = base) => (await api('GET', path, { token: user.token })).data;
+    const parts = ag => ag.agenda.filter(i => i.estimate).map(i => i.estimate.part);
+    const detail = await read(owner);
+    expect(parts(detail)).to.deep.equal([4000, 3750]);
+    expect(parts(await read(c.admin))).to.deep.equal([]);
+    await collection.updateOne(filter, { $set: { state: 'opened' } });
+    expect(parts(await read(owner, base + '/participant/' + detail.participants[0].code))).to.deep.equal([4000, 3750]);
+    await context.db.collection('sharekeys').insertOne({ ...key, _id: new ObjectId() });
+    expect(parts(await read(owner))).to.deep.equal([]);
+  });
+
+  it('Uses uncapped estate fractions only for unambiguous budget divisions', async () => {
+    const home = await createCondominium();
+    const owner = await createUser();
+    const token = home.admin.token;
+    const condo = new ObjectId(home.condo._id);
+    await api('POST', home.base + '/estate/' + home.estates[0]._id + '/owner', { token, body: { type: 'user', user: { email: owner.email } } });
+    const lines = context.db.collection('budgets');
+    await lines.insertMany(['regular', 'worksfund'].map(type => ({ condo, type, amount: 100, division: { type: 'fraction' } })));
+    const { data: a } = await api('POST', home.base + '/meeting/assembly?createfrom=fr-annual', {
+      token, body: { label: 'AG', type: 'ordinary', date: '2027-05-01T12:00:00Z' }
+    });
+    const base = home.base + '/meeting/assembly/' + a._id;
+    const url = base + '/preparation';
+    const { data } = await api('GET', url, { token });
+    const fields = { 'budget.debut': '2027-01-01', 'budget.fin': '2027-12-31', 'budget.montant': '1000', 'fonds.cotisation': '80' };
+    const values = Object.fromEntries(data.rows.flatMap(r => r.fields).map(f => [f.name, fields[f.key] || '']));
+    expect((await api('POST', url, { token, body: { version: data.version, values } })).status).to.equal(200);
+    await context.db.collection('assemblies').updateOne({ _id: new ObjectId(a._id) }, { $set: { state: 'published' } });
+    const parts = async () => (await api('GET', base, { token: owner.token })).data.agenda.filter(i => i.estimate).map(i => i.estimate.part);
+    expect(await parts()).to.deep.equal([600, 48]);
+    await lines.insertOne({ condo, type: 'regular', amount: 10, division: { type: 'equal' } });
+    expect(await parts()).to.deep.equal([48]);
+  });
 
   it('Uses the selected exercises and proposes configured amounts without imposing them', async () => {
     const condo = new ObjectId(c.condo._id);

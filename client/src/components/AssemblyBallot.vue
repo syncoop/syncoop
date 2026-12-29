@@ -1,6 +1,7 @@
 <template>
   <div>
     <template v-if="assembly.live">
+      <AssemblyEstimate v-if="active?.estimate?.owner === participant.owner" :key="active?._id" :estimate="active?.estimate" />
       <template v-if="assembly.live.phase === 'voting' && active">
         <p v-if="isConfirmed(participant, active)">{{ $t('meeting.assembly.voteconfirmed') }}</p>
         <p v-else-if="participant.remoteRequested && !participant.attend">{{ $t('live.pending') }}</p>
@@ -17,6 +18,7 @@
       <v-card-subtitle>{{ $t('meeting.assembly.majority_' + item.majority) }}</v-card-subtitle>
       <v-card-text>
         <p class="ballot-description mb-3">{{ item.description }}</p>
+        <AssemblyEstimate v-if="item.estimate?.owner === participant.owner" :estimate="item.estimate" />
         <AssemblyAttachments :assembly="assembly" :item="item" :token="token" />
         <VoteChoice v-if="isVotable(item)" :model-value="participant.votes[item._id] || null" :disabled="sending || isConfirmed(participant, item)" @update:model-value="vote(item, $event)" />
         <span v-else class="text-medium-emphasis">{{ $t('meeting.assembly.novote_item') }}</span>
@@ -42,6 +44,7 @@
 
 <script>
 import AssemblyAttachments from './AssemblyAttachments.vue'
+import AssemblyEstimate from './AssemblyEstimate.vue'
 import VoteChoice from './form/VoteChoice.vue'
 import { getSections, isConfirmed, isVotable } from '@/utils/assembly'
 
@@ -49,6 +52,7 @@ import { getSections, isConfirmed, isVotable } from '@/utils/assembly'
 export default {
   name: 'AssemblyBallot',
   components: {
+    AssemblyEstimate,
     AssemblyAttachments,
     VoteChoice
   },

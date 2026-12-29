@@ -1,3 +1,4 @@
+import { estimateShares } from '../../services/assemblyestimates.js';
 import GovernanceService, { governance } from '../../services/GovernanceService.js';
 import { listTemplates, saveTemplate, deleteTemplate, addTemplate } from '../../services/ResolutionLibrary.js';
 import AssemblyPreparationService from '../../services/AssemblyPreparationService.js';
@@ -83,7 +84,9 @@ export default function (app, container) {
   app.get('/condominium/:condoid/meeting/assembly/:assemblyid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {
     assemblies.getById(req.params.condoid, req.params.assemblyid, req.query.withRefs === 'true').then(async (assembly) => {
       if (assembly == null || !canSee(req, assembly)) return res.sendStatus(404);
-      res.json(assemblies.prepareForUser(assembly, req.user._id, await isManager(req)));
+      const manager = await isManager(req);
+      if (!manager) await estimateShares(container, assembly, req.user._id, req.params.code);
+      res.json(assemblies.prepareForUser(assembly, req.user._id, manager));
     }).catch((error) => sendError(res, error));
   });
 
@@ -112,7 +115,9 @@ export default function (app, container) {
   app.get('/condominium/:condoid/meeting/assembly/:assemblyid/participant/:code', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), checkParticipant(), (req, res) => {
     assemblies.getByParticipant(req.params.condoid, req.params.assemblyid, req.params.code, req.query.withRefs).then(async (assembly) => {
       if (assembly == null) return res.sendStatus(404);
-      res.json(assemblies.prepareForUser(assembly, req.user._id, await isManager(req)));
+      const manager = await isManager(req);
+      if (!manager) await estimateShares(container, assembly, req.user._id, req.params.code);
+      res.json(assemblies.prepareForUser(assembly, req.user._id, manager));
     }).catch((error) => sendError(res, error));
   });
 
