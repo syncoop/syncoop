@@ -1,14 +1,14 @@
 /** Texts about the loans and subsidies, the sale of an estate, and the accounts of the small condominiums. */
 const en = {
   reserve: {
-    track: 'Track call', planned: 'Scheduled', fundPlanned: 'Scheduled for 105', fundCalled: 'Posted to 105', due: 'Due date', budget: 'Budget', posted: 'Posted', available: 'Available to allocate',
-    schedule: 'Calls including works fund contributions', scheduleHelp: 'Scheduled amounts include drafts and future instalments. Only confirmed entries change account 105.',
+    track: 'Track call', planned: 'Scheduled', fundPlanned: 'Scheduled for 105', fundCalled: 'Called for the fund', due: 'Due date', budget: 'Budget', posted: 'Called', available: 'Available to allocate',
+    schedule: 'Calls including works fund contributions', scheduleHelp: 'Scheduled amounts exclude calls already issued or posted. Only confirmed entries change account 105.',
     incomplete: 'Complete the lot shares and distribution keys to preview the split between lots.',
-    callHelp: 'All budgets in this call. Draft lot shares are estimates. Only confirmed amounts count towards the outstanding balance.',
+    callHelp: 'All budgets in this call. Draft lot shares are estimates. Issued or posted amounts count towards the outstanding balance.',
     allocateCall: 'Allocate each payment by budget. Amounts allocated elsewhere are unavailable. Only the works fund portion also appears in account 105 tracking.',
     direct: 'Direct allocation outside a call', outstanding: 'Outstanding', total: 'Combined condominium works funds', balance: 'Account 105 balance', called: 'Contributions called', received: 'Allocated receipts', used: 'Funds used',
     plannedContributions: 'Planned contributions', receivedContributions: 'Contributions received', fundBalance: 'Fund balance',
-    scope: 'Planned contributions include drafts and future instalments. Called contributions include only confirmed entries since the opening balances. Allocate receipts manually.',
+    scope: 'Contributions move from planned to called when issued or posted, whichever happens first. Net shares follow account 105. Allocate receipts manually.',
     unallocated: 'Balance outside lot shares, including opening balances and interest', history: 'Fund history', lots: 'Lot shares', receipts: 'Receipts', bank: 'Bank and interest', pauses: 'Suspensions',
     date: 'Date', label: 'Label', amount: 'Amount', lot: 'Lot', num: 'Lot', net: 'Net share', remaining: 'Called less received', decision: 'Adopted resolution', canceled: 'Reversal or reversed entry',
     allocate: 'Enter the portion of each payment allocated to the fund. Zero clears the allocation without changing the books.',
@@ -203,14 +203,14 @@ const en = {
 
 const fr = {
   reserve: {
-    track: 'Suivre l’appel', planned: 'Prévu', fundPlanned: 'Prévu pour le 105', fundCalled: 'Comptabilisé au 105', due: 'Échéance', budget: 'Budget', posted: 'Comptabilisé', available: 'Disponible à affecter',
-    schedule: 'Appels incluant le fonds de travaux', scheduleHelp: 'Le prévu inclut les brouillons et les échéances à venir. Seules les écritures confirmées modifient le solde du compte 105.',
+    track: 'Suivre l’appel', planned: 'Prévu', fundPlanned: 'Prévu pour le 105', fundCalled: 'Appelé pour le fonds', due: 'Échéance', budget: 'Budget', posted: 'Appelé', available: 'Disponible à affecter',
+    schedule: 'Appels incluant le fonds de travaux', scheduleHelp: 'Le prévu exclut les montants déjà envoyés ou comptabilisés. Seules les écritures confirmées modifient le solde du compte 105.',
     incomplete: 'Complétez les tantièmes et les clés de répartition pour afficher la ventilation prévisionnelle par lot.',
-    callHelp: 'Tous les budgets de cet appel sont inclus. Les quotes-parts du brouillon sont estimatives. Seuls les montants comptabilisés entrent dans le reste à encaisser.',
+    callHelp: 'Tous les budgets de cet appel sont inclus. Les quotes-parts du brouillon sont estimatives. Le reste à encaisser inclut les montants envoyés ou comptabilisés.',
     allocateCall: 'Ventilez chaque règlement par budget. Les sommes déjà affectées ailleurs sont indisponibles. Seule la part du fonds de travaux apparaît aussi dans le suivi du 105.',
     direct: 'Affectation directe hors appel', outstanding: 'Reste à encaisser', total: 'Fonds de travaux des copropriétés', balance: 'Solde du compte 105', called: 'Cotisations appelées', received: 'Encaissements affectés', used: 'Fonds utilisés',
     plannedContributions: 'Cotisations prévues', receivedContributions: 'Cotisations encaissées', fundBalance: 'Solde du fonds',
-    scope: 'Les cotisations prévues incluent les brouillons et les échéances à venir. Les cotisations appelées regroupent les écritures confirmées depuis la reprise des comptes. Les encaissements sont affectés manuellement.',
+    scope: 'Une cotisation passe de prévue à appelée dès son envoi ou sa comptabilisation, selon ce qui intervient en premier. Les quotes-parts nettes suivent le compte 105. Les encaissements sont affectés manuellement.',
     unallocated: 'Solde hors ventilation par lot, dont reprise et intérêts', history: 'Historique du fonds', lots: 'Quotes-parts', receipts: 'Encaissements', bank: 'Banque et intérêts', pauses: 'Suspensions',
     date: 'Date', label: 'Libellé', amount: 'Montant', lot: 'Lot', num: 'Lot', net: 'Quote-part nette', remaining: 'Appelé moins encaissé', decision: 'Résolution adoptée en AG', canceled: 'Contrepassation ou écriture annulée',
     allocate: 'Pour chaque règlement, indiquez la part versée au fonds. Un montant nul retire l’affectation sans modifier les écritures.',

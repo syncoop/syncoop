@@ -26,9 +26,27 @@ describe('Works fund and approval of the accounts', () => {
     expect(await detail(regular)).to.include({ planned: 500, called: 0, state: 'draft' });
     expect((await detail(mixed)).lots.map(row => row.planned)).to.eql([480, 320]);
     expect((await getBooks(await createCondominium()).call('GET', path + '?call=' + mixed)).status).to.equal(404);
+    const draft = await b.get('/fundraising/' + mixed);
+    draft.splits[0].requestdate = new Date(Date.now() + 86400000);
+    await b.call('PUT', '/fundraising/' + mixed, draft);
     await b.call('PUT', '/fundraising/' + mixed + '/state', { state: 'published' });
     expect(await detail(mixed)).to.include({ planned: 800, called: 0, state: 'published' });
     expect(await b.get(path)).to.include(pending);
+    const { default: container } = await import('../../container.js');
+    const { ObjectId } = await import('mongodb');
+    const documents = container.get('document');
+    const original = documents.generatePDF;
+    try {
+      documents.generatePDF = async () => ({ _id: new ObjectId(), filetype: 'pdf' });
+      await b.call('POST', '/fundraising/' + mixed + '/send', { index: 0 });
+    } finally {
+      documents.generatePDF = original;
+    }
+    const issued = await b.get(path);
+    expect(issued).to.include({ planned: 0, called: 100, remaining: 100, balance: 0, unallocated: 0 });
+    expect(issued.calls[0]).to.include({ fundPlanned: 0, fundCalled: 100 });
+    expect(issued.lots.map(row => row.called)).to.eql([60, 40]);
+    expect(await detail(mixed)).to.include({ planned: 0, called: 800, remaining: 800 });
     for (const entry of (await b.getEntries()).filter(row => row.type === 'fundraising')) {
       await b.call('PUT', '/accounting/entry/' + entry._id + '/state', { state: 'confirmed' });
     }
@@ -42,7 +60,7 @@ describe('Works fund and approval of the accounts', () => {
     expect((await put(2, 50)).status).to.equal(200);
     expect(await detail(mixed)).to.include({ received: 150, remaining: 650 });
     const fund = await b.get(path);
-    expect(fund).to.include({ planned: 100, received: 50, called: 100, remaining: 50, balance: 100 });
+    expect(fund).to.include({ planned: 0, received: 50, called: 100, remaining: 50, balance: 100 });
     expect((await b.call('PUT', path, { type: 'receipt', key: fund.receipts[0].key, amount: 1 })).status).to.equal(400);
   });
   let c;

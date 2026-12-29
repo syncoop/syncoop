@@ -37,7 +37,7 @@ export async function ledger(container, condo, selected) {
   const closing = container.get('closing');
   const data = await closing.load(condo);
   if (selected !== undefined) objectId(selected);
-  const { summaries, detail } = await callSchedule(container, data, selected);
+  const { summaries, detail, sentBeforePosting } = await callSchedule(container, data, selected);
   if (selected && !detail) return null;
   const saved = new Map((await records.find({ condo: condo._id })).map(row => [row.key, row]));
   const assigned = new Map();
@@ -122,7 +122,11 @@ export async function ledger(container, condo, selected) {
       }
     }
   }
-  const rows = [...lots.values()].map(lot => ({ ...lot, net: roundAmount(lot.called - lot.used), remaining: roundAmount(lot.called - lot.received) }));
+  // Early delivery changes collection tracking, while net shares still reconcile with account 105.
+  const rows = [...lots.values()].map(lot => {
+    const called = roundAmount(lot.called + (sentBeforePosting.get(String(lot._id)) || 0));
+    return { ...lot, called, net: roundAmount(lot.called - lot.used), remaining: roundAmount(called - lot.received) };
+  });
   if (detail) {
     const received = total(rows.map(row => row.received));
     const byBudget = new Map();

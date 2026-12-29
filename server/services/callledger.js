@@ -18,6 +18,7 @@ export async function callSchedule(container, data, selected) {
     for (const entry of await getByIds(data.condo._id, ids)) entries.set(String(entry._id), entry);
   }
   const summaries = [];
+  const sentBeforePosting = new Map();
   let detail;
   for (const call of calls) {
     const chosen = String(call._id) === selected;
@@ -50,8 +51,14 @@ export async function callSchedule(container, data, selected) {
           for (const part of split.entries) {
             const entry = entries.get(String(part.accountingentries[0]));
             if (!entry || entry.reversedby || entry.state === 'canceled') continue;
-            const planned = entry.splits[index + 1]?.credit || 0;
-            const called = entry.state === 'confirmed' ? planned : 0;
+            const amount = entry.splits[index + 1]?.credit || 0;
+            const issued = part.sentAt || part.document || entry.state === 'confirmed';
+            const planned = issued ? 0 : amount;
+            const called = issued ? amount : 0;
+            if (!chosen && called && budget?.type === 'worksfund' && entry.state !== 'confirmed') {
+              const lot = String(part.estate);
+              sentBeforePosting.set(lot, roundAmount((sentBeforePosting.get(lot) || 0) + called));
+            }
             row.planned += planned;
             row.called += called;
             if (chosen) add(part.estate, index, planned, called);
@@ -73,5 +80,5 @@ export async function callSchedule(container, data, selected) {
     if (fund.length) summaries.push(summary);
     if (chosen) detail = { ...summary, dates, incomplete, amounts: [...amounts.values()] };
   }
-  return { summaries: summaries.reverse(), detail };
+  return { summaries: summaries.reverse(), detail, sentBeforePosting };
 }
