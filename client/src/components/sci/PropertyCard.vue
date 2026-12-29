@@ -15,6 +15,7 @@
       </PropertyMarket>
       <div v-if="property.link">{{ $t('sci.linked') }}</div>
       <div v-if="property.saledate">{{ $t('sci.sold', { date: formatDay(property.saledate) }) }}</div>
+      <PrivateFiles kind="property" :target="property" :files="privateFiles" @change="$emit('files')" @owners="$emit('owners')" />
     </v-card-text>
     <v-card-actions v-if="canWrite">
       <v-btn variant="text" @click="$emit('edit')">{{ $t('form.edit') }}</v-btn>
@@ -24,6 +25,7 @@
 </template>
 
 <script>
+import PrivateFiles from './PrivateFiles.vue'
 import PropertyMarket from '@/components/PropertyMarket.vue'
 import BuildingPicture from '@/components/BuildingPicture.vue'
 import { formatDay } from '@/utils/sci'
@@ -31,6 +33,7 @@ import { formatDay } from '@/utils/sci'
 export default {
   name: 'PropertyCard',
   components: {
+    PrivateFiles,
     PropertyMarket,
     BuildingPicture
   },
@@ -40,9 +43,10 @@ export default {
     picture: { type: Object, default: undefined },
     part: { type: Number, default: undefined }, // Percent of its building
     search: Boolean,
+    privateFiles: Object,
     canWrite: Boolean
   },
-  emits: ['change', 'edit', 'remove'],
+  emits: ['owners', 'files', 'change', 'edit', 'remove'],
   methods: {
     formatDay
   }

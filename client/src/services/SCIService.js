@@ -17,6 +17,10 @@ class SCIService extends BaseService {
     return this.api.get(this.getUrl(condoid, path), { params }).then(this.returnResponse)
   }
 
+  getFile (condoid, path) {
+    return this.api.get(this.getUrl(condoid, path), { responseType: 'blob' }).then(this.returnResponse)
+  }
+
   post (condoid, path, body = {}) {
     const config = body instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
     return this.api.post(this.getUrl(condoid, path), body, config).then(this.returnResponse)

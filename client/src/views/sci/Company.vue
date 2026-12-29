@@ -28,6 +28,8 @@
         <v-card>
           <AssociatesTable :associates="associates">
             <template #actions="{ associate }" v-if="canWrite">
+              <v-btn v-if="associate.guest && !alreadyLinked" variant="text" color="primary" size="small" prepend-icon="mdi-account-check-outline"
+                @click="linkSelf(associate)">{{ $t('sci.owner.me') }}</v-btn>
               <v-btn icon="mdi-pencil" variant="text" size="small" :title="$t('form.edit')" @click="editAssociate(associate)"></v-btn>
               <v-btn icon="mdi-delete" variant="text" size="small" :title="$t('form.remove')" @click="askRemoval(associate.name, '/associate/' + associate._id)"></v-btn>
             </template>
@@ -64,7 +66,7 @@
             <p v-if="building.note" class="mb-4 text-pre-line">{{ building.note }}</p>
             <v-row>
               <v-col cols="12" sm="6" v-for="property in getLots(building)" :key="property._id">
-                <PropertyCard :condoid="condoid" :property="property" :part="getPart(building, property)" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" />
+                <PropertyCard :condoid="condoid" :property="property" :part="getPart(building, property)" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" :privateFiles="privateFiles" @files="loadPrivateFiles" @owners="tab = 'associates'" />
               </v-col>
             </v-row>
             <p v-if="getLots(building).length === 0">{{ $t('sci.building.empty') }}</p>
@@ -78,7 +80,7 @@
         <h4 v-if="buildings.length > 0 && getLots().length > 0" class="text-title-large mb-4">{{ $t('sci.building.others') }}</h4>
         <v-row>
           <v-col cols="12" sm="6" v-for="property in getLots()" :key="property._id">
-            <PropertyCard :condoid="condoid" :property="property" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" />
+            <PropertyCard :condoid="condoid" :property="property" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" :privateFiles="privateFiles" @files="loadPrivateFiles" @owners="tab = 'associates'" />
           </v-col>
         </v-row>
         <template v-if="canWrite">
@@ -105,6 +107,7 @@
                 <td class="text-right"><MoneyValue :value="loan.remaining" nomark /></td>
                 <td>{{ formatDay(loan.enddate) }}</td>
                 <td class="text-right text-no-wrap">
+                  <PrivateFiles kind="loan" :target="loan" :files="privateFiles" @change="loadPrivateFiles" @owners="tab = 'associates'" />
                   <v-btn icon="mdi-table" variant="text" size="small" :title="$t('sci.schedule')" @click="showSchedule(loan)"></v-btn>
                   <template v-if="canWrite">
                     <v-btn icon="mdi-pencil" variant="text" size="small" :title="$t('form.edit')" @click="editLoan(loan)"></v-btn>
@@ -148,12 +151,15 @@
 <script>
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
+import PrivateFiles from '@/components/sci/PrivateFiles.vue'
 import PropertyCard from '@/components/sci/PropertyCard.vue'
 import AssociatesTable from '@/components/sci/AssociatesTable.vue'
 import OwnerAccounts from '@/components/sci/OwnerAccounts.vue'
 import ShareKeys from '@/components/ShareKeys.vue'
 import CondominiumService from '@/services/CondominiumService'
 import SCIService from '@/services/SCIService'
+import { useAuthStore } from '@/store/auth'
+import { support } from '@/services/support'
 import { formatAmount } from '@/plugins/format'
 import pictures from '@/utils/pictures'
 import { getPlace, getPlaceItems, readPlace } from '@/utils/place'
@@ -163,6 +169,7 @@ export default {
   name: 'SCICompany',
   mixins: [sci, pictures],
   components: {
+    PrivateFiles,
     PropertyCard,
     FormDialog,
     MoneyValue,
@@ -175,6 +182,7 @@ export default {
     accounts: 0, // To read them again
     associates: [],
     moves: [],
+    privateFiles: undefined,
     properties: [],
     buildings: [],
     keys: [],
@@ -184,6 +192,10 @@ export default {
     scheduleKeys: ['capital', 'interest', 'insurance', 'total', 'remaining']
   }),
   computed: {
+    alreadyLinked () {
+      const userid = useAuthStore().user?._id
+      return !userid || this.associates.some(person => person.user === userid)
+    },
     company () {
       return this.condoStore.properties.company || {}
     },
@@ -234,7 +246,20 @@ export default {
     this.loadPictures()
   },
   methods: {
+    async loadPrivateFiles () {
+      if (support.value) {
+        this.privateFiles = undefined
+        return
+      }
+      try {
+        this.privateFiles = await this.get('/private-files')
+      } catch (error) {
+        this.privateFiles = undefined
+        this.showError(error)
+      }
+    },
     async refresh () {
+      this.loadPrivateFiles()
       try {
         const [associates, moves, properties, buildings, loans, keys] = await Promise.all([...['/associates', '/moves', '/properties', '/buildings', '/loans'].map(path => this.get(path)), SCIService.getShareKeys(this.condoid)])
         ++this.accounts
@@ -285,6 +310,14 @@ export default {
         confirm: true,
         save: () => CondominiumService.deleteCondo(this.condoid),
         saved: () => this.$router.push('/user/dashboard')
+      })
+    },
+    linkSelf (associate) {
+      this.openForm({
+        title: this.$t('sci.owner.me'),
+        text: this.$t('sci.owner.link', { name: associate.name }),
+        confirm: true,
+        save: () => SCIService.put(this.condoid, '/associate/' + associate._id, { self: true })
       })
     },
     editAssociate (associate = undefined) {

@@ -35,6 +35,8 @@ const en = {
       close_help_micro: 'With the flat rate, no depreciation is recorded. The operations of the year will not change anymore, and the next year starts with the balances.'
     },
     owner: {
+      me: 'This is me',
+      link: 'Link your account to {name}? Your profile name and email will replace the current contact details. Shares and history will stay unchanged.',
       short: 'Rentals (own name)',
       new: { title: 'New rental in your own name', description: 'Manage the leases, the accounts and the tax results of furnished (LMNP or LMP) and unfurnished rentals, without a company.' },
       help: 'For furnished and unfurnished rentals, alone or in joint ownership. Their taxes are different: the expenses are divided according to how each property is rented.',
@@ -210,6 +212,8 @@ const fr = {
       close_help_micro: 'Au forfait, aucun amortissement n\'est enregistré. Les opérations de l\'exercice ne changeront plus, et le suivant commence avec les soldes.'
     },
     owner: {
+      me: 'C’est moi',
+      link: 'Associer votre compte à la fiche de {name} ? Le nom et l’adresse e-mail de votre profil remplaceront les coordonnées actuelles. Les parts et l’historique seront conservés.',
       short: 'Location en nom propre',
       new: { title: 'Nouvelle location en nom propre', description: 'Gérer les baux, les comptes et les résultats fiscaux de locations meublées (LMNP ou LMP) et vides, sans société.' },
       help: 'Pour des locations meublées et vides, seul ou en indivision. Leur fiscalité est différente : les dépenses sont réparties selon la façon dont chaque bien est loué.',

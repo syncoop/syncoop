@@ -1,4 +1,5 @@
-import { receiveFile } from './route.js';
+import { privateFiles } from '../../services/privateFiles.js';
+import { createRouter, receiveFile } from './route.js';
 import { estimateRent } from '../../services/market.js';
 import { connectFeed, listFeeds, refreshFeed } from '../../services/seasonconnections.js';
 import * as sci from '../../db/sci.js';
@@ -13,6 +14,19 @@ export default function (app, container) {
   const operations = container.get('scioperation');
   const rentals = container.get('rental');
   const results = container.get('sciresult');
+  const attachments = privateFiles(container);
+  const base = 'sci/private-files';
+  app.use('/condominium/:condoid/' + base, (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (req.method === 'GET' && req.path !== '/') res.set('Content-Disposition', 'attachment');
+    if (req.headers['x-support-grant']) return res.sendStatus(403);
+    next();
+  });
+  const register = createRouter(app, container, base, undefined, { entityType: 'sci' });
+  register('get', '', attachments.list, { everybody: true });
+  register('post', '/:kind/:itemid', attachments.add, { open: true, upload: receiveFile });
+  register('get', '/:kind/:itemid/:fileid', attachments.download, { everybody: true });
+  register('delete', '/:kind/:itemid/:fileid', attachments.remove, { open: true });
 
   /**
    * The handler returns what to send, or null (nothing changed, nothing found) for an unknown object.
@@ -47,7 +61,7 @@ export default function (app, container) {
 
   route('get', '/associates', 'read', (condo, { query }) => company.getAssociates(condo._id, query.date ? new Date(query.date) : undefined));
   route('post', '/associate', 'write', (condo, { body }) => company.createAssociate(condo._id, body), 'sciassociate');
-  route('put', '/associate/:itemid', 'write', (condo, { body, itemid }) => company.updateAssociate(condo._id, itemid, body), 'sciassociate');
+  route('put', '/associate/:itemid', 'write', (condo, { body, itemid, req }) => company.updateAssociate(condo._id, itemid, body, req.user._id), 'sciassociate');
   route('delete', '/associate/:itemid', 'write', (condo, { itemid }) => company.removeAssociate(condo._id, itemid), 'sciassociate');
   route('get', '/owneraccounts', 'read', (condo) => container.get('owneraccount').getAccounts(condo));
   route('get', '/moves', 'read', (condo) => company.getMoves(condo._id));
@@ -58,7 +72,7 @@ export default function (app, container) {
   route('get', '/linkable', 'write', (condo, { req }) => company.getLinkableEstates(req.user._id));
   route('post', '/property', 'write', (condo, { body, req }) => company.createProperty(condo._id, body, req.user._id), 'sciproperty');
   route('put', '/property/:itemid', 'write', (condo, { body, itemid, req }) => company.updateProperty(condo._id, itemid, body, req.user._id), 'sciproperty');
-  route('delete', '/property/:itemid', 'write', (condo, { itemid }) => company.removeProperty(condo._id, itemid), 'sciproperty');
+  route('delete', '/property/:itemid', 'write', (condo, { itemid }) => attachments.removeParent(condo, 'property', itemid, () => company.removeProperty(condo._id, itemid)), 'sciproperty', true);
 
   route('get', '/buildings', 'read', (condo) => company.getBuildings(condo._id));
   route('post', '/building', 'write', (condo, { body, req }) => company.createBuilding(condo._id, body, req.user._id), 'scibuilding');
@@ -69,7 +83,7 @@ export default function (app, container) {
   route('get', '/loan/:itemid/schedule', 'read', (condo, { itemid }) => company.getSchedule(condo._id, itemid));
   route('post', '/loan', 'write', (condo, { body }) => company.saveLoan(condo._id, body), 'sciloan');
   route('put', '/loan/:itemid', 'write', (condo, { body, itemid }) => company.saveLoan(condo._id, body, itemid), 'sciloan');
-  route('delete', '/loan/:itemid', 'write', (condo, { itemid }) => company.removeLoan(condo._id, itemid), 'sciloan');
+  route('delete', '/loan/:itemid', 'write', (condo, { itemid }) => attachments.removeParent(condo, 'loan', itemid, () => company.removeLoan(condo._id, itemid)), 'sciloan', true);
 
   route('get', '/categories', 'read', (condo) => operations.getCategories(condo.company.regime));
   route('get', '/operations', 'read', (condo, { query }) => operations.getAll(condo._id, query));

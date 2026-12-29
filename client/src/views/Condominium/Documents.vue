@@ -5,6 +5,9 @@
       <v-tab value="summary">
         {{ $t('docs.title') }}
       </v-tab>
+      <v-tab v-if="privateItems.length" value="private" prepend-icon="mdi-lock-outline">
+        {{ $t('docs.private.title') }} ({{ privateItems.length }})
+      </v-tab>
       <v-tab value="upload" v-if="condoStore.hasWritePermission">
         {{ $t('docs.upload') }}
       </v-tab>
@@ -12,6 +15,10 @@
     <v-tabs-window v-model="tab">
       <v-tabs-window-item value="summary">
         <Documents :documents="documents" @changed="refresh" />
+      </v-tabs-window-item>
+      <v-tabs-window-item v-if="privateItems.length" value="private">
+        <v-alert type="info" variant="tonal" density="compact" class="my-3">{{ $t('docs.private.help') }}</v-alert>
+        <PrivateFileList overview :condoid="$route.params.condoid" :items="privateItems" :editable="condoStore.canParticipate" @change="loadPrivateFiles" />
       </v-tabs-window-item>
       <v-tabs-window-item value="upload" v-if="condoStore.hasWritePermission">
         <UploadDocumentForm :condoid="$route.params.condoid" :documents="documents" @uploaded="tab = 'summary'; refresh()" />
@@ -23,6 +30,9 @@
 <script>
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
+import PrivateFileList from '@/components/sci/PrivateFileList.vue'
+import SCIService from '@/services/SCIService'
+import { support } from '@/services/support'
 import Documents from '../../components/Documents.vue'
 import UploadDocumentForm from '../../components/form/UploadDocumentForm.vue'
 import CondominiumService from '@/services/CondominiumService'
@@ -33,9 +43,10 @@ export default {
   data: () => ({
     tab: 'summary',
     documents: [],
-    sending: false
+    privateItems: []
   }),
   components: {
+    PrivateFileList,
     Documents,
     UploadDocumentForm
   },
@@ -46,7 +57,22 @@ export default {
     this.refresh()
   },
   methods: {
+    async loadPrivateFiles () {
+      const { condoid } = this.$route.params
+      if (!this.condoStore.isSCI || support.value) return
+      try {
+        const { items } = await SCIService.get(condoid, '/private-files')
+        if (condoid !== this.$route.params.condoid) return
+        if (!items.length && this.tab === 'private') this.tab = 'summary'
+        this.privateItems = items
+      } catch (error) {
+        this.privateItems = []
+        if (this.tab === 'private') this.tab = 'summary'
+        UIService.showRestError(error)
+      }
+    },
     refresh () {
+      this.loadPrivateFiles()
       CondominiumService.getDocuments(this.$route.params.condoid).then(
         (documents) => {
           this.documents = documents

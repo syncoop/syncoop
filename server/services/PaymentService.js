@@ -309,7 +309,7 @@ export default class PaymentService {
   }
 
   /** The provider owes the money until its transfer: account 461. */
-  async writeEntries(condo, { target, provider, label, payer, allocations, amount, booked }, { paid, fee, refunded }, date) {
+  async writeEntries(condo, { target, provider, label, payer, allocations, booked }, { paid, fee, refunded }, date) {
     const accounting = this.container.get('accounting');
     const { name } = this.getProvider(provider);
     const find = async (nclass, code) => (await accounting.findAccountingNumber(condo.region, nclass, code))._id;
@@ -327,8 +327,9 @@ export default class PaymentService {
       }
     };
     // Apply cumulative refunds against the original amounts, even after a sale.
-    const lots = allocations || [{ target, payer, amount }];
-    const weights = lots.map(lot => lot.amount);
+    // Without a breakdown the full movement belongs to the single payer, including refund-only updates.
+    const lots = allocations || [{ target, payer, amount: paid }];
+    const weights = allocations ? allocations.map(lot => lot.amount) : [1];
     const previous = booked?.refunded || 0;
     const before = divideAmount(previous, weights);
     const after = divideAmount(roundAmount(previous + refunded), weights);

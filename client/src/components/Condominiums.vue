@@ -4,7 +4,7 @@
       <LinkCard v-for="condo in condos" :key="condo._id" :title="condo.name" :text="getEntityLabel($t, condo)" :icon="getIcon(condo)" :to="'/condominium/' + condo._id">
         <template v-if="condo.cover" v-slot:media="{ to }"><BuildingPicture :to="to" :condoid="condo._id" :target="condo.cover.target" :picture="condo.cover" :height="140" /></template>
       </LinkCard>
-      <LinkCard v-if="isOwner || personalEnabled" :title="$t('condo.new.title')" :text="$t('condo.new.description')" icon="mdi-plus" :to="hoaid ? '/hoa/' + hoaid + '/create' : '/user/create/condominium'" :action="$t('form.create')" />
+      <LinkCard v-if="isOwner || personalEnabled" :title="$t('condo.new.title')" :text="$t('condo.new.description', { rental: $t('sci.owner.new.title') })" icon="mdi-plus" :to="hoaid ? '/hoa/' + hoaid + '/create' : '/user/create/condominium'" :action="$t('form.create')" />
       <LinkCard v-if="isOwner || !hoaid" :title="$t('sci.new.title')" :text="$t('sci.new.description')" icon="mdi-plus" :to="hoaid ? '/hoa/' + hoaid + '/create-sci' : '/user/create/sci'" :action="$t('form.create')" />
       <LinkCard v-if="isOwner || !hoaid" :title="$t('sci.owner.new.title')" :text="$t('sci.owner.new.description')" icon="mdi-plus" :to="(hoaid ? '/hoa/' + hoaid + '/create-owner' : '/user/create/owner')" :action="$t('form.create')" />
     </div>

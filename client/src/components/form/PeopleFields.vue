@@ -9,6 +9,7 @@
           :rules="column.required ? $rules('required', column.label) : []" density="compact"></v-text-field>
       </v-col>
       <v-col cols="auto">
+        <slot name="actions" :person="person" />
         <v-btn icon="mdi-delete" variant="text" size="small" :title="$t('form.remove')" :disabled="disabled || modelValue.length === (empty ? 0 : 1)" @click="$emit('update:modelValue', modelValue.toSpliced(index, 1))"></v-btn>
       </v-col>
     </v-row>

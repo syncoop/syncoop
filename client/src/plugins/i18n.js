@@ -231,7 +231,7 @@ const messages = {
       nbestates: 'Number of real estates',
       new: {
         title: 'New Condominium',
-        description: 'Create and manage a new condominium.'
+        description: 'For managers responsible for the entire condominium. If you rent out your own unit, choose "{rental}", even if it is in a condominium.'
       },
       notifications: 'Condominium notifications',
       region: 'Region',
@@ -302,6 +302,24 @@ const messages = {
       create: 'New real estate'
     },
     docs: {
+      private: {
+        ownerAccess: 'If you are the sole owner, select "This is me" next to your name under Owners. In joint ownership, access requires a linked lot showing you as an owner.',
+        lotAccess: 'Your account must be listed as a current owner of the linked condominium lot.',
+        loanAccess: 'Check the properties financed by this loan. Your account needs private document access to each one. An unassigned loan requires a sole owner.',
+        unavailable: 'Private documents are unavailable. Reload the page or check that the server is up to date.',
+        title: 'Private documents',
+        help: 'Only you can view the files you upload here. They are never shared and will be deleted with this record.',
+        property: 'Add your deed of sale or energy performance certificate.',
+        loan: 'Add a loan agreement, amendment or repayment schedule.',
+        deed: 'Deed of sale',
+        energy: 'Energy performance certificate',
+        contract: 'Loan agreement or amendment',
+        schedule: 'Repayment schedule',
+        other: 'Other document',
+        add: 'Add document',
+        download: 'Download {name}',
+        filename: 'Optional. Defaults to the file name.'
+      },
       title: 'Documents',
       upload: 'Upload',
       upload_title: 'Upload a new document',
@@ -734,6 +752,7 @@ const messages = {
         sci_closing: 'The year of an SCI is closed from its results.',
         sci_regime: 'This is not possible with the tax regime of the company.',
         entry_linked: 'This entry comes from a bank operation, a rent, a loan or direct debits: change it there.',
+        associate_linked: 'This person or account is already linked.',
         associate_unknown: 'No active account has this address: fill in the first name and the last name.',
         associate_used: 'The associate has shares or operations.',
         group_due: 'Select a single lot when nothing is due.',
@@ -1023,7 +1042,7 @@ const messages = {
       nbestates: 'Nombre de lots',
       new: {
         title: 'Nouvelle copropriété',
-        description: 'Créer et gérer une nouvelle copropriété.'
+        description: 'Pour les syndics bénévoles ou professionnels qui gèrent toute la copropriété. Vous louez votre propre bien dans un immeuble ? Choisissez plutôt « {rental} ».'
       },
       notifications: 'Notifications de la copropriété',
       region: 'Région',
@@ -1094,6 +1113,24 @@ const messages = {
       create: 'Nouveau lot'
     },
     docs: {
+      private: {
+        ownerAccess: 'Si vous êtes seul propriétaire, ouvrez Propriétaires et cliquez sur « C’est moi » en face de votre nom pour associer votre compte. En indivision, le bien doit être lié à un lot dont vous êtes propriétaire.',
+        lotAccess: 'Votre compte doit figurer parmi les propriétaires actuels du lot de copropriété lié à ce bien.',
+        loanAccess: 'Vérifiez les biens financés par cet emprunt. Votre compte doit avoir accès aux documents privés de chacun. Pour un emprunt sans affectation, un propriétaire unique est requis.',
+        unavailable: 'Documents privés indisponibles. Rechargez la page ou vérifiez que le serveur est à jour.',
+        title: 'Documents privés',
+        help: 'Vous seul pouvez consulter les fichiers que vous déposez ici. Ils ne sont pas partagés et seront supprimés avec la fiche.',
+        property: 'Ajoutez par exemple votre acte de vente ou votre diagnostic de performance énergétique (DPE).',
+        loan: 'Ajoutez le contrat de prêt, un avenant ou le tableau d’amortissement.',
+        deed: 'Acte de vente',
+        energy: 'Diagnostic de performance énergétique (DPE)',
+        contract: 'Contrat de prêt ou avenant',
+        schedule: 'Tableau d’amortissement',
+        other: 'Autre document',
+        add: 'Ajouter un document',
+        download: 'Télécharger {name}',
+        filename: 'Facultatif. Par défaut, le nom du fichier est utilisé.'
+      },
       title: 'Documents',
       upload: 'Envoyer',
       upload_title: 'Ajouter un nouveau document',
@@ -1526,6 +1563,7 @@ const messages = {
         sci_closing: 'L\'exercice d\'une SCI se clôture depuis ses résultats.',
         sci_regime: 'Ce n\'est pas possible avec le régime fiscal de la société.',
         entry_linked: 'Cette écriture provient d\'une opération bancaire, d\'un loyer, d\'un emprunt ou de prélèvements : modifiez-la à cet endroit.',
+        associate_linked: 'Cette fiche ou ce compte est déjà associé.',
         associate_unknown: 'Aucun compte actif n\'a cette adresse : indiquez le prénom et le nom.',
         associate_used: 'L\'associé a des parts ou des opérations.',
         group_due: 'Aucun montant dû. Sélectionnez un seul lot.',

@@ -22,7 +22,12 @@
         <v-text-field v-if="!isOwner" v-model="form.company.capital" type="number" min="0" step="0.01" suffix="€" :label="$t('sci.capital')" :disabled="sending"></v-text-field>
         <v-text-field v-model="form.company.siren" :label="$t('sci.siren')" :hint="isOwner ? $t('sci.owner.siren_help') : undefined" :persistent-hint="isOwner" :class="{ 'mb-4': isOwner }" :disabled="sending" maxlength="9"></v-text-field>
 
-        <PeopleFields v-model="form.associates" :label="$t(isOwner ? 'sci.owner.owners' : 'sci.associates')" :disabled="sending" :columns="columns" />
+        <PeopleFields v-model="form.associates" :label="$t(isOwner ? 'sci.owner.owners' : 'sci.associates')" :disabled="sending" :columns="columns">
+          <template #actions="{ person }">
+            <v-btn v-if="!person.email" type="button" variant="text" color="primary" size="small" prepend-icon="mdi-account-check-outline"
+              :disabled="sending || loadingProfile" @click="useProfile(person)">{{ $t('sci.owner.me') }}</v-btn>
+          </template>
+        </PeopleFields>
         <p class="text-medium-emphasis mb-4">{{ $t(isOwner ? 'sci.owner.owners_help' : 'sci.associates_help') }}<template v-if="isOwner"> {{ $t('sci.joint.group') }}</template></p>
         <v-text-field v-if="isOwner" v-model="form.company.manager" :label="$t('sci.owner.manager')" :hint="$t('sci.owner.manager_help')" persistent-hint class="mb-4" :disabled="sending"></v-text-field>
 
@@ -49,6 +54,7 @@ import PeopleFields from '@/components/form/PeopleFields.vue'
 import ProfileAddress from '@/components/form/ProfileAddress.vue'
 import OrganisationTarget from '@/components/form/OrganisationTarget.vue'
 import SCIService from '@/services/SCIService'
+import UserService from '@/services/UserService'
 import UIService from '@/services/UIService'
 
 export default {
@@ -66,6 +72,7 @@ export default {
       exercise: { fromdate: new Date().getFullYear() + '-01-01' },
       associates: [{}]
     },
+    loadingProfile: false,
     ready: false,
     selected: undefined,
     reference: false,
@@ -107,8 +114,22 @@ export default {
     }
   },
   methods: {
+    async useProfile (person) {
+      this.loadingProfile = true
+      try {
+        const { firstname, lastname, email } = (await UserService.getProfile()).contact
+        if (this.form.associates.some(row => row.email?.trim().toLowerCase() === email.toLowerCase())) {
+          return UIService.showError(this.$t('error.codes.associate_linked'))
+        }
+        Object.assign(person, { firstname, lastname, email })
+      } catch (error) {
+        UIService.showRestError(error)
+      } finally {
+        this.loadingProfile = false
+      }
+    },
     async onSubmit () {
-      if (!this.ready || this.sending) return
+      if (!this.ready || this.sending || this.loadingProfile) return
       this.sending = true
       try {
         const { address, ...company } = this.form.company

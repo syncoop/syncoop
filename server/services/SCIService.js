@@ -136,10 +136,21 @@ export default class SCIService {
     return this.addAssociate(condoid, await this.preparePerson(values));
   }
 
-  async updateAssociate(condoid, associateid, values) {
+  async updateAssociate(condoid, associateid, values, userid) {
     const associate = await sci.associates.getById(condoid, associateid);
     if (!associate) {
       return null;
+    }
+    if (values.self === true) {
+      const user = id(String(userid));
+      if (associate.user || !associate.guest || await sci.associates.count(condoid, { user })) {
+        throw new RuleError('associate_linked', 'This person or account is already linked.');
+      }
+      const { contact } = await this.container.get('user').getById(user);
+      return sci.associates.update(condoid, associateid, {
+        num: associate.num, professional: associate.professional, user,
+        email: contact.email, name: [contact.firstname, contact.lastname].filter(Boolean).join(' ')
+      }, { guest: associate.guest });
     }
     const { contact, ...person } = await this.preparePerson(values);
     let guest = person.user ? undefined : associate.guest;
