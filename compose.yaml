@@ -124,7 +124,7 @@ services:
       BANK_SYNC_KEY: ${BANK_SYNC_KEY:-}
       BANK_SYNC_COUNTRY: ${BANK_SYNC_COUNTRY:-}
     volumes:
-      - uploads:/data/uploads
+      - ${UPLOAD_PATH:-uploads}:/data/uploads
       - ${BACKUP_PATH:-backups}:/data/backups
       - ${MODULES_FOLDER:-./private-modules}:/modules:ro
     networks: [data, web]

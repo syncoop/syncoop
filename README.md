@@ -91,6 +91,8 @@ To update: get the new version, then run `docker compose up -d --build` again. W
 
 One server is the supported setup. With several ones, the scheduled tasks still run once at a time, but the limits of attempts are counted by each server.
 
+**Uploaded files** are stored in the `uploads` volume by default. To use a host folder, set `UPLOAD_PATH=/srv/syncoop-uploads` in `.env`. Choose a folder separate from the backups and grant write access to UID 1000. On an existing installation, stop the server and copy the current uploads into the new folder before switching paths. Docker does not migrate the files automatically.
+
 **Backups**: every day, in the `backups` volume or in `BACKUP_PATH`. A backup on the same machine is not enough: copy the folder somewhere else every day. To restore on a new installation, before its first user:
 
 ```
