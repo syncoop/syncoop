@@ -99,17 +99,27 @@ export default class AccountingService {
     return this.createAccounts(entry.condo, entry.exercise, [...numberids]);
   }
 
-  /** The standard file asked by the tax administration: 18 fields separated by tabs, the entries in the order of their confirmation. */
-  async getEntriesFile(condo, exerciseid, validate = false) {
+  async getFecChart(condo) {
     const sci = condo.type === 'sci';
     const region = sci ? SCI_REGION : condo.region;
-    const exercise = await this.getExercise(condo._id, exerciseid);
-    if (!exercise) {
-      return null;
-    }
     const numbers = new Map([
       ...await this.getAllAccountingNumbers(region, undefined, undefined, null), ...await this.getAllAccountingNumbers(region, undefined, undefined, condo._id)
     ].map((number) => [number._id.toString(), number]));
+    return [...numbers.values()].map(number => {
+      const parent = numbers.get(String(number.parent));
+      const auxiliary = parent && (sci ? ['411', '455', '457'] : ['450', '401']).includes(parent.code);
+      const main = auxiliary ? parent : number;
+      const code = main.code.replace('-', '');
+      const columns = [sci ? code.padEnd(6, '0') : code, main.label, auxiliary ? number.code : '', auxiliary ? number.label : ''];
+      return { _id: number._id, code: number.code, label: number.label, columns };
+    });
+  }
+
+  /** The standard file asked by the tax administration: 18 fields separated by tabs, the entries in the order of their confirmation. */
+  async getEntriesFile(condo, exerciseid, validate = false) {
+    const sci = condo.type === 'sci';
+    const exercise = await this.getExercise(condo._id, exerciseid);
+    if (!exercise || exercise.imported) return null;
     const entries = (await this.getAllEntriesOnExercise(condo._id, exercise._id, undefined, undefined, undefined, 'confirmed'))
       .sort((a, b) => a.num - b.num);
     const journals = { payment: ['BQ', 'Banque'], invoice: sci ? ['VE', 'Loyers'] : ['AC', 'Achats'], expense: ['AC', 'Achats'], fundraising: ['AP', 'Appels de fonds'], opening: ['AN', 'À-nouveaux'] };
@@ -117,14 +127,7 @@ export default class AccountingService {
     const text = (value) => String(value ?? '').replace(/[\t\r\n|]+/g, ' ').trim();
     const amount = (value) => (value || 0).toFixed(2).replace('.', ',');
     const rows = [fecColumns];
-    const accounts = new Map();
-    for (const [id, number] of numbers) {
-      const parent = numbers.get(String(number.parent));
-      const auxiliary = parent && (sci ? ['411', '455', '457'] : ['450', '401']).includes(parent.code);
-      const main = auxiliary ? parent : number;
-      const code = main.code.replace('-', '');
-      accounts.set(id, [sci ? code.padEnd(6, '0') : code, main.label, auxiliary ? number.code : '', auxiliary ? number.label : '']);
-    }
+    const accounts = new Map((await this.getFecChart(condo)).map(({ _id, columns }) => [String(_id), columns]));
     const columns = id => accounts.get(String(id)) || ['', '', '', ''];
     const key = id => columns(id)[0] + '/' + columns(id)[2];
     entries.forEach((entry) => {
@@ -178,7 +181,7 @@ export default class AccountingService {
     if (!(exercise.fromdate < exercise.todate)) {
       throw new RuleError('exercise_dates', 'The dates of the accounting year are not valid.');
     }
-    const others = (await this.getAllExercises(condoid)).filter(({ _id, state }) => state !== 'canceled' && String(_id) !== String(exerciseid));
+    const others = (await accountingexercises.getAll(id(condoid.toString()), undefined, true)).filter(({ _id, state }) => state !== 'canceled' && String(_id) !== String(exerciseid));
     if (others.some(({ fromdate, todate }) => toDay(fromdate) <= toDay(exercise.todate) && toDay(todate) >= toDay(exercise.fromdate))) {
       throw new RuleError('exercise_overlap', 'Another accounting year has the same days.');
     }

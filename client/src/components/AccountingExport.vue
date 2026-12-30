@@ -2,6 +2,7 @@
   <v-btn variant="text" :loading="loading" :disabled="!exerciseid" @click="exportEntries">
     {{ $t('accounting.fec') }}
   </v-btn>
+  <FecImport v-if="condoStore.hasWritePermission" :condoid="condoid" />
   <v-dialog v-model="review" max-width="680" scrollable>
     <v-card v-if="file">
       <v-card-title>{{ $t('accounting.checks.title') }}</v-card-title>
@@ -29,9 +30,13 @@
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
 import { download } from '@/utils/download'
+import FecImport from './FecImport.vue'
+import { useCondoStore } from '@/store/condo'
 
 export default {
   name: 'AccountingExport',
+  components: { FecImport },
+  computed: { condoStore: () => useCondoStore() },
   props: {
     condoid: { type: String, required: true },
     exerciseid: String

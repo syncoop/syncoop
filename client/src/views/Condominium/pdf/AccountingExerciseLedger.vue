@@ -25,7 +25,7 @@
         </tr>
         <template v-for="entry in item.account.refs.history" :key="entry._id">
           <tr v-for="(split, index) in getSplitsForAccountNumber(item._id, entry.splits)" :key="`${item._id}-${entry._id}-${index}`">
-            <td></td>
+            <td>{{ entry.fec ? entry.fec.journal + ' ' + entry.fec.number : entry.num }}</td>
             <td>
               <v-tooltip location="bottom">
                <template v-slot:activator="{ props }">

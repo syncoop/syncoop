@@ -1,10 +1,51 @@
 import { sendError } from '../../errors.js';
+import multer from 'multer';
+import { getFecHistory, getOriginalFec, importFec } from '../../../services/fecimport.js';
+import { InvalidRequestError } from '../../../services/errors.js';
 
 export default function (app, container) {
   const authService = container.get('authentication');
   const condominiums = container.get('condominium');
   const accounting = container.get('accounting');
   const privacy = container.get('balanceprivacy');
+  const manager = [authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write')];
+  const path = '/condominium/:condoid/accounting/fec';
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 10, fields: 1, fieldSize: 256 * 1024 } }).array('files');
+  const receive = (req, res, next) => upload(req, res, error => error ? sendError(res, error) : next());
+  for (const step of ['preview', 'import']) {
+    app.post(path + '/' + step, ...manager, receive, async (req, res) => {
+      try {
+        let options;
+        try {
+          options = JSON.parse(req.body?.options || '{}');
+        } catch {
+          throw new InvalidRequestError('Invalid FEC options.');
+        }
+        if (!options || typeof options !== 'object') throw new InvalidRequestError('Invalid FEC options.');
+        const result = await importFec(accounting, req.condo, req.user, req.files || [], options, step === 'import');
+        if (result.imported) container.get('track').create({ user: req.user._id, condo: req.params.condoid, action: 'imported', objecttype: 'condominium', objectid: req.params.condoid });
+        res.json(result);
+      } catch (error) {
+        sendError(res, error);
+      }
+    });
+  }
+  app.get(path, ...manager, async (req, res) => {
+    try {
+      res.json(await getFecHistory(req.condo));
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+  app.get(path + '/:exerciseid/original', ...manager, async (req, res) => {
+    try {
+      const file = await getOriginalFec(req.condo, req.params.exerciseid);
+      if (!file) return res.sendStatus(404);
+      res.attachment(file.filename).type('application/octet-stream').send(Buffer.from(file.data, 'base64'));
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
 
   app.get('/condominium/:condoid/accounting/exercise/:exerciseid/fec', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), async (req, res) => {
     try {

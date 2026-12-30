@@ -419,6 +419,24 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  getFecHistory (condoid) {
+    return this.api.get(API_URL + condoid + '/accounting/fec').then(this.returnResponse)
+  }
+
+  importFec (condoid, files, options, apply) {
+    const body = new FormData()
+    files.forEach(file => body.append('files', file))
+    body.append('options', JSON.stringify(options))
+    return this.api.post(API_URL + condoid + '/accounting/fec/' + (apply ? 'import' : 'preview'), body, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }).then(this.returnResponse)
+  }
+
+  async downloadOriginalFec (condoid, item) {
+    const response = await this.api.get(API_URL + condoid + '/accounting/fec/' + item.exercise + '/original', { responseType: 'blob' })
+    download(item.filename, response.data, 'application/octet-stream')
+  }
+
   getEntriesFile (condoid, exerciseid) {
     return this.api.get(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/fec?validate=true').then(this.returnResponse)
   }

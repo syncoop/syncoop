@@ -1,7 +1,7 @@
 // Syncoop's 18-column debit/credit profile (LPF A47 A-1). Amounts below are cents.
 export const fecColumns = 'JournalCode JournalLib EcritureNum EcritureDate CompteNum CompteLib CompAuxNum CompAuxLib PieceRef PieceDate EcritureLib Debit Credit EcritureLet DateLet ValidDate Montantdevise Idevise'.split(' ');
 
-function validDate(value) {
+export function validDate(value) {
   if (!/^\d{8}$/.test(value)) return false;
   const iso = value.slice(0, 4) + '-' + value.slice(4, 6) + '-' + value.slice(6);
   const date = new Date(iso);
@@ -17,7 +17,7 @@ export function accumulate(map, key, amount) {
 }
 
 // Keys identify the main account AND auxiliary. Trial and opening balances are debit-positive.
-export function validateFec(content, { from, to, trial, opening, ledger } = {}) {
+export function validateFec(content, { from, to, trial, opening, ledger, external = false } = {}) {
   const issues = [];
   let count = 0;
   function flag(code, line, field) {
@@ -77,13 +77,13 @@ export function validateFec(content, { from, to, trial, opening, ledger } = {}) 
     remember('main:' + row[4], row[5], line, 'CompteLib');
     if (row[6]) remember('aux:' + row[6], row[4] + '/' + row[7], line, 'CompAuxNum');
     remember('journal:' + row[0], row[1], line, 'JournalLib');
-    const number = row[2];
+    const number = external ? JSON.stringify([row[0], row[2]]) : row[2];
     const metadata = [row[0], row[3], row[8], row[9], row[15]].join(separator);
     if (entry?.number !== number) {
       finish();
       if (seen.has(number)) flag('duplicate', line, number);
       seen.add(number);
-      if (number !== String(++sequence)) flag('sequence', line, number);
+      if (!external && number !== String(++sequence)) flag('sequence', line, number);
       if (row[15] < previousDate) flag('chronology', line, 'ValidDate');
       previousDate = row[15];
       entry = { number, metadata, line, net: 0, rows: [] };

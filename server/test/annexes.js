@@ -8,10 +8,9 @@ import { tmpdir } from 'node:os';
 import { context } from './setup.js';
 
 // Optional browser test, run on the disposable local database only.
-export async function renderAnnexes(c, exerciseid, large = false) {
+export async function withTestWebsite(task) {
   if (process.env.TEST_API_BASE) throw new Error('Use a disposable local test server.');
   const { default: config } = await import('../config.js');
-  const { default: container } = await import('../container.js');
   const root = path.resolve(import.meta.dirname, '../../client');
   const resolveClient = createRequire(path.join(root, 'package.json')).resolve;
   const { createServer } = await import(pathToFileURL(resolveClient('vite')));
@@ -26,6 +25,16 @@ export async function renderAnnexes(c, exerciseid, large = false) {
   try {
     await web.listen();
     config.pdfRoot = 'http://127.0.0.1:' + web.httpServer.address().port;
+    return await task(config.pdfRoot);
+  } finally {
+    config.pdfRoot = previous;
+    await web.close();
+  }
+}
+
+export async function renderAnnexes(c, exerciseid, large = false) {
+  return withTestWebsite(async () => {
+    const { default: container } = await import('../container.js');
     const user = await container.get('user').getById(c.admin._id);
     const file = await container.get('document').printPage('statements', {
       condoid: c.condo._id, exerciseid
@@ -51,8 +60,5 @@ export async function renderAnnexes(c, exerciseid, large = false) {
       expect(pages[index]).to.include((index + 1) + '. ' + title);
     }
     return pages;
-  } finally {
-    config.pdfRoot = previous;
-    await web.close();
-  }
+  });
 }

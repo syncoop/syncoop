@@ -26,6 +26,7 @@ const schema = pubschema.keys({
   period: Joi.date(),
   num: Joi.number().integer(), // Given with the confirmation, in the order of the confirmations of the year
   validated: Joi.date(),
+  fec: Joi.object({ journal: Joi.string().required(), number: Joi.string().required(), reference: Joi.string().required() }),
   auto: Joi.boolean(), // Draft confirmed by itself on its date
   reversal: Joi.objectId().mongoid(), // The entry it cancels
   reversedby: Joi.objectId().mongoid(),
@@ -151,7 +152,7 @@ function update(condoid, entryid, entry, exercise) {
 }
 
 function getAllConfirmed(condoid) {
-  return entries.find({ condo: condoid, state: 'confirmed' }, { sort: { num: 1 } });
+  return entries.find({ condo: condoid, state: 'confirmed', fec: { $exists: false } }, { sort: { num: 1 } });
 }
 
 /** A draft which was not done during its year. */

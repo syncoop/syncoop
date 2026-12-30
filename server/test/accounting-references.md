@@ -1,5 +1,15 @@
 # Contrôles comptables français
 
+## Reprise historique de FEC
+
+Depuis les états comptables, choisir **Importer des FEC** avec un compte habilité en écriture. Fournir un fichier par exercice clos antérieur au premier exercice géré dans Syncoop. Les fichiers peuvent être sélectionnés dans le désordre. Chaque lot accepte 10 fichiers au maximum, 5 Mio par fichier, 12 Mio au total et 50 000 lignes par exercice.
+
+Le format accepté comporte 18 colonnes débit/crédit, séparées par une tabulation ou une barre verticale, en UTF-8 ou Windows-1252. Vérifier l’entité, les dates déduites du nom et les correspondances avec les comptes existants. Un SIREN absent du nom ne peut pas être contrôlé. La numérotation externe peut être alphanumérique et propre au journal. Le contrôle ne certifie pas la continuité de cette numérotation.
+
+La prévisualisation compare les soldes en centimes entre exercices importés contigus, y compris si le voisin a déjà été archivé. Les journaux AN, ANO, RAN, ANOUVEAUX et A-NOUVEAUX identifient les à-nouveaux. Un intervalle sans fichier empêche le rapprochement. L’exercice courant reste hors de ce contrôle.
+
+L’import confirmé conserve le fichier original et donne accès au grand livre et à la balance. Il ne génère ni à-nouveaux dans les comptes actifs, ni déclarations, ni annexes d’AG. Pour vérifier le parcours complet sur une base de test locale, exécuter `test/api/fecimport.js` avec `TEST_FEC_BROWSER=1`.
+
 ## Validation des exports
 
 Le paramètre `?validate=true` de la route d’export comptable ajoute un rapport

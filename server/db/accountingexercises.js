@@ -19,8 +19,9 @@ const schema = pubschema.keys({
 const exercises = db.get('accountingexercices');
 exercises.createIndex({ condo: 1 });
 
-function getAll(condoid, states = undefined) {
-  const query = { condo: condoid };
+// Historical FECs do not drive operational closings, schedules or tax declarations.
+function getAll(condoid, states = undefined, includeHistory = false) {
+  const query = { condo: condoid, ...(!includeHistory && { imported: { $ne: true } }) };
   if (states !== undefined) {
     query['$or'] = [];
     states.forEach((state) => {
