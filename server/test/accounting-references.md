@@ -10,6 +10,23 @@ La prévisualisation compare les soldes en centimes entre exercices importés co
 
 L’import confirmé conserve le fichier original et donne accès au grand livre et à la balance. Il ne génère ni à-nouveaux dans les comptes actifs, ni déclarations, ni annexes d’AG. Pour vérifier le parcours complet sur une base de test locale, exécuter `test/api/fecimport.js` avec `TEST_FEC_BROWSER=1`.
 
+### Fichiers publics ValidateFin
+
+Le scénario facultatif de `test/api/fecimport.js` utilise les exemples [2025 valide](https://validatefin.com/fr/resources/samples/fec-text-valid) et [2024 avec erreurs](https://validatefin.com/fr/resources/samples/fec-text-broken). Les empreintes SHA-256 sont vérifiées avant lecture. Les deux exemples sont indépendants.
+
+Depuis `server`, en PowerShell, sur une base de test locale uniquement
+
+```powershell
+foreach ($year in 2024, 2025) {
+  $name = "123456782FEC${year}1231.txt"
+  Invoke-WebRequest -UseBasicParsing "https://validatefin.com/samples/fec/$name" -OutFile (Join-Path $env:TEMP "syncoop-$name")
+}
+$env:TEST_VALIDATEFIN = '1'
+node node_modules/mocha/bin/mocha.js --no-config --require test/setup.js --timeout 60000 test/api/fecimport.js --grep ValidateFin --exit
+```
+
+Le test vérifie le refus du fichier erroné sans écriture. Pour 2025, la SCI de test reçoit les comptes manquants dans sa base temporaire. Le test compare les 15 soldes aux lignes du fichier intact, auxiliaires clients et fournisseurs séparés. Il ne teste pas la création de ces comptes depuis l’interface.
+
 ## Validation des exports
 
 Le paramètre `?validate=true` de la route d’export comptable ajoute un rapport

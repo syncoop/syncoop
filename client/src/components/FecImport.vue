@@ -1,32 +1,32 @@
 <template>
-  <v-btn variant="text" @click="open">{{ t('title') }}</v-btn>
+  <v-btn variant="text" @click="open">{{ $t('accounting.fecImport.title') }}</v-btn>
   <v-dialog v-model="visible" max-width="950" scrollable :persistent="busy">
     <v-card>
-      <v-card-title>{{ t('title') }}</v-card-title>
+      <v-card-title>{{ $t('accounting.fecImport.title') }}</v-card-title>
       <v-card-text>
-        <v-alert type="info" variant="tonal" class="mb-4">{{ t('help') }}</v-alert>
-        <v-alert v-if="success" type="success" class="mb-3">{{ t('success') }}</v-alert>
-        <v-file-input multiple :model-value="files" accept=".txt,.fec,.csv" :disabled="busy" :label="t('files')"
+        <v-alert type="info" variant="tonal" class="mb-4">{{ $t('accounting.fecImport.help') }}</v-alert>
+        <v-alert v-if="success" type="success" class="mb-3">{{ $t('accounting.fecImport.success') }}</v-alert>
+        <v-file-input multiple :model-value="files" accept=".txt,.fec,.csv" :disabled="busy" :label="$t('accounting.fecImport.files')"
           show-size counter @update:model-value="select" />
-        <v-alert v-if="tooLarge" type="error">{{ t('size') }}</v-alert>
+        <v-alert v-if="tooLarge" type="error">{{ $t('accounting.fecImport.size') }}</v-alert>
         <template v-if="report">
           <v-card v-for="(year, i) in report.periods" :key="i" variant="outlined" class="pa-3 mb-3">
             <strong>{{ year.filename }}</strong>
             <div v-if="year.siren">SIREN {{ year.siren }}</div>
             <div class="d-flex flex-wrap ga-3 mt-3">
               <v-text-field v-for="field in ['from', 'to']" :key="field" v-model="periods[year.hash][field]"
-                :label="t(field)" type="date" density="compact" :disabled="busy" hide-details @update:model-value="reviewed = false" />
+                :label="$t('accounting.fecImport.' + field)" type="date" density="compact" :disabled="busy" hide-details @update:model-value="reviewed = false" />
             </div>
-            <p v-if="year.count" class="mt-2">{{ t('summary', { count: year.count, amount: money(year.debit) }) }}</p>
-            <p v-if="reviewed && year.openingChecked">{{ t('checked') }}</p>
-            <p v-if="reviewed && !year.openingChecked" class="text-medium-emphasis">{{ t('unchecked') }}</p>
+            <p v-if="year.count" class="mt-2">{{ $t('accounting.fecImport.summary', { count: year.count, amount: money(year.debit) }) }}</p>
+            <p v-if="reviewed && year.openingChecked">{{ $t('accounting.fecImport.checked') }}</p>
+            <p v-if="reviewed && !year.openingChecked" class="text-medium-emphasis">{{ $t('accounting.fecImport.unchecked') }}</p>
             <div v-for="(issue, j) in year.issues" :key="j" class="text-error">
               <strong v-if="issue.line">{{ $t('accounting.checks.line', { line: issue.line }) }} · </strong>
               {{ $t('accounting.checks.' + issue.code) }} {{ issue.field }}
             </div>
           </v-card>
           <v-expansion-panels v-if="report.mapping.length" :model-value="unmapped ? 0 : undefined">
-            <v-expansion-panel :title="t('mapping', { count: unmapped })">
+            <v-expansion-panel :title="$t('accounting.fecImport.mapping', { count: unmapped })">
               <v-expansion-panel-text>
                 <v-autocomplete v-for="row in report.mapping" :key="row.source" v-model="mapping[row.source]"
                   :items="choices(row)" item-title="name" item-value="_id" :disabled="busy"
@@ -35,23 +35,23 @@
               </v-expansion-panel-text>
             </v-expansion-panel>
           </v-expansion-panels>
-          <v-checkbox v-if="reviewed && report.valid" v-model="confirmed" :disabled="busy" :label="t('confirm')" />
+          <v-checkbox v-if="reviewed && report.valid" v-model="confirmed" :disabled="busy" :label="$t('accounting.fecImport.confirm')" />
         </template>
         <template v-if="history.length">
-          <h3 class="mt-5">{{ t('history') }}</h3>
+          <h3 class="mt-5">{{ $t('accounting.fecImport.history') }}</h3>
           <div v-for="item in history" :key="item.exercise" class="my-2">
             <div>{{ $date(item.from) }} – {{ $date(item.to) }} · {{ item.filename }}</div>
             <v-btn v-for="(route, key) in { ledger: 'ledger', trialbalance: 'balance' }" :key="key" variant="text"
               :to="'/pdf/condominium/' + condoid + '/accounting/exercise/' + item.exercise + '/' + route">{{ $t('accounting.' + key) }}</v-btn>
-            <v-btn variant="text" @click="original(item)">{{ t('original') }}</v-btn>
+            <v-btn variant="text" @click="original(item)">{{ $t('accounting.fecImport.original') }}</v-btn>
           </div>
         </template>
       </v-card-text>
       <v-card-actions class="flex-wrap">
-        <v-btn :disabled="busy" @click="visible = false">{{ t('close') }}</v-btn>
+        <v-btn :disabled="busy" @click="visible = false">{{ $t('accounting.fecImport.close') }}</v-btn>
         <v-spacer />
-        <v-btn :disabled="!files.length || tooLarge || busy" @click="submit(false)">{{ t('preview') }}</v-btn>
-        <v-btn color="primary" variant="flat" :loading="busy" :disabled="busy || !reviewed || !confirmed || !report?.valid" @click="submit(true)">{{ t('apply') }}</v-btn>
+        <v-btn :disabled="!files.length || tooLarge || busy" @click="submit(false)">{{ $t('accounting.fecImport.preview') }}</v-btn>
+        <v-btn color="primary" variant="flat" :loading="busy" :disabled="busy || !reviewed || !confirmed || !report?.valid" @click="submit(true)">{{ $t('accounting.fecImport.apply') }}</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -90,7 +90,6 @@ export default {
       const items = this.chart[row.source[0]] || []
       return row.source.indexOf('/') < row.source.length - 1 ? items.filter(item => item.auxiliary) : items
     },
-    t (key, values = {}) { return this.$t('accounting.fecImport.' + key, values) },
     money (amount) { return (amount / 100).toLocaleString(this.$i18n.locale, { style: 'currency', currency: 'EUR' }) },
     select (files) {
       this.files = files || []

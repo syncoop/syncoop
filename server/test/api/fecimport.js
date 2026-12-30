@@ -27,6 +27,67 @@ async function submit(c, files, options = {}, apply = false, token = c.admin.tok
 }
 
 describe('Historical FECs', () => {
+  if (process.env.TEST_VALIDATEFIN === '1') it('checks both public ValidateFin text FECs and reconciles every account', async () => {
+    if (process.env.TEST_API_BASE) throw new Error('Use a disposable local database.');
+    const { readFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { createHash } = await import('node:crypto');
+    const { ObjectId } = await import('mongodb');
+    const { SCI_REGION } = await import('../../services/scirules.js');
+    async function sample(year, checksum) {
+      const name = '123456782FEC' + year + '1231.txt';
+      const content = await readFile(join(tmpdir(), 'syncoop-' + name));
+      expect(createHash('sha256').update(content).digest('hex')).to.equal(checksum);
+      return { name, content };
+    }
+    const good = await sample(2025, '97ad3ecb73bb6a67d4a92464aba7a606f9b6b1c44c043a95c0071a89bc76fc15');
+    const bad = await sample(2024, '8cedc466cf5e49ee245f6e7f90bc88076c062a06a6baf896783f6d5cc6206853');
+    const c = await createSCI({ regime: 'is', firstYear: 2026, company: { siren: '123456782' } });
+    const books = getBooks(c);
+    const rejected = (await submit(c, [bad])).data;
+    expect(rejected.periods[0].issues.map(issue => issue.code)).to.include.members(['date', 'required', 'account', 'amount', 'unbalanced']);
+    expect((await submit(c, [bad], { preview: rejected.preview }, true)).status).to.equal(422);
+    expect(await books.get('/accounting/fec')).to.deep.equal([]);
+    const initial = (await submit(c, [good])).data;
+    expect(initial.periods[0]).to.include({ count: 51, debit: 13465600 });
+    expect(initial.periods[0].issues).to.deep.equal([]);
+    expect(initial.valid).to.equal(false);
+    // Reproduce the external chart in this temporary SCI without altering the source file.
+    const numbers = context.db.collection('accountingnumbers');
+    const condo = new ObjectId(c.condo._id);
+    const mapping = {};
+    for (const { source, label, target } of initial.mapping) {
+      if (target) continue;
+      const [main, aux] = source.split('/');
+      const parent = aux && initial.chart.find(item => item.code === main.slice(0, 3));
+      const code = aux ? main.slice(0, 3) + '-' + aux : main;
+      const nclass = { 1: 'advance', 2: 'asset', 4: 'thirdparty', 5: 'financial', 6: 'expense', 7: 'income' }[main[0]];
+      const record = { condo, region: SCI_REGION, code, label, nclass };
+      if (aux) record.parent = new ObjectId(parent._id);
+      mapping[source] = (await numbers.insertOne(record)).insertedId;
+    }
+    const { data } = await submit(c, [good], { mapping });
+    expect(data.valid, JSON.stringify(data.mapping.filter(m => !m.target))).to.equal(true);
+    expect((await submit(c, [good], { mapping, preview: data.preview }, true)).status).to.equal(200);
+    const [record] = await books.get('/accounting/fec');
+    const entries = await books.getEntries(record.exercise);
+    expect(entries).to.have.length(51);
+    const splits = entries.flatMap(entry => entry.splits);
+    expect(splits).to.have.length(130);
+    const expected = {};
+    for (const line of good.content.toString().trimEnd().split(/\r?\n/).slice(1)) {
+      const fields = line.split('\t');
+      const account = fields[4] + '/' + fields[6];
+      expected[account] = (expected[account] || 0) + Number(fields[11].replace(',', '')) - Number(fields[12].replace(',', ''));
+    }
+    expect(data.mapping).to.have.length(15);
+    for (const { source, target } of data.mapping) {
+      const net = splits.filter(split => split.accountnumber === target).reduce((sum, split) => sum + Math.round(100 * (split.debit - split.credit)), 0);
+      expect(net, source).to.equal(expected[source]);
+    }
+  });
+
   it('requires review when an auxiliary number belongs to another person', async () => {
     const c = await createCondominium();
     const source = file(first, 'AC', '601', '450');

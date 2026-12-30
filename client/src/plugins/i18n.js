@@ -842,6 +842,7 @@ const messages = {
     },
     error: {
       codes: {
+        fec_preview: 'Check the FEC files again before importing them.',
         transfer_unavailable: 'This transfer is unavailable. Check the organisations involved and the status of the transfer request.',
         key_empty: 'At least one share is needed.',
         key_used: 'The share key is used by expenses, budgets, loans, subsidies or operations.',
@@ -1752,6 +1753,7 @@ const messages = {
     },
     error: {
       codes: {
+        fec_preview: 'Vérifiez à nouveau les fichiers FEC avant de les importer.',
         transfer_unavailable: 'Ce transfert est indisponible. Vérifiez les organisations concernées et le statut de la demande de transfert.',
         key_empty: 'Au moins une part est nécessaire.',
         key_used: 'La clé de répartition est utilisée par des dépenses, des budgets, des emprunts, des subventions ou des opérations.',

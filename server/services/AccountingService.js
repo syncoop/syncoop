@@ -107,7 +107,7 @@ export default class AccountingService {
     ].map((number) => [number._id.toString(), number]));
     return [...numbers.values()].map(number => {
       const parent = numbers.get(String(number.parent));
-      const auxiliary = parent && (sci ? ['411', '455', '457'] : ['450', '401']).includes(parent.code);
+      const auxiliary = parent && (sci ? ['401', '411', '455', '457'] : ['450', '401']).includes(parent.code);
       const main = auxiliary ? parent : number;
       const code = main.code.replace('-', '');
       const columns = [sci ? code.padEnd(6, '0') : code, main.label, auxiliary ? number.code : '', auxiliary ? number.label : ''];
