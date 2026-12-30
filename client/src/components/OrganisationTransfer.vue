@@ -1,13 +1,9 @@
 <template>
-  <section v-if="ready && (entity ? source : owned.length)" class="mt-5">
+  <section v-if="ready && (entity ? source : rows.length)" class="mt-5">
     <v-expansion-panels v-model="panel">
       <v-expansion-panel :title="$t(entity ? 'hoa.move' : 'hoa.transfers') + (rows.length ? ' (' + rows.length + ')' : '')">
         <v-expansion-panel-text>
-          <template v-if="!entity">
-            <p>{{ $t('hoa.receive') }}</p>
-            <div v-for="hoa in owned" :key="hoa._id">{{ hoa.name }} · <code>{{ hoa._id }}</code></div>
-          </template>
-          <template v-else-if="!rows.length">
+          <template v-if="entity && !rows.length">
             <v-select v-model="selection" class="mt-3" :items="choices" :label="$t('hoa.destination')" :disabled="busy" />
             <v-text-field v-if="selection === 'external'" v-model.trim="manual" :label="$t('hoa.identifier')" :hint="$t('hoa.find_identifier')" persistent-hint :disabled="busy" />
             <template v-if="valid">

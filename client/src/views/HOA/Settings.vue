@@ -23,6 +23,7 @@
       </v-tabs-window-item>
       <v-tabs-window-item value="properties">
         <HOAForm :hoaid="$route.params.hoaid" />
+        <OrganisationIdentifier class="mt-5" :id="$route.params.hoaid" />
       </v-tabs-window-item>
       <v-tabs-window-item v-if="professional" value="invoices">
         <EInvoices :hoaid="$route.params.hoaid" />
@@ -41,6 +42,7 @@
   </div>
 </template>
 <script>
+import OrganisationIdentifier from '@/components/OrganisationIdentifier.vue'
 import AuditLog from '@/components/AuditLog.vue'
 import HOAManagers from '../../components/HOAManagers.vue'
 import EInvoices from '../Condominium/EInvoices.vue'
@@ -62,6 +64,7 @@ export default {
     return { tab: this.$route.query.tab === 'invoices' ? 'invoices' : 'managers' }
   },
   components: {
+    OrganisationIdentifier,
     AuditLog,
     EInvoices,
     ConnectorAccounts,
