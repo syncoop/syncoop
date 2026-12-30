@@ -109,6 +109,22 @@ describe('Closing of a condominium', () => {
     ['situation', 'management', 'keysplit', 'works', 'openworks'].forEach((name) => expect(after[name], name).to.deep.equal(before[name]));
   });
 
+  if (process.env.TEST_ANNEX_PDF === '1') {
+    it('Should render all five annexes from the closed accounts', async function () {
+      this.timeout(150000);
+      const { renderAnnexes } = await import('../annexes.js');
+      const [position, management, keys, annual, ongoing] = await renderAnnexes(c, year._id);
+      expect(position).to.include('854,00€').and.include('1 236,00€');
+      expect(position.match(/Total 0,00€ 3 100,00€/g)).to.have.length(2);
+      expect(management).to.include('1 210,00€').and.include('210,00€');
+      expect(keys).to.include('990,00€').and.include('210,00€').and.match(/[-−] ?10,00€/);
+      expect(management + keys).not.to.include('Approuvé');
+      expect(annual).to.include('Roof 2 000,00€ 500,00€ 2 000,00€ 1 500,00€');
+      expect(ongoing).to.include('Total 2 000,00€ 0,00€ 500,00€ 2 000,00€ 1 500,00€ 0,00€');
+      expect(ongoing).to.include('Non renseignée');
+    });
+  }
+
   it('Should never change the closed year', async () => {
     const [entry] = await books.getEntries(year._id);
     expectCode(await books.write('601', '401', 5, { exercise: year._id, body: { date: year.todate } }), 'exercise_closed');
@@ -119,12 +135,26 @@ describe('Closing of a condominium', () => {
   });
 
   it('Should carry unfinished works through a second closing without distributing the surplus', async () => {
+    const revision = await books.call('PUT', '/budget/' + works._id, {
+      label: 'Roof revised', amount: 2300, type: 'exceptional', division: fraction, votedate: '2021-03-15'
+    });
+    expect(revision.status, JSON.stringify(revision.data)).to.equal(200);
+    const original = await getStatements();
+    for (const statement of [original.works, original.openworks]) {
+      expect(statement.lines[0]).to.include({ label: 'Roof', voted: 2000, votedate: null, done: 500, balance: 1500 });
+    }
     await confirmCalls();
     expect((await spend(400, { budget: works._id })).status).to.equal(200);
     await books.age();
     year = await books.getExercise();
     const before = await getStatements();
-    expect(before.openworks.total).to.include({ called: 2000, done: 900, balance: 1100 });
+    expect(before.works.total).to.include({ voted: 2300, called: 0, done: 400, balance: -400 });
+    expect(before.openworks.lines[0].votedate).to.equal('2021-03-15');
+    expect(before.openworks.total).to.include({ voted: 2300, called: 2000, done: 900, balance: 1100 });
+    expect(before.situation.funds.find(line => line.code === '12')).to.include({ previous: 1500, amount: 1100 });
+    expect(before.management.works.balance.actual).to.equal(before.works.total.balance);
+    expect(before.management.current.balance.previous).to.equal(before.keysplit.balance.previous);
+    expect(before.keysplit.balance.previous).to.equal(210);
     const closed = await close();
     expect(closed.status, JSON.stringify(closed.data)).to.equal(200);
     const expected = { ...EXPECTED, '12': 1100, '401': 1900 };
@@ -134,6 +164,18 @@ describe('Closing of a condominium', () => {
     const file = await books.get('/accounting/exercise/' + next._id + '/fec?validate=true');
     expect(file.validation, JSON.stringify(file.validation)).to.include({ valid: true, openingChecked: true });
   });
+
+  if (process.env.TEST_ANNEX_PDF === '1') {
+    it('Should distinguish annual and cumulative works on the second PDF', async function () {
+      this.timeout(150000);
+      const { renderAnnexes } = await import('../annexes.js');
+      const [position, , , annual, ongoing] = await renderAnnexes(c, year._id);
+      expect(position).to.include('1 500,00€ 1 100,00€');
+      expect(annual).to.match(/Roof revised 2 300,00€ 400,00€ [-−] ?400,00€/);
+      expect(ongoing).to.include('Roof revised 2 300,00€ 900,00€ 2 000,00€ 1 100,00€');
+      expect(ongoing).to.include('15/03/2021');
+    });
+  }
 
   it('Should divide the actual cost of the works once they are finished', async () => {
     expect((await spend(600, { budget: works._id })).status).to.equal(200);
@@ -159,5 +201,64 @@ describe('Closing of a condominium', () => {
     await mine.age(10);
     await container.get('accounting').confirmDueEntries();
     expect(await mine.getBalances()).to.deep.equal({ '401': 100, '450-1': -60, '450-2': -40 });
+  });
+});
+
+describe('Works annexes by date, account and allocation key', () => {
+  it('distinguishes a vote, an invoice and its payment, including unstarted projects', async function () {
+    this.timeout(180000);
+    const c = await createCondominium(new Date(Date.now() - 7 * 86400000));
+    const books = getBooks(c);
+    const category = await books.getCategory();
+    const current = await books.getExercise();
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const post = async (path, body) => {
+      const { status, data } = await books.call('POST', path, body);
+      expect(status, JSON.stringify(data)).to.equal(200);
+      return data;
+    };
+    const key = await post('/sharekey', { label: 'Ascenseur', shares: c.estates.map(({ _id }, index) => ({ item: _id, value: index + 1 })) });
+    const create = label => post('/budget', { label, type: 'exceptional', amount: 5000, votedate: yesterday, division: fraction });
+    expect((await books.call('POST', '/budget', {
+      label: 'Invalid date', type: 'exceptional', amount: 5000, votedate: '2025-02-29', division: fraction
+    })).status).to.equal(400);
+    const works = await create('Ascenseur A');
+    await create('Chantier sans facture');
+    const invoice = (budget, amount, division) => post('/expense', {
+      label: 'Travaux', budget, category, amount, division, fromdate: today, frequency: once
+    });
+    await invoice(works._id, 1234.56, { type: 'key', key: key._id });
+    const entries = await books.getEntries();
+    const payment = entries.find(entry => entry.type === 'payment' && entry.state === 'draft');
+    expect(payment, JSON.stringify(entries)).to.exist;
+    expect((await books.call('PUT', '/accounting/entry/' + payment._id + '/state', { state: 'confirmed' })).status).to.equal(200);
+    await invoice(works._id, 75, { type: 'equal' });
+    const path = '/accounting/exercise/' + current._id + '/statements';
+    const { openworks, works: annual } = await books.get(path);
+    expect(openworks.lines).to.have.length(2);
+    expect(annual.lines).to.have.length(1);
+    const line = openworks.lines.find(row => row.budget === works._id);
+    expect(line).to.include({ voted: 5000, paid: 1234.56, done: 1309.56, balance: -1309.56 });
+    expect(line.details.find(row => row.field === 'voted')).to.include({ date: yesterday, amount: 5000 });
+    expect(line.details.find(row => row.field === 'paid')).to.include({ date: today, amount: 1234.56, group: key._id });
+    expect(line.details.find(row => row.field === 'done' && row.group === key._id)).to.include({ date: today, code: '601', amount: 1234.56 });
+    expect(line.details.find(row => row.field === 'done' && row.type === 'equal').amount).to.equal(75);
+    if (process.env.TEST_ANNEX_PDF !== '1') return;
+    for (let i = 1; i <= 20; i++) {
+      const extra = await create('Lot-' + String(i).padStart(2, '0') + ' Réfection des façades et menuiseries extérieures');
+      await invoice(extra._id, i * 10, fraction);
+    }
+    const { renderAnnexes } = await import('../annexes.js');
+    const pages = await renderAnnexes(c, current._id, true);
+    const text = pages.join(' ');
+    const printedVote = yesterday.split('-').reverse().join('/');
+    expect(text.split(printedVote).length - 1).to.be.at.least(43);
+    expect(text).not.to.match(/\d{2}\/\d{2}\/\d{2} \d{2}/);
+    expect(text).to.include('Ascenseur').and.include('1 234,56€').and.include('3 409,56€');
+    for (let i = 1; i <= 20; i++) {
+      const label = 'Lot-' + String(i).padStart(2, '0');
+      expect(text.split(label).length - 1, label).to.equal(6);
+    }
   });
 });

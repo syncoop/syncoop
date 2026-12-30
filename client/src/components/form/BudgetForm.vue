@@ -13,6 +13,8 @@
                 :items="budgetTypes" item-title="label" item-value="value" :rules="$rules('required', $t('budget.type'))"></v-select>
               <v-text-field type="number" min="0" v-model="budget.amount" :disabled="sending" :label="$t('budget.amount')"
                 :rules="$rules('required', $t('budget.amount'))" required :prefix="locale.unit_money_acronym"></v-text-field>
+              <v-text-field v-if="budget.type === 'exceptional'" type="date" :model-value="budget.votedate" :disabled="sending"
+                :label="$t('books.voteDate')" clearable @update:model-value="budget.votedate = $event || null"></v-text-field>
               <v-expansion-panels multiple v-model="panel">
                 <v-expansion-panel key="0">
                   <v-expansion-panel-title>{{ $t('expense.division.title') }}</v-expansion-panel-title>

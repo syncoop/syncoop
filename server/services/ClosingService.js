@@ -117,7 +117,7 @@ export default class ClosingService {
       if (!call || call.reversedby || (refund && !refund.reversedby)) {
         return [];
       }
-      return fundraising.budgets.map((budget, index) => ({ budget, estate, amount: call.splits[index + 1]?.credit || 0, exercise: call.exercise }));
+      return fundraising.budgets.map((budget, index) => ({ budget, estate, amount: call.splits[index + 1]?.credit || 0, exercise: call.exercise, date: call.date }));
     })));
   }
 
@@ -432,7 +432,7 @@ export default class ClosingService {
     const drafts = (await this.container.get('accounting').getAllEntriesOnExercise(condo._id, exercise._id)).filter(({ state, type, date }) => state === 'draft' && type !== 'closing' && toDay(date) <= toDay(exercise.todate));
     const keys = await this.container.get('sharekey').getAll(condo._id);
     return {
-      exercise, previous: previous && { _id: previous._id, label: previous.label }, year, drafts: drafts.length,
+      exercise, previous: previous && { _id: previous._id, label: previous.label, approval: previous.approval?.state }, year, drafts: drafts.length,
       keys: keys.map(({ _id, label }) => ({ _id, label })),
       numbers: data.numbers.filter(({ nclass, code, condo: owner }) => nclass === 'expense' && !owner && !WORKS_CODES.test(code)).map(({ _id, code, label }) => ({ _id, code, label })).sort((a, b) => a.code.localeCompare(b.code)),
       voted: Object.fromEntries([0, 1, 2].map((count) => [year + count, voted.get(year + count) || []])),
@@ -493,9 +493,9 @@ export default class ClosingService {
     if (!exercise) {
       return [];
     }
-    return this.getExerciseEntries(data, exercise).filter(({ type }) => !TRANSFERS.includes(type)).flatMap(({ splits, expense, funding }) => splits.map(({ accountnumber, debit = 0, credit = 0 }) => {
+    return this.getExerciseEntries(data, exercise).filter(({ type }) => !TRANSFERS.includes(type)).flatMap(({ date, splits, expense, funding }) => splits.map(({ accountnumber, debit = 0, credit = 0 }) => {
       const { nclass } = data.number(accountnumber);
-      return { number: accountnumber, nclass, amount: roundAmount(nclass === 'expense' ? debit - credit : credit - debit), expense: data.expenses.get(String(expense)), funding };
+      return { date, number: accountnumber, nclass, amount: roundAmount(nclass === 'expense' ? debit - credit : credit - debit), expense: data.expenses.get(String(expense)), funding };
     })).filter(({ nclass }) => RESULT_CLASSES.includes(nclass));
   }
 
@@ -596,15 +596,21 @@ export default class ClosingService {
         const { code, label, nclass } = data.number(number);
         return { number, code, label, nclass, ...amounts };
       }).sort((a, b) => a.code.localeCompare(b.code));
-      const [type, selected] = group.split(':');
       return {
-        group, label: keys.find(({ _id }) => isSame(_id, group))?.label, type: ['general', 'fraction', 'equal', 'resident'].includes(type) ? type : 'key',
-        nums: selected?.split(',').map((estateid) => data.estates.find(({ _id }) => isSame(_id, estateid))?.num), lines,
+        ...this.describeGroup(data, group), label: keys.find(({ _id }) => isSame(_id, group))?.label, lines,
         net: Object.fromEntries(fields.map((field) => [field, sum(lines.map((line) => (line.nclass === 'income' ? -1 : 1) * line[field]))]))
       };
     }).sort((a, b) => (b.group === GENERAL) - (a.group === GENERAL) || String(a.label || a.group).localeCompare(String(b.label || b.group)));
     const net = Object.fromEntries(fields.map((field) => [field, sum(list.map((item) => item.net[field]))]));
     return { groups: list, net, provisions, balance: { previous: roundAmount(provisions.previous - net.previous), actual: roundAmount(provisions.actual - net.actual) } };
+  }
+
+  describeGroup(data, group) {
+    const [type, selected] = group.split(':');
+    return {
+      group, type: ['general', 'fraction', 'equal', 'resident'].includes(type) ? type : 'key',
+      nums: selected?.split(',').map(estateid => data.estates.find(({ _id }) => isSame(_id, estateid))?.num)
+    };
   }
 
   /** Annex 4 with the movements of the year, or annex 5 with everything about the works which are not finished at its end. */
@@ -613,26 +619,70 @@ export default class ClosingService {
     const isKnown = (item) => known.has(item.exercise.toString());
     const entries = data.entries.filter((entry) => isKnown(entry) && !TRANSFERS.includes(entry.type));
     const calls = this.getAllCalls(data).filter(isKnown);
-    const total = (list, test) => sum(list.flatMap(({ splits }) => splits).filter(({ accountnumber }) => test(data.number(accountnumber))).map(({ debit = 0, credit = 0 }) => debit - credit));
-    const build = (budget, list) => ({
-      budget: budget?._id, label: budget?.label, voted: budget?.amount ?? 0, date: budget?.lastupdate, finished: budget?.finished,
-      done: total(list, ({ nclass }) => nclass === 'expense'), paid: -total(list, ({ nclass }) => nclass === 'financial'),
-      called: budget ? sum([...calls.filter((call) => isSame(call.budget, budget._id)), ...this.getFundingParts({ ...data, entries }, budget)].map(({ amount }) => amount)) : 0,
-      expected: budget ? sum(data.fundings.filter((item) => isSame(item.budget, budget._id) && toDay(item.date) <= toDay(exercise.todate)).map((item) => item.amount - getReceived(item, exercise.todate))) : 0
-    });
-    const works = data.budgets.filter(({ type }) => type === 'exceptional').map((budget) => build(budget, entries.filter(({ expense }) => isSame(data.expenses.get(String(expense))?.budget, budget._id))));
+    const fields = ['voted', 'paid', 'done', 'called', 'expected'];
+    const build = (budget, other = []) => {
+      const snapshot = exerciseid => budget?.history?.find(item => isSame(item.exercise, exerciseid));
+      const saved = exercise.state === 'closed' && snapshot(exercise._id);
+      const vote = saved || budget;
+      const groups = new Map();
+      const record = (field, amount, date, source, account) => {
+        if (!amount) return;
+        const group = this.getGroup({ expense: source });
+        const day = date ? toDay(date).toISOString().slice(0, 10) : null;
+        const key = [field, group, day, account?.code, account?.label].join('|');
+        const row = groups.get(key) || { field, date: day, code: account?.code, label: account?.label, ...this.describeGroup(data, group), amount: 0 };
+        row.amount = roundAmount(row.amount + amount);
+        groups.set(key, row);
+      };
+      if (budget) {
+        record('voted', vote.amount, vote.votedate, vote.division ? vote : budget);
+        for (const call of calls.filter(item => isSame(item.budget, budget._id))) {
+          const previous = snapshot(call.exercise);
+          record('called', call.amount, call.date, previous?.division ? previous : budget, data.find('702'));
+        }
+        const financing = data.fundings.filter(item => isSame(item.budget, budget._id));
+        for (const item of financing.filter(item => toDay(item.date) <= toDay(exercise.todate))) {
+          record('expected', item.amount - getReceived(item, exercise.todate), item.date, item, { label: item.label });
+        }
+        for (const entry of entries) {
+          const expense = data.expenses.get(String(entry.expense));
+          const funding = entry.funding && financing.find(item => isSame(entry.funding, item._id));
+          if (!funding && !isSame(expense?.budget, budget._id)) continue;
+          for (const { accountnumber, debit = 0, credit = 0 } of entry.splits) {
+            const account = data.number(accountnumber);
+            if (funding) {
+              if (FUNDING_CODES.includes(account.code)) record('called', credit - debit, entry.date || exercise.todate, funding, account);
+            } else if (account.nclass === 'expense') {
+              record('done', debit - credit, entry.date, expense, account);
+            } else if (account.nclass === 'financial') {
+              record('paid', credit - debit, entry.date, expense, account);
+            }
+          }
+        }
+      }
+      for (const item of other) {
+        const source = item.expense || data.fundings.find(funding => isSame(funding._id, item.funding));
+        record(item.nclass === 'expense' ? 'done' : 'called', item.amount, item.date, source, data.number(item.number));
+      }
+      const details = [...groups.values()].filter(row => row.amount).sort((a, b) =>
+        fields.indexOf(a.field) - fields.indexOf(b.field) || String(a.date).localeCompare(String(b.date)));
+      return {
+        budget: budget?._id, label: saved?.label ?? budget?.label, finished: budget?.finished,
+        date: vote?.lastupdate, votedate: vote?.votedate ?? null,
+        details, ...Object.fromEntries(fields.map(field => [field, sum(details.filter(row => row.field === field).map(row => row.amount))]))
+      };
+    };
+    const works = data.budgets.filter(({ type }) => type === 'exceptional').map(budget => build(budget));
     const lines = isYear
       ? works.filter(({ done, called }) => done !== 0 || called !== 0)
-      : works.filter(({ finished, done, called }) => !(finished && toDay(finished) <= toDay(exercise.todate)) && (done !== 0 || called !== 0));
+      : works.filter(({ finished, done, called, paid, expected, votedate }) => !(finished && toDay(finished) <= toDay(exercise.todate)) &&
+        (done || called || paid || expected || (votedate && toDay(votedate) <= toDay(exercise.todate))));
     if (isYear) {
       // Exceptional expenses which are in no works, and what pays for them such as the calls for a loan
       const movements = this.getMovements(data, exercise).filter((item) => this.isWorks(data, item));
-      const paidby = sum(movements.filter((item) => item.nclass === 'income' && data.number(item.number).code !== '702' && !(item.funding && FUNDING_CODES.includes(data.number(item.number).code))).map(({ amount }) => amount));
+      const paidby = movements.filter((item) => item.nclass === 'income' && data.number(item.number).code !== '702' && !(item.funding && FUNDING_CODES.includes(data.number(item.number).code)));
       const others = movements.filter((item) => item.nclass === 'expense' && !data.budgets.some(({ _id, type }) => type === 'exceptional' && isSame(_id, item.expense?.budget)));
-      const done = sum(others.map(({ amount }) => amount));
-      if (done !== 0 || paidby !== 0) {
-        lines.push({ ...build(undefined, []), done, called: paidby });
-      }
+      if (others.length || paidby.length) lines.push(build(undefined, [...others, ...paidby]));
     }
     const result = lines.map((line) => ({ ...line, balance: roundAmount(line.called - line.done) }));
     return { lines: result, total: Object.fromEntries(['voted', 'paid', 'done', 'called', 'balance', 'expected'].map((field) => [field, sum(result.map((line) => line[field]))])) };

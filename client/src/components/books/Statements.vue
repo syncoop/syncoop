@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="annexes">
     <h2 class="text-title-large mb-2">1. {{ $t('books.situation') }}</h2>
     <StatementTable v-for="part in situation" :key="part.title" :title="part.title" :columns="yearColumns" :sections="part.sections" />
 
@@ -13,15 +13,18 @@
     <h2 class="text-title-large mb-2">4. {{ $t('books.works') }}</h2>
     <StatementTable v-if="statements.works.lines.length > 0" :title="$t('books.work')" :columns="workColumns" :sections="getWorks(statements.works)" />
     <p v-else class="mb-6">{{ $t('books.nothing') }}</p>
+    <WorksDetails :lines="statements.works.lines" :keys="statements.keys" annual />
 
     <h2 class="text-title-large mb-2">5. {{ $t('books.openworks') }}</h2>
     <StatementTable v-if="statements.openworks.lines.length > 0" :title="$t('books.work')" :columns="openColumns" :sections="getWorks(statements.openworks)" />
     <p v-else class="mb-6">{{ $t('books.nothing') }}</p>
+    <WorksDetails :lines="statements.openworks.lines" :keys="statements.keys" />
   </div>
 </template>
 
 <script>
 import StatementTable from './StatementTable.vue'
+import WorksDetails from './WorksDetails.vue'
 
 const getLine = line => ({ ...line, label: line.owner ? line.owner + ' (' + line.code + ')' : line.code + ' ' + line.label })
 
@@ -29,7 +32,8 @@ const getLine = line => ({ ...line, label: line.owner ? line.owner + ' (' + line
 export default {
   name: 'Statements',
   components: {
-    StatementTable
+    StatementTable,
+    WorksDetails
   },
   props: ['statements'],
   computed: {
@@ -42,7 +46,9 @@ export default {
     budgetColumns () {
       const { year } = this.statements
       return [
-        { key: 'previous', label: this.$t('books.approved', { year: year - 1 }) },
+        { key: 'previous', label: this.statements.previous?.approval === 'approved'
+          ? this.$t('books.approved', { year: this.statements.previous.label })
+          : this.statements.previous?.label || this.$t('books.previous') },
         { key: 'voted', label: this.$t('books.voted', { year }) },
         { key: 'actual', label: this.$t('books.actual', { year }) },
         { key: 'next', label: this.$t('books.voted', { year: year + 1 }) },
@@ -57,13 +63,12 @@ export default {
       return this.hasForecast ? this.budgetColumns.toSpliced(3, 0, { key: 'forecast', label: this.$t('books.forecast') }) : this.budgetColumns
     },
     workColumns () {
-      return [
-        { key: 'day', label: this.$t('books.votedate'), text: true },
-        ...['voted', 'paid', 'done', 'called', 'balance'].map(key => ({ key, label: this.$t('books.work_' + key) }))
-      ]
+      return ['voted', 'done', 'called', 'balance'].map(key => ({ key, label: this.$t('books.work_' + key) }))
     },
     openColumns () {
-      return [...this.workColumns, { key: 'expected', label: this.$t('books.work_expected') }]
+      return ['voted', 'paid', 'done', 'called', 'balance', 'expected'].map((key, index) => ({
+        key, label: 'ABCDEF'[index] + ' · ' + this.$t('books.work_' + key)
+      }))
     },
     situation () {
       const { totals, ...sides } = this.statements.situation
@@ -95,7 +100,14 @@ export default {
       return [
         ...groups.map(group => ({
           title: (group.label || this.$t('books.group_' + group.type)) + (group.nums ? ' (' + this.$t('books.estates', { list: group.nums.join(', ') }) + ')' : ''),
-          lines: group.lines.map(getLine),
+          lines: group.lines.map(line => {
+            const row = getLine(line)
+            // Products are deducted when computing the net charges by share key.
+            if (line.nclass === 'income') {
+              for (const { key } of this.budgetColumns) row[key] = -row[key]
+            }
+            return row
+          }),
           total: { label: this.$t('books.net'), ...group.net }
         })),
         { lines: [], total: { label: this.$t('books.net_total'), ...net } },
@@ -107,10 +119,21 @@ export default {
   methods: {
     getWorks ({ lines, total }) {
       return [{
-        lines: lines.map(line => ({ ...line, label: line.label || this.$t('books.otherworks'), day: line.date ? this.$date(line.date) : '' })),
+        lines: lines.map(line => ({ ...line, label: line.label || this.$t('books.otherworks') })),
         total: { label: this.$t('books.total'), ...total }
       }]
     }
   }
 }
 </script>
+
+<style scoped>
+@media print {
+  .annexes > h2:not(:first-child) {
+    break-before: page;
+  }
+  .annexes > h2 {
+    break-after: avoid;
+  }
+}
+</style>

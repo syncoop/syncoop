@@ -64,7 +64,7 @@ export default class BudgetService {
   async recordHistory(condoid, exerciseid) {
     this.logger.info('Recording the budgets of exercise #' + exerciseid);
     for (const budget of await this.getAll(condoid)) {
-      await budgets.setHistory(budget.condo, budget._id, id(exerciseid.toString()), budget.amount);
+      await budgets.setHistory(budget.condo, budget._id, id(exerciseid.toString()), budget);
     }
   }
 

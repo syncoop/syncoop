@@ -105,6 +105,11 @@ describe('Loans and subsidies', () => {
     expect(management.works.balance.actual).to.equal(4800);
     expect(yearly.total).to.include({ done: 6000, called: 10800, balance: 4800 });
     expect(openworks.total).to.include({ voted: 10000, done: 4000, called: 8800, balance: 4800, expected: 1500 });
+    const { details } = openworks.lines[0];
+    expect(details.filter(row => row.field === 'called').map(row => [row.code, row.amount]).sort())
+      .to.deep.equal([['702', 2000], ['711', 800], ['712', 6000]]);
+    expect(details.find(row => row.field === 'expected')).to.include({ label: 'Region', amount: 1500 });
+    for (const row of details.filter(row => row.field !== 'voted')) expect(row.date).to.match(/^\d{4}-\d{2}-\d{2}$/);
     expectCode(await t.books.call('DELETE', '/funding/' + loan._id), 'funding_used');
   });
 

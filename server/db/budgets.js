@@ -6,7 +6,12 @@ import * as models from './models.js';
 const Joi = BaseJoi.extend(joiObjectId);
 
 const budgettype = Joi.string().required().valid('regular', 'exceptional', 'worksfund');
+const voteDate = Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).custom((value, helpers) => {
+  const day = new Date(value);
+  return Number.isFinite(day.getTime()) && day.toISOString().startsWith(value) ? value : helpers.error('any.invalid');
+});
 const pubschema = Joi.object().keys({
+  votedate: voteDate.allow(null),
   label: Joi.string().required(),
   type: budgettype,
   amount: Joi.number().required(),
@@ -18,6 +23,10 @@ const schema = pubschema.keys({
   finished: Joi.date(), // Of the works, once their cost is divided between the owners
   history: Joi.array().items(Joi.object().keys({
     exercise: Joi.objectId().mongoid().required(),
+    label: Joi.string(),
+    votedate: voteDate.allow(null),
+    division: models.division,
+    lastupdate: Joi.date(),
     amount: Joi.number().required()
   })).required()
 });
@@ -57,9 +66,10 @@ function update(condoid, budgetid, budget) {
 }
 
 /** Keep the amount of a budget for an accounting year, instead of the previous one if it was already recorded. */
-async function setHistory(condoid, budgetid, exerciseid, amount) {
+async function setHistory(condoid, budgetid, exerciseid, { amount, type, label, lastupdate, votedate, division }) {
+  const snapshot = { exercise: exerciseid, amount, ...(type === 'exceptional' && { label, lastupdate, votedate: votedate ?? null, division }) };
   await budgets.update({ condo: condoid, _id: budgetid }, { $pull: { history: { exercise: exerciseid } } });
-  return budgets.update({ condo: condoid, _id: budgetid }, { $push: { history: { exercise: exerciseid, amount } } });
+  return budgets.update({ condo: condoid, _id: budgetid }, { $push: { history: snapshot } });
 }
 
 function setFinished(condoid, budgetid, finished) {

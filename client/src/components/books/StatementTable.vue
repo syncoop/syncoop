@@ -50,6 +50,10 @@ export default {
   break-inside: avoid;
 }
 
+.statement td:first-child {
+  overflow-wrap: anywhere;
+}
+
 /* The widest tables have to fit on a printed page */
 .pdf .statement :is(th, td) {
   padding: 0 6px;
