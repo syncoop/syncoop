@@ -1,5 +1,5 @@
 // Use the built application in a real browser, with its own database: every page is opened, and the main actions are done with the mouse and the keyboard.
-// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example|captures|guides|tours|firststeps: only this part]
+// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example|captures|guides|tours|firststeps|auth: only this part]
 import { execFileSync, spawn } from 'node:child_process';
 import { createCipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -2508,6 +2508,8 @@ async function runScenarios(terms, processing) {
     problems.push(...failures.filter(message => !/HTTP 401 \S+\/(condominium\/list|hoa\/list\?options=true)$/.test(message)));
     await modern.page.browserContext().close();
   });
+
+  if (only === 'auth') return;
 
   await step('slow page', async () => {
     const isShown = (selector) => user.page.evaluate((selector) => !!document.querySelector(selector), selector);

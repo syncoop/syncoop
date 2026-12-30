@@ -22,6 +22,8 @@
 </template>
 
 <script>
+import { mapStores } from 'pinia'
+import { useAuthStore } from '@/store/auth'
 import GuidedTour from '@/components/GuidedTour.vue'
 import UserFirstSteps from '@/components/UserFirstSteps.vue'
 import OrganisationTransfer from '@/components/OrganisationTransfer.vue'
@@ -32,16 +34,21 @@ import Hoas from '../../components/HOAs.vue'
 import Condominiums from '../../components/Condominiums.vue'
 
 export default {
-  data: () => ({ ready: false, portfolioSize: null, hoas: [], personalEnabled: false }),
+  data: () => ({ loaded: false, portfolioSize: null, hoas: [], personalEnabled: false }),
+  computed: {
+    ...mapStores(useAuthStore),
+    ready () {
+      return this.loaded && !!this.authStore.user
+    }
+  },
   async mounted () {
     try {
       const { hoas, personalEnabled } = await HOAService.getHOAs()
       this.hoas = hoas
       this.personalEnabled = personalEnabled
+      this.loaded = true
     } catch (error) {
       UIService.showRestError(error, this.$t('error.dataloading'))
-    } finally {
-      this.ready = true
     }
   },
   components: {
