@@ -1,5 +1,5 @@
 <template>
-  <div v-if="missingAddress || empty || suggestSecurity" class="mb-5">
+  <div v-if="missingAddress || empty || missingSecurity" class="mb-5">
     <v-btn v-if="hidden" variant="text" size="small" prepend-icon="mdi-school-outline" @click="toggle">
       {{ $t('guide.title') }}
     </v-btn>
@@ -9,15 +9,15 @@
         <v-btn variant="text" size="small" @click="toggle">{{ $t('guide.hide') }}</v-btn>
       </v-card-title>
       <v-card-text v-if="done !== null" class="pb-0">
-        <v-progress-linear :model-value="done * 50" color="primary" height="8" rounded class="mb-2"
+        <v-progress-linear :model-value="done / total * 100" color="primary" height="8" rounded class="mb-2"
           :aria-label="$t('guide.title')" />
-        {{ $t('guide.progress', { done, total: 2 }) }}
+        {{ $t('guide.progress', { done, total }) }}
       </v-card-text>
       <v-list density="compact">
         <v-list-item v-if="missingAddress" to="/user/profile" prepend-icon="mdi-map-marker-outline" append-icon="mdi-chevron-right">
           {{ $t('guide.address') }}
         </v-list-item>
-        <v-list-item v-if="suggestSecurity" to="/user/security" prepend-icon="mdi-shield-key-outline" append-icon="mdi-chevron-right">
+        <v-list-item v-if="missingSecurity" to="/user/security" prepend-icon="mdi-shield-key-outline" append-icon="mdi-chevron-right">
           {{ $t('guide.protect') }}
         </v-list-item>
         <v-list-item v-if="empty" prepend-icon="mdi-arrow-down">
@@ -37,12 +37,13 @@ const props = defineProps({ portfolioSize: Number, personalEnabled: Boolean })
 const storage = 'user-first-steps-' + useAuthStore().user._id
 const hidden = ref(localStorage.getItem(storage) === 'hidden')
 const missingAddress = ref(null)
+const missingSecurity = ref(null)
+const total = 3
 const empty = computed(() => props.portfolioSize === 0)
 const done = computed(() => {
-  if (props.portfolioSize == null || missingAddress.value === null) return null
-  return Number(!missingAddress.value) + Number(!empty.value)
+  if (props.portfolioSize == null || missingAddress.value === null || missingSecurity.value === null) return null
+  return total - [missingAddress.value, empty.value, missingSecurity.value].filter(Boolean).length
 })
-const suggestSecurity = ref(false)
 
 function toggle () {
   hidden.value = !hidden.value
@@ -55,6 +56,6 @@ UserService.getProfile().then(({ contact }) => {
   missingAddress.value = ['street', 'postalcode', 'city', 'country'].some(key => !contact.address?.[key]?.trim())
 }).catch(() => {})
 UserService.call('get', 'security').then(({ twofactor, passkeys }) => {
-  suggestSecurity.value = !twofactor.enabled && passkeys.length === 0
+  missingSecurity.value = !twofactor.enabled && passkeys.length === 0
 }).catch(() => {})
 </script>

@@ -2280,7 +2280,7 @@ try {
     await page.setViewport({ width: 375, height: 720 });
     await user.go('/user/dashboard');
     await user.expect('Compléter votre adresse');
-    await user.expect('0 sur 2');
+    await user.expect('0 sur 3');
     await user.expect('Ajouter une clé');
     await user.expect('votre premier espace');
     await user.press('Masquer');
@@ -2292,13 +2292,21 @@ try {
     await page.reload({ waitUntil: 'networkidle0' });
     await user.expect('votre premier espace');
     if ((await user.text()).includes('Compléter votre adresse')) throw new Error('Address still requested');
-    await user.expect('1 sur 2');
+    await user.expect('1 sur 3');
+    await db.collection('users').updateOne({ username }, { $set: { 'twofactor.enabled': true } });
+    await page.reload({ waitUntil: 'networkidle0' });
+    await user.expect('2 sur 3');
+    if ((await user.text()).includes('Ajouter une clé')) throw new Error('Two-factor authentication ignored');
     await db.collection('users').updateOne({ username: 'admin' }, { $set: { 'contact.address': address } });
     const adminSession = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
     const admin = await openPage(JSON.stringify(adminSession));
     await admin.go('/user/dashboard');
-    await admin.expect('2 sur 2');
+    await admin.expect('2 sur 3');
     if ((await admin.text()).includes('votre premier espace')) throw new Error('Portfolio is already populated');
+    await db.collection('passkeys').insertOne({ user: new ObjectId(adminSession._id), name: 'Test', credential: 'firststeps' });
+    await admin.page.reload({ waitUntil: 'networkidle0' });
+    await admin.expect('Compte');
+    if (/premiers pas|ajouter une clé/i.test(await admin.text())) throw new Error('Completed checklist still visible');
   } else if (only === 'tours') {
     const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
     const user = await openPage(JSON.stringify(session));
