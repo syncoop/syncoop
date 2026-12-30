@@ -31,12 +31,14 @@
       </v-tabs-window-item>
       <v-tabs-window-item value="properties" v-if="condoStore.hasWritePermission">
         <CondoForm :condoid="$route.params.condoid" />
+        <OrganisationTransfer :key="$route.params.condoid" :entity="condoStore.properties" />
       </v-tabs-window-item>
     </v-tabs-window>
   </div>
 </template>
 
 <script>
+import OrganisationTransfer from '@/components/OrganisationTransfer.vue'
 import Governance from '@/components/Governance.vue'
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
@@ -54,6 +56,7 @@ export default {
   }),
   name: 'CondoDetails',
   components: {
+    OrganisationTransfer,
     Governance,
     Estates,
     Estatesets,

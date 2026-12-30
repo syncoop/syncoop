@@ -4,6 +4,7 @@
     <Condominiums :personal-enabled="personalEnabled" />
     <h3 class="text-headline-large mt-8 mb-5">{{ $t('hoa.title') }}</h3>
     <Hoas :hoas="hoas" />
+    <OrganisationTransfer v-if="hoas.length" :organisations="hoas" />
     <h3 class="text-headline-large mt-8 mb-5">{{ $t('user.account') }}</h3>
     <div class="card-grid">
       <LinkCard :title="$t('ops.support')" :text="$t('ops.supportHelp')" icon="mdi-lifebuoy" to="/user/support" :action="$t('form.view')" />
@@ -17,6 +18,7 @@
 </template>
 
 <script>
+import OrganisationTransfer from '@/components/OrganisationTransfer.vue'
 import LinkCard from '@/components/LinkCard.vue'
 import HOAService from '@/services/HOAService'
 import UIService from '@/services/UIService'
@@ -35,6 +37,7 @@ export default {
     }
   },
   components: {
+    OrganisationTransfer,
     LinkCard,
     Hoas,
     Condominiums

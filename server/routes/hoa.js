@@ -1,4 +1,5 @@
 import { officeRoutes } from './office.js';
+import { pendingTransfers, requestTransfer, decideTransfer } from '../services/transfers.js';
 import { allocate } from '../services/subscriptions.js';
 import config from '../config.js';
 import { getOrganisation } from '../services/PlanService.js';
@@ -9,6 +10,17 @@ export default function (app, container) {
   const authService = container.get('authentication');
   const hoas = container.get('hoa');
   officeRoutes(app, container);
+
+  const owner = (req, res, next) => hoas.checkHOAWritePermissions(req, res, next);
+  app.get('/hoa/transfers', authService.authenticateAccessToken, (req, res) => {
+    pendingTransfers(req.user).then(rows => res.json(rows)).catch(error => sendError(res, error));
+  });
+  app.post('/hoa/:hoaid/transfers', authService.authenticateAccessToken, owner, (req, res) => {
+    requestTransfer(req.hoa, req.user, req.body || {}).then(result => res.json(result)).catch(error => sendError(res, error));
+  });
+  app.put('/hoa/:hoaid/transfers/:request', authService.authenticateAccessToken, owner, (req, res) => {
+    decideTransfer(req.hoa, req.user, req.params.request, req.body?.state).then(result => res.json(result)).catch(error => sendError(res, error));
+  });
 
   const trackHOA = function (req, hoa, action) {
     container.get('track').create({

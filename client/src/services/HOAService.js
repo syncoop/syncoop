@@ -49,6 +49,18 @@ class HOAService extends BaseService {
       .then(this.returnResponse)
   }
 
+  transfers () {
+    return this.api.get(API_URL + 'transfers').then(this.returnResponse)
+  }
+
+  transfer (hoa, condo, target) {
+    return this.api.post(API_URL + hoa + '/transfers', { condo, target }).then(this.returnResponse)
+  }
+
+  decideTransfer (hoa, request, state) {
+    return this.api.put(API_URL + hoa + '/transfers/' + request, { state }).then(this.returnResponse)
+  }
+
   ensurePersonal (address, processing) {
     return this.api.put(API_URL + 'personal', { address, processing, language: useLangStore().language }).then(this.returnResponse)
   }

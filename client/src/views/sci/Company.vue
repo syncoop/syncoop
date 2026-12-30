@@ -22,6 +22,7 @@
             <v-btn color="error" variant="text" @click="removeCompany">{{ $t('form.delete.button') }}</v-btn>
           </v-card-actions>
         </v-card>
+        <OrganisationTransfer v-if="canWrite" :key="condoid" :entity="condoStore.properties" />
       </v-tabs-window-item>
 
       <v-tabs-window-item value="associates">
@@ -150,6 +151,7 @@
 </template>
 
 <script>
+import OrganisationTransfer from '@/components/OrganisationTransfer.vue'
 import BookletDialog from '@/components/BookletDialog.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
@@ -171,6 +173,7 @@ export default {
   name: 'SCICompany',
   mixins: [sci, pictures],
   components: {
+    OrganisationTransfer,
     BookletDialog,
     PrivateFiles,
     PropertyCard,
