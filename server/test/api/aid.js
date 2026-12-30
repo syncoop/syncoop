@@ -39,7 +39,8 @@ describe('Housing benefits of the tenants', () => {
     await container.get('sci').runDaily();
     await container.get('sci').runDaily();
     const { data: notifications } = await api('GET', '/notification/user?limit=20', { token: s.admin.token });
-    expect(notifications.filter(({ title }) => title === 'notif.aidarrears')).to.have.length(1);
+    expect(notifications.filter(({ title }) => title === 'notif.aidurgent')).to.have.length(1);
+    expect(notifications.map(({ title }) => title)).not.to.include('notif.aidarrears');
     expect((await step('settled')).status).to.equal(400);
     expect((await step('arrears')).status).to.equal(200);
     expect((await get()).aidstate.arrears).to.have.property('reported');

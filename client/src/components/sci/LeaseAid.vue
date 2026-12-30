@@ -44,7 +44,7 @@ export default {
           key: 'rent', title: text('rent', { year: rent.year }), done: rent.done, value: rent.year,
           text: rent.done ? text('rent_done', { year: rent.year }) : text('rent_text', { rent: this.getAmount(rent.rent), charges: this.getAmount(rent.charges) })
         },
-        arrears && {
+        arrears && (arrears.reported || this.lease.aidstate.reminder === 'aid_arrears') && {
           key: 'arrears', title: text('arrears'), done: !!arrears.reported, months: arrears.months,
           text: arrears.reported ? text('arrears_done', { date: formatDay(arrears.reported) }) : text(this.lease.aid.direct ? 'arrears_direct' : 'arrears_free', { since: formatDay(arrears.since), limit: formatDay(arrears.limit) })
         },

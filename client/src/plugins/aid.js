@@ -17,10 +17,15 @@ const en = {
     deadlines: { aid_rent: 'Declare the rent of July to the benefit office: {label}' }
   },
   task: {
+    aid_friendly: 'Check the payment and send a friendly rent reminder to {label}',
+    aid_contact: 'Contact {label} to discuss the outstanding rent',
     aid_rent: 'Declare the rent of July to the benefit office: {label}', aid_arrears: 'Report the unpaid rents to the benefit office: {label}', aid_settled: 'Tell the benefit office that the debt is paid: {label}',
     aid_departure: 'Report the departure to the benefit office: {label}'
   },
-  notif: { aidarrears: 'Unpaid rents to report', aidarrears_descr: 'The tenant receives a housing benefit, and the debt reached the limit.' }
+  notif: {
+    aidarrears: 'Upcoming rent reporting deadline', aidarrears_descr: 'Check the unpaid balance and the reporting deadline in the lease.',
+    aidurgent: 'Urgent: unpaid rent to report', aidurgent_descr: 'Check the latest payments. If the debt is still outstanding, report it to the Caf or MSA promptly.'
+  }
 }
 
 const fr = {
@@ -41,10 +46,15 @@ const fr = {
     deadlines: { aid_rent: 'Déclarer le loyer de juillet à la Caf ou à la MSA : {label}' }
   },
   task: {
+    aid_friendly: 'Vérifier le paiement et envoyer une relance amiable à {label}',
+    aid_contact: 'Contacter {label} pour faire le point sur le loyer en retard',
     aid_rent: 'Déclarer le loyer de juillet à la Caf ou à la MSA : {label}', aid_arrears: 'Signaler les loyers impayés à la Caf ou à la MSA : {label}', aid_settled: 'Prévenir la Caf ou la MSA que la dette est payée : {label}',
     aid_departure: 'Signaler le départ à la Caf ou à la MSA : {label}'
   },
-  notif: { aidarrears: 'Loyers impayés à signaler', aidarrears_descr: 'Le locataire reçoit une aide au logement, et la dette a atteint le seuil.' }
+  notif: {
+    aidarrears: 'Impayé de loyer à signaler en priorité', aidarrears_descr: 'Vérifiez le solde restant dû et la date limite de signalement dans le bail.',
+    aidurgent: 'Urgent : loyer impayé à signaler', aidurgent_descr: 'Vérifiez les derniers encaissements. Si la dette persiste, signalez-la rapidement à la Caf ou à la MSA.'
+  }
 }
 
 export default { en, fr }

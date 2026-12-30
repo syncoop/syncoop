@@ -64,7 +64,23 @@ export function getArrears(getDebt, days, today) {
       since = limit;
     }
   }
-  return since && { since, limit: addMonths(since, REPORT_MONTHS) };
+  if (!owing) return {};
+  // The first overdue day is J+1. Partial payments do not restart the clock.
+  const arrears = since && { since, limit: addMonths(since, REPORT_MONTHS) };
+  let reminder;
+  if (since && today >= addDays(owing, 29)) reminder = 'aid_arrears';
+  else if (today >= addDays(owing, 14)) reminder = 'aid_contact';
+  else if (today >= addDays(owing, 6)) reminder = 'aid_friendly';
+  return { arrears, reminder };
+}
+
+/** Send only the most urgent outstanding reminder, even after missed daily runs. */
+export function getAidNotice(arrears, noticed, today) {
+  if (!arrears || arrears.reported) return;
+  const urgent = addDays(arrears.limit, -5);
+  const priority = addDays(arrears.limit, -15);
+  if (today >= urgent) return noticed >= urgent ? undefined : 'aidurgent';
+  if (today >= priority && !(noticed >= priority)) return 'aidarrears';
 }
 
 /** The rent of July, declared from July until March. Undefined when nothing is expected for this lease. */

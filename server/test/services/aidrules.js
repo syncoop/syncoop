@@ -25,7 +25,7 @@ describe('Rules of the housing benefits', () => {
   it('Should find since when a debt has to be reported', () => {
     const get = (debts, today) => {
       const days = Object.keys(debts);
-      const found = rules.getArrears((date) => debts[days.findLast((item) => day(item) <= date)] || 0, days.map(day), day(today));
+      const { arrears: found } = rules.getArrears((date) => debts[days.findLast((item) => day(item) <= date)] || 0, days.map(day), day(today));
       return found && [iso(found.since), iso(found.limit)];
     };
     expect(get({ '2027-01-02': 450 }, '2027-04-01')).to.equal(undefined);
@@ -35,6 +35,37 @@ describe('Rules of the housing benefits', () => {
     expect(get({ '2027-01-02': 100, '2027-03-02': 0, '2027-03-10': 100 }, '2027-05-02')).to.equal(undefined);
     // It is only over once everything is paid
     expect(get({ '2027-01-02': 500, '2027-02-02': 100 }, '2027-02-10')).to.deep.equal(['2027-01-02', '2027-03-02']);
+  });
+
+  it('Escalates suggestions from the first unpaid due date and resets after full payment', () => {
+    const get = (date, amount = 600) => rules.getArrears(() => amount, [day('2027-01-02')], day(date)).reminder;
+    expect(get('2027-01-02')).to.equal(undefined);
+    expect(get('2027-01-07')).to.equal(undefined);
+    expect(get('2027-01-08')).to.equal('aid_friendly');
+    expect(get('2027-01-15')).to.equal('aid_friendly');
+    expect(get('2027-01-16')).to.equal('aid_contact');
+    expect(get('2027-01-30')).to.equal('aid_contact');
+    expect(get('2027-01-31')).to.equal('aid_arrears');
+    expect(get('2027-01-31', 450)).to.equal('aid_contact');
+    expect(get('2027-04-02', 450)).to.equal('aid_arrears');
+    const dates = ['2027-01-02', '2027-01-20', '2027-02-02'].map(day);
+    const afterPayment = remaining => rules.getArrears(date => date < dates[1] || date >= dates[2] ? 600 : remaining, dates, dates[2]);
+    expect(afterPayment(1).reminder).to.equal('aid_arrears');
+    expect(afterPayment(0).reminder).to.equal(undefined);
+    expect(get('2027-01-31', 0)).to.equal(undefined);
+  });
+
+  it('Sends one notice per deadline window and stops after reporting', () => {
+    const arrears = { limit: day('2027-03-20') };
+    const notice = (date, previous) => rules.getAidNotice(arrears, previous && day(previous), day(date));
+    expect(notice('2027-03-04')).to.equal(undefined);
+    expect(notice('2027-03-05')).to.equal('aidarrears');
+    expect(notice('2027-03-14', '2027-03-05')).to.equal(undefined);
+    expect(notice('2027-03-15', '2027-03-05')).to.equal('aidurgent');
+    expect(notice('2027-03-16', '2027-03-15')).to.equal(undefined);
+    expect(notice('2027-03-21')).to.equal('aidurgent');
+    arrears.reported = day('2027-03-06');
+    expect(notice('2027-03-15')).to.equal(undefined);
   });
 
   it('Should not claim to the tenant what the office pays later', () => {

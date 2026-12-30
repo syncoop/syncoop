@@ -56,6 +56,8 @@ const TYPES = {
   rent_revision: { icon: 'mdi-trending-up', link: suggestion => LEASE(suggestion) + '?action=adjust' },
   rent_charges: { icon: 'mdi-calculator', link: suggestion => LEASE(suggestion) + '?action=settle' },
   aid_rent: { icon: 'mdi-home-heart', link: LEASE },
+  aid_friendly: { icon: 'mdi-email-outline', link: LEASE },
+  aid_contact: { icon: 'mdi-phone-outline', link: LEASE },
   aid_arrears: { icon: 'mdi-home-heart', link: LEASE },
   aid_settled: { icon: 'mdi-home-heart', link: LEASE },
   aid_departure: { icon: 'mdi-home-heart', link: LEASE },

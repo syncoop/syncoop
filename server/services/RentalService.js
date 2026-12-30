@@ -1,6 +1,6 @@
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
-import { addAid, getAidDate, getAidPart, getArrears, getDeclaration } from './aidrules.js';
+import { addAid, getAidDate, getAidNotice, getAidPart, getArrears, getDeclaration } from './aidrules.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { checkLeaseRules, getDefaultKind, getLeaseRules } from './furnishedrules.js';
 import { isVatLiable } from './ownerrules.js';
@@ -113,11 +113,12 @@ export default class RentalService {
     const getDebt = (day) => sumOf(getLate(this.getCalls(lease, calls.filter(({ duedate }) => toDay(duedate) <= day), payments.filter(({ date }) => toDay(date) <= day), day).list), 'amount');
     const months = getLate(list);
     const days = [...calls.map(({ duedate }) => addDays(duedate, 1)), ...payments.map(({ date }) => date), ...(lease.aid.direct ? calls.map((call) => addDays(getAidDate(call), 1)) : [])];
-    const arrears = months.length > 0 ? getArrears(getDebt, days, today) : undefined;
+    const { arrears, reminder } = months.length > 0 ? getArrears(getDebt, days, today) : {};
     const isGone = lease.enddate && toDay(lease.enddate) <= today;
     const isReported = reported && (!arrears || reported >= arrears.since);
     return {
       rent: getDeclaration(lease, today), next: getDeclaration(lease, today, true),
+      ...(reminder && !isReported && { reminder }),
       ...(arrears && { arrears: { ...arrears, months, ...(isReported && { reported }) } }),
       ...(reported && months.length === 0 && { settled: { reported } }),
       ...(isGone && { departure: { date: lease.enddate, done: !!departure } })
@@ -804,12 +805,12 @@ export default class RentalService {
       if (await this.isSettlementExpected(condoid, lease, today.getUTCFullYear() - 1)) {
         suggestions.push({ type: 'rent_charges', ...values, label: values.label + ' (' + (today.getUTCFullYear() - 1) + ')', date: new Date(Date.UTC(today.getUTCFullYear(), 11, 31)) });
       }
-      const { rent, arrears, settled, departure } = lease.aidstate || {};
+      const { rent, arrears, reminder, settled, departure } = lease.aidstate || {};
       if (rent && !rent.done) {
         suggestions.push({ type: 'aid_rent', ...values, date: rent.limit });
       }
-      if (arrears && !arrears.reported) {
-        suggestions.push({ type: 'aid_arrears', ...values, date: arrears.limit });
+      if (reminder) {
+        suggestions.push({ type: reminder, ...values, ...(reminder === 'aid_arrears' && lease.aid.direct && { date: arrears.limit }) });
       }
       if (settled) {
         suggestions.push({ type: 'aid_settled', ...values, date: addDays(today, 30) });
@@ -835,11 +836,12 @@ export default class RentalService {
         route: '/condominium/' + condo._id + '/lease/' + lease._id
       });
       const { arrears } = aidstate || {};
-      if (arrears && !arrears.reported && !(lease.aidsteps?.noticed >= arrears.since)) {
-        await notify('aidarrears');
+      const notice = lease.aid?.direct && getAidNotice(arrears, lease.aidsteps?.noticed, getToday());
+      if (notice) {
+        await notify(notice);
         await sci.leases.set(condo._id, lease._id, { 'aidsteps.noticed': getToday() });
       }
-      const late = calls.filter((call) => call.late && !call.latenotified && addDays(call.duedate, LATE_NOTICE_DAYS) <= getToday());
+      const late = calls.filter((call) => (!lease.aid || call.type === 'fee') && call.late && !call.latenotified && addDays(call.duedate, LATE_NOTICE_DAYS) <= getToday());
       if (late.length > 0) {
         await notify('laterent');
         for (const { _id } of late) {
