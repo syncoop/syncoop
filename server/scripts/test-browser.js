@@ -238,6 +238,12 @@ async function keepDocument(condoid, name, action) {
   throw new Error('The document ' + name + ' was not created');
 }
 
+async function archiveMaintenanceDocument(user, condoid, name) {
+  await user.press('Créer le document');
+  await user.press('Aperçu PDF');
+  await keepDocument(condoid, name, () => user.press('Créer et archiver en privé'));
+}
+
 /** The file which is only downloaded, then the same one in the documents. */
 async function printStatements(user, condoid, name, button) {
   const answer = user.page.waitForResponse((response) => response.request().method() === 'GET' && response.url().endsWith('/statements/file'), { timeout: 30000 });
@@ -1544,7 +1550,7 @@ async function useManagement(user, call, base, condoid, { place, prefix }) {
     await user.press('Enregistrer');
     await user.expect('Amiante');
     await user.shot(prefix + '-logbook');
-    await keepDocument(condoid, prefix + '-logbook', () => user.press('Créer le document'));
+    await archiveMaintenanceDocument(user, condoid, prefix + '-logbook');
   });
 
   await step(prefix + ': works plan', async () => {
@@ -1565,7 +1571,7 @@ async function useManagement(user, call, base, condoid, { place, prefix }) {
       await user.expect('Votés');
     }
     await user.shot(prefix + '-worksplan');
-    await keepDocument(condoid, prefix + '-worksplan', () => user.press('Créer le document'));
+    await archiveMaintenanceDocument(user, condoid, prefix + '-worksplan');
   });
 
   await step(prefix + ': meters, calendar, poll and letter', async () => {
