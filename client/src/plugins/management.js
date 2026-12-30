@@ -268,7 +268,7 @@ const en = {
   balances: {
     title: 'Balances of the co-owners',
     private: 'Each co-owner only sees their own balance',
-    help: 'Without this option, every co-owner sees the balance of each estate. With it, the accounts of the others are shown as a single total, without their names. The managers and the accountants still see everything. The yearly statements of a closed year still list what each owner owes, and the documents which are already shared do not change.',
+    help: 'Without this option, every co-owner sees the balance of each estate. With it, the accounts of the others are shown as a single total, without their names. This option also hides arrears and budget usage on the dashboard. Managers and accountants still see everything. The yearly statements of a closed year still list what each owner owes, and the documents which are already shared do not change.',
     own: 'The managers chose to only show you your own balance.'
   },
   sharing: {
@@ -717,7 +717,7 @@ const fr = {
   balances: {
     title: 'Soldes des copropriétaires',
     private: 'Chaque copropriétaire ne voit que son propre solde',
-    help: 'Sans cette option, chaque copropriétaire voit le solde de tous les lots. Avec elle, les comptes des autres sont regroupés en un seul total, sans leurs noms. Les gestionnaires et les comptables voient toujours tout. Les annexes d’un exercice clos indiquent toujours ce que doit chaque copropriétaire, et les documents déjà partagés ne changent pas.',
+    help: 'Sans cette option, chaque copropriétaire voit le solde de tous les lots. Avec elle, les comptes des autres sont regroupés en un seul total, sans leurs noms. Cette option masque aussi les impayés et le budget consommé sur le tableau de bord. Les gestionnaires et les comptables voient toujours tout. Les annexes d’un exercice clos indiquent toujours ce que doit chaque copropriétaire, et les documents déjà partagés ne changent pas.',
     own: 'Les gestionnaires ont choisi de ne vous montrer que votre propre solde.'
   },
   sharing: {

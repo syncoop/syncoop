@@ -13,6 +13,7 @@ export default function (app, container) {
 
   const dashboard = createRouter(app, container, 'indicators');
   dashboard('get', '', condo => indicators(container, condo));
+  dashboard('get', '/financial', condo => condo.privatebalances ? null : indicators(container, condo, true), { everybody: true });
 
   const places = createRouter(app, container, 'places');
   places('get', '', (condo) => getPlaces(container, condo), { everybody: true });

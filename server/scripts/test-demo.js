@@ -40,6 +40,9 @@ try {
     for (const view of pages) {
       await page.evaluate(route => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(route).then(() => null), '/condominium/' + id + '/' + view);
       await new Promise(resolve => setTimeout(resolve, 450));
+      if (profile === 'copropriete' && view === 'dashboard') {
+        await page.waitForFunction(() => document.body.innerText.includes('Lots en retard'), { timeout: 3000 });
+      }
       const issue = await page.evaluate(() => {
         const ui = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia.state.value.ui;
         const text = ui.error.show ? ui.error.message : '';

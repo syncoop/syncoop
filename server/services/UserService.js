@@ -40,12 +40,11 @@ export default class UserService {
 
   async create(user) {
     await users.validatePassword(user.password);
-    if (user.username) {
-      user.username = user.username.toLowerCase();
+    if (typeof user.username === 'string') user.username = user.username.trim().toLowerCase();
+    for (const field of ['firstname', 'lastname', 'email']) {
+      if (typeof user.contact?.[field] === 'string') user.contact[field] = user.contact[field].trim();
     }
-    if (user.contact && user.contact.email) {
-      user.contact.email = user.contact.email.toLowerCase();
-    }
+    if (typeof user.contact?.email === 'string') user.contact.email = user.contact.email.toLowerCase();
     user.salt = await bcrypt.genSalt(10);
     user.password = await this.hashPassword(user.password, user.salt);
     Object.assign(user, createConfirmation());
@@ -67,11 +66,11 @@ export default class UserService {
       }
     };
 
-    return users.create(user).then((user) => {
-      this.container.get('externalcontact').sendRegisterConfirmation(user);
-      this.sanitizeOutput(user);
-      return user;
-    });
+    const created = await users.create(user);
+    const delivery = await this.container.get('externalcontact').sendRegisterConfirmation(created);
+    this.sanitizeOutput(created);
+    created.confirmation = delivery === true ? 'active' : delivery?.accepted?.length ? 'sent' : 'failed';
+    return created;
   }
 
   getById(userid) {

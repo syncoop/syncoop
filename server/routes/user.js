@@ -209,7 +209,7 @@ export default function (app, container) {
    */
   app.post('/auth/register', limits.address, (req, res) => {
     users.register(req.body ?? {}).then((user) => {
-        res.json(user._id);
+        res.json(req.query.confirmation === 'true' ? { id: user._id, confirmation: user.confirmation } : user._id);
         track(req, user._id, 'created');
     }).catch((error) => sendError(res, error));
   });

@@ -6,7 +6,7 @@
       <v-btn variant="text" @click="load">{{ label('refresh') }}</v-btn>
     </v-alert>
     <template v-else-if="building">
-      <LinkCard :title="label('arrears')" icon="mdi-clock-alert-outline" :to="link(building, 'late')">
+      <LinkCard :title="label('arrears')" icon="mdi-clock-alert-outline" :to="financialOnly ? undefined : link(building, 'late')">
         <div class="mb-3">{{ tr('Lots en retard', 'Overdue lots') }} · {{ building.lateLots }} / {{ building.lots }}</div>
         <div class="text-headline-small" :class="{ 'text-error': building.arrears > 0 }">{{ money(building, building.arrears) }}</div>
         <div v-if="building.due" class="text-caption">{{ ratio(building.arrears, building.due) }} {{ tr('des sommes échues', 'of amounts due') }}</div>
@@ -17,33 +17,36 @@
         <div class="text-headline-small">{{ ratio(building.spent, building.budget) }}</div>
         <v-progress-linear v-if="building.budget" class="mt-2" rounded :model-value="Math.max(0, Math.min(100, building.spent / building.budget * 100))" :color="building.spent > building.budget ? 'error' : 'primary'" />
       </LinkCard>
-      <LinkCard v-if="reviews" :title="headers[4]" icon="mdi-file-check-outline" :to="link(building, 'expenses?tab=reviews')">
-        <div class="mb-3">{{ tr('À valider ou à comptabiliser', 'To review or record') }}</div>
-        <div class="text-headline-small">{{ building.reviews }}</div>
-      </LinkCard>
-      <LinkCard :title="tr('Assemblées générales', 'General meetings')" icon="mdi-gavel" :to="link(building, 'meeting')">
-        <div class="mb-3">{{ tr('En préparation', 'Drafts') }}</div>
-        <div class="text-headline-small">{{ building.meetings }}</div>
-      </LinkCard>
-      <LinkCard :title="tr('Résolution des incidents', 'Incident resolution')" icon="mdi-timer-outline" :to="link(building, 'matters')">
-        <div class="mb-3">{{ tr('Incidents résolus en 365 jours', 'Resolved in the last 365 days') }} · {{ building.resolved }}</div>
-        <div class="text-headline-small">{{ building.resolved ? average(building).toLocaleString(lang.language) + tr(' j', ' d') : '—' }}</div>
-        <div class="text-caption">{{ tr('Délai moyen', 'Average time') }}</div>
-      </LinkCard>
-      <LinkCard :title="tr('Échéances à 90 jours', 'Due in 90 days')" icon="mdi-calendar-clock" :to="dates.length ? undefined : link(building, 'suppliers')">
-        <div class="mb-3">{{ tr('Contrats et mandats', 'Contracts and mandates') }}</div>
-        <div class="text-headline-small">{{ dates.length }}</div>
-        <div v-if="dates.length" class="deadlines mt-2">
-          <div v-for="(d, i) in dates" :key="i" class="mb-1">
-            <router-link :to="d.to">{{ when(d.date) }} · {{ d.label }}</router-link>
-            <div class="text-caption">{{ kinds[d.type] }}</div>
+      <template v-if="!financialOnly">
+        <LinkCard v-if="reviews" :title="headers[4]" icon="mdi-file-check-outline" :to="link(building, 'expenses?tab=reviews')">
+          <div class="mb-3">{{ tr('À valider ou à comptabiliser', 'To review or record') }}</div>
+          <div class="text-headline-small">{{ building.reviews }}</div>
+        </LinkCard>
+        <LinkCard :title="tr('Assemblées générales', 'General meetings')" icon="mdi-gavel" :to="link(building, 'meeting')">
+          <div class="mb-3">{{ tr('En préparation', 'Drafts') }}</div>
+          <div class="text-headline-small">{{ building.meetings }}</div>
+        </LinkCard>
+        <LinkCard :title="tr('Résolution des incidents', 'Incident resolution')" icon="mdi-timer-outline" :to="link(building, 'matters')">
+          <div class="mb-3">{{ tr('Incidents résolus en 365 jours', 'Resolved in the last 365 days') }} · {{ building.resolved }}</div>
+          <div class="text-headline-small">{{ building.resolved ? average(building).toLocaleString(lang.language) + tr(' j', ' d') : '—' }}</div>
+          <div class="text-caption">{{ tr('Délai moyen', 'Average time') }}</div>
+        </LinkCard>
+        <LinkCard :title="tr('Échéances à 90 jours', 'Due in 90 days')" icon="mdi-calendar-clock" :to="dates.length ? undefined : link(building, 'suppliers')">
+          <div class="mb-3">{{ tr('Contrats et mandats', 'Contracts and mandates') }}</div>
+          <div class="text-headline-small">{{ dates.length }}</div>
+          <div v-if="dates.length" class="deadlines mt-2">
+            <div v-for="(d, i) in dates" :key="i" class="mb-1">
+              <router-link v-if="d.to" :to="d.to">{{ when(d.date) }} · {{ d.label }}</router-link>
+              <span v-else>{{ when(d.date) }} · {{ d.label }}</span>
+              <div class="text-caption">{{ kinds[d.type] }}</div>
+            </div>
           </div>
+        </LinkCard>
+        <div class="tools">
+          <v-btn variant="text" size="small" prepend-icon="mdi-download" @click="exportRows">{{ label('export') }}</v-btn>
+          <v-btn variant="text" size="small" prepend-icon="mdi-refresh" @click="load">{{ label('refresh') }}</v-btn>
         </div>
-      </LinkCard>
-      <div class="tools">
-        <v-btn variant="text" size="small" prepend-icon="mdi-download" @click="exportRows">{{ label('export') }}</v-btn>
-        <v-btn variant="text" size="small" prepend-icon="mdi-refresh" @click="load">{{ label('refresh') }}</v-btn>
-      </div>
+      </template>
     </template>
   </template>
   <div v-else class="my-3">
@@ -84,11 +87,12 @@
 <script setup>
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useLangStore } from '@/store/lang'
+import { demo, profile } from '@/demo'
 import LinkCard from './LinkCard.vue'
 import BankService from '@/services/BankService'
 import { csv, useOfficeText } from '@/views/HOA/officeText'
 
-const props = defineProps({ tiles: Boolean, reviews: Boolean, ids: { type: Array, required: true } })
+const props = defineProps({ tiles: Boolean, financialOnly: Boolean, reviews: Boolean, ids: { type: Array, required: true } })
 const { tr, label, when } = useOfficeText()
 const lang = useLangStore()
 const open = ref(props.tiles)
@@ -98,8 +102,8 @@ const busy = ref(false)
 const failed = ref(false)
 const headers = computed(() => [label('condo'), label('arrears'), tr('Solde bancaire', 'Bank balance'), tr('Budget consommé', 'Budget used'), tr('Factures à traiter', 'Invoices for review'), tr('AG en brouillon', 'Draft meetings'), tr('Incidents · jours', 'Incidents · days'), tr('Échéances à 90 j', 'Due in 90 days')])
 const kinds = computed(() => ({ contract: tr('Fin du contrat', 'Contract end'), notice: tr('Préavis', 'Notice deadline'), mandate: tr('Fin du mandat', 'Mandate end') }))
-const link = (r, path) => '/condominium/' + r.id + '/' + path
-const dates = computed(() => rows.value.flatMap(r => r.deadlines.map(d => ({ ...d, name: r.name, to: d.office ? '/hoa/' + d.office + '/dashboard?mandate=' + d.key : link(r, d.type === 'mandate' ? 'details?tab=governance' : 'suppliers') }))).sort((a, b) => a.date.localeCompare(b.date)))
+const link = (r, path) => profile && !demo.pages.includes(path.split('?')[0]) ? undefined : '/condominium/' + r.id + '/' + path
+const dates = computed(() => rows.value.flatMap(r => (r.deadlines || []).map(d => ({ ...d, name: r.name, to: d.office ? '/hoa/' + d.office + '/dashboard?mandate=' + d.key : link(r, d.type === 'mandate' ? 'details?tab=governance' : 'suppliers') }))).sort((a, b) => a.date.localeCompare(b.date)))
 const money = (r, v) => v == null ? '—' : new Intl.NumberFormat(lang.language, { style: 'currency', currency: r.currency }).format(v)
 const ratio = (a, b) => b ? (100 * a / b).toLocaleString(lang.language, { maximumFractionDigits: 1 }) + ' %' : '—'
 const average = r => r.resolved ? Math.round(r.days * 10 / r.resolved) / 10 : '—'
@@ -135,7 +139,7 @@ async function load () {
   const results = []
   async function worker () {
     while (queue.length && current === version && !failed.value) {
-      try { results.push(await BankService.call(queue.shift(), 'get', '/indicators')) } catch {
+      try { results.push(await BankService.call(queue.shift(), 'get', props.financialOnly ? '/indicators/financial' : '/indicators')) } catch {
         if (current === version) failed.value = true
       }
     }
@@ -145,7 +149,7 @@ async function load () {
   if (!failed.value) rows.value = results.sort((a, b) => a.name.localeCompare(b.name))
   busy.value = false
 }
-watch([open, () => props.ids.join(',')], load, { immediate: true })
+watch([open, () => props.financialOnly, () => props.ids.join(',')], load, { immediate: true })
 onBeforeUnmount(() => { version++ })
 </script>
 <style scoped>

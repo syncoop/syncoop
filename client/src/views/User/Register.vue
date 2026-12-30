@@ -7,7 +7,7 @@
         <v-card-text>
           <div class="field-grid">
             <div class="w-100">
-              <v-text-field autocomplete="username" v-model="form.username" :disabled="sending" :label="$t('user.username')"
+              <v-text-field autocomplete="username" v-model.trim="form.username" :disabled="sending" :label="$t('user.username')"
               :rules="$rules('required|alpha|min:3', $t('user.username'))" required></v-text-field>
             </div>
             <div class="w-100">
@@ -16,15 +16,15 @@
               :type="showPassword ? 'text' : 'password'" :rules="$rules('required|min:12', $t('user.password'))" required></v-text-field>
             </div>
             <div class="w-50">
-              <v-text-field v-model="form.contact.firstname" autocomplete="given-name" :disabled="sending" :label="$t('user.firstname')"
+              <v-text-field v-model.trim="form.contact.firstname" autocomplete="given-name" :disabled="sending" :label="$t('user.firstname')"
               :rules="$rules('required|alpha|min:2', $t('user.firstname'))" required></v-text-field>
             </div>
             <div class="w-50">
-              <v-text-field v-model="form.contact.lastname" autocomplete="family-name" :disabled="sending" :label="$t('user.lastname')"
+              <v-text-field v-model.trim="form.contact.lastname" autocomplete="family-name" :disabled="sending" :label="$t('user.lastname')"
               :rules="$rules('required|alpha|min:2', $t('user.lastname'))" required></v-text-field>
             </div>
             <div class="w-100">
-              <v-text-field autocomplete="email" v-model="form.contact.email" :disabled="sending" :label="$t('user.email')"
+              <v-text-field autocomplete="email" v-model.trim="form.contact.email" :disabled="sending" :label="$t('user.email')"
               :rules="$rules('required|email', $t('user.email'))" required></v-text-field>
             </div>
           </div>

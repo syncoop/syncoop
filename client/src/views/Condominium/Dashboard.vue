@@ -15,7 +15,7 @@
         <div class="mb-3">{{ $t('accounting.balance.description') }}</div>
         <MoneyValue class="text-headline-small text-no-wrap" :value="money" colored />
       </LinkCard>
-      <Indicators v-if="condoStore.canAudit && !demo && !condoStore.isSCI" tiles :ids="[condoStore.id]" :reviews="condoStore.properties.invoiceReviews" />
+      <Indicators v-if="!condoStore.isSCI && (condoStore.canAudit || !condoStore.properties.privatebalances)" :financial-only="!condoStore.canAudit" tiles :ids="[condoStore.id]" :reviews="condoStore.properties.invoiceReviews" />
     </div>
 
     <template v-if="estates.length > 0">

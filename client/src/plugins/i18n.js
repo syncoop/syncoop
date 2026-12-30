@@ -155,6 +155,11 @@ const messages = {
       register: 'Register',
       create: 'Create user',
       account: 'Account',
+      registration: {
+        sent: 'We sent you a confirmation email. Open the link to activate your account. Check your spam folder if needed.',
+        active: 'Your account is active. You can sign in now.',
+        failed: 'Your account was created, but the confirmation email could not be sent. Contact support to activate your account.'
+      },
       confirm: {
         title: 'User email confirmation',
         password: 'Enter the password you chose at the registration. If you did not register yourself, ask for a new password: the account becomes yours.',
@@ -1004,6 +1009,11 @@ const messages = {
       mobile: 'Mobile',
       login: 'Authentification',
       register: 'Inscription',
+      registration: {
+        sent: 'Un e-mail de validation vous a été envoyé. Ouvrez le lien pour activer votre compte. Pensez à vérifier vos courriers indésirables.',
+        active: 'Votre compte est actif. Vous pouvez vous connecter.',
+        failed: 'Votre compte a été créé, mais l’envoi de l’e-mail de validation a échoué. Contactez l’assistance pour activer votre compte.'
+      },
       create: 'Créer le compte',
       account: 'Compte',
       confirm: {

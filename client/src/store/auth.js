@@ -16,7 +16,7 @@ function getStatus (user) {
 export const useAuthStore = defineStore('auth', {
   state: () => {
     const user = profile ? demo.user : JSON.parse(localStorage.getItem('user'))
-    return { user, status: getStatus(user), expired: false }
+    return { user, registration: null, status: getStatus(user), expired: false }
   },
   actions: {
     setUser (user) {
@@ -71,6 +71,7 @@ export const useAuthStore = defineStore('auth', {
     },
     async register (user) {
       const response = await AuthService.register(user)
+      this.registration = response.data.confirmation
       return response.data
     }
   }

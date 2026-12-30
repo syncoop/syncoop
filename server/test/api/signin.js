@@ -194,6 +194,29 @@ describe('Sign-in', () => {
     expect(getSubject({}, '1.2.3.4')).to.eql(['unknown', '1.2.3.4']);
   });
 
+  it('trims registration fields and reports confirmation delivery', async () => {
+    const { default: config } = await import('../../config.js');
+    const { default: container } = await import('../../container.js');
+    const contact = container.get('externalcontact');
+    const send = contact.sendRegisterConfirmation;
+    try {
+      for (const [status, result] of [['sent', { accepted: ['sent@test.com'] }], ['failed', undefined], ['active', true]]) {
+        contact.sendRegisterConfirmation = async () => result;
+        const body = {
+          username: '  Test' + status + '  ', password: PASSWORD, language: 'en', terms: config.legal.terms,
+          contact: { firstname: '  Jane ', lastname: ' Doe  ', email: '  ' + status + '@TEST.com ' }
+        };
+        const response = await api('POST', '/auth/register?confirmation=true', { body });
+        expect(response.status).to.equal(200);
+        expect(response.data.confirmation).to.equal(status);
+        const account = await users().findOne({ username: 'test' + status });
+        expect(account.contact).to.include({ firstname: 'Jane', lastname: 'Doe', email: status + '@test.com' });
+      }
+    } finally {
+      contact.sendRegisterConfirmation = send;
+    }
+  });
+
   it('Should not give an account to who registered with the address of somebody else', async () => {
     const register = async (name) => {
       const { default: config } = await import('../../config.js');

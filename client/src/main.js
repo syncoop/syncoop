@@ -35,7 +35,8 @@ const app = createApp(App)
 app.config.globalProperties.envconfig = config
 
 app.use(createPinia())
-LangService.loadLanguage(profile || publicContent ? 'fr' : useLangStore().language)
+if (profile) useLangStore().language = 'fr'
+LangService.loadLanguage(publicContent ? 'fr' : useLangStore().language)
 
 app.use(i18n)
 

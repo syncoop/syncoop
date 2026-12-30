@@ -13,10 +13,7 @@ export default class AutoExternalContactService {
   }
 
   sendRegisterConfirmation(user) {
-    return new Promise((resolve, reject) => {
-      this.userService.changeState(user.username, 'active');
-      resolve(true);
-    });
+    return this.userService.changeState(user.username, 'active');
   }
 
   sendLostPassword(user) {

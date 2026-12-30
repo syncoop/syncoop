@@ -36,6 +36,17 @@ describe('Private balances', () => {
     }
   });
 
+  it('shares only financial indicators while balances are public to co-owners', async () => {
+    const path = '/indicators/financial';
+    const figures = await read(first, path);
+    expect(figures).to.have.keys('id', 'currency', 'exercise', 'lots', 'lateLots', 'due', 'arrears');
+    await setPrivate(true);
+    expect((await api('GET', c.base + path, { token: first.token })).status).to.equal(404);
+    expect(await read(c.admin, '/indicators')).to.have.property('meetings');
+    await setPrivate(false);
+    expect(await read(first, path)).to.deep.equal(figures);
+  });
+
   it('Should only be changed by the managers, and with its own action', async () => {
     expect((await setPrivate(true, first)).status).to.equal(401);
     expect((await setPrivate(true)).data).to.deep.equal({ privatebalances: true });

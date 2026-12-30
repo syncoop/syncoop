@@ -52,7 +52,7 @@ class AuthService {
 
   register (user) {
     user.language = useLangStore().language
-    return axios.post(API_URL + 'register', user)
+    return axios.post(API_URL + 'register?confirmation=true', user)
   }
 
   confirm (username, code, password) {

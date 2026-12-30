@@ -32,12 +32,19 @@ async function finances(container, condo) {
 }
 
 // Only aggregates leave the building. Keep the counts so portfolio ratios and averages are weighted.
-export async function indicators(container, condo) {
+export async function indicators(container, condo, financialOnly = false) {
   if (condo.type === 'sci') return null;
   const today = getToday();
   const limit = addDays(today, 90);
   const scope = { condo: condo._id };
   const accounts = await container.get('late').getArrears(condo, today);
+  const financesData = await finances(container, condo);
+  const { budget, spent, exercise } = financesData;
+  const financial = {
+    id: condo._id, currency: condo.unit_money === 'dollar' ? 'USD' : 'EUR', budget, spent, exercise,
+    lots: accounts.length, lateLots: accounts.filter(a => a.late > 0).length, due: sum(accounts.map(a => a.due)), arrears: sum(accounts.map(a => a.late))
+  };
+  if (financialOnly) return financial;
   const matters = await db.get('matters').find({ ...scope, type: 'incident', state: 'done' }, { projection: { 'events.state': 1, 'events.date': 1 } });
   const durations = [];
   for (const { events } of matters) {
@@ -57,8 +64,7 @@ export async function indicators(container, condo) {
   const end = manager?.termination || manager?.end;
   if (end && end >= iso(today) && end <= iso(limit)) deadlines.push({ type: 'mandate', ...(mandate && { office: condo.hoa, key: mandate._id }), label: manager.title || manager.name, date: end });
   return {
-    id: condo._id, name: condo.name, currency: condo.unit_money === 'dollar' ? 'USD' : 'EUR', ...await finances(container, condo),
-    lots: accounts.length, lateLots: accounts.filter(a => a.late > 0).length, due: sum(accounts.map(a => a.due)), arrears: sum(accounts.map(a => a.late)),
+    ...financial, name: condo.name, ...financesData,
     reviews: condo.invoiceReviews ? await db.get('expenseReviews').count({ ...scope, state: { $in: ['pending', 'endorsed'] } }) : 0,
     meetings: await db.get('assemblies').count({ ...scope, state: 'draft' }),
     resolved: durations.length, days: durations.reduce((a, b) => a + b, 0) / 86400000,
