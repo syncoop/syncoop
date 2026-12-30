@@ -99,6 +99,8 @@ describe('Closing of a condominium', () => {
     const next = await books.getExercise();
     expect(next._id).to.not.equal(year._id);
     expect(await books.getBalances(next._id)).to.deep.equal(EXPECTED);
+    const file = await books.get('/accounting/exercise/' + next._id + '/fec?validate=true');
+    expect(file.validation, JSON.stringify(file.validation)).to.include({ valid: true, openingChecked: true });
     // The two invoices still have to be paid
     const drafts = (await books.getEntries(next._id)).filter(({ state, type }) => state === 'draft' && type === 'payment');
     expect(drafts.map(({ splits }) => splits[0].debit).sort()).to.deep.equal([1000, 500]);
@@ -116,8 +118,25 @@ describe('Closing of a condominium', () => {
     expectCode(await close(), 'exercise_closed');
   });
 
+  it('Should carry unfinished works through a second closing without distributing the surplus', async () => {
+    await confirmCalls();
+    expect((await spend(400, { budget: works._id })).status).to.equal(200);
+    await books.age();
+    year = await books.getExercise();
+    const before = await getStatements();
+    expect(before.openworks.total).to.include({ called: 2000, done: 900, balance: 1100 });
+    const closed = await close();
+    expect(closed.status, JSON.stringify(closed.data)).to.equal(200);
+    const expected = { ...EXPECTED, '12': 1100, '401': 1900 };
+    expect(await books.getBalances(year._id)).to.deep.equal(expected);
+    expect(await books.getBalances()).to.deep.equal(expected);
+    const next = await books.getExercise();
+    const file = await books.get('/accounting/exercise/' + next._id + '/fec?validate=true');
+    expect(file.validation, JSON.stringify(file.validation)).to.include({ valid: true, openingChecked: true });
+  });
+
   it('Should divide the actual cost of the works once they are finished', async () => {
-    expect((await spend(1000, { budget: works._id })).status).to.equal(200);
+    expect((await spend(600, { budget: works._id })).status).to.equal(200);
     const finished = await books.call('PUT', '/budget/' + works._id + '/finish');
     expect(finished.status, JSON.stringify(finished.data)).to.equal(200);
     // The works cost 1500 instead of 2000: the owners get 500 back
@@ -127,7 +146,7 @@ describe('Closing of a condominium', () => {
     expectCode(await books.call('DELETE', '/budget/' + works._id), 'budget_used');
     const { openworks, works: yearly, situation } = await getStatements((await books.getExercise())._id);
     expect(openworks.lines).to.deep.equal([]);
-    expect(yearly.total).to.include({ done: 1000, called: 0 });
+    expect(yearly.total).to.include({ done: 600, called: 0 });
     expect(situation.funds.map(({ code }) => code)).to.deep.equal(['105', '12']); // The 12 only for the previous year
   });
 

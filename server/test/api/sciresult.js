@@ -109,6 +109,7 @@ describe('Results of an SCI', () => {
       const { status, data } = await c.f('PUT', '/statements/' + exercise._id + '/close', {});
       expect(status, JSON.stringify(data)).to.equal(200);
       expect(data).to.include({ closed: true, result: 14450 });
+      expect(data.tax).to.include({ base: 17000, reducedbase: 17000, usedlosses: 0 });
       expect(data.totals).to.deep.equal(before.totals);
       expect(data.totals.assets).to.equal(data.totals.liabilities);
       expect(pick(data.assets, '512-01')).to.equal(28000);
@@ -121,9 +122,15 @@ describe('Results of an SCI', () => {
       // The next year starts with the same balances
       const next = await getExercise(NEXT);
       expect(next.state).to.equal('opened');
+      const { data: file } = await api('GET', c.base + '/accounting/exercise/' + next._id + '/fec?validate=true', { token: c.admin.token });
+      expect(file.validation, JSON.stringify(file.validation)).to.include({ valid: true, openingChecked: true });
       const { data: opening } = await c.getStatements(next._id);
       expect(pick(opening.assets, '512-01')).to.equal(28000);
       expect(pick(opening.liabilities, '120')).to.equal(14450);
+      const { data: forms } = await c.f('GET', '/statements/' + next._id + '/forms');
+      expect(forms.pendingResult).to.equal(14450);
+      expect(forms.a[134]).to.equal(0);
+      expect(forms.a[180]).to.equal(forms.a[110] - forms.a[112]);
       expect(opening.totals.assets).to.equal(opening.totals.liabilities);
     });
 
@@ -151,7 +158,7 @@ describe('Results of an SCI', () => {
       await c.operate('management', 30000, { date: YEAR + '-05-01' });
       const { data } = await c.f('PUT', '/statements/' + exercise._id + '/close', { adjustments: 1000 });
       expect(data.result).to.equal(-13000);
-      expect(data.tax).to.deep.equal({ tax: 0, losses: 12000, taxable: -12000 });
+      expect(data.tax).to.deep.equal({ tax: 0, losses: 12000, taxable: -12000, base: 0, reducedbase: 0, usedlosses: 0 });
       const allocate = (body) => c.f('PUT', '/statements/' + exercise._id + '/allocation', body);
       expectCode(await allocate({ dividends: 1 }), 'allocation_limit');
       expect((await allocate({})).status).to.equal(200);
@@ -192,6 +199,8 @@ describe('Results of an SCI', () => {
       const shared = await api('GET', c.base + '/accounting/exercise/' + exercise._id + '/fec', { token: c.admin.token });
       expect(shared.status).to.equal(200);
       expect(shared.data).to.deep.equal({ filename, content });
+      const checked = await api('GET', c.base + '/accounting/exercise/' + exercise._id + '/fec?validate=true', { token: c.admin.token });
+      expect(checked.data.validation, JSON.stringify(checked.data.validation)).to.include({ valid: true, openingChecked: false });
       expect(filename).to.equal('123456789FEC' + YEAR + '1231.txt');
       const rows = content.slice(0, -2).split('\r\n').map((line) => line.split('\t'));
       expect(rows.every((row) => row.length === 18)).to.equal(true);

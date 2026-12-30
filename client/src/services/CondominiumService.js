@@ -420,7 +420,7 @@ class CondominiumService extends BaseService {
   }
 
   getEntriesFile (condoid, exerciseid) {
-    return this.api.get(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/fec').then(this.returnResponse)
+    return this.api.get(API_URL + condoid + '/accounting/exercise/' + exerciseid + '/fec?validate=true').then(this.returnResponse)
   }
 
   getAccountingExercise (condoid, exerciseid) {

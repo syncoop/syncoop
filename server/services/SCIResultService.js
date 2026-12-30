@@ -17,6 +17,7 @@ const UNASSIGNED = 'none';
 // Usual allowance by rented property, for the small expenses of management
 const FLAT_EXPENSE = 20;
 const RESULT_CODES = ['6', '7'];
+const taxMonths = ({ fromdate, todate }) => Math.round((toDay(todate) - toDay(fromdate)) / 86400000 / 30.4);
 
 /** Balances with other amounts of the same accounts. */
 function addAmounts(balances, amounts) {
@@ -399,7 +400,7 @@ export default class SCIResultService {
     const beforetax = roundAmount(current - sum(lines.map(({ charge }) => charge)));
     let tax = { tax: 0, losses: 0, base: 0, usedlosses: 0 };
     if (regime === 'is') {
-      const months = Math.round((toDay(exercise.todate) - toDay(exercise.fromdate)) / (24 * 3600 * 1000) / 30.4);
+      const months = taxMonths(exercise);
       tax = getCorporateTax({ profit: roundAmount(beforetax + adjustments), previouslosses: await this.getPreviousLosses(condo, exercise), months, reduced: !!condo.company.reducedrate });
       lines.push({ label: 'Impôt sur les sociétés ' + exercise.label, splits: [{ code: '695', debit: tax.tax }, { code: '444', credit: tax.tax }], charge: tax.tax });
     }
@@ -456,6 +457,22 @@ export default class SCIResultService {
     return { ...divided, totals: Object.fromEntries(['assets', 'liabilities', 'expenses', 'income'].map((side) => [side, sum(divided[side].map(({ amount }) => amount))])) };
   }
 
+  // Older closings only stored tax, profit before loss relief and remaining losses.
+  // Never infer historical reduced-rate eligibility from today's company settings.
+  async closedTax(condo, exercise, closing) {
+    const { tax, losses, taxable, corporate } = closing;
+    const saved = { tax, losses, taxable };
+    if (corporate || condo.company.regime !== 'is') return { ...saved, ...corporate };
+    const previouslosses = await this.getPreviousLosses(condo, exercise);
+    const months = taxMonths(exercise);
+    const matches = [false, true].map(reduced => getCorporateTax({ profit: taxable, previouslosses, months, reduced }))
+      .filter(candidate => candidate.tax === tax && candidate.losses === losses);
+    if (!matches.length) return saved;
+    const { usedlosses, base, reducedbase = 0 } = matches[0];
+    const certain = matches.every(candidate => (candidate.reducedbase || 0) === reducedbase);
+    return { ...saved, usedlosses, base, ...(certain && { reducedbase }) };
+  }
+
   /** Income statement expected at the end of the current year, with the tax it would give. */
   async getForecast(condo, exercise) {
     const expected = await this.container.get('sciforecast').getExpected(condo, exercise);
@@ -486,7 +503,7 @@ export default class SCIResultService {
       exercise, closed, closing, expenses, income, result, assets, liabilities,
       totals,
       ...(condo.company.regime === 'bic' && { fiscal: closed ? closing.fiscal : prepared.fiscal, micro }),
-      tax: closed ? { tax: closing.tax, losses: closing.losses, taxable: closing.taxable } : { ...prepared.tax, taxable: prepared.taxable },
+      tax: closed ? await this.closedTax(condo, exercise, closing) : { ...prepared.tax, taxable: prepared.taxable },
       assetgap: roundAmount(booked - known)
     };
   }
@@ -530,6 +547,9 @@ export default class SCIResultService {
       ]);
       await sci.closings.create({
         condo: condo._id, exercise: exercise._id, result, tax: prepared.tax.tax, taxable: prepared.taxable, losses: prepared.tax.losses, adjustments: correction,
+        ...(condo.company.regime === 'is' && { corporate: {
+          usedlosses: prepared.tax.usedlosses, base: prepared.tax.base, reducedbase: prepared.tax.reducedbase ?? 0
+        } }),
         ...(prepared.fiscal && { fiscal: prepared.fiscal, micro: prepared.fiscal.micro })
       });
       await accountingexercises.updateState(condo._id, exercise._id, 'closed');

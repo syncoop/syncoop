@@ -320,7 +320,7 @@ export const TAX = { normal: 0.25, reduced: 0.15, threshold: 42500, lossfloor: 1
  */
 export function getCorporateTax({ profit, previouslosses = 0, months = 12, reduced = false }) {
   if (profit <= 0) {
-    return { usedlosses: 0, base: 0, tax: 0, losses: roundAmount(previouslosses - profit) };
+    return { usedlosses: 0, base: 0, reducedbase: 0, tax: 0, losses: roundAmount(previouslosses - profit) };
   }
   const limit = profit <= TAX.lossfloor ? profit : TAX.lossfloor + (profit - TAX.lossfloor) / 2;
   const usedlosses = roundAmount(Math.min(previouslosses, limit));

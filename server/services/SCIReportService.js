@@ -22,15 +22,18 @@ export function getTaxForms({ expenses, income, assets, liabilities, result }) {
   const round = (boxes) => Object.fromEntries(Object.entries(boxes).map(([key, value]) => [key, Math.round(value)]));
   const add = (boxes, keys) => keys.reduce((total, key) => total + boxes[key], 0);
   const known = ['21', '28', '411', '512'];
+  // Pending 120/129 balances belong to equity, without presuming an allocation to 110/119.
+  const pendingResult = find(liabilities, ['120', '129']);
   // The depreciation is a negative asset
   const a = round({
     '028': find(assets, ['21']), '030': -find(assets, ['28']), '068': find(assets, ['411']), '084': find(assets, ['512']),
     '072': sum(assets.filter(({ code }) => !known.some((start) => code.startsWith(start))).map(({ amount }) => amount)),
     120: find(liabilities, ['101', '108']), 132: find(liabilities, ['106']), 134: find(liabilities, ['11']), 136: result, 156: find(liabilities, ['164', '165', '512']), 166: find(liabilities, ['401']),
-    169: find(liabilities, ['455']), 172: find(liabilities, ['411', '44', '455', '457', '467'])
+    169: find(liabilities, ['445']), 172: find(liabilities, ['44']),
+    173: find(liabilities, ['455']), 175: find(liabilities, ['411', '457', '467'])
   });
   Object.assign(a, { '044': a['028'], '048': a['030'], '096': add(a, ['068', '072', '084']) });
-  Object.assign(a, { 110: a['044'] + a['096'], 112: a['048'], 142: add(a, [120, 132, 134, 136]), 176: add(a, [156, 166, 172]) });
+  Object.assign(a, { 110: a['044'] + a['096'], 112: a['048'], 142: add(a, [120, 132, 134, 136]) + Math.round(pendingResult), 176: add(a, [156, 166, 172, 173, 175]) });
   a[180] = a[142] + a[176];
   const b = round({
     218: find(income, ['70']), 230: find(income, ['75']), 242: find(expenses, ['60', '61', '62']), 244: find(expenses, ['63']), 252: find(expenses, ['64']), 254: find(expenses, ['68']), 262: find(expenses, ['65']), 294: find(expenses, ['66']), 306: find(expenses, ['69'])
@@ -38,7 +41,7 @@ export function getTaxForms({ expenses, income, assets, liabilities, result }) {
   Object.assign(b, { 232: b[218] + b[230], 264: add(b, [242, 244, 252, 254, 262]) });
   b[270] = b[232] - b[264];
   b[310] = b[270] - b[294] - b[306];
-  return { a, b };
+  return { a, b, pendingResult };
 }
 
 /** Income, expenses and both sides of the balance sheet, from the balance of each account: positive for a credit. */

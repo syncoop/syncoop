@@ -19,7 +19,8 @@ describe('French accounting references', () => {
     ok(await books.write('401', '512-01', 800));
     ok(await books.write('601', '401', 99, { body: { state: 'draft' } }));
     const current = await books.getExercise();
-    const { filename, content } = ok(await books.call('GET', '/accounting/exercise/' + current._id + '/fec'));
+    const { filename, content, validation } = ok(await books.call('GET', '/accounting/exercise/' + current._id + '/fec?validate=true'));
+    expect(validation, JSON.stringify(validation)).to.include({ valid: true, openingChecked: false });
     expect(filename).to.match(/FEC\d{8}\.txt$/);
     const rows = content.trimEnd().split('\r\n').slice(1).map(line => line.split('\t'));
     expect(rows).to.have.length(12);

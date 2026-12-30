@@ -1,5 +1,25 @@
 # Contrôles comptables français
 
+## Validation des exports
+
+Le paramètre `?validate=true` de la route d’export comptable ajoute un rapport
+`validation` au fichier. Le téléchargement reste possible après examen des anomalies.
+Le rapport compte toutes les anomalies et détaille les 100 premières. La première
+ligne correspond à l’en-tête. Les clés des soldes utilisent le format compte/auxiliaire.
+
+Le validateur vise le profil Syncoop à 18 colonnes, avec numérotation globale
+à partir de 1, montants positifs à deux décimales et journal AN pour les reprises.
+Les autres conventions de logiciels tiers nécessitent une adaptation avant import.
+Une répétition exacte de deux blocs contigus est signalée pour vérification.
+Le rapprochement des lignes utilise les écritures confirmées du grand livre.
+La balance provient d’une agrégation distincte des comptes. Les comparaisons
+utilisent des centimes, avec un solde débiteur positif. Le champ `openingChecked`
+indique si un exercice clôturé immédiatement antérieur a permis de rapprocher
+les à-nouveaux. Pour les SCI et les propriétaires, le résultat des classes 6 et 7
+est reporté en 120, 129 ou 108 selon le régime et le signe.
+
+Depuis server, lancer `npm test -- services/fec accountingreferences sciresult closing ownrentals privatebalances`.
+
 Depuis server, lancer `npm test -- accountingreferences sciresult closing ownrentals`.
 Les montants sont des cas synthétiques recalculés à la main. Les textes définissent
 les rubriques et les règles, sans fournir ces jeux de données. Les tests utilisent

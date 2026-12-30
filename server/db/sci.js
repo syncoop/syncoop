@@ -381,6 +381,11 @@ gains.collection.createIndex({ condo: 1, property: 1 }, { unique: true });
 /** Result of an accounting year, once closed. */
 export const closings = new Store('sciclosings', {
   exercise: oid().required(),
+  corporate: Joi.object({
+    usedlosses: Joi.number().min(0).required(),
+    base: Joi.number().min(0).required(),
+    reducedbase: Joi.number().min(0).required()
+  }),
   result: Joi.number().required(),
   tax: Joi.number().required(),
   taxable: Joi.number().required(),

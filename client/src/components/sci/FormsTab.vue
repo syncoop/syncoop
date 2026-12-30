@@ -6,12 +6,21 @@
     </div>
     <v-card-text v-if="forms">
       <v-alert type="warning" variant="tonal" density="compact" class="mb-4">{{ $t('sci.forms.help') }}<template v-if="isOwner"> {{ $t('sci.unfurnished.forms') }}</template></v-alert>
+      <v-alert v-if="forms.pendingResult" type="warning" variant="tonal" class="mb-4">
+        {{ $t('sci.forms.pendingResult') }}
+        <MoneyValue :value="forms.pendingResult" nomark />
+      </v-alert>
       <v-row>
         <v-col v-for="{ key, name, list } in tables" :key="key" cols="12" md="6">
           <h4 class="text-title-large mb-2">{{ name }}</h4>
           <v-table density="compact">
             <tbody>
-              <tr v-for="box in list" :key="box"><td>{{ box }}</td><td>{{ $t('sci.forms.' + key + '_' + box) }}</td><td class="text-right text-no-wrap">{{ forms[key][box].toLocaleString($i18n.locale) }}</td></tr>
+              <template v-for="box in list" :key="box">
+                <tr v-if="key === 'a' && box === '142' && forms.pendingResult">
+                  <td></td><td>{{ $t('sci.forms.pendingEquity') }}</td><td class="text-right">{{ Math.round(forms.pendingResult).toLocaleString($i18n.locale) }}</td>
+                </tr>
+                <tr><td>{{ box }}</td><td>{{ $t('sci.forms.' + key + '_' + box) }}</td><td class="text-right text-no-wrap">{{ forms[key][box].toLocaleString($i18n.locale) }}</td></tr>
+              </template>
             </tbody>
           </v-table>
         </v-col>
@@ -23,7 +32,16 @@
       <h4 v-if="!forms.fiscal" class="text-title-large mt-6 mb-2">2065</h4>
       <v-table v-if="!forms.fiscal" density="compact">
         <tbody>
-          <tr><th>{{ $t('sci.accounts.taxable') }}</th><td class="text-right"><MoneyValue :value="forms.tax.taxable" nomark colored /></td></tr>
+          <tr><th>{{ $t('sci.forms.beforeLosses') }}</th><td class="text-right"><MoneyValue :value="forms.tax.taxable" nomark colored /></td></tr>
+          <template v-if="forms.tax.base != null">
+            <tr><th>{{ $t('sci.forms.usedLosses') }}</th><td class="text-right"><MoneyValue :value="forms.tax.usedlosses" nomark /></td></tr>
+            <tr><th>{{ $t('sci.forms.taxBase') }}</th><td class="text-right"><MoneyValue :value="forms.tax.base" nomark /></td></tr>
+            <template v-if="forms.tax.reducedbase != null">
+              <tr><th>{{ $t('sci.forms.normalBase') }}</th><td class="text-right"><MoneyValue :value="forms.tax.base - forms.tax.reducedbase" nomark /></td></tr>
+              <tr><th>{{ $t('sci.forms.reducedBase') }}</th><td class="text-right"><MoneyValue :value="forms.tax.reducedbase" nomark /></td></tr>
+            </template>
+          </template>
+          <tr v-if="forms.tax.reducedbase == null"><td colspan="2">{{ $t('sci.forms.missingBase') }}</td></tr>
           <tr><th>{{ $t('sci.accounts.tax') }}</th><td class="text-right"><MoneyValue :value="forms.tax.tax" nomark /></td></tr>
         </tbody>
       </v-table>
@@ -53,7 +71,7 @@ export default {
   computed: {
     tables () {
       return [
-        { key: 'a', name: '2033-A', list: ['028', '030', '044', '048', '068', '072', '084', '096', '110', '112', '120', '132', '134', '136', '142', '156', '166', '169', '172', '176', '180'] },
+        { key: 'a', name: '2033-A', list: ['028', '030', '044', '048', '068', '072', '084', '096', '110', '112', '120', '132', '134', '136', '142', '156', '166', '169', '172', '173', '175', '176', '180'] },
         { key: 'b', name: '2033-B', list: ['218', '230', '232', '242', '244', '252', '254', '262', '264', '270', '294', '306', '310'] }
       ]
     }

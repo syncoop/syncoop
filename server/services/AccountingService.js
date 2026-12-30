@@ -7,7 +7,8 @@ import * as accountingentries from '../db/accountingentries.js';
 import { getDefaultNumbers, getRegions } from './condochart.js';
 import { EstateSharesError, InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
-import { getToday, SCI_REGION, toDay } from './scirules.js';
+import { addDays, getToday, SCI_REGION, toDay } from './scirules.js';
+import { accumulate, fecColumns, validateFec } from './fec.js';
 
 export const DEFAULT_REGION = 'en';
 
@@ -99,7 +100,7 @@ export default class AccountingService {
   }
 
   /** The standard file asked by the tax administration: 18 fields separated by tabs, the entries in the order of their confirmation. */
-  async getEntriesFile(condo, exerciseid) {
+  async getEntriesFile(condo, exerciseid, validate = false) {
     const sci = condo.type === 'sci';
     const region = sci ? SCI_REGION : condo.region;
     const exercise = await this.getExercise(condo._id, exerciseid);
@@ -112,25 +113,60 @@ export default class AccountingService {
     const entries = (await this.getAllEntriesOnExercise(condo._id, exercise._id, undefined, undefined, undefined, 'confirmed'))
       .sort((a, b) => a.num - b.num);
     const journals = { payment: ['BQ', 'Banque'], invoice: sci ? ['VE', 'Loyers'] : ['AC', 'Achats'], expense: ['AC', 'Achats'], fundraising: ['AP', 'Appels de fonds'], opening: ['AN', 'À-nouveaux'] };
-    const day = (date) => new Date(date).toISOString().slice(0, 10).replaceAll('-', '');
+    const day = (date) => date && Number.isFinite(new Date(date).getTime()) ? new Date(date).toISOString().slice(0, 10).replaceAll('-', '') : '';
     const text = (value) => String(value ?? '').replace(/[\t\r\n|]+/g, ' ').trim();
     const amount = (value) => (value || 0).toFixed(2).replace('.', ',');
-    const rows = [['JournalCode', 'JournalLib', 'EcritureNum', 'EcritureDate', 'CompteNum', 'CompteLib', 'CompAuxNum', 'CompAuxLib', 'PieceRef', 'PieceDate', 'EcritureLib', 'Debit', 'Credit', 'EcritureLet', 'DateLet', 'ValidDate', 'Montantdevise', 'Idevise']];
+    const rows = [fecColumns];
+    const accounts = new Map();
+    for (const [id, number] of numbers) {
+      const parent = numbers.get(String(number.parent));
+      const auxiliary = parent && (sci ? ['411', '455', '457'] : ['450', '401']).includes(parent.code);
+      const main = auxiliary ? parent : number;
+      const code = main.code.replace('-', '');
+      accounts.set(id, [sci ? code.padEnd(6, '0') : code, main.label, auxiliary ? number.code : '', auxiliary ? number.label : '']);
+    }
+    const columns = id => accounts.get(String(id)) || ['', '', '', ''];
+    const key = id => columns(id)[0] + '/' + columns(id)[2];
     entries.forEach((entry) => {
       const [journal, name] = journals[entry.type] || ['OD', 'Opérations diverses'];
       entry.splits.forEach(({ accountnumber, debit, credit }) => {
-        const { code = '', label, parent } = numbers.get(accountnumber.toString()) || {};
-        const main = numbers.get(String(parent));
-        const isAuxiliary = main && (sci ? ['411', '455', '457'] : ['450', '401']).includes(main.code);
-        const account = isAuxiliary ? main : { code, label };
         rows.push([
           journal, name, entry.num, day(entry.date),
-          sci ? account.code.replace('-', '').padEnd(6, '0') : account.code.replace('-', ''), account.label, isAuxiliary ? code : '', isAuxiliary ? label : '',
+          ...columns(accountnumber),
           entry._id.toString().slice(-8), day(entry.date), entry.label, amount(debit), amount(credit), '', '', day(entry.validated), '', ''
         ].map(text));
       });
     });
-    return { filename: (sci ? condo.company.siren || '000000000' : 'Copro-' + condo._id + '-') + 'FEC' + day(exercise.todate) + '.txt', content: rows.map((row) => row.join('\t')).join('\r\n') + '\r\n' };
+    const file = { filename: (sci ? condo.company.siren || '000000000' : 'Copro-' + condo._id + '-') + 'FEC' + day(exercise.todate) + '.txt', content: rows.map((row) => row.join('\t')).join('\r\n') + '\r\n' };
+    if (!validate) return file;
+
+    // The trial balance is aggregated separately in the database, credit-positive.
+    const balances = async (year, carry = false) => {
+      const totals = new Map();
+      let result = 0;
+      for (const { number, balance } of await this.getAllAccounts(condo._id, year._id)) {
+        const net = Math.round(-balance.current * 100);
+        const account = key(number);
+        if (carry && sci && /^[67]/.test(account)) result += net;
+        else accumulate(totals, account, net);
+      }
+      if (result) {
+        const code = condo.company.regime === 'bic' ? '108' : (result > 0 ? '129' : '120');
+        accumulate(totals, code + '000/', result);
+      }
+      return totals;
+    };
+    const previous = (await this.getAllExercises(condo._id, 'closed'))
+      .find(year => day(year.todate) === day(addDays(exercise.fromdate, -1)));
+    const ledger = entries.flatMap(entry => entry.splits.map(split => ({
+      number: String(entry.num), date: day(entry.date), key: key(split.accountnumber),
+      net: Math.round(((split.debit || 0) - (split.credit || 0)) * 100)
+    })));
+    file.validation = validateFec(file.content, {
+      from: day(exercise.fromdate), to: day(exercise.todate), ledger,
+      trial: await balances(exercise), opening: previous ? await balances(previous, true) : undefined
+    });
+    return file;
   }
 
   getExercise(condoid, exerciseid) {

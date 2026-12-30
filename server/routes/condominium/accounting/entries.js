@@ -9,7 +9,7 @@ export default function (app, container) {
   app.get('/condominium/:condoid/accounting/exercise/:exerciseid/fec', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), async (req, res) => {
     try {
       if (await privacy.getReader(req)) return res.sendStatus(403);
-      const file = await accounting.getEntriesFile(req.condo, req.params.exerciseid);
+      const file = await accounting.getEntriesFile(req.condo, req.params.exerciseid, req.query.validate === 'true');
       return file ? res.json(file) : res.sendStatus(404);
     } catch (error) {
       sendError(res, error);
