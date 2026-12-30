@@ -25,6 +25,7 @@
           </v-card-text>
           <v-card-actions v-if="canWrite" class="flex-wrap">
             <v-btn color="primary" variant="text" @click="changeState">{{ $t('matter.state') }}</v-btn>
+            <PosterDialog :matter="matter" :company="supplierName" />
             <v-btn variant="text" @click="edit">{{ $t('form.edit') }}</v-btn>
             <v-btn color="error" variant="text" @click="askDelete(matter.title, '/matters/' + matter._id, () => $router.push(link + 'matters'))">{{ $t('form.remove') }}</v-btn>
           </v-card-actions>
@@ -94,6 +95,7 @@
 </template>
 
 <script>
+import PosterDialog from '@/components/PosterDialog.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import ConnectorService from '@/services/ConnectorService'
@@ -107,6 +109,7 @@ export default {
   name: 'Matter',
   mixins: [management],
   components: {
+    PosterDialog,
     FormDialog,
     MoneyValue
   },

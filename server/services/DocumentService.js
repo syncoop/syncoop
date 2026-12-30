@@ -215,12 +215,21 @@ export default class DocumentService {
   }
 
   /** Create a PDF from a complete page, which neither runs nor loads anything. */
-  async renderPDF(html) {
+  async renderPDF(html, { poster } = {}) {
     const context = await openBrowser();
     try {
       const page = await context.newPage();
       await page.setJavaScriptEnabled(false);
       await page.setContent(html);
+      if (poster) {
+        const margin = poster === 'A3' ? '21mm' : '15mm';
+        await page.evaluate(large => {
+          const main = document.querySelector('main');
+          if (main.getBoundingClientRect().height > 265 * 96 / 25.4) main.classList.add('compact');
+          if (large) document.body.style.zoom = '1.41';
+        }, poster === 'A3');
+        return Buffer.from(await page.pdf({ format: poster, printBackground: true, margin: { top: margin, right: margin, bottom: margin, left: margin } }));
+      }
       return Buffer.from(await page.pdf({ format: 'A4', margin: { top: '15mm', bottom: '15mm', left: '15mm', right: '15mm' } }));
     } finally {
       await closeBrowser(context);

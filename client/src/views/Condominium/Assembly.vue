@@ -5,6 +5,7 @@
       <v-spacer></v-spacer>
       <v-chip class="ma-2" size="small" v-if="assembly.state">{{ $t('meeting.assembly.state.' + assembly.state) }}</v-chip>
       <template v-if="canWrite">
+        <PosterDialog v-if="['draft', 'published'].includes(assembly.state)" :assembly="assembly" />
         <v-btn v-for="action in actions" :key="action.state" class="ma-2" :color="action.color" :disabled="sending" size="small" @click="askState(action)">{{ $t(action.label) }}</v-btn>
       </template>
       <v-btn v-if="canWrite && assembly.convocation" class="ma-2" color="primary" size="small" prepend-icon="mdi-email-open" @click="$router.push('/condominium/' + assembly.condo + '/document/' + assembly.convocation)">{{ $t('meeting.assembly.convocation') }}</v-btn>
@@ -159,6 +160,7 @@
 </template>
 
 <script>
+import PosterDialog from '@/components/PosterDialog.vue'
 import AssemblyDecisions from '@/components/AssemblyDecisions.vue'
 import AssemblyChecks from '@/components/AssemblyChecks.vue'
 import AssemblyBallot from '@/components/AssemblyBallot.vue'
@@ -199,6 +201,7 @@ const ACTIONS = {
 export default {
   name: 'Assembly',
   components: {
+    PosterDialog,
     AssemblyDecisions,
     AssemblyChecks,
     AssemblyLive,

@@ -1,5 +1,60 @@
 /** Texts of the daily management, the same pages for a condominium and an SCI. */
 const en = {
+  poster: {
+    create: 'Create poster',
+    generate: 'Generate document',
+    close: 'Close',
+    preview: 'Preview PDF',
+    share: 'Share with all members and notify them',
+    private: 'Without sharing, the PDF stays in management documents.',
+    model: 'Poster template',
+    format: 'Paper size',
+    title: 'Title',
+    when: 'Dates and times',
+    place: 'Location or building',
+    company: 'Service provider or current contract',
+    week: 'Weekly schedule',
+    daysHelp: 'Select the days of service. Rows without selected days will be skipped.',
+    days: 'Mon Tue Wed Thu Fri Sat Sun',
+    activity: 'Service',
+    add: 'Add a row',
+    message: 'Practical information',
+    contact: 'Public contact details',
+    qr: 'QR code',
+    email: 'QR code email address',
+    help: 'Check contact details and text before posting in common areas. Previewing and downloading do not save a document in Syncoop.',
+    saved: 'Lobby poster settings saved.',
+    download: 'Download',
+    archive: 'Save to Documents',
+    publish: 'Save and share',
+    remember: 'Save settings',
+    waste: 'General waste',
+    recycling: 'Recycling',
+    glass: 'Glass',
+    clean: 'Cleaning',
+    codes: {
+      none: 'No QR code',
+      portal: 'Resident portal',
+      email: 'Email contact'
+    },
+    kinds: {
+      hall: 'Building information',
+      works: 'Upcoming works',
+      water: 'Water shutoff',
+      visit: 'Maintenance visit',
+      lift: 'Lift out of service',
+      cleaning: 'Special cleaning',
+      meeting: 'Upcoming general meeting',
+      notice: 'Resident notice'
+    },
+    messages: {
+      works: 'Work is planned in the building. Please expect noise and possible access restrictions.',
+      water: 'Water will be shut off during the work. Please close all taps.',
+      visit: 'Please keep the work area accessible.',
+      lift: 'The lift will be temporarily unavailable. Please plan accordingly.',
+      cleaning: 'Please clear the common areas before the cleaning team arrives.'
+    }
+  },
   ob: {
     origins: {
       generated: 'Maintenance log generated in Syncoop', registry: 'National register submission', budget: 'Calculated from the works plan and budgets',
@@ -516,12 +571,68 @@ const en = {
       poll_member: 'Only the co-owners or the associates can answer.',
       movement: 'This arrival or departure is not possible: the state of this person already changed.',
       participant_left: 'This person left the assembly.',
+      poster_length: 'Shorten the text or remove rows to fit a single page.',
       mail_type: 'Only the PDF documents can be sent as letters.'
     }
   }
 }
 
 const fr = {
+  poster: {
+    create: 'Créer une affiche',
+    generate: 'Générer un document',
+    close: 'Fermer',
+    preview: 'Aperçu PDF',
+    share: 'Partager avec tous les membres et les notifier',
+    private: 'Sans partage, le PDF reste dans les documents de gestion.',
+    model: 'Modèle d’affiche',
+    format: 'Format du papier',
+    title: 'Titre',
+    when: 'Dates et horaires',
+    place: 'Lieu ou bâtiment',
+    company: 'Prestataire ou contrat en cours',
+    week: 'Planning hebdomadaire',
+    daysHelp: 'Cochez les jours de passage. Les lignes sans jour sélectionné seront ignorées.',
+    days: 'Lun Mar Mer Jeu Ven Sam Dim',
+    activity: 'Service',
+    add: 'Ajouter une ligne',
+    message: 'Informations pratiques',
+    contact: 'Contact à afficher',
+    qr: 'Code QR',
+    email: 'Adresse e-mail du code QR',
+    help: 'Vérifiez les coordonnées et le texte avant affichage dans les parties communes. L’aperçu et le téléchargement ne créent aucun document dans Syncoop.',
+    saved: 'Réglages de l’affiche du hall enregistrés.',
+    download: 'Télécharger',
+    archive: 'Enregistrer dans Documents',
+    publish: 'Enregistrer et partager',
+    remember: 'Mémoriser les réglages',
+    waste: 'Ordures ménagères',
+    recycling: 'Tri sélectif',
+    glass: 'Verre',
+    clean: 'Ménage',
+    codes: {
+      none: 'Sans code QR',
+      portal: 'Accès à l’espace personnel',
+      email: 'Contacter par e-mail'
+    },
+    kinds: {
+      hall: 'Informations pratiques',
+      works: 'Travaux à venir',
+      water: 'Coupure d’eau',
+      visit: 'Intervention technique',
+      lift: 'Ascenseur indisponible',
+      cleaning: 'Nettoyage exceptionnel',
+      meeting: 'Prochaine assemblée générale',
+      notice: 'Information aux résidents'
+    },
+    messages: {
+      works: 'Des travaux sont prévus dans l’immeuble. Des nuisances sonores et des difficultés de passage sont possibles.',
+      water: 'La distribution d’eau sera interrompue pendant l’intervention. Merci de fermer vos robinets.',
+      visit: 'Merci de laisser libre l’accès à la zone d’intervention.',
+      lift: 'L’ascenseur sera temporairement hors service. Merci de prendre vos dispositions.',
+      cleaning: 'Merci de dégager les parties communes avant le passage de l’équipe de nettoyage.'
+    }
+  },
   ob: {
     origins: {
       generated: 'Carnet généré dans Syncoop', registry: 'Déclaration au registre national', budget: 'Calcul à partir du plan de travaux et des budgets',
@@ -1038,6 +1149,7 @@ const fr = {
       poll_member: 'Seuls les copropriétaires ou les associés peuvent répondre.',
       movement: 'Cette arrivée ou ce départ n\'est pas possible : l\'état de cette personne a déjà changé.',
       participant_left: 'Cette personne a quitté l\'assemblée.',
+      poster_length: 'Raccourcissez le texte ou retirez des lignes pour que l’affiche tienne sur une page.',
       mail_type: 'Seuls les documents PDF peuvent être envoyés comme lettres.'
     }
   }

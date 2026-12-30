@@ -17,6 +17,16 @@ class ConnectorService extends BaseService {
     download(filename, data, type)
   }
 
+  async previewPoster (condoid, poster) {
+    try {
+      const response = await this.api.post('/condominium/' + condoid + '/posters/preview', { poster }, { responseType: 'blob' })
+      return response.data
+    } catch (error) {
+      if (error.data instanceof Blob && error.data.type.includes('json')) error.data = JSON.parse(await error.data.text())
+      throw error
+    }
+  }
+
   getFile (condoid, path) {
     return this.api.get('/condominium/' + condoid + path, { responseType: 'blob' }).then(this.returnResponse)
   }

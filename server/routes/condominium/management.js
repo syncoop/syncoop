@@ -1,3 +1,4 @@
+import { posterOptions, poster, saveHall } from '../../services/posters.js';
 import { indicators } from '../../services/indicators.js';
 import { templates } from '../../db/management.js';
 import { InvalidRequestError } from '../../services/errors.js';
@@ -65,6 +66,12 @@ export default function (app, container) {
   obligations('get', '', condo => get('obligation').read(condo));
   obligations('post', '', (condo, { body, user }) => get('obligation').declare(condo, user._id, body), { action: 'updated' });
   obligations('get', '/assembly/:itemid', (condo, { itemid }) => get('obligation').proposals(condo, itemid));
+
+  const posters = createRouter(app, container, 'posters', 'document');
+  posters('get', '', condo => posterOptions(container, condo));
+  posters('put', '/hall', (condo, { body }) => saveHall(condo, body));
+  posters('post', '/preview', (condo, { body }) => poster(container, condo, body));
+  posters('post', '/document', (condo, { body }) => poster(container, condo, body, true), { action: 'created' });
 
   const logbook = createRouter(app, container, 'logbook', 'logentry');
   logbook('get', '', (condo) => get('logbook').getAll(condo), { everybody: true });

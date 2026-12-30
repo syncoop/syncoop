@@ -1,6 +1,10 @@
 <template>
   <div>
-    <h3 class="text-headline-large mb-5">{{ $t('menu.documents') }}</h3>
+    <div class="d-flex flex-wrap align-center ga-3 mb-5">
+      <h3 class="text-headline-large">{{ $t('menu.documents') }}</h3>
+      <v-spacer />
+      <PosterDialog v-if="condoStore.hasWritePermission" />
+    </div>
     <v-tabs v-model="tab">
       <v-tab value="summary">
         {{ $t('docs.title') }}
@@ -28,6 +32,7 @@
 </template>
 
 <script>
+import PosterDialog from '@/components/PosterDialog.vue'
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import PrivateFileList from '@/components/sci/PrivateFileList.vue'
@@ -46,6 +51,7 @@ export default {
     privateItems: []
   }),
   components: {
+    PosterDialog,
     PrivateFileList,
     Documents,
     UploadDocumentForm

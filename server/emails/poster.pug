@@ -1,0 +1,71 @@
+doctype html
+html(lang=language)
+  head
+    meta(charset='utf-8')
+    style.
+      * { box-sizing: border-box }
+      body { margin: 0; color: #123143; font: 16pt/1.35 Arial, sans-serif; overflow-wrap: anywhere }
+      main { width: 180mm; min-height: 263mm; margin: auto; display: flex; flex-direction: column; border-top: 3mm solid #16766b }
+      header { padding: 6mm 0; font-size: 15pt; font-weight: bold; border-bottom: .4mm solid #aebfc2 }
+      .caps { text-transform: uppercase; font-weight: bold; letter-spacing: 1.6px; font-size: 11pt; color: #13675d }
+      h1 { font-size: 35pt; letter-spacing: -1px; line-height: 1.08; margin: 10mm 0 7mm }
+      section { margin-bottom: 6mm }
+      .when { background: #e4f3ef; padding: 5mm; border-left: 1.5mm solid #16766b; font-size: 21pt; font-weight: bold }
+      .place { font-size: 18pt; font-weight: bold }
+      .message { white-space: pre-line; font-size: 17pt }
+      table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13pt; margin-top: 2mm }
+      th, td { padding: 3mm 0; border-bottom: .3mm solid #b6c8cb; text-align: center }
+      th:first-child { width: 36%; text-align: left; padding-right: 2mm }
+      td { font-size: 15pt; color: #12685d }
+      footer { margin-top: auto; padding-top: 5mm; border-top: .6mm solid #123143; display: flex; align-items: center; gap: 5mm }
+      .contact { flex: 1; white-space: pre-line; min-width: 0 }
+      .qr { text-align: center; width: 38mm; font-size: 10pt }
+      svg { display: block; width: 35mm; height: 35mm; margin: auto }
+      .note { font-size: 11pt }
+      main.compact h1 { font-size: 27pt; margin: 6mm 0 }
+      main.compact .message, main.compact .contact { font-size: 14pt }
+      main.compact section { margin-bottom: 4mm }
+      main.compact th, main.compact td { padding: 2mm 0 }
+  body
+    main
+      header
+        .caps= texts.info
+        div= name
+      h1= data.title
+      if data.when
+        section.when= data.when
+      if data.place
+        section.place= data.place
+      if data.company
+        section
+          .caps= texts.company
+          div= data.company
+      if data.schedule.length
+        section
+          .caps= texts.schedule
+          table
+            thead
+              tr
+                th
+                each day in texts.days
+                  th= day
+            tbody
+              each line in data.schedule
+                tr
+                  th= line.label
+                  each day, i in texts.days
+                    td= line.days.includes(i) ? '●' : ''
+      if data.message
+        section.message= data.message
+      if data.kind === 'meeting'
+        section.note= texts.meeting
+      if data.contact || svg
+        footer
+          .contact
+            if data.contact
+              .caps= texts.contact
+              div= data.contact
+          if svg
+            .qr
+              != svg
+              div= texts[data.qr]
