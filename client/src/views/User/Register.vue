@@ -8,7 +8,7 @@
           <div class="field-grid">
             <div class="w-100">
               <v-text-field autocomplete="username" v-model.trim="form.username" :disabled="sending" :label="$t('user.username')"
-              :rules="$rules('required|alpha|min:3', $t('user.username'))" required></v-text-field>
+              :rules="$rules('required|username', $t('user.username'))" required></v-text-field>
             </div>
             <div class="w-100">
               <v-text-field v-model="form.password" autocomplete="password" :disabled="sending" :label="$t('user.password')"

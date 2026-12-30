@@ -14,7 +14,7 @@ const notificationentry = Joi.object().keys({
   email: Joi.boolean()
 });
 const pubschema = Joi.object().keys({
-  username: Joi.string().alphanum().min(3).max(30).required(),
+  username: Joi.string().pattern(/^[\p{L}0-9._-]+$/u).min(3).max(30).required(),
   contact: models.contact.fork(['email'], (s) => s.required()),
   language: Joi.string(),
   notifications: Joi.object().keys({

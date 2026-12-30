@@ -49,6 +49,7 @@ const messages = {
       email: 'The {field} field must be a valid email',
       min: 'The {field} field must be at least {param} characters',
       numeric: 'The {field} field may only contain numeric characters',
+      username: 'Use 3 to 30 characters. Letters, digits, dots (.), hyphens (-) and underscores (_) are allowed.',
       alpha: 'The {field} field may only contain alphabetic characters'
     },
     menu: {
@@ -959,6 +960,7 @@ const messages = {
       email: 'Le champ {field} doit être une adresse e-mail valide',
       min: 'Le champ {field} doit contenir au minimum {param} caractères',
       numeric: 'Le champ {field} ne peut contenir que des chiffres',
+      username: 'Utilisez 3 à 30 caractères parmi les lettres, chiffres, points (.), tirets (-) et tirets bas (_).',
       alpha: 'Le champ {field} ne peut contenir que des lettres'
     },
     menu: {

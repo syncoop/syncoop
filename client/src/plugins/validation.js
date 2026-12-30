@@ -9,6 +9,7 @@ const validators = {
   min: (value, length) => String(value).length >= Number(length),
   phone: value => /^\+?[\d\s().-]{6,25}$/.test(value),
   numeric: value => /^[0-9]+$/.test(value),
+  username: value => value.length >= 3 && value.length <= 30 && /^[\p{L}0-9._-]+$/u.test(value),
   alpha: value => /^\p{L}+$/u.test(value)
 }
 
