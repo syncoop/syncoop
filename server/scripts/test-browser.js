@@ -1,5 +1,5 @@
 // Use the built application in a real browser, with its own database: every page is opened, and the main actions are done with the mouse and the keyboard.
-// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example|captures|guides: only this part]
+// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example|captures|guides|tours: only this part]
 import { execFileSync, spawn } from 'node:child_process';
 import { createCipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -120,6 +120,7 @@ async function openPage(session = undefined) {
     await wait(250);
     await page.waitForNetworkIdle({ idleTime: 250 });
     await wait(150);
+    if (only !== 'tours' && await page.$('dialog[open] #tour-title')) await page.keyboard.press('Escape');
   };
   /** What a person would call a broken page: no text can tell it. */
   const checkLayout = async () => {
@@ -2269,7 +2270,46 @@ try {
   db = mongo.db();
   const { terms, processing } = Object.fromEntries([...readFileSync(path.join(server, 'config.js'), 'utf8').matchAll(/(terms|processing): '([\d-]+)'/g)].map(([, key, value]) => [key, value]));
   browser = await puppeteer.launch({ headless: true, browser: process.env.BROWSER_NAME || 'chrome', ...(process.env.BROWSER_PATH && { executablePath: process.env.BROWSER_PATH }), args: (process.env.BROWSER_ARGUMENTS || '').split(' ').filter(Boolean) });
-  if (only === 'guides') {
+  if (only === 'tours') {
+    const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
+    const user = await openPage(JSON.stringify(session));
+    const { page } = user;
+    for (const name of ['', 'Résidence des Lilas', 'SCI du Rhin', 'Locations de Chloé']) {
+      const base = name ? '/condominium/' + (await db.collection('condominiums').findOne({ name }))._id : '/user';
+      const route = base + '/dashboard';
+      console.log('Tour', route);
+      await user.go(route);
+      await page.waitForSelector('dialog[open] .bubble');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('Escape');
+      await page.reload({ waitUntil: 'networkidle0' });
+      if (await page.$('dialog[open]')) throw new Error('Tour repeated');
+      await page.setViewport({ width: 375, height: 720 });
+      const replay = 'button[aria-label="Relancer la visite guidée"]';
+      await page.waitForSelector(replay, { visible: true });
+      await page.focus(replay);
+      await page.keyboard.press('Enter');
+      await wait(400);
+      for (let i = 0; i < 12; i++) {
+        await wait(300);
+        await page.waitForSelector('dialog[open] .bubble');
+        const label = await page.$eval('dialog[open]', el => {
+          const box = el.querySelector('.bubble').getBoundingClientRect();
+          const spot = el.querySelector('.spot').getBoundingClientRect();
+          if (box.left < 0 || box.right > innerWidth || box.bottom > innerHeight || spot.right < 10 || spot.bottom < 0 || spot.top > innerHeight) throw new Error('Tour outside viewport');
+          return el.querySelector('button:last-child').innerText.trim().toLowerCase();
+        });
+        console.log(i + 1, label);
+        if (label === 'terminer' && i !== (name.startsWith('Locations') ? 6 : 9)) throw new Error('Missing tour steps');
+        await page.click('dialog[open] button:last-child');
+        await wait(150);
+        if (label === 'terminer') break;
+      }
+      if (await page.$('dialog[open]')) throw new Error('Tour did not close');
+      await page.setViewport({ width: 1400, height: 1000 });
+    }
+  } else if (only === 'guides') {
     await captureGuides();
   } else if (only === 'demo-data') {
     await exportExamples();

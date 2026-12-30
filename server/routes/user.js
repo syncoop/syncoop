@@ -261,6 +261,12 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
+  app.post('/user/tour/:tour', authService.authenticateAccessToken, (req, res) => {
+    const { tour } = req.params;
+    if (!['user', 'condo', 'sci', 'rental'].includes(tour)) return res.sendStatus(400);
+    users.visitTour(req.user._id, tour).then(first => res.json({ first })).catch(error => sendError(res, error));
+  });
+
   app.get('/user/security', authService.authenticateAccessToken, (req, res) => {
     users.getSecurity(req.user._id).then((result) => res.json(result)).catch((error) => sendError(res, error));
   });

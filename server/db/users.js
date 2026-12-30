@@ -42,9 +42,15 @@ const schema = restschema.keys({
 
 // Never returned unless explicitly requested: the confirmation code allows to reset the password
 const adminProjection = {
-  password: 0, salt: 0, confirmcode: 0, confirmexpire: 0, 'newemail.code': 0, 'twofactor.secret': 0, 'twofactor.counter': 0, 'twofactor.recovery': 0, 'twofactor.code': 0
+  visitedTours: 0, password: 0, salt: 0, confirmcode: 0, confirmexpire: 0, 'newemail.code': 0, 'twofactor.secret': 0, 'twofactor.counter': 0, 'twofactor.recovery': 0, 'twofactor.code': 0
 };
 const secretfields = { ...adminProjection, lastSignIn: 0 };
+
+// Only the first tab to add this tour should open it automatically.
+export async function visitTour(userid, tour) {
+  const result = await users.update({ _id: userid, visitedTours: { $ne: tour } }, { $addToSet: { visitedTours: tour } });
+  return result.modified === 1;
+}
 
 export function recordSignIn(userid) {
   return users.update({ _id: userid }, { $currentDate: { lastSignIn: true } });

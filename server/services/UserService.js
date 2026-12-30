@@ -233,6 +233,10 @@ export default class UserService {
     return true;
   }
 
+  visitTour(userid, tour) {
+    return users.visitTour(id(userid), tour);
+  }
+
   /* ---- Sign-in ---- */
 
   /** What the user can change about their sign-in. */

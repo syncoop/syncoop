@@ -23,6 +23,17 @@ describe('Guides', () => {
     assembly = await create(30);
   });
 
+  it('Opens each tour once per user, including simultaneous visits', async () => {
+    const visit = (tour, token = c.admin.token) => api('POST', '/user/tour/' + tour, { token });
+    for (const tour of ['user', 'condo', 'sci', 'rental']) {
+      const results = await Promise.all([visit(tour), visit(tour)]);
+      expect(results.map(result => result.data.first)).to.have.members([true, false]);
+      expect((await visit(tour)).data.first).to.equal(false);
+    }
+    expect((await visit('user', (await createUser()).token)).data.first).to.equal(true);
+    expect((await visit('unknown')).status).to.equal(400);
+  });
+
   it('Should show the first steps', async () => {
     const get = async (base, token) => Object.fromEntries((await api('GET', base + '/guide', { token })).data.map(({ key, done }) => [key, done]));
     expect(await get(c.base, c.admin.token)).to.include({ estates: true, shares: true, owners: true, budget: false, bank: false });

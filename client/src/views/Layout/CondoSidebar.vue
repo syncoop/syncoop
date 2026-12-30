@@ -14,11 +14,11 @@
         <template v-for="item in visibleMenu" :key="item.link">
           <v-list-group v-if="item.children" :value="item.link">
             <template #activator="{ props }">
-              <v-list-item v-bind="props" :prepend-icon="item.icon" :title="$t(item.title)" />
+              <v-list-item v-bind="props" :data-tour="item.link" :prepend-icon="item.icon" :title="$t(item.title)" />
             </template>
             <v-list-item v-for="child in item.children" :key="child.link" :to="getCondoLink(child.link)" :title="$t(child.title)" />
           </v-list-group>
-          <v-list-item v-else :to="getCondoLink(item.link)" :prepend-icon="item.icon" :title="$t(item.title)" />
+          <v-list-item v-else :data-tour="item.link" :to="getCondoLink(item.link)" :prepend-icon="item.icon" :title="$t(item.title)" />
         </template>
         <v-list-subheader v-if="!visibleMenu.length">{{ $t('menu.noResults') }}</v-list-subheader>
       </v-list>

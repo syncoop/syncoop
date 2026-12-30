@@ -1,11 +1,14 @@
 <template>
   <div>
-    <h3 class="text-headline-large mb-5">{{ condoStore.properties.name }}</h3>
+    <div class="d-flex align-center ga-2 mb-5">
+      <h3 data-tour="entity" class="text-headline-large">{{ condoStore.properties.name }}</h3>
+      <GuidedTour :key="condoid" :tour="isOwner ? 'rental' : 'sci'" />
+    </div>
     <GuideCard ref="guide" :condoid="condoid" />
     <ContactSharing class="mb-5" />
     <v-row>
       <v-col cols="12" sm="6" md="3" v-for="tile in tiles" :key="tile.key">
-        <v-card height="100%" :to="'/condominium/' + condoid + '/' + tile.link">
+        <v-card :data-tour="tile.key" height="100%" :to="'/condominium/' + condoid + '/' + tile.link">
           <v-card-subtitle class="pt-4 text-wrap">{{ $t('sci.dashboard.' + tile.key) }}</v-card-subtitle>
           <v-card-title :class="{ 'text-red': tile.alert }">{{ tile.value }}</v-card-title>
         </v-card>
@@ -19,7 +22,7 @@
     </v-card>
 
     <v-card class="mt-6">
-      <v-card-title>{{ $t('sci.associates') }}</v-card-title>
+      <v-card-title data-tour="partners">{{ $t('sci.associates') }}</v-card-title>
       <AssociatesTable :associates="associates" />
     </v-card>
     <ReferenceDocuments v-if="!condoStore.isOwner" @uploaded="$refs.guide.refresh()" />
@@ -31,6 +34,7 @@ import AssociatesTable from '@/components/sci/AssociatesTable.vue'
 import ContactSharing from '@/components/ContactSharing.vue'
 import ReferenceDocuments from '@/components/ReferenceDocuments.vue'
 import GuideCard from '@/components/GuideCard.vue'
+import GuidedTour from '@/components/GuidedTour.vue'
 import Suggestions from '@/components/Suggestions.vue'
 import { useUIStore } from '@/store/ui'
 import CondominiumService from '@/services/CondominiumService'
@@ -45,6 +49,7 @@ export default {
     ContactSharing,
     AssociatesTable,
     GuideCard,
+    GuidedTour,
     Suggestions
   },
   data: () => ({

@@ -59,6 +59,13 @@ import UserTopNavbar from './UserTopNavbar.vue'
 /** Frame of every page: the bar, an optional menu on the left, the content and the footer. It shows when something is loading. */
 export default {
   name: 'AppShell',
+  provide () {
+    return {
+      tourDrawer: open => {
+        if (this.$vuetify.display.mobile) this.drawer = open
+      }
+    }
+  },
   components: {
     SupportBanner,
     ContentFooter,

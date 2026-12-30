@@ -1,6 +1,9 @@
 <template>
   <div class="d-flex flex-column">
-    <h3 class="text-headline-large mb-5">{{ condoStore.getCondo?.name }}</h3>
+    <div class="d-flex align-center ga-2 mb-5">
+      <h3 data-tour="building" class="text-headline-large">{{ condoStore.getCondo?.name }}</h3>
+      <GuidedTour tour="condo" />
+    </div>
 
     <div v-if="demo" class="d-flex flex-wrap ga-2 mb-4">
       <v-btn v-for="item in examples" :key="item.link" color="primary" variant="tonal" :to="'/condominium/' + condoStore.id + '/' + item.link">{{ $t(item.title) }}</v-btn>
@@ -11,7 +14,7 @@
     <NotificationCopies v-if="estates.length && !condo.archived && !condoStore.isSCI" :key="condoStore.id" :condo="condoStore.id" />
     <h4 class="text-headline-small mt-8 mb-4">{{ $t('condo.overview') }}</h4>
     <div class="card-grid">
-      <LinkCard :title="$t('accounting.balance.title') + ' ' + $t('condo.title')" icon="mdi-bank" :to="'/condominium/' + $route.params.condoid + '/accounting/exercise/' + condo.refs?.account?.exercise + '/account/' + condo.refs?.account?._id">
+      <LinkCard data-tour="balance" :title="$t('accounting.balance.title') + ' ' + $t('condo.title')" icon="mdi-bank" :to="'/condominium/' + $route.params.condoid + '/accounting/exercise/' + condo.refs?.account?.exercise + '/account/' + condo.refs?.account?._id">
         <div class="mb-3">{{ $t('accounting.balance.description') }}</div>
         <MoneyValue class="text-headline-small text-no-wrap" :value="money" colored />
       </LinkCard>
@@ -63,6 +66,7 @@ import { useCondoStore } from '@/store/condo'
 import { useUIStore } from '@/store/ui'
 import MoneyValue from '@/components/MoneyValue.vue'
 import GuideCard from '@/components/GuideCard.vue'
+import GuidedTour from '@/components/GuidedTour.vue'
 import PayNow from '@/components/PayNow.vue'
 import ContactSharing from '@/components/ContactSharing.vue'
 import ReferenceDocuments from '@/components/ReferenceDocuments.vue'
@@ -78,6 +82,7 @@ export default {
     Indicators,
     ContactSharing,
     GuideCard,
+    GuidedTour,
     MoneyValue,
     PayNow
   },

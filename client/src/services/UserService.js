@@ -10,6 +10,10 @@ class UserService extends BaseService {
     super(API_URL)
   }
 
+  visitTour (tour) {
+    return this.api.post(API_URL + 'tour/' + tour).then(this.returnResponse)
+  }
+
   getProfile (userid = undefined) {
     return this.api
       .get(API_URL + 'profile' + (userid ? ('/' + userid) : ''))
