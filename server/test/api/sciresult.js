@@ -193,6 +193,29 @@ describe('Results of an SCI', () => {
       const rows = content.slice(0, -2).split('\r\n').map((line) => line.split('\t'));
       expect(rows.every((row) => row.length === 18)).to.equal(true);
       const lines = rows.slice(1);
+      // LPF A47 A-1, commercial accounting. Check the delivered text independently.
+      expect(rows[0]).to.deep.equal(('JournalCode JournalLib EcritureNum EcritureDate CompteNum CompteLib CompAuxNum CompAuxLib ' +
+        'PieceRef PieceDate EcritureLib Debit Credit EcritureLet DateLet ValidDate Montantdevise Idevise').split(' '));
+      const entries = new Map();
+      const balances = {};
+      for (const row of lines) {
+        const key = row[0] + '/' + row[2];
+        for (const index of [0, 1, 2, 5, 8, 10]) expect(row[index].trim(), key).to.not.equal('');
+        for (const index of [3, 9, 15]) expect(row[index], key).to.match(/^\d{8}$/);
+        expect(row[4], key).to.match(/^\d{3}/);
+        const [debit, credit] = row.slice(11, 13).map(value => {
+          expect(value, key).to.match(/^\d+,\d{2}$/);
+          return Number(value.replace(',', ''));
+        });
+        expect([debit, credit].filter(Boolean), key).to.have.length(1);
+        const amount = debit - credit;
+        entries.set(key, (entries.get(key) || 0) + amount);
+        balances[row[4]] = (balances[row[4]] || 0) + amount;
+      }
+      for (const [key, balance] of entries) expect(balance, key).to.equal(0);
+      expect(balances).to.include({
+        '411000': 200000, '281300': -300000, '681000': 300000, '695000': 255000, '444000': -255000
+      });
       const numbers = [...new Set(lines.map((row) => Number(row[2])))];
       expect(numbers).to.deep.equal(numbers.map((_, index) => index + 1));
       const dates = lines.map((row) => row[15]);
