@@ -5,7 +5,7 @@
       <v-chip v-if="statements" size="small">{{ $t(statements.closed ? 'sci.accounts.closed' : 'sci.accounts.estimated') }}</v-chip>
       <v-spacer></v-spacer>
       <StatementActions v-if="statements" :condoid="condoid" :exercise="statements.exercise" />
-      <v-btn variant="text" :disabled="!statements" @click="exportEntries">{{ $t('sci.accounts.fec') }}</v-btn>
+      <AccountingExport :condoid="condoid" :exerciseid="statements ? exerciseid : undefined" />
       <template v-if="canWrite && statements">
         <v-btn v-if="exerciseid === exercises.at(-1)?._id && !statements.closed" variant="text" @click="openBalances">{{ $t('sci.opening.title') }}</v-btn>
         <v-btn v-if="canClose" color="primary" @click="close">{{ $t('sci.accounts.close') }}</v-btn>
@@ -29,7 +29,7 @@ import StatementActions from '@/components/books/StatementActions.vue'
 import SCIStatements from '@/components/sci/SCIStatements.vue'
 import CondominiumService from '@/services/CondominiumService'
 import SCIService from '@/services/SCIService'
-import { download } from '@/utils/download'
+import AccountingExport from '@/components/AccountingExport.vue'
 import { formatAmount } from '@/plugins/format'
 import sci, { formatDay, getToday } from '@/utils/sci'
 
@@ -37,6 +37,7 @@ export default {
   name: 'AccountsTab',
   mixins: [sci],
   components: {
+    AccountingExport,
     FormDialog,
     SCIStatements,
     StatementActions
@@ -141,14 +142,6 @@ export default {
           }))]))
         })
       })
-    },
-    async exportEntries () {
-      try {
-        const { filename, content } = await this.get('/statements/' + this.exerciseid + '/entries')
-        download(filename, content)
-      } catch (error) {
-        this.showError(error)
-      }
     }
   }
 }

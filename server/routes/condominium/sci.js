@@ -186,7 +186,7 @@ export default function (app, container) {
   // The standard file of the entries is downloaded as it is
   app.get('/condominium/:condoid/sci/statements/:itemid/entries', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), async (req, res) => {
     try {
-      const file = req.condo.type === 'sci' ? await results.getEntriesFile(req.condo, sci.toId(req.params.itemid)) : null;
+      const file = req.condo.type === 'sci' ? await container.get('accounting').getEntriesFile(req.condo, sci.toId(req.params.itemid)) : null;
       if (!file) {
         return res.sendStatus(404);
       }

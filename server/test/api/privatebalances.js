@@ -50,6 +50,9 @@ describe('Private balances', () => {
   it('Should only be changed by the managers, and with its own action', async () => {
     expect((await setPrivate(true, first)).status).to.equal(401);
     expect((await setPrivate(true)).data).to.deep.equal({ privatebalances: true });
+    const fec = c.base + '/accounting/exercise/' + exercise + '/fec';
+    expect((await api('GET', fec, { token: first.token })).status).to.equal(403);
+    expect((await api('GET', fec, { token })).status).to.equal(200);
     await api('POST', c.base + '/properties', { token, body: { name: 'Renamed', region: 'fr', privatebalances: false } });
     expect(await read(first, '/properties')).to.include({ name: 'Renamed', privatebalances: true });
   });

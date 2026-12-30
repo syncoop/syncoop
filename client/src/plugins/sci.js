@@ -304,7 +304,6 @@ const en = {
     dividends: 'Dividends',
     reserves: 'Reserves',
     allocation: 'Allocated on {date}: {dividends} € of dividends, {reserves} € of reserves, {carried} € carried forward.',
-    fec: 'Export the entries (FEC)',
     notice: 'Prepared from the entries, without the unpaid invoices of the suppliers and the accrued interest: add them as accounting entries if needed. Have the accounts checked by an accountant.'
   },
   assets: {
@@ -634,7 +633,6 @@ const fr = {
     dividends: 'Dividendes',
     reserves: 'Réserves',
     allocation: 'Affecté le {date} : {dividends} € de dividendes, {reserves} € de réserves, {carried} € de report à nouveau.',
-    fec: 'Exporter les écritures (FEC)',
     notice: 'Préparé à partir des écritures, sans les factures non payées des fournisseurs ni les intérêts courus : ajoutez-les comme écritures comptables si nécessaire. Faites vérifier les comptes par un expert-comptable.'
   },
   assets: {

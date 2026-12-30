@@ -189,6 +189,9 @@ describe('Results of an SCI', () => {
       await addAssets();
       await c.f('PUT', '/statements/' + exercise._id + '/close', {});
       const { data: { filename, content } } = await c.f('GET', '/statements/' + exercise._id + '/entries');
+      const shared = await api('GET', c.base + '/accounting/exercise/' + exercise._id + '/fec', { token: c.admin.token });
+      expect(shared.status).to.equal(200);
+      expect(shared.data).to.deep.equal({ filename, content });
       expect(filename).to.equal('123456789FEC' + YEAR + '1231.txt');
       const rows = content.slice(0, -2).split('\r\n').map((line) => line.split('\t'));
       expect(rows.every((row) => row.length === 18)).to.equal(true);

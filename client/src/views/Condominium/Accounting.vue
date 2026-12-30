@@ -29,6 +29,7 @@
         <div class="w-100">
           <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/ledger')" variant="text">{{ $t('accounting.ledger') }}</v-btn>
           <v-btn @click="$router.push('/pdf/condominium/' + $route.params.condoid + '/accounting/exercise/' + exercise._id + '/balance')" variant="text">{{ $t('accounting.trialbalance') }}</v-btn>
+          <AccountingExport v-if="condoStore.canAudit || !condoStore.properties.privatebalances" :condoid="$route.params.condoid" :exerciseid="exerciseid" />
           <v-btn :to="condoStore.getStatementsLink(exerciseid)" variant="text">{{ $t('books.sheet') }}</v-btn>
         </div>
       </v-tabs-window-item>
@@ -42,6 +43,7 @@
 <script>
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
+import AccountingExport from '@/components/AccountingExport.vue'
 import AccountingEntries from '../../components/AccountingEntries.vue'
 import AccountingAccounts from '../../components/AccountingAccounts.vue'
 import AccountingExercises from '../../components/AccountingExercises.vue'
@@ -51,6 +53,7 @@ import UIService from '@/services/UIService'
 export default {
   name: 'Accounting',
   components: {
+    AccountingExport,
     AccountingEntries,
     AccountingAccounts,
     AccountingExercises

@@ -17,6 +17,17 @@ describe('French accounting references', () => {
     ok(await books.write('512-01', '450-2', 274.63));
     ok(await books.write('601', '401', 1000));
     ok(await books.write('401', '512-01', 800));
+    ok(await books.write('601', '401', 99, { body: { state: 'draft' } }));
+    const current = await books.getExercise();
+    const { filename, content } = ok(await books.call('GET', '/accounting/exercise/' + current._id + '/fec'));
+    expect(filename).to.match(/FEC\d{8}\.txt$/);
+    const rows = content.trimEnd().split('\r\n').slice(1).map(line => line.split('\t'));
+    expect(rows).to.have.length(12);
+    expect(rows.map(row => row[6]).filter(Boolean)).to.deep.equal(['450-1', '450-2', '450-1', '450-2']);
+    expect(rows[5][4]).to.equal('450');
+    expect(rows[5][12]).to.equal('725,37');
+    expect(rows[8][4]).to.equal('601');
+    expect(rows.every(row => row[2] && /^\d{8}$/.test(row[15]))).to.equal(true);
     await books.age();
     const year = await books.getExercise();
     const { situation } = await books.get('/accounting/exercise/' + year._id + '/statements');

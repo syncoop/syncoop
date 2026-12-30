@@ -6,6 +6,16 @@ export default function (app, container) {
   const accounting = container.get('accounting');
   const privacy = container.get('balanceprivacy');
 
+  app.get('/condominium/:condoid/accounting/exercise/:exerciseid/fec', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), async (req, res) => {
+    try {
+      if (await privacy.getReader(req)) return res.sendStatus(403);
+      const file = await accounting.getEntriesFile(req.condo, req.params.exerciseid);
+      return file ? res.json(file) : res.sendStatus(404);
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
   /** Before any change made by the user. */
   const checkChange = (req, res, next) => accounting.checkManualChange(req.condo, { exerciseid: req.params.exerciseid, entryid: req.params.entryid }).then(() => next(), (error) => sendError(res, error));
 
