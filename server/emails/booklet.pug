@@ -1,0 +1,43 @@
+doctype html
+html(lang=language)
+  head
+    meta(charset='utf-8')
+    style.
+      * { box-sizing: border-box }
+      body { margin: 0; color: #173448; font: 11pt/1.4 Arial, sans-serif; overflow-wrap: anywhere }
+      article + article { break-before: page }
+      header, footer { display: flex; justify-content: space-between; gap: 5mm; font-size: 10pt }
+      header { border-top: 2mm solid #16766b; padding: 5mm 0; color: #11675f; font-weight: bold }
+      header span:last-child { text-align: right }
+      h1 { margin: 7mm 0 1mm; font-size: 28pt; line-height: 1.08; letter-spacing: -.5pt }
+      .name { color: #526671; font-size: 13pt; margin-bottom: 6mm }
+      section { margin-top: 5mm; break-inside: avoid }
+      h2 { font-size: 13pt; color: #11675f; border-left: 1.2mm solid #16766b; margin: 0 0 2mm; padding-left: 3mm }
+      .row { display: flex; justify-content: space-between; gap: 4mm; border-bottom: .2mm solid #cedbdd; padding: 1.4mm 0 }
+      .row strong { text-align: right; max-width: 62% }
+      p { margin: 1.5mm 0; white-space: pre-line }
+      footer { margin-top: 8mm; padding-top: 3mm; border-top: .5mm solid #16766b; color: #526671; break-inside: avoid }
+    title= title
+  body
+    each page, index in pages
+      article
+        header
+          span= title
+          span= mode
+        h1= page.title
+        .name= [name, page.subtitle].filter(Boolean).join(' · ')
+        each section in page.sections
+          section
+            h2= section.title
+            if section.text
+              p= section.text
+            each line in section.lines || []
+              p= line
+            each row in section.rows || []
+              if row[1] != null && row[1] !== ''
+                .row
+                  span= row[0]
+                  strong= row[1]
+        footer
+          span= footer
+          span= today

@@ -28,6 +28,7 @@
         <v-card>
           <AssociatesTable :associates="associates">
             <template #actions="{ associate }" v-if="canWrite">
+              <BookletDialog v-if="!condoStore.isOwner && (associate.bare || associate.usufruct)" :owner="associate.user || associate.guest" />
               <v-btn v-if="associate.guest && !alreadyLinked" variant="text" color="primary" size="small" prepend-icon="mdi-account-check-outline"
                 @click="linkSelf(associate)">{{ $t('sci.owner.me') }}</v-btn>
               <v-btn icon="mdi-pencil" variant="text" size="small" :title="$t('form.edit')" @click="editAssociate(associate)"></v-btn>
@@ -149,6 +150,7 @@
 </template>
 
 <script>
+import BookletDialog from '@/components/BookletDialog.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import PrivateFiles from '@/components/sci/PrivateFiles.vue'
@@ -169,6 +171,7 @@ export default {
   name: 'SCICompany',
   mixins: [sci, pictures],
   components: {
+    BookletDialog,
     PrivateFiles,
     PropertyCard,
     FormDialog,

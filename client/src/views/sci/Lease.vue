@@ -1,6 +1,9 @@
 <template>
   <div v-if="lease">
     <h3 class="text-headline-large mb-5">{{ getTenantName(lease) }}</h3>
+    <div v-if="canWrite && (!lease.enddate || new Date(lease.enddate) >= new Date())" class="mb-3">
+      <BookletDialog :lease="leaseid" />
+    </div>
     <v-card class="mb-6">
       <v-card-title>{{ lease.refs.property?.label }}</v-card-title>
       <v-card-subtitle>{{ formatDay(lease.startdate) }}<template v-if="lease.enddate"> → {{ formatDay(lease.enddate) }}</template></v-card-subtitle>
@@ -85,6 +88,7 @@
 </template>
 
 <script>
+import BookletDialog from '@/components/BookletDialog.vue'
 import VaultPanel from '@/components/VaultPanel.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import LeaseAid from '@/components/sci/LeaseAid.vue'
@@ -101,6 +105,7 @@ export default {
   name: 'SCILease',
   mixins: [sci],
   components: {
+    BookletDialog,
     LocalRent,
     VaultPanel,
     FormDialog,

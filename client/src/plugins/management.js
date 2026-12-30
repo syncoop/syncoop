@@ -1,5 +1,21 @@
 /** Texts of the daily management, the same pages for a condominium and an SCI. */
 const en = {
+  booklet: {
+    welcome: 'Welcome booklet', report: 'Condominium report', recipient: 'Recipient',
+    roles: { tenant: 'Tenant', associate: 'Associate', owner: 'Co-owner' },
+    help: {
+      owner: 'Includes the owner’s lots, calls for funds and meeting participation.',
+      associate: 'Includes share rights, accounts and meeting information.',
+      tenant: 'The property, start date, rent and charges come from the lease. Add payment instructions below.'
+    },
+    files: 'PDF enclosures', filesHelp: 'Up to 8 uploaded, shared PDFs. Check that the recipient may receive each file, especially for tenants.',
+    empty: 'No active recipient. Check lots, associates or leases.',
+    public: 'For distribution', internal: 'Internal version',
+    publicHelp: 'Buildings, works and aggregate figures without personal names, arrears, bank balance or internal notes.',
+    internalHelp: 'Adds cash, aggregate arrears, loans, contracts and decisions. For management only.',
+    note: 'This report is for information only. Review it before distribution.',
+    private: 'Saved privately without sending. You can send the PDF from its document page.'
+  },
   poster: {
     create: 'Create poster',
     generate: 'Generate document',
@@ -571,6 +587,7 @@ const en = {
       poll_member: 'Only the co-owners or the associates can answer.',
       movement: 'This arrival or departure is not possible: the state of this person already changed.',
       participant_left: 'This person left the assembly.',
+      booklet_files: 'Check the PDFs. Use unencrypted files up to 25 MB and 200 pages in total.',
       poster_length: 'Shorten the text or remove rows to fit a single page.',
       mail_type: 'Only the PDF documents can be sent as letters.'
     }
@@ -578,6 +595,22 @@ const en = {
 }
 
 const fr = {
+  booklet: {
+    welcome: 'Livret de bienvenue', report: 'Bilan de copropriété', recipient: 'Destinataire',
+    roles: { tenant: 'Locataire', associate: 'Associé', owner: 'Copropriétaire' },
+    help: {
+      owner: 'Le livret reprend les lots du copropriétaire, les appels de fonds et la participation aux assemblées.',
+      associate: 'Le livret présente les droits de l’associé, les comptes et les assemblées.',
+      tenant: 'Le bien, la date d’entrée, le loyer et les charges proviennent du bail. Précisez les modalités de règlement ci-dessous.'
+    },
+    files: 'PDF à joindre', filesHelp: 'Jusqu’à 8 PDF importés et partagés dans l’entité. Vérifiez que chaque pièce peut être remise à cette personne, notamment au locataire.',
+    empty: 'Aucun destinataire actif. Vérifiez les lots, associés ou baux.',
+    public: 'Version diffusable', internal: 'Version interne',
+    publicHelp: 'Bâtiments, travaux et chiffres agrégés, sans noms de personnes, impayés, solde bancaire ni notes internes.',
+    internalHelp: 'Ajoute la trésorerie, les impayés agrégés, les emprunts, les contrats et les décisions. Réservée à la gestion.',
+    note: 'Ce bilan indicatif ne remplace pas la fiche synthétique réglementaire. Relisez le PDF avant diffusion.',
+    private: 'L’archivage est privé et ne déclenche aucun envoi. Vous pourrez transmettre le PDF depuis sa fiche.'
+  },
   poster: {
     create: 'Créer une affiche',
     generate: 'Générer un document',
@@ -1149,6 +1182,7 @@ const fr = {
       poll_member: 'Seuls les copropriétaires ou les associés peuvent répondre.',
       movement: 'Cette arrivée ou ce départ n\'est pas possible : l\'état de cette personne a déjà changé.',
       participant_left: 'Cette personne a quitté l\'assemblée.',
+      booklet_files: 'Vérifiez les PDF. Utilisez des fichiers non chiffrés, avec un total de 25 Mo et 200 pages maximum.',
       poster_length: 'Raccourcissez le texte ou retirez des lignes pour que l’affiche tienne sur une page.',
       mail_type: 'Seuls les documents PDF peuvent être envoyés comme lettres.'
     }

@@ -1,5 +1,5 @@
 <template>
-  <v-btn v-if="!profile" :variant="contextual ? 'text' : 'tonal'" :size="contextual ? 'small' : 'default'" color="primary" prepend-icon="mdi-file-document-plus-outline" :loading="loading" @click="open">
+  <v-btn v-if="!profile && !hiddenTrigger" :variant="contextual ? 'text' : 'tonal'" :size="contextual ? 'small' : 'default'" color="primary" prepend-icon="mdi-file-document-plus-outline" :loading="loading" @click="open">
     {{ $t(contextual ? 'poster.create' : 'poster.generate') }}
   </v-btn>
   <v-dialog v-model="dialog" :max-width="preview ? 960 : 760" scrollable :persistent="busy">
@@ -72,7 +72,8 @@ import ConnectorService from '@/services/ConnectorService'
 import UIService from '@/services/UIService'
 import { profile } from '@/demo'
 
-const props = defineProps({ matter: Object, assembly: Object, company: String })
+defineExpose({ open })
+const props = defineProps({ hiddenTrigger: Boolean, matter: Object, assembly: Object, company: String })
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
@@ -144,7 +145,7 @@ async function submit (action) {
   busy.value = true
   try {
     if (action === 'preview') {
-      const file = await ConnectorService.previewPoster(id, poster)
+      const file = await ConnectorService.previewDocument(id, '/posters', { poster })
       if (id === route.params.condoid && dialog.value) preview.value = URL.createObjectURL(file)
     } else if (action === 'hall') {
       await ConnectorService.call(id, 'put', '/posters/hall', poster)

@@ -1,3 +1,4 @@
+import { bookletOptions, booklet } from '../../services/booklets.js';
 import { posterOptions, poster, saveHall } from '../../services/posters.js';
 import { indicators } from '../../services/indicators.js';
 import { templates } from '../../db/management.js';
@@ -66,6 +67,11 @@ export default function (app, container) {
   obligations('get', '', condo => get('obligation').read(condo));
   obligations('post', '', (condo, { body, user }) => get('obligation').declare(condo, user._id, body), { action: 'updated' });
   obligations('get', '/assembly/:itemid', (condo, { itemid }) => get('obligation').proposals(condo, itemid));
+
+  const booklets = createRouter(app, container, 'booklets', 'document');
+  booklets('post', '/options', condo => bookletOptions(container, condo));
+  booklets('post', '/preview', (condo, { body }) => booklet(container, condo, body));
+  booklets('post', '/document', (condo, { body }) => booklet(container, condo, body, true), { action: 'created' });
 
   const posters = createRouter(app, container, 'posters', 'document');
   posters('get', '', condo => posterOptions(container, condo));
