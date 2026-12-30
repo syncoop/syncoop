@@ -537,6 +537,30 @@ export default class RentalService {
 
   /* ---- Revision of the rent ---- */
 
+  // Skipping a reminder does not affect the date from which a manual revision is possible.
+  getRevisionReminder(lease, property, today) {
+    if (!this.isActive(lease, today)) return undefined;
+    let next = this.getNextRevision(lease, property);
+    if (!next) return undefined;
+    while (lease.skippedRevision && next <= lease.skippedRevision) {
+      next = addMonths(next, 12);
+    }
+    if (lease.enddate && next > toDay(lease.enddate)) return undefined;
+    return next <= addDays(today, 30) ? next : undefined;
+  }
+
+  async skipRevision(condoid, leaseid, date) {
+    const lease = await sci.leases.getById(condoid, leaseid);
+    if (!lease) return null;
+    const property = await sci.properties.getById(condoid, lease.property);
+    const next = this.getRevisionReminder(lease, property, getToday());
+    if (!next || next.toISOString() !== date) {
+      throw new RuleError('revision_changed', 'This revision reminder is no longer current.');
+    }
+    await sci.leases.set(condoid, leaseid, { skippedRevision: next });
+    return { skippedRevision: next };
+  }
+
   /** Undefined when the lease has no index, or when the law forbids the increase. */
   getNextRevision(lease, property) {
     if (!lease.index || this.isEnergyBlocked(lease, property)) {
@@ -773,8 +797,8 @@ export default class RentalService {
     const properties = await sci.properties.getAll(condoid);
     for (const lease of await this.getAll(condoid)) {
       const values = { label: this.getTenantName(lease), target: lease._id };
-      const next = this.getNextRevision(lease, properties.find(({ _id }) => isSame(_id, lease.property)));
-      if (lease.active && next && next <= addDays(today, 30)) {
+      const next = this.getRevisionReminder(lease, properties.find(({ _id }) => isSame(_id, lease.property)), today);
+      if (next) {
         suggestions.push({ type: 'rent_revision', ...values, date: next });
       }
       if (await this.isSettlementExpected(condoid, lease, today.getUTCFullYear() - 1)) {

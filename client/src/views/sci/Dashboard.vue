@@ -14,7 +14,7 @@
 
     <v-card class="mt-6" v-if="canWrite">
       <v-card-title>{{ $t('task.suggestions') }}</v-card-title>
-      <Suggestions :condoid="condoid" :suggestions="suggestions" />
+      <Suggestions :condoid="condoid" :suggestions="suggestions" :can-write="canWrite" @changed="refresh" />
       <v-card-text v-if="loaded && suggestions.length === 0">{{ $t('task.nosuggestion') }}</v-card-text>
     </v-card>
 

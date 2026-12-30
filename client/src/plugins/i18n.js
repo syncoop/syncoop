@@ -794,6 +794,8 @@ const messages = {
       sci_return: 'Prepare the return of the property income {label}',
       sci_allocate: 'Allocate the result {label}',
       rent_revision: 'Revise the rent: {label}',
+      skip_revision: 'Skip this time',
+      skip_revision_help: 'Dismiss the reminder for {date} for all managers? The rent and index will stay unchanged. The next annual reminder will still appear if the lease is active.',
       rent_charges: 'Settle the charges: {label}',
       rent_deposit: 'Give back the deposit: {label}'
     },
@@ -878,6 +880,7 @@ const messages = {
         call_receipted: 'A rent which would change already has its receipt: delete this document first.',
         revision_index: 'The lease has no reference index.',
         revision_energy: 'The rent of a dwelling with the energy class F or G cannot increase.',
+        revision_changed: 'This reminder has changed. Refresh the task list.',
         revision_early: 'The rent can only be revised once a year, and not for the past.',
         revision_quarter: 'The new index must be the one of the same quarter, of a later year.',
         settlement_refused: 'The charges of this year are already settled, or there is no difference.',
@@ -1706,6 +1709,8 @@ const messages = {
       sci_return: 'Préparer la déclaration des revenus fonciers {label}',
       sci_allocate: 'Affecter le résultat {label}',
       rent_revision: 'Réviser le loyer : {label}',
+      skip_revision: 'Ignorer cette fois',
+      skip_revision_help: 'Masquer le rappel du {date} pour tous les gestionnaires ? Le loyer et l’indice resteront inchangés. Le prochain rappel annuel apparaîtra si le bail est toujours en cours.',
       rent_charges: 'Régulariser les charges : {label}',
       rent_deposit: 'Rendre le dépôt de garantie : {label}'
     },
@@ -1790,6 +1795,7 @@ const messages = {
         call_receipted: 'Un loyer qui changerait a déjà sa quittance : supprimez d\'abord ce document.',
         revision_index: 'Le bail n\'a pas d\'indice de référence.',
         revision_energy: 'Le loyer d\'un logement classé F ou G ne peut pas augmenter.',
+        revision_changed: 'Ce rappel a changé. Actualisez la liste des tâches.',
         revision_early: 'Le loyer ne peut être révisé qu\'une fois par an, et pas pour le passé.',
         revision_quarter: 'Le nouvel indice doit être celui du même trimestre, d\'une année suivante.',
         settlement_refused: 'Les charges de cette année sont déjà régularisées, ou il n\'y a pas d\'écart.',

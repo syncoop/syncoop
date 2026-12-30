@@ -163,6 +163,30 @@ describe('Rentals of an SCI', () => {
     expectCode(await c.f('PUT', '/lease/' + other._id + '/revision', { quarter: YEAR + '-T3', value: 145.77, date: plus(0) }), 'revision_energy');
   });
 
+  it('skips only the displayed annual rent reminder and keeps manual revision available', async () => {
+    const index = { type: 'IRL', quarter: (YEAR - 1) + '-T3', value: 144.51 };
+    const lease = (await rent({ index })).data;
+    const reminder = async () => (await api('GET', c.base + '/tasks', { token: c.admin.token })).data.suggestions
+      .find(item => item.target === lease._id && item.type === 'rent_revision');
+    const { date } = await reminder();
+    const path = '/lease/' + lease._id + '/skip-revision';
+    expect((await c.call(c.associate.token)('PUT', path, { date })).status).to.equal(401);
+    expect((await c.f('PUT', path, { date })).status).to.equal(200);
+    expect((await reminder())?.date).to.not.equal(date);
+    expect((await c.f('PUT', path, { date })).status).to.equal(422);
+    const updated = await get(lease);
+    expect(updated.nextrevision).to.equal(date);
+    expect(updated.index).to.deep.include(index);
+    expect(updated.current.rent).to.equal(500);
+    const rentals = container.get('rental');
+    const stored = { ...updated, skippedRevision: new Date(date) };
+    const next = new Date(Date.UTC(NEXT + 1, 0, 1));
+    const before = days => new Date(next.getTime() - days * 86400000);
+    expect(rentals.getRevisionReminder(stored, c.property, before(31))).to.equal(undefined);
+    expect(rentals.getRevisionReminder(stored, c.property, before(30))).to.eql(next);
+    expect(rentals.getRevisionReminder({ ...stored, enddate: before(1) }, c.property, before(30))).to.equal(undefined);
+  });
+
   it('Should propose the published index and the charges, and change both together', async () => {
     const { readSeries } = await import('../../modules/insee/index.js');
     const getXml = (id, ...values) => '<Series IDBANK="' + id + '" TITLE_FR="A > B">' + values.map(([period, value]) => '<Obs TIME_PERIOD="' + period + '" OBS_VALUE="' + value + '"/>').join('') + '</Series>';

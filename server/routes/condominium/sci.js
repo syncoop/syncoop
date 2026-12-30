@@ -117,6 +117,7 @@ export default function (app, container) {
   route('put', '/lease/:itemid/terms', 'write', (condo, { body, itemid }) => rentals.changeTerms(condo._id, itemid, body), 'scilease');
   route('put', '/lease/:itemid/aid', 'write', (condo, { body, itemid }) => rentals.recordAidStep(condo._id, itemid, body), 'scilease');
   route('get', '/lease/:itemid/adjustment', 'write', (condo, { itemid }) => rentals.getAdjustment(condo._id, itemid));
+  route('put', '/lease/:itemid/skip-revision', 'write', (condo, { body, itemid }) => rentals.skipRevision(condo._id, itemid, body.date), 'scilease');
   route('put', '/lease/:itemid/revision', 'write', (condo, { body, itemid }) => rentals.revise(condo._id, itemid, body), 'scilease');
   route('get', '/lease/:itemid/charges/:year', 'read', (condo, { itemid, req }) => rentals.getChargeStatement(condo._id, itemid, req.params.year));
   route('post', '/lease/:itemid/charges', 'write', (condo, { body, itemid }) => rentals.settleCharges(condo._id, itemid, body), 'scilease');

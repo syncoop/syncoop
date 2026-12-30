@@ -195,6 +195,7 @@ export const leases = new Store('scileases', {
   emails: Joi.object().keys({ notices: Joi.boolean(), receipts: Joi.boolean() }), // Sent by themselves. A receipt needs the agreement of the tenant
   einvoice: Joi.boolean(), // The invoices are sent by themselves to the platform
   renewaldate: Joi.date(), // Last renewal, even tacit
+  skippedRevision: Joi.date(), // Last annual reminder dismissed, without changing the rent
   // Housing benefit of the tenant: paid by the office to the owner when it is `direct`
   aid: Joi.object().keys({ office: Joi.string().valid('caf', 'msa').required(), claimnumber: text(40), direct: Joi.boolean(), amount: amount(), fromdate: Joi.date() }),
   // What was declared to the office: last year of a rent of July, unpaid rents, departure. `noticed`: the managers know about these unpaid rents
