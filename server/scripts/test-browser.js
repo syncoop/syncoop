@@ -1,5 +1,5 @@
 // Use the built application in a real browser, with its own database: every page is opened, and the main actions are done with the mouse and the keyboard.
-// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example|captures|guides|tours: only this part]
+// Usage: npm run test:browser -- [folder for the screenshots and the documents] [condominium|company|example|captures|guides|tours|firststeps: only this part]
 import { execFileSync, spawn } from 'node:child_process';
 import { createCipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -2270,7 +2270,36 @@ try {
   db = mongo.db();
   const { terms, processing } = Object.fromEntries([...readFileSync(path.join(server, 'config.js'), 'utf8').matchAll(/(terms|processing): '([\d-]+)'/g)].map(([, key, value]) => [key, value]));
   browser = await puppeteer.launch({ headless: true, browser: process.env.BROWSER_NAME || 'chrome', ...(process.env.BROWSER_PATH && { executablePath: process.env.BROWSER_PATH }), args: (process.env.BROWSER_ARGUMENTS || '').split(' ').filter(Boolean) });
-  if (only === 'tours') {
+  if (only === 'firststeps') {
+    const username = 'newcomer';
+    await api()('POST', '/auth/register', { username, password: PASSWORD, contact: { firstname: 'Lou', lastname: 'Test', email: 'lou@example.com' }, language: 'fr', terms });
+    await db.collection('users').updateOne({ username }, { $set: { state: 'active' } });
+    const session = await api()('POST', '/auth/login', { username, password: PASSWORD });
+    const user = await openPage(JSON.stringify(session));
+    const { page } = user;
+    await page.setViewport({ width: 375, height: 720 });
+    await user.go('/user/dashboard');
+    await user.expect('Compléter votre adresse');
+    await user.expect('0 sur 2');
+    await user.expect('Ajouter une clé');
+    await user.expect('votre premier espace');
+    await user.press('Masquer');
+    await page.reload({ waitUntil: 'networkidle0' });
+    if ((await user.text()).includes('votre premier espace')) throw new Error('First steps reopened');
+    await user.press('Premiers pas');
+    await user.expect('votre premier espace');
+    await db.collection('users').updateOne({ username }, { $set: { 'contact.address': address } });
+    await page.reload({ waitUntil: 'networkidle0' });
+    await user.expect('votre premier espace');
+    if ((await user.text()).includes('Compléter votre adresse')) throw new Error('Address still requested');
+    await user.expect('1 sur 2');
+    await db.collection('users').updateOne({ username: 'admin' }, { $set: { 'contact.address': address } });
+    const adminSession = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
+    const admin = await openPage(JSON.stringify(adminSession));
+    await admin.go('/user/dashboard');
+    await admin.expect('2 sur 2');
+    if ((await admin.text()).includes('votre premier espace')) throw new Error('Portfolio is already populated');
+  } else if (only === 'tours') {
     const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
     const user = await openPage(JSON.stringify(session));
     const { page } = user;

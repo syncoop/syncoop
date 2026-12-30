@@ -4,7 +4,8 @@
       <h3 data-tour="spaces" class="text-headline-large">{{ $t('home.entities') }}</h3>
       <GuidedTour v-if="ready" tour="user" />
     </div>
-    <Condominiums :personal-enabled="personalEnabled" />
+    <UserFirstSteps v-if="ready" :portfolio-size="portfolioSize" :personal-enabled="personalEnabled" />
+    <Condominiums :personal-enabled="personalEnabled" @portfolio="portfolioSize = $event" />
     <h3 class="text-headline-large mt-8 mb-5">{{ $t('hoa.title') }}</h3>
     <Hoas :hoas="hoas" />
     <OrganisationTransfer v-if="hoas.length" :organisations="hoas" />
@@ -22,6 +23,7 @@
 
 <script>
 import GuidedTour from '@/components/GuidedTour.vue'
+import UserFirstSteps from '@/components/UserFirstSteps.vue'
 import OrganisationTransfer from '@/components/OrganisationTransfer.vue'
 import LinkCard from '@/components/LinkCard.vue'
 import HOAService from '@/services/HOAService'
@@ -30,7 +32,7 @@ import Hoas from '../../components/HOAs.vue'
 import Condominiums from '../../components/Condominiums.vue'
 
 export default {
-  data: () => ({ ready: false, hoas: [], personalEnabled: false }),
+  data: () => ({ ready: false, portfolioSize: null, hoas: [], personalEnabled: false }),
   async mounted () {
     try {
       const { hoas, personalEnabled } = await HOAService.getHOAs()
@@ -44,6 +46,7 @@ export default {
   },
   components: {
     GuidedTour,
+    UserFirstSteps,
     OrganisationTransfer,
     LinkCard,
     Hoas,

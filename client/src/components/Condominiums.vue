@@ -39,6 +39,7 @@ export default {
     LinkCard
   },
   name: 'Condominiums',
+  emits: ['portfolio'],
   props: { hoa: Object, personalEnabled: Boolean },
   data: () => ({
     condos: [],
@@ -91,6 +92,7 @@ export default {
       CondominiumService.getAll().then(
         (condos) => {
           this.condos = condos
+          this.$emit('portfolio', condos.length)
         },
         error => {
           UIService.showRestError(error, this.$t('error.dataloading'))
