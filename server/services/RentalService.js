@@ -47,6 +47,7 @@ export default class RentalService {
     const deposits = operations.reduce((sum, { category, amount }) => sum + (category === 'deposit_in' ? amount : (category === 'deposit_out' ? -amount : 0)), 0);
     return {
       calls: list,
+      pendingRents: this.getPendingRents(list, today),
       payments: allocation.payments,
       received: payments.map(({ date, amount }) => ({ date, amount })),
       ...(lease.aid && { aidstate: this.getAidState(lease, calls, payments, list, today) }),
@@ -55,6 +56,44 @@ export default class RentalService {
       advance: allocation.advance,
       depositpaid: roundAmount(deposits)
     };
+  }
+
+  // Payments settle the oldest balance first. Never skip fees or settlements.
+  getPendingRents(calls, today) {
+    const rents = [];
+    for (const { _id, type, period, duedate, remaining, pending = 0 } of calls) {
+      if (remaining <= 0) continue;
+      if (type !== 'rent' || toDay(duedate) > today) break;
+      const amount = roundAmount(remaining - pending);
+      if (amount > 0) rents.push({ _id, period, duedate, amount });
+      if (pending) break;
+    }
+    return rents;
+  }
+
+  async recordPayments(condoid, payments) {
+    if (!Array.isArray(payments) || !payments.length || payments.some(item => !item?.lease)) {
+      throw new InvalidRequestError('Expected rent payments.');
+    }
+    const accounts = new Map();
+    const operations = this.container.get('scioperation');
+    for (const { lease, call, amount, date, label } of payments) {
+      const id = sci.toId(lease).toString();
+      if (!accounts.has(id)) {
+        const rental = await sci.leases.getById(condoid, sci.toId(id));
+        if (!rental) throw new InvalidRequestError('Unknown lease.');
+        accounts.set(id, (await this.getAccount(rental)).pendingRents);
+      }
+      const due = accounts.get(id).shift();
+      if (!due || due._id.toString() !== call || due.amount !== amount) {
+        throw new RuleError('rent_changed', 'Check the outstanding rents.');
+      }
+      if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || toDay(date).toISOString().slice(0, 10) !== date || toDay(date) > getToday()) {
+        throw new InvalidRequestError('Expected a past or current payment date.');
+      }
+      await operations.create(condoid, { category: 'rent', payer: 'tenant', lease: id, date, amount, label });
+    }
+    return { count: payments.length };
   }
 
   /** The state of the calls on a day, with these payments. What the office will pay later is not late. */
@@ -134,8 +173,8 @@ export default class RentalService {
   async getAll(condoid) {
     const result = [];
     for (const lease of await sci.leases.getAll(condoid, {}, { num: 1 })) {
-      const { late, remaining, advance, depositpaid, aidstate } = await this.getAccount(lease);
-      result.push({ ...lease, ...this.getCurrent(lease), renewal: this.getRenewal(lease), active: this.isActive(lease), late, remaining, advance, depositpaid, aidstate });
+      const { late, remaining, advance, depositpaid, aidstate, pendingRents } = await this.getAccount(lease);
+      result.push({ ...lease, ...this.getCurrent(lease), renewal: this.getRenewal(lease), active: this.isActive(lease), late, remaining, advance, depositpaid, aidstate, pendingRents });
     }
     return result;
   }

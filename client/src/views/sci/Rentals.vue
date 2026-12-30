@@ -29,11 +29,13 @@
         <v-btn v-else color="primary" variant="text" @click="$router.push('/condominium/' + condoid + '/details?tab=properties')">{{ $t('sci.property_add') }}</v-btn>
       </v-card-actions>
     </v-card>
+    <PendingRents :leases="leases" :properties="properties" @saved="refresh" />
     <FormDialog ref="dialog" />
   </div>
 </template>
 
 <script>
+import PendingRents from '@/components/sci/PendingRents.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import { createIndexUpdater } from '@/utils/rentIndex'
 import MoneyValue from '@/components/MoneyValue.vue'
@@ -45,6 +47,7 @@ export default {
   name: 'SCIRentals',
   mixins: [sci],
   components: {
+    PendingRents,
     FormDialog,
     MoneyValue
   },

@@ -18,6 +18,22 @@ describe('Rentals of an SCI', () => {
   const tenants = [{ firstname: 'Tina', lastname: 'Tenant', email: 'tina@example.com' }];
   const rent = (values = {}) => c.f('POST', '/lease', { property: c.property._id, type: 'empty', tenants, startdate: YEAR + '-01-01', rent: 500, charges: 50, deposit: 500, ...values });
   const get = async (lease) => (await c.f('GET', '/lease/' + lease._id)).data;
+  it('records outstanding rents once and rolls back a stale batch', async () => {
+    const lease = (await rent()).data;
+    await c.operate('rent', 100, { lease: lease._id, date: YEAR + '-01-02' });
+    const payments = (await get(lease)).pendingRents.slice(0, 3).map(({ _id, amount, duedate }) => ({
+      lease: lease._id, call: _id, amount, date: iso(duedate), label: 'Rent'
+    }));
+    expect(payments.map(p => p.amount)).to.eql([450, 550, 550]);
+    const pay = items => c.f('POST', '/rent-payments', { payments: items });
+    expect((await c.call(c.associate.token)('POST', '/rent-payments', { payments })).status).to.equal(401);
+    expect((await pay([payments[0], payments[2]])).status).to.equal(422);
+    expect((await pay(payments.slice(0, 2))).data).to.eql({ count: 2 });
+    expect((await pay(payments)).status).to.equal(422);
+    expect((await pay([payments[2]])).data).to.eql({ count: 1 });
+    expect((await get(lease)).calls.slice(0, 3).map(call => call.remaining)).to.eql([0, 0, 0]);
+  });
+
   it('archives an external lease PDF privately and only proposes changes', async () => {
     const { PDFDocument } = await import('@cantoo/pdf-lib');
     const pdf = await PDFDocument.create();

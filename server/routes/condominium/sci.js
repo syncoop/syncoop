@@ -87,6 +87,7 @@ export default function (app, container) {
 
   route('get', '/categories', 'read', (condo) => operations.getCategories(condo.company.regime));
   route('get', '/operations', 'read', (condo, { query }) => operations.getAll(condo._id, query));
+  route('post', '/rent-payments', 'write', (condo, { body }) => rentals.recordPayments(condo._id, body.payments), 'scioperation');
   route('post', '/operation', 'write', (condo, { body }) => operations.create(condo._id, body), 'scioperation');
   route('put', '/operation/:itemid', 'write', (condo, { body, itemid }) => operations.update(condo._id, itemid, body), 'scioperation');
   route('put', '/operation/:itemid/confirm', 'write', (condo, { body, itemid }) => operations.confirm(condo._id, itemid, body.date), 'scioperation');

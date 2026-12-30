@@ -51,6 +51,7 @@
 
     <LeaseDocuments v-if="canWrite" ref="documents" class="mb-6" :lease="lease" @review-terms="changeTerms" @review-lease="edit" />
 
+    <PendingRents :key="lease._id" :leases="[lease]" @saved="refresh" />
     <v-card>
       <v-card-title>{{ $t('sci.calls') }}</v-card-title>
       <v-table density="compact">
@@ -90,6 +91,7 @@
 <script>
 import BookletDialog from '@/components/BookletDialog.vue'
 import VaultPanel from '@/components/VaultPanel.vue'
+import PendingRents from '@/components/sci/PendingRents.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import LeaseAid from '@/components/sci/LeaseAid.vue'
 import LeaseDocuments from '@/components/sci/LeaseDocuments.vue'
@@ -105,6 +107,7 @@ export default {
   name: 'SCILease',
   mixins: [sci],
   components: {
+    PendingRents,
     BookletDialog,
     LocalRent,
     VaultPanel,
