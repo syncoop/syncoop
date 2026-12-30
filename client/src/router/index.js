@@ -163,12 +163,6 @@ const routes = [
         component: () => import('../views/Terms.vue')
       },
       {
-        path: 'trademark',
-        name: 'Trademark',
-        meta: { breadCrumb: 'menu.trademark' },
-        component: () => import('../views/Trademark.vue')
-      },
-      {
         path: 'license',
         name: 'License',
         meta: { breadCrumb: 'menu.license' },
@@ -893,7 +887,7 @@ router.beforeEach((to, from) => {
     return false
   }
   if (profile) {
-    if (['/', '/home', '/user/dashboard', '/login', '/register', '/legal', '/privacy', '/terms', '/trademark', '/license', '/about', '/processing'].includes(to.path)) {
+    if (['/', '/home', '/user/dashboard', '/login', '/register', '/legal', '/privacy', '/terms', '/license', '/about', '/processing'].includes(to.path)) {
       location.assign(to.path === '/user/dashboard' ? demoHome : to.fullPath)
       return false
     }

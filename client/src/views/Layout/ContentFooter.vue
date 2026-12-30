@@ -27,11 +27,6 @@
             </router-link>
           </li>
           <li>
-            <router-link to="/trademark">
-              {{ $t('menu.trademark') }}
-            </router-link>
-          </li>
-          <li>
             <router-link to="/license">
               {{ $t('menu.license') }}
             </router-link>

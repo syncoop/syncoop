@@ -25,7 +25,7 @@ import UserService from '@/services/UserService'
 import UIService from '@/services/UIService'
 
 // Pages which stay available without accepting: the texts, the documents, and what allows to leave
-const FREE = /^\/(terms|privacy|processing|legal|license|trademark|about|pdf\/.*|vote\/.*|user\/data)$/
+const FREE = /^\/(terms|privacy|processing|legal|license|about|pdf\/.*|vote\/.*|user\/data)$/
 
 /** Asks the users who did not accept the current terms of use. */
 export default {

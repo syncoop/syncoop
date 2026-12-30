@@ -82,7 +82,6 @@ const messages = {
       settings: 'Settings',
       terms: 'Terms of Use',
       privacy: 'Privacy Policy',
-      trademark: 'Trademark',
       legalnotice: 'Legal Notice',
       processing: 'Data Processing Agreement',
       license: 'License'
@@ -993,7 +992,6 @@ const messages = {
       settings: 'Paramètres',
       terms: 'Conditions d\'utilisation',
       privacy: 'Politique de confidentialité',
-      trademark: 'Marque',
       legalnotice: 'Mentions légales',
       processing: 'Contrat de sous-traitance des données',
       license: 'Licence'
