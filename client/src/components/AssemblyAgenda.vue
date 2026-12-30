@@ -1,6 +1,13 @@
 <template>
   <div class="d-flex flex-column">
     <ResolutionLibrary v-if="!readOnly" :assembly="assembly" @changed="$emit('changed')" />
+    <v-alert v-if="isDraft && proposals.length" type="info" variant="tonal" class="mb-3">
+      {{ $t('ob.proposals') }}
+      <div v-for="{ item, reasons } in proposals" :key="item.label" class="my-2">
+        {{ reasons.join(', ') }}
+        <v-btn size="small" variant="text" :disabled="sending" @click="addProposal(item)">{{ $t('form.add') }} · {{ item.label }}</v-btn>
+      </div>
+    </v-alert>
     <AssemblyPreparation v-if="isDraft" :assembly="assembly" @changed="$emit('changed')" />
     <div v-for="(item, index) in assembly.agenda" :key="item._id">
       <AssemblyAgendaItem :section="sections[index]" :agendaitem="item" :meetingstate="assembly.state" :live="assembly.live" :canEdit="!readOnly"
@@ -36,6 +43,8 @@
   </div>
 </template>
 <script>
+import ConnectorService from '@/services/ConnectorService'
+import { profile } from '@/demo'
 import AssemblyAttachments from '@/components/AssemblyAttachments.vue'
 import ResolutionLibrary from '@/components/ResolutionLibrary.vue'
 import { mapStores } from 'pinia'
@@ -56,6 +65,7 @@ export default {
     AssemblyPreparation
   },
   data: () => ({
+    proposals: [],
     agendaindex: -1,
     deldiag: false,
     sending: false
@@ -70,7 +80,25 @@ export default {
       return getSections(this.assembly.agenda)
     }
   },
+  watch: {
+    assembly: {
+      immediate: true,
+      async handler (assembly) {
+        this.proposals = []
+        if (!this.isDraft || profile || assembly.region !== 'fr' || assembly.type !== 'ordinary') return
+        try {
+          const list = await ConnectorService.call(assembly.condo, 'get', '/obligations/assembly/' + assembly._id)
+          if (this.assembly === assembly) this.proposals = list
+        } catch (error) {
+          UIService.showRestError(error)
+        }
+      }
+    }
+  },
   methods: {
+    addProposal (item) {
+      return this.send(CondominiumService.createAssemblyAgendaItem(this.assembly.condo, this.assembly._id, item))
+    },
     getResult (item) {
       return this.assembly.results?.items.find(result => result.agendaitem === item._id)
     },

@@ -72,6 +72,7 @@ import WorksPlanService from './services/WorksPlanService.js'
 import LetterService from './services/LetterService.js'
 import SupplierService from './services/SupplierService.js'
 import MatterService from './services/MatterService.js'
+import ObligationService from './services/ObligationService.js'
 import LogbookService from './services/LogbookService.js'
 import MeterService from './services/MeterService.js'
 import MeterLinkService from './services/MeterLinkService.js';
@@ -149,6 +150,7 @@ Container.set('worksplan', new WorksPlanService(Container));
 Container.set('letter', new LetterService(Container));
 Container.set('supplier', new SupplierService(Container));
 Container.set('matter', new MatterService(Container));
+Container.set('obligation', new ObligationService(Container));
 Container.set('logbook', new LogbookService(Container));
 Container.set('meter', new MeterService(Container));
 Container.set('meterlink', new MeterLinkService(Container));

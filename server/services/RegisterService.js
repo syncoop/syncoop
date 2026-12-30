@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import * as condominiums from '../db/condominiums.js';
-import { id } from '../db/connection.js';
+import db, { id } from '../db/connection.js';
 import { roundAmount } from './AccountingService.js';
 import { Connectors } from './connectors.js';
 import { InvalidRequestError, RuleError } from './errors.js';
@@ -184,6 +184,12 @@ export default class RegisterService {
         throw new RuleError('register_changed', 'The data changed since they were shown.');
       }
       const { attestation, sheet } = await register.update(credentials, values);
+      // A successful submission remains recorded even if the provider returns no PDF.
+      if (!credentials.test) {
+        const registry = { date: new Date(), sheet: !!sheet };
+        await db.get('accountingexercices').update({ condo: condo._id, _id: id(String(exerciseid)) }, { $set: { registry } })
+          .catch(error => this.logger.error(error));
+      }
       const documents = this.container.get('document');
       const day = values.donneesFinancieres.dateClotureComptes.replaceAll('/', '-');
       let saved = 0;

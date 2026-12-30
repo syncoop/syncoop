@@ -46,7 +46,7 @@ export default class TaskService {
     for (const name of ['matter', 'late', 'guide', 'supplier', 'logbook']) {
       shared.push(...await this.container.get(name).getSuggestions(condo));
     }
-    return [...suggestions, ...await this.getManagerSuggestions(condo, assemblies), ...shared];
+    return this.container.get('obligation').merge(condo, [...suggestions, ...await this.getManagerSuggestions(condo, assemblies), ...shared]);
   }
 
   /** Something important is left, even without any suggestion: a first step, or a late payment which was already reminded. */

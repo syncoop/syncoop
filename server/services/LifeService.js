@@ -38,7 +38,8 @@ export default class LifeService {
         ...await this.container.get('supplier').getDates(condo), ...await this.container.get('logbook').getDates(condo),
         ...(condo.type === 'sci' ? (await this.container.get('scireport').getDeadlines(condo)).map(({ type, label, date }) => ({ type: 'deadline', kind: type, label, date })) : [])
       ];
-      list.push(...others.map((item) => ({ ...item, allday: true, managers: true })));
+      const combined = await this.container.get('obligation').merge(condo, others, true);
+      list.push(...combined.map((item) => ({ ...item, allday: true, managers: true })));
     }
     return list.sort((a, b) => a.date - b.date);
   }

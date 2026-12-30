@@ -28,6 +28,7 @@ const TYPES = {
   contract: { icon: 'mdi-file-sign', link: () => 'suppliers' },
   supplier_insurance: { icon: 'mdi-shield-check', link: () => 'suppliers' },
   sale_opposition: { icon: 'mdi-gavel', link: ({ target }) => 'estate/' + target + '?tab=sale' },
+  obligation: { icon: 'mdi-clipboard-check-outline', link: ({ target }) => 'obligations?key=' + encodeURIComponent(target) },
   log_expired: { icon: 'mdi-clipboard-alert', link: () => 'logbook' },
   log_planned: { icon: 'mdi-hammer-wrench', link: () => 'worksplan' },
   poll: { icon: 'mdi-poll', link: () => 'poll' },

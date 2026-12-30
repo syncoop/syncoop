@@ -17,7 +17,7 @@ const CHECKS = {
   fr: ['doc_accounts', 'doc_budget', 'doc_quotes', 'doc_contract', 'doc_form', 'room', 'bureau'],
   [SCI_REGION]: ['doc_accounts', 'doc_report', 'room']
 };
-const PREPARED = ['queued', 'prepared', 'failed', 'canceled'];
+const PREPARED = ['queued', 'prepared', 'sending', 'waiting', 'failed', 'canceled', 'undeliverable'];
 
 /** Steps to follow, for the first days and for an assembly: found from the data, so they are done by themselves. */
 export default class GuideService {
@@ -72,10 +72,11 @@ export default class GuideService {
 
   /** When the letters of a document were sent, and received. Those given by hand count too. */
   async getSending(condo, document) {
-    const sent = document ? (await mailings.getAll(condo._id, { document })).filter(({ state, test }) => !test && !PREPARED.includes(state)) : [];
+    const list = document ? (await mailings.getAll(condo._id, { document })).filter(m => !m.test) : [];
+    const sent = list.filter(({ state }) => !PREPARED.includes(state));
     const getDate = ({ events, created }, states) => events.find(({ state }) => states.includes(state))?.date || created;
     const last = (states) => sent.map((mailing) => getDate(mailing, states)).sort((a, b) => a - b).at(-1);
-    return { count: sent.length, sent: last(['deposited', 'notified', 'received']), received: last(['presented', 'received', 'refused', 'unclaimed']) };
+    return { count: sent.length, pending: list.some(m => ['queued', 'sending', 'waiting'].includes(m.state)), sent: last(['deposited', 'notified', 'received']), received: last(['presented', 'received', 'refused', 'unclaimed']) };
   }
 
   /** With the date before which each step has to be done. The assemblies without French law only have the common steps. */

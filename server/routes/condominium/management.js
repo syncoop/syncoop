@@ -61,6 +61,11 @@ export default function (app, container) {
   matters('put', '/:itemid/quote/:quoteid', (condo, { itemid, quoteid, reader }) => get('matter').chooseQuote(condo, itemid, quoteid, reader));
   matters('delete', '/:itemid/quote/:quoteid', (condo, { itemid, quoteid, reader }) => get('matter').removeQuote(condo, itemid, quoteid, reader));
 
+  const obligations = createRouter(app, container, 'obligations', 'condominium');
+  obligations('get', '', condo => get('obligation').read(condo));
+  obligations('post', '', (condo, { body, user }) => get('obligation').declare(condo, user._id, body), { action: 'updated' });
+  obligations('get', '/assembly/:itemid', (condo, { itemid }) => get('obligation').proposals(condo, itemid));
+
   const logbook = createRouter(app, container, 'logbook', 'logentry');
   logbook('get', '', (condo) => get('logbook').getAll(condo), { everybody: true });
   logbook('post', '', (condo, { body }) => get('logbook').save(condo, body), { action: 'created' });

@@ -428,6 +428,12 @@ const routes = [
         component: () => import('../views/management/Suppliers.vue')
       },
       {
+        path: 'obligations',
+        name: 'Building Obligations',
+        meta: { breadCrumb: 'ob.title' },
+        component: () => import('../views/management/Obligations.vue')
+      },
+      {
         path: 'logbook',
         name: 'Maintenance Log',
         meta: { breadCrumb: 'logbook.title' },

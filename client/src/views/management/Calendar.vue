@@ -41,8 +41,8 @@ import { download } from '@/utils/download'
 import management from '@/utils/management'
 import { getToday } from '@/utils/sci'
 
-const LINKS = { assembly: ({ target }) => 'meeting/' + target, call: () => 'fundraisings', task: () => 'task', contract: () => 'suppliers', supplier_insurance: () => 'suppliers', log_expired: () => 'logbook', log_planned: () => 'logbook', deadline: () => 'deadlines', stay: () => 'seasonal' }
-const COLOURS = { event: 'indigo', assembly: 'deep-purple', call: 'green-darken-2', task: 'blue-grey', contract: 'brown', supplier_insurance: 'brown', log_expired: 'orange-darken-4', log_planned: 'orange-darken-4', deadline: 'red-darken-2', stay: 'teal-darken-2' }
+const LINKS = { obligation: ({ target }) => 'obligations?key=' + encodeURIComponent(target), assembly: ({ target }) => 'meeting/' + target, call: () => 'fundraisings', task: () => 'task', contract: () => 'suppliers', supplier_insurance: () => 'suppliers', log_expired: () => 'logbook', log_planned: () => 'logbook', deadline: () => 'deadlines', stay: () => 'seasonal' }
+const COLOURS = { obligation: 'red-darken-2', event: 'indigo', assembly: 'deep-purple', call: 'green-darken-2', task: 'blue-grey', contract: 'brown', supplier_insurance: 'brown', log_expired: 'orange-darken-4', log_planned: 'orange-darken-4', deadline: 'red-darken-2', stay: 'teal-darken-2' }
 const VIEW = 'calendar' // Each person keeps their choice in this browser
 const pad = value => String(value).padStart(2, '0')
 /** The hours are the ones of the user, and the whole days have none. */
@@ -65,7 +65,7 @@ export default {
     view: ['month', 'week'].find(view => view === localStorage.getItem(VIEW)) || 'list',
     views: { list: 'mdi-format-list-bulleted', month: 'mdi-calendar-month', week: 'mdi-calendar-week' },
     loaded: false,
-    icons: { event: 'mdi-calendar-star', assembly: 'mdi-gavel', call: 'mdi-currency-eur', task: 'mdi-content-paste', contract: 'mdi-file-sign', supplier_insurance: 'mdi-shield-check', log_expired: 'mdi-clipboard-alert', log_planned: 'mdi-hammer-wrench', deadline: 'mdi-calendar-clock', stay: 'mdi-beach' }
+    icons: { obligation: 'mdi-clipboard-check-outline', event: 'mdi-calendar-star', assembly: 'mdi-gavel', call: 'mdi-currency-eur', task: 'mdi-content-paste', contract: 'mdi-file-sign', supplier_insurance: 'mdi-shield-check', log_expired: 'mdi-clipboard-alert', log_planned: 'mdi-hammer-wrench', deadline: 'mdi-calendar-clock', stay: 'mdi-beach' }
   }),
   computed: {
     bars () {
