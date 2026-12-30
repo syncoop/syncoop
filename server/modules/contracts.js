@@ -1,3 +1,5 @@
+import { validGenerators } from './documentGenerators.js';
+
 const TYPES = ['text', 'textarea', 'number', 'checkbox', 'url'];
 
 /** What the services can be told, for the administrators and the privacy policy. */
@@ -123,6 +125,7 @@ export function checkModule(module) {
   const { id, kind, name, data, domains, fields, connect, settings = [], isDefault, isPossible, fromServer, checkSettings } = module;
   const contract = CONTRACTS[kind];
   const errors = [
+    [validGenerators(module.documentGenerators), 'documentGenerators'],
     [/^[a-z][a-z0-9]*$/.test(id), 'id'],
     [!!contract, 'kind'],
     [!!name, 'name'],

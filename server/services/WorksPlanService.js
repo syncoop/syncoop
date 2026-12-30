@@ -236,6 +236,11 @@ export default class WorksPlanService {
 
   /** The plan as a document, for the assembly: everybody can read it. */
   async createDocument(condo) {
+    const { html, name } = await this.getDocument(condo);
+    return this.container.get('logbook').writeDocument(condo, html, name);
+  }
+
+  async getDocument(condo) {
     const { language, texts, money } = await this.getTools(condo);
     const today = getToday();
     const plan = await this.getPlan(condo, false);
@@ -243,6 +248,6 @@ export default class WorksPlanService {
       language, condo, plan: { ...plan, years: plan.years.filter(({ works }) => works.length > 0) }, places: await this.container.get('logbook').getPlaceNames(condo, texts), t: (key) => texts[key],
       date: formatDay(today, language), day: (date) => formatDay(date, language), money: (amount) => (amount === undefined ? '' : money(amount))
     });
-    return this.container.get('logbook').writeDocument(condo, html, texts.worksplan + ' ' + today.toISOString().slice(0, 10));
+    return { html, name: texts.worksplan + ' ' + today.toISOString().slice(0, 10) };
   }
 }

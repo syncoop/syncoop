@@ -14,12 +14,22 @@
         </v-card-text>
         <v-progress-linear v-if="sending" indeterminate color="primary"></v-progress-linear>
         <v-card-actions class="flex-wrap">
+          <v-btn variant="text" :disabled="sending || !letter.people.length || !letter.subject || !letter.text" @click="previewLetter">{{ $t(letter.people.length > 1 ? 'catalog.first' : 'poster.preview') }}</v-btn>
           <v-btn type="submit" color="primary" variant="text" :disabled="sending">{{ $t('letter.create') }}</v-btn>
           <v-btn variant="text" :disabled="sending || !letter.subject || !letter.text" @click="saveModel">{{ $t('letter.save_model') }}</v-btn>
           <v-btn v-if="own" color="error" variant="text" :disabled="sending" @click="removeModel">{{ $t('letter.remove_model') }}</v-btn>
         </v-card-actions>
       </v-form>
     </v-card>
+    <v-dialog :model-value="!!preview" max-width="920" @update:model-value="clearPreview">
+      <v-card>
+        <iframe :src="preview" :title="letter.subject" style="border:0;width:100%;height:65vh" />
+        <v-card-actions>
+          <v-btn :href="preview" :download="letter.subject + '.pdf'">{{ $t('poster.download') }}</v-btn>
+          <v-btn @click="clearPreview">{{ $t('poster.close') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
     <v-card v-if="created.length > 0" class="mt-6">
       <v-card-title>{{ $t('letter.created') }}</v-card-title>
       <Documents :documents="created" />
@@ -29,6 +39,7 @@
 </template>
 
 <script>
+import ConnectorService from '@/services/ConnectorService'
 import Documents from '@/components/Documents.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import CondominiumService from '@/services/CondominiumService'
@@ -37,6 +48,10 @@ import management from '@/utils/management'
 /** Letters written from a template: they are documents, sent like the other ones. */
 export default {
   name: 'Letters',
+  emits: ['created'],
+  beforeUnmount () {
+    this.clearPreview()
+  },
   mixins: [management],
   components: {
     Documents,
@@ -46,6 +61,7 @@ export default {
     options: { people: [], models: [], templates: [] },
     model: undefined,
     letter: { subject: '', text: '', people: [] },
+    preview: '',
     created: []
   }),
   computed: {
@@ -82,9 +98,25 @@ export default {
         Object.assign(this.letter, { subject: found.subject, text: found.text })
       }
     },
+    clearPreview () {
+      if (this.preview) URL.revokeObjectURL(this.preview)
+      this.preview = ''
+    },
+    async previewLetter () {
+      this.sending = true
+      try {
+        const file = await ConnectorService.previewDocument(this.condoid, '/generators/letters', { ...this.letter, people: this.letter.people.slice(0, 1) })
+        this.preview = URL.createObjectURL(file)
+      } catch (error) {
+        this.showError(error)
+      } finally {
+        this.sending = false
+      }
+    },
     async create () {
-      const result = await this.run(() => this.call('post', '/letters', this.letter))
+      const result = await this.run(() => this.call('post', '/generators/letters/document', this.letter))
       if (result) {
+        this.$emit('created')
         this.created = await Promise.all(result.documents.map(document => CondominiumService.getDocument(this.condoid, document)))
       }
     },

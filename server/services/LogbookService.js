@@ -70,6 +70,11 @@ export default class LogbookService {
 
   /** The book as a document, seen by everybody: each co-owner can read it. */
   async createDocument(condo) {
+    const { html, name } = await this.getDocument(condo);
+    return this.writeDocument(condo, html, name);
+  }
+
+  async getDocument(condo) {
     const language = await this.container.get('hoa').getLanguage(condo);
     const texts = getTexts({ language });
     const { entries, contracts: running } = await this.getAll(condo);
@@ -81,7 +86,7 @@ export default class LogbookService {
       t: (key) => texts[key], date: formatDay(today, language), day: (date) => (date ? formatDay(date, language) : ''),
       money: (amount) => (amount === undefined ? '' : amount.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', { style: 'currency', currency: 'EUR' }))
     });
-    return this.writeDocument(condo, html, texts.logbook + ' ' + today.toISOString().slice(0, 10));
+    return { html, name: texts.logbook + ' ' + today.toISOString().slice(0, 10) };
   }
 
   /** What is not valid anymore, unless there is a newer one with the same name, and the works planned for now. */

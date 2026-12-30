@@ -26,12 +26,6 @@ export default {
         title: this.$t('logbook.complete'), fields: [{ key: 'date', label: this.$t('sci.date'), type: 'date', required: true }, { key: 'cost', label: this.$t('logbook.cost'), type: 'money' }],
         values: { date: getToday(), cost: item.cost }, save: values => this.call('put', '/logbook/' + item._id + '/complete', values)
       })
-    },
-    async openDocument (path) {
-      const created = await this.run(() => this.call('post', path))
-      if (created) {
-        this.$router.push(this.link + 'document/' + created.document)
-      }
     }
   }
 }

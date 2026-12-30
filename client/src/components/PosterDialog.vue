@@ -145,14 +145,14 @@ async function submit (action) {
   busy.value = true
   try {
     if (action === 'preview') {
-      const file = await ConnectorService.previewDocument(id, '/posters', { poster })
+      const file = await ConnectorService.previewDocument(id, '/generators/poster', { poster })
       if (id === route.params.condoid && dialog.value) preview.value = URL.createObjectURL(file)
     } else if (action === 'hall') {
       await ConnectorService.call(id, 'put', '/posters/hall', poster)
       options.value.hall = JSON.parse(JSON.stringify(poster))
       saved.value = true
     } else {
-      const result = await ConnectorService.call(id, 'post', '/posters/document', { poster, share: share.value })
+      const result = await ConnectorService.call(id, 'post', '/generators/poster/document', { poster, share: share.value })
       if (id === route.params.condoid) {
         dialog.value = false
         router.push('/condominium/' + id + '/document/' + result.document)

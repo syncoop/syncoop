@@ -66,6 +66,11 @@ export default class ModuleService {
   }
 
   /** The ones which can be used now. */
+  async getGeneratorProviders() {
+    await loadSettings();
+    return modules.filter(module => module.documentGenerators?.length && isActive(module));
+  }
+
   async getActive(kind) {
     await loadSettings();
     return modules.filter((module) => module.kind === kind && isActive(module));

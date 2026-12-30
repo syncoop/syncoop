@@ -4,7 +4,7 @@
     <p class="mb-4">{{ $t(condoStore.isSCI ? 'worksplan.help_sci' : 'worksplan.help') }}</p>
     <div v-if="canWrite" class="d-flex flex-wrap ga-3 mb-6">
       <v-btn color="primary" prepend-icon="mdi-plus" @click="edit()">{{ $t('worksplan.add') }}</v-btn>
-      <v-btn variant="tonal" prepend-icon="mdi-file-document-plus" :loading="sending" @click="createDocument">{{ $t('worksplan.create') }}</v-btn>
+      <DocumentGenerator shortcut="worksplan" />
     </div>
     <template v-if="plan">
       <v-card class="mb-6">
@@ -73,6 +73,7 @@
 </template>
 
 <script>
+import DocumentGenerator from '@/components/documents/DocumentGenerator.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '@/services/CondominiumService'
@@ -85,6 +86,7 @@ export default {
   name: 'WorksPlan',
   mixins: [management, logbook],
   components: {
+    DocumentGenerator,
     FormDialog,
     MoneyValue
   },
@@ -157,9 +159,6 @@ export default {
         ],
         values: { amount: item.cost }, save: values => this.call('post', '/worksplan/' + item._id + '/budget', values)
       })
-    },
-    createDocument () {
-      return this.openDocument('/worksplan/document')
     }
   }
 }

@@ -229,7 +229,7 @@ export default {
       }
     },
     createReceipt ({ _id }) {
-      return this.run(() => SCIService.post(this.condoid, '/call/' + _id + '/receipt'))
+      return this.run(() => ConnectorService.call(this.condoid, 'post', '/generators/receipt/document', { lease: this.leaseid, period: _id }))
     },
     async settle () {
       const year = new Date().getFullYear() - 1

@@ -1,3 +1,4 @@
+import { catalogue, choices, generate } from '../../services/generators.js';
 import { bookletOptions, booklet } from '../../services/booklets.js';
 import { posterOptions, poster, saveHall } from '../../services/posters.js';
 import { indicators } from '../../services/indicators.js';
@@ -67,6 +68,13 @@ export default function (app, container) {
   obligations('get', '', condo => get('obligation').read(condo));
   obligations('post', '', (condo, { body, user }) => get('obligation').declare(condo, user._id, body), { action: 'updated' });
   obligations('get', '/assembly/:itemid', (condo, { itemid }) => get('obligation').proposals(condo, itemid));
+
+  const generators = createRouter(app, container, 'generators', 'document');
+  const context = (condo, { user, permissions }) => ({ container, condo, user, permissions });
+  generators('get', '', (condo, req) => catalogue(context(condo, req)));
+  generators('get', '/:generator/options/:field', (condo, req) => choices(context(condo, req), req.generator, req.field, req.query.lease));
+  generators('post', '/:generator/preview', (condo, req) => generate(context(condo, req), req.generator, req.body));
+  generators('post', '/:generator/document', (condo, req) => generate(context(condo, req), req.generator, req.body, true), { action: 'created' });
 
   const booklets = createRouter(app, container, 'booklets', 'document');
   booklets('post', '/options', condo => bookletOptions(container, condo));

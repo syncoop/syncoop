@@ -661,7 +661,7 @@ export default class RentalService {
   }
 
   /** Only for a rent entirely paid: the law forbids a receipt otherwise. Only the managers see the document. */
-  async generateReceipt(condo, callid) {
+  async receiptCall(condo, callid) {
     const call = await this.getCall(condo._id, callid);
     if (!call) {
       return null;
@@ -669,6 +669,12 @@ export default class RentalService {
     if (call.type !== 'rent' || call.remaining > 0 || call.awaiting || !(call.paid > 0)) {
       throw new RuleError('receipt_unpaid', 'The rent is not entirely paid.');
     }
+    return call;
+  }
+
+  async generateReceipt(condo, callid) {
+    const call = await this.receiptCall(condo, callid);
+    if (!call) return null;
     const existing = call.receipt && await this.container.get('document').getById(condo._id, call.receipt, { manager: true });
     if (existing) {
       return { receipt: existing._id };

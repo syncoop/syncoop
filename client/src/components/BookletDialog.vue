@@ -1,19 +1,6 @@
 <template>
   <template v-if="store.hasWritePermission && !profile">
-    <template v-if="launcher">
-      <v-menu>
-        <template #activator="{ props: button }">
-          <v-btn v-bind="button" color="primary" variant="tonal" prepend-icon="mdi-file-document-plus-outline" append-icon="mdi-menu-down">{{ $t('poster.generate') }}</v-btn>
-        </template>
-        <v-list>
-          <v-list-item prepend-icon="mdi-bulletin-board" :title="$t('poster.create')" @click="poster.open()" />
-          <v-list-item prepend-icon="mdi-book-open-page-variant-outline" :title="$t('booklet.welcome')" @click="open('welcome')" />
-          <v-list-item v-if="!store.isSCI" prepend-icon="mdi-chart-box-outline" :title="$t('booklet.report')" @click="open('public')" />
-        </v-list>
-      </v-menu>
-      <PosterDialog ref="poster" hidden-trigger />
-    </template>
-    <v-btn v-else variant="text" color="primary" size="small" prepend-icon="mdi-book-open-page-variant-outline" @click="open('welcome')">{{ $t('booklet.welcome') }}</v-btn>
+    <v-btn v-if="!launcher" variant="text" color="primary" size="small" prepend-icon="mdi-book-open-page-variant-outline" @click="open('welcome')">{{ $t('booklet.welcome') }}</v-btn>
     <v-dialog v-model="dialog" :max-width="preview ? 960 : 680" :persistent="busy" scrollable>
       <v-card>
         <v-card-title class="d-flex align-center text-wrap">
@@ -69,7 +56,6 @@ import { useI18n } from 'vue-i18n'
 import { useCondoStore } from '@/store/condo'
 import ConnectorService from '@/services/ConnectorService'
 import UIService from '@/services/UIService'
-import PosterDialog from './PosterDialog.vue'
 import { profile } from '@/demo'
 
 const props = defineProps({ launcher: Boolean, owner: String, lease: String })
@@ -77,7 +63,7 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const store = useCondoStore()
-const poster = ref(null)
+defineExpose({ open })
 const busy = ref(false)
 const dialog = ref(false)
 const preview = ref('')
@@ -121,13 +107,13 @@ async function submit (save) {
   busy.value = true
   try {
     if (save) {
-      const result = await ConnectorService.call(id, 'post', '/booklets/document', form.value)
+      const result = await ConnectorService.call(id, 'post', '/generators/' + (welcome.value ? 'welcome' : 'public') + '/document', form.value)
       if (id === route.params.condoid) {
         dialog.value = false
         router.push('/condominium/' + id + '/document/' + result.document)
       }
     } else {
-      const file = await ConnectorService.previewDocument(id, '/booklets', form.value)
+      const file = await ConnectorService.previewDocument(id, '/generators/' + (welcome.value ? 'welcome' : 'public'), form.value)
       if (dialog.value && id === route.params.condoid) preview.value = URL.createObjectURL(file)
     }
   } catch (error) {

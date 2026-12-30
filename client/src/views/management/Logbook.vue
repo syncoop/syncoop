@@ -4,7 +4,7 @@
     <p class="mb-4">{{ $t(condoStore.isSCI ? 'logbook.help_sci' : 'logbook.help') }}</p>
     <div v-if="canWrite" class="d-flex flex-wrap ga-3 mb-6">
       <v-btn color="primary" prepend-icon="mdi-plus" @click="edit()">{{ $t('logbook.add') }}</v-btn>
-      <v-btn variant="tonal" prepend-icon="mdi-file-document-plus" :loading="sending" @click="createDocument">{{ $t('logbook.create') }}</v-btn>
+      <DocumentGenerator shortcut="logbook" />
     </div>
     <v-card v-for="type in types" :key="type" class="mb-6">
       <v-card-title>{{ $t('logbook.sections.' + type) }}</v-card-title>
@@ -47,6 +47,7 @@
 </template>
 
 <script>
+import DocumentGenerator from '@/components/documents/DocumentGenerator.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import logbook from '@/utils/logbook'
@@ -57,6 +58,7 @@ export default {
   name: 'Logbook',
   mixins: [management, logbook],
   components: {
+    DocumentGenerator,
     FormDialog,
     MoneyValue
   },
@@ -83,9 +85,6 @@ export default {
     },
     edit (item = undefined) {
       return this.editEntry(item, this.types, { type: 'maintenance', date: getToday() })
-    },
-    createDocument () {
-      return this.openDocument('/logbook/document')
     }
   }
 }

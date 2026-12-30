@@ -1,5 +1,5 @@
 <template>
-  <div class="w-100">
+  <div class="w-100" :id="loaded ? 'ledger' : undefined">
     <v-row>
       <h5 class="text-headline-small mb-5">{{ $t('accounting.ledger') }} - {{ exercise?.label }}</h5>
       <v-spacer />

@@ -85,6 +85,7 @@
 <script>
 import FormDialog from '@/components/FormDialog.vue'
 import InspectionDialog from '@/components/sci/InspectionDialog.vue'
+import ConnectorService from '@/services/ConnectorService'
 import SCIService from '@/services/SCIService'
 import { getJointRule, isFurnished, isRural } from '@/utils/lease'
 import { getFurniture, getInspectionRooms, getLetterFields, getLetterValues } from '@/utils/letters'
@@ -190,6 +191,9 @@ export default {
       const options = { lease: this.lease, property: this.lease.refs.property, regime: this.regime }
       const fields = getLetterFields(this.$t, kind, options)
       if (fields.length === 0) {
+        if (kind === 'insurance' || kind === 'revision' || (call && (kind === 'settlement' || (kind === 'notice' && !this.lease.vat)))) {
+          return this.run(() => ConnectorService.call(this.condoid, 'post', '/generators/' + kind + '/document', { lease: this.lease._id, period: call }))
+        }
         return this.createLetter(kind, { call })
       }
       // What was written for the previous one

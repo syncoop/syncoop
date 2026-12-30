@@ -53,7 +53,7 @@ export default class LetterService {
   }
 
   /** One document for each person. */
-  async create(condo, { subject, text, people: keys }) {
+  async create(condo, { subject, text, people: keys }, preview = false) {
     if (!String(subject ?? '').trim() || !String(text ?? '').trim() || String(subject).length > 200 || String(text).length > 10000) {
       throw new InvalidRequestError('The subject and the text are required.');
     }
@@ -64,7 +64,9 @@ export default class LetterService {
     const documents = [];
     for (const person of chosen) {
       const values = await this.getValues(condo, person);
-      documents.push((await this.write(condo, person, { subject: this.fill(subject, values), paragraphs: [this.fill(text, values)] })).document);
+      const result = await this.write(condo, person, { subject: this.fill(subject, values), paragraphs: [this.fill(text, values)] }, preview);
+      if (preview) return result;
+      documents.push(result.document);
     }
     return { documents };
   }
@@ -80,15 +82,17 @@ export default class LetterService {
     });
   }
 
-  async write(condo, person, { kind = 'other', subject, ...values }) {
+  async write(condo, person, { kind = 'other', subject, ...values }, preview = false) {
     const language = await this.getLanguage(condo);
     const texts = getTexts({ language });
     const sender = await this.container.get('mail').getSender(condo);
     const documents = this.container.get('document');
-    const file = await documents.writeFile(condo._id, await documents.renderPDF(render({
+    const content = await documents.renderPDF(render({
       ...values, subject, language, sender, person, entity: condo.name, t: (key) => texts[key], date: formatDay(getToday(), language), day: (date) => formatDay(date, language),
       money: (amount) => amount.toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB', { style: 'currency', currency: 'EUR' })
-    })));
+    }));
+    if (preview) return { filetype: 'pdf', volatile: true, content };
+    const file = await documents.writeFile(condo._id, content);
     try {
       const document = await documents.create(condo._id, file, { name: subject + ' - ' + person.name, filetype: 'pdf', category: 'letters', forusers: [] });
       await letters.create({ condo: condo._id, key: person.key, kind, document: document._id });
