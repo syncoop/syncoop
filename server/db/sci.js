@@ -355,7 +355,7 @@ export const taxyears = new Store('scitaxyears', {
   year: Joi.number().integer().min(2000).max(2100).required(),
   prorata: Joi.boolean().required(),
   adjustments: Joi.array().items(Joi.object().keys({
-    line: Joi.string().valid('3', '10', '11', '14').required(), property: oid(), amount: Joi.number().required(), label: text()
+    line: Joi.string().valid('2', '3', '4', '10', '11', '14', '15').required(), property: oid(), amount: Joi.number().required(), label: text()
   })).required(),
   flatrate: Joi.boolean(), // Choice of an owner between the flat rate and the real expenses
   energyworks: amount() // Works for the energy, which increase the limit of a deficit

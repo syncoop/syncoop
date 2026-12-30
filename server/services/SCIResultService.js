@@ -91,7 +91,7 @@ export default class SCIResultService {
           const result = getPropertyResult({ gross, expenses, interests, deficits, year: value, energyworks: works[index], micro: flat });
           return { ...result, social: getSocialLevies('property', result.taxable, value) };
         });
-        const allowed = gross <= PROPERTY_MICRO.limit;
+        const allowed = gross <= PROPERTY_MICRO.limit && !income.total[15];
         return { associate, name, quota, allowed, used: allowed && flatrate !== false ? 'micro' : 'real', micro, real };
       });
       owners.forEach((owner) => known.set(String(owner.associate), owner[owner.used].deficits));
@@ -181,8 +181,8 @@ export default class SCIResultService {
 
     const complete = ({ amounts, charges, recoverable }) => {
       const get = (line) => amounts[line] || 0;
-      const gross = sum(['1', '3'].map(get));
-      const expenses = roundAmount(sum(['6', '7', '8', '9', '10', '11', '12', '13'].map(get)) - get('14'));
+      const gross = sum(['1', '2', '3', '4'].map(get));
+      const expenses = roundAmount(sum(['6', '7', '8', '9', '10', '11', '12', '13', '15'].map(get)) - get('14'));
       return { lines: { ...amounts, 5: gross, 16: expenses, 17: get('17'), 18: roundAmount(gross - expenses - get('17')) }, charges, recoverable };
     };
     const list = [...properties.map(({ _id, label }) => ({ property: _id, label, ...complete(buckets.get(_id.toString())) })), { property: null, ...complete(buckets.get(UNASSIGNED)) }]

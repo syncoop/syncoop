@@ -43,7 +43,7 @@ export function getEntityLabel (t, { type, regime, company }) {
 }
 
 // Lines of the form 2044, for the ones of the form 2072
-const OWNER_LINES = { 1: 211, 3: 213, 5: 215, 6: 221, 7: 222, 8: 223, 9: 224, 10: 225, 11: 226, 12: 227, 13: 229, 14: 230, 16: 240, 17: 250, 18: 261 }
+const OWNER_LINES = { 1: 211, 2: 212, 3: 213, 4: 214, 5: 215, 6: 221, 7: 222, 8: 223, 9: 224, 10: 225, 11: 226, 12: 227, 13: 229, 14: 230, 15: 228, 16: 240, 17: 250, 18: 261 }
 
 /** Number of a line of the property income, on the form of an SCI (2072) or of an owner (2044). */
 export function getFormLine (line, isOwner) {

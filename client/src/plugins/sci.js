@@ -252,7 +252,7 @@ const en = {
     unassigned_help: 'Some amounts are not linked to a property: the form asks for them by property.',
     drafts: 'Some operations of the year are still to confirm ({count}): they are not included.',
     adjust: 'Corrections',
-    adjust_help: 'What Syncoop cannot calculate. The provisions of the condominium are deducted when they are paid; their line 14 corrects them the next year, with the statement of the property manager.',
+    adjust_help: 'Enter only amounts not already recorded. Use the manager’s annual statement to adjust prior provisions. Enter a specific deduction only if eligible. It uses the actual expense method.',
     prorata: 'Divide according to the time of ownership',
     prorata_help: 'Only with an agreement between the associates registered before the end of the year. Otherwise, the associates of December 31st declare the whole year.',
     document: 'Share the summary (PDF)',
@@ -262,7 +262,9 @@ const en = {
     result: 'Result',
     notice: 'Prepared from the confirmed operations, to fill in the returns: Syncoop does not send them. The numbers are the ones of the forms published in 2026: check them with the current form. The sale of a property is declared separately.',
     line_1: 'Rents received',
+    line_2: 'Owner expenses contractually paid by tenants',
     line_3: 'Other gross income',
+    line_4: 'Rental value of retained non-residential premises',
     line_5: 'Gross income',
     line_6: 'Administration and management',
     line_7: 'Flat allowance (20 € by property)',
@@ -273,9 +275,10 @@ const en = {
     line_12: 'Taxes',
     line_13: 'Provisions of the condominium',
     line_14: 'Correction of the provisions of the previous year',
+    line_15: 'Specific deduction',
     line_16: 'Total of the expenses',
     line_17: 'Loan interest and insurance',
-    line_18: 'Net income or deficit'
+    line_18: 'Property income or loss before reinstatements'
   },
   accounts: {
     title: 'Annual accounts',
@@ -581,7 +584,7 @@ const fr = {
     unassigned_help: 'Certains montants ne sont rattachés à aucun bien : le formulaire les demande par bien.',
     drafts: 'Des opérations de l\'année restent à confirmer ({count}) : elles ne sont pas comptées.',
     adjust: 'Corrections',
-    adjust_help: 'Ce que Syncoop ne peut pas calculer. Les provisions de copropriété sont déduites lors de leur paiement ; la ligne 14 les corrige l\'année suivante, avec le décompte du syndic.',
+    adjust_help: 'Saisissez uniquement les montants non comptabilisés. Régularisez les provisions de l’année précédente avec le décompte du syndic. Renseignez la déduction spécifique uniquement si vous y avez droit. Elle entraîne le calcul au réel.',
     prorata: 'Répartir selon la durée de détention',
     prorata_help: 'Seulement avec une convention entre associés enregistrée avant la fin de l\'année. Sinon, les associés présents au 31 décembre déclarent toute l\'année.',
     document: 'Partager la synthèse (PDF)',
@@ -591,7 +594,9 @@ const fr = {
     result: 'Résultat',
     notice: 'Préparé à partir des opérations confirmées, pour remplir les déclarations : Syncoop ne les envoie pas. Les numéros sont ceux des formulaires publiés en 2026 : vérifiez-les avec le formulaire en vigueur. La vente d\'un bien se déclare séparément.',
     line_1: 'Loyers encaissés',
+    line_2: 'Dépenses du bailleur mises à la charge du locataire par convention',
     line_3: 'Autres recettes brutes',
+    line_4: 'Valeur locative des locaux hors habitation dont vous vous réservez la jouissance',
     line_5: 'Recettes brutes',
     line_6: 'Frais d\'administration et de gestion',
     line_7: 'Forfait (20 € par local)',
@@ -602,9 +607,10 @@ const fr = {
     line_12: 'Impositions',
     line_13: 'Provisions de copropriété',
     line_14: 'Régularisation des provisions de l\'année précédente',
+    line_15: 'Déduction spécifique',
     line_16: 'Total des charges',
     line_17: 'Intérêts et assurance d\'emprunt',
-    line_18: 'Revenu net ou déficit'
+    line_18: 'Revenu ou déficit de l’immeuble avant réintégrations'
   },
   accounts: {
     title: 'Comptes annuels',

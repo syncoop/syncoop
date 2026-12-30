@@ -59,6 +59,7 @@ describe('Unfurnished rentals of an owner in their own name', () => {
     const { data: forms } = await s.f('GET', '/statements/' + exercise._id + '/forms');
     expect(forms.a).to.include({ '028': 120000, '030': 5000, 156: 0, 136: 6200 });
     expect(forms.b).to.include({ 218: 12000, 254: 5000, 294: 0, 310: 6200 });
+    expect(forms.b).not.to.have.any.keys('352', '354', '360', '370', '372');
     expect(forms.a[110] - forms.a[112]).to.equal(forms.a[180]);
     const { status, data } = await s.f('PUT', '/statements/' + exercise._id + '/close', {});
     expect(status, JSON.stringify(data)).to.equal(200);

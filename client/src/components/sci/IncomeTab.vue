@@ -30,7 +30,7 @@ import SCIService from '@/services/SCIService'
 import { formatAmount, formatPercent } from '@/plugins/format'
 import sci, { getFormLine } from '@/utils/sci'
 
-const LINES = ['3', '10', '11', '14']
+const LINES = ['2', '3', '4', '10', '11', '14', '15']
 
 export default {
   name: 'IncomeTab',

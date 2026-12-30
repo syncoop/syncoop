@@ -62,6 +62,15 @@ describe('French accounting references', () => {
       } else {
         expect(report.owners.map(o => [o.micro.taxable, o.real.taxable])).to.deep.equal([[4620, 5040], [3080, 3360]]);
       }
+      const adjustments = Object.entries({ 2: 300, 3: 50, 4: 650, 14: 200, 15: 1000 })
+        .map(([line, amount]) => ({ ...flat, line, amount }));
+      ok(await s.f('PUT', '/income/' + YEAR, { adjustments }));
+      const revised = ok(await s.f('GET', '/income/' + YEAR));
+      expect(revised.total).to.include({ 2: 300, 4: 650, 5: 12000, 15: 1000, 16: 3300, 17: 100, 18: 8600 });
+      expect(revised.associates.map(a => a.result)).to.deep.equal([5160, 3440]);
+      if (regime === 'bic') {
+        expect(revised.owners.map(o => [o.used, o.real.taxable])).to.deep.equal([['real', 5160], ['real', 3440]]);
+      }
     });
   }
 });

@@ -65,6 +65,7 @@ const en = {
       reducedBase: 'Profit taxed at 15%',
       missingBase: 'The tax breakdown for this closing could not be verified. Check the original return.',
       b_218: 'Services', b_230: 'Other income', b_232: 'Total of the operating income', b_242: 'Other external expenses', b_244: 'Taxes', b_252: 'Social contributions', b_254: 'Depreciation of the year', b_262: 'Other expenses', b_264: 'Total of the operating expenses',
+      b_352: 'Profit before loss relief', b_354: 'Loss before loss relief', b_360: 'Prior losses deducted', b_370: 'Profit after loss relief', b_372: 'Loss after loss relief',
       b_270: 'Operating result', b_294: 'Financial expenses', b_306: 'Corporate tax', b_310: 'Profit or loss'
     },
     profitability: {
@@ -208,6 +209,7 @@ const fr = {
       reducedBase: 'Bénéfice imposable à 15 %',
       missingBase: 'La ventilation fiscale de cette clôture n’a pas pu être vérifiée. Consultez la déclaration d’origine.',
       b_218: 'Prestations de services', b_230: 'Autres produits', b_232: 'Total des produits d\'exploitation', b_242: 'Autres charges externes', b_244: 'Impôts et taxes', b_252: 'Charges sociales', b_254: 'Dotations aux amortissements', b_262: 'Autres charges', b_264: 'Total des charges d\'exploitation',
+      b_352: 'Bénéfice fiscal avant imputation', b_354: 'Déficit fiscal avant imputation', b_360: 'Déficits antérieurs imputés', b_370: 'Bénéfice fiscal après imputation', b_372: 'Déficit fiscal après imputation',
       b_270: 'Résultat d\'exploitation', b_294: 'Charges financières', b_306: 'Impôt sur les sociétés', b_310: 'Bénéfice ou perte'
     },
     profitability: {

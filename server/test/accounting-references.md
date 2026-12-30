@@ -52,11 +52,42 @@ Le régime interne bic sert ici à créer un propriétaire en nom propre avec un
 | Taxe hors part récupérable | 12 | 227 | 800 |
 | Charges hors emprunt | 16 | 240 | 2 500 |
 | Intérêts et assurance | 17 | 250 | 100 |
-| Résultat au réel | 18 | 263 | 8 400 |
+| Résultat avant réintégration | 18 | 261 | 8 400 |
 
 Le douzième règlement arrive en janvier suivant. Les 500 € de capital remboursé
 sont exclus. Les quotes-parts 60/40 donnent 5 040 et 3 360 €. En micro-foncier,
 la simulation applique 30 % d’abattement aux loyers, soit 4 620 et 3 080 € imposables.
+
+Le second passage du test vérifie les ajustements manuels de la
+[2072-S-A1](https://www.impots.gouv.fr/sites/default/files/formulaires/2072-s-sd/2026/2072-s-sd_5352.pdf)
+et de la [2044](https://www.impots.gouv.fr/sites/default/files/formulaires/2044/2026/2044_5486.pdf).
+Les valeurs sont synthétiques et vérifient les opérations arithmétiques.
+
+| Ajustement | 2072-S-A1 | 2044 | Euros |
+|---|---:|---:|---:|
+| Dépenses du bailleur transférées par convention | 2 | 212 | 300 |
+| Autres recettes | 3 | 213 | 50 |
+| Jouissance réservée hors habitation | 4 | 214 | 650 |
+| Régularisation des provisions antérieures | 14 | 230 | 200 |
+| Déduction spécifique | 15 | 228 | 1 000 |
+
+Les recettes atteignent 12 000 €. Les charges valent 2 500 − 200 + 1 000
+= 3 300 €. Après 100 € d’intérêts et assurance, le résultat de 8 600 €
+se répartit en 5 160 et 3 440 €. La saisie de la déduction spécifique
+retient le réel pour la simulation. Syncoop ne vérifie pas l’éligibilité
+au dispositif ni son taux. Le tableau s’arrête au résultat de l’immeuble
+avant les réintégrations. La ligne 263 du 2044 additionne les lignes 261 et 262.
+
+## Résultat fiscal du 2033-B
+
+Le [2033-B, page 2](https://www.impots.gouv.fr/sites/default/files/formulaires/2033-sd/2026/2033-sd_5394.pdf#page=2)
+reprend les montants du [cas de clôture à l’IS](audit-cloture.md).
+En N, les cases 354 et 372 portent le déficit de 2 000 000 € en valeur positive.
+En N+1, 352 vaut 1 500 000 €, 360 vaut 1 250 000 € et 370 vaut 250 000 €.
+Les cinq cases sont contrôlées avant et après clôture. Les cases 360, 370 et
+372 sont omises si une ancienne clôture ne permet pas de retrouver la base.
+Cette ventilation concerne l’IS uniquement. Elle ne détaille pas chaque
+réintégration et déduction fiscale entre les cases 310 et 352.
 
 ## SCI à l’IS
 

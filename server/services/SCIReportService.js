@@ -81,7 +81,18 @@ export default class SCIReportService {
       throw new RuleError('sci_regime', 'The company does not have these forms.');
     }
     const statements = await this.container.get('sciresult').getStatements(condo, exerciseid);
-    return statements && { exercise: statements.exercise, closed: statements.closed, tax: statements.tax, fiscal: statements.fiscal, ...getTaxForms(await this.getBusiness(condo, statements)) };
+    if (!statements) return statements;
+    const { exercise, closed, tax, fiscal } = statements;
+    const forms = getTaxForms(await this.getBusiness(condo, statements));
+    if (condo.company.regime === 'is') {
+      // 2033-B uses separate positive columns for profits and losses. Reuse the 2065 tax calculation.
+      const loss = Math.round(Math.max(0, -tax.taxable));
+      Object.assign(forms.b, { 352: Math.round(Math.max(0, tax.taxable)), 354: loss });
+      if (tax.base != null && tax.usedlosses != null) {
+        Object.assign(forms.b, { 360: Math.round(tax.usedlosses), 370: tax.base, 372: loss });
+      }
+    }
+    return { exercise, closed, tax, fiscal, ...forms };
   }
 
   /** The forms of an owner are only about their furnished rentals: the rest of the accounts goes to the account of the owner. */

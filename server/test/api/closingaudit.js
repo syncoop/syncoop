@@ -50,6 +50,8 @@ describe('SCI closing audit', () => {
     const first = (await books.get('/accounting/exercises')).find(e => e.label === String(YEAR - 1));
     const path = '/statements/' + first._id;
     expect(ok(await c.f('PUT', path + '/close', {})).tax.losses).to.equal(2000000);
+    const loss = ok(await c.f('GET', path + '/forms'));
+    expect(loss.b).to.include({ 310: -2000000, 352: 0, 354: 2000000, 360: 0, 370: 0, 372: 2000000 });
     const second = (await books.get('/accounting/exercises')).find(e => e.label === String(YEAR));
     const opening = ok(await c.getStatements(second._id));
     expect(opening.totals.assets).to.equal(opening.totals.liabilities);
@@ -58,11 +60,14 @@ describe('SCI closing audit', () => {
     ok(await c.operate('other_income', 1500000));
     const before = ok(await c.getStatements(second._id));
     expect(before.tax).to.include({ usedlosses: 1250000, base: 250000, losses: 750000, tax: 62500 });
+    const estimate = ok(await c.f('GET', '/statements/' + second._id + '/forms'));
     const closed = ok(await c.f('PUT', '/statements/' + second._id + '/close', {}));
     expect(closed.result).to.equal(1437500);
     const forms = ok(await c.f('GET', '/statements/' + second._id + '/forms'));
     expect(forms.tax).to.include({ tax: 62500, losses: 750000 });
     expect(forms.b).to.include({ 270: 1500000, 306: 62500, 310: 1437500 });
+    expect(forms.b).to.include({ 352: 1500000, 354: 0, 360: 1250000, 370: 250000, 372: 0 });
+    expect(forms.b).to.deep.equal(estimate.b);
     expect(forms.a).to.include({ 134: -2000000, 136: 1437500, 176: 2062500, 180: 1501000 });
     expect(forms.a[110] - forms.a[112]).to.equal(forms.a[180]);
     expect(provisional.pendingResult).to.equal(-2000000);
@@ -75,10 +80,12 @@ describe('SCI closing audit', () => {
     expect(updated.modifiedCount).to.equal(1);
     const legacy = ok(await c.f('GET', '/statements/' + second._id + '/forms'));
     expect(legacy.tax).to.deep.equal(forms.tax);
+    expect(legacy.b).to.deep.equal(forms.b);
     // Historical amounts that cannot be reconciled must not be overwritten by estimates.
     await context.db.collection('sciclosings').updateOne({ exercise: new ObjectId(second._id) }, { $set: { tax: 62000 } });
     const unknown = ok(await c.f('GET', '/statements/' + second._id + '/forms'));
     expect(unknown.tax).to.deep.equal({ taxable: 1500000, tax: 62000, losses: 750000 });
+    expect(unknown.b).not.to.have.any.keys('360', '370', '372');
   });
 
   for (const [regime, years] of Object.entries(cases)) {
