@@ -65,6 +65,7 @@ export const suppliers = new Store('suppliers', {
   phone: text(50),
   address: models.address,
   iban: text(40),
+  bic: text(11),
   insurance: Joi.object().keys({ company: text(), number: text(100), until: day() }), // Professional liability
   note: text(5000)
 });

@@ -4,6 +4,7 @@ import { batches, creditors, mandates } from '../db/bank.js';
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { cleanIban, getMod97, isIban } from './bankformats.js';
+import { prepareBic } from './bic.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { change } from './lock.js';
 import { addDays, addMonths, getToday, toDay } from './scirules.js';
@@ -18,7 +19,6 @@ export const toBasicText = (value, max) => String(value ?? '').replace(/œ/g, 'o
   .replace(/[^a-zA-Z0-9/\-?:().,'+ ]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\/+|\/\/+/g, '').slice(0, max).trim();
 /** The identifier of a creditor, given by its bank: the three characters after its key are not a part of the check. */
 export const isCreditorId = (value) => /^[A-Z]{2}\d{2}[A-Z0-9]{3}[A-Z0-9]{1,28}$/.test(value) && getMod97(value.slice(7) + value.slice(0, 4)) === 1;
-const isBic = (value) => /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(value);
 
 const getAddress = ({ postalcode, city, country }) => ({ ...(postalcode && { PstCd: toBasicText(postalcode, 16) }), TwnNm: toBasicText(city, 35), Ctry: country });
 const getAgent = (bic) => ({ FinInstnId: bic ? { BICFI: bic } : { Othr: { Id: 'NOTPROVIDED' } } });
@@ -65,13 +65,10 @@ export default class SepaService {
 
   clean(values, field) {
     const iban = cleanIban(values.iban);
-    const bic = String(values.bic ?? '').replace(/\s+/g, '').toUpperCase() || undefined;
     if (!iban || !isIban(iban)) {
       throw new RuleError('iban', 'The IBAN is not valid.');
     }
-    if (bic && !isBic(bic)) {
-      throw new RuleError('bic', 'The BIC is not valid.');
-    }
+    const bic = prepareBic(values.bic);
     if (!toBasicText(values.name, 70) || !toBasicText(values.city, 35)) {
       throw new InvalidRequestError('The name and the city are required.');
     }

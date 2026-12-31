@@ -41,7 +41,7 @@
           <template v-if="plan.iban">
             <h4 class="text-title-medium">{{ $t('online.transfer') }}</h4>
             <p>{{ $t('plan.transfer_help') }}</p>
-            <p class="my-2">{{ $t('online.beneficiary') }}: <strong>{{ plan.seller }}</strong><br />IBAN: <strong>{{ plan.iban.replace(/(.{4})/g, '$1 ').trim() }}</strong><br />{{ $t('online.transfer_label') }}: <strong>{{ waiting.reference }}</strong></p>
+            <p class="my-2">{{ $t('online.beneficiary') }}: <strong>{{ plan.seller }}</strong><br />IBAN: <strong>{{ plan.iban.replace(/(.{4})/g, '$1 ').trim() }}</strong><template v-if="plan.bic"><br />BIC: <strong>{{ plan.bic }}</strong></template><br />{{ $t('online.transfer_label') }}: <strong>{{ waiting.reference }}</strong></p>
           </template>
           <template v-if="writable && plan.providers.length > 0">
             <h4 class="text-title-medium mt-4 mb-2">{{ $t('online.card') }}</h4>

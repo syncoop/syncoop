@@ -7,6 +7,7 @@ import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { Connectors } from './connectors.js';
 import { cleanIban, isIban, normalize, readStatement } from './bankformats.js';
+import { prepareBic } from './bic.js';
 import { isPDF, readStatementPDF } from './bankpdf.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { holdingKey, getPeople, isCurrentOwner } from './owners.js';
@@ -96,11 +97,12 @@ export default class BankService {
   }
 
   /** Another account of a condominium, such as the one of the works fund. */
-  createAccount(condo, { label, iban }) {
+  createAccount(condo, { label, iban, bic }) {
     if (condo.type === 'sci') {
       throw new RuleError('bank_single', 'An SCI has only one bank account here.');
     }
     const value = this.prepareIban(iban);
+    const code = prepareBic(bic);
     return change(condo._id, async () => {
       const accounts = await this.getAccounts(condo);
       const accounting = this.container.get('accounting');
@@ -111,13 +113,15 @@ export default class BankService {
       const number = free || await accounting.createAccountingNumber({
         label: String(label ?? '').trim() || parent.label, region: condo.region, nclass: 'financial', code: '512-' + String(next).padStart(2, '0'), parent: parent._id
       }, condo._id);
-      return bankaccounts.create({ condo: condo._id, label: String(label ?? '').trim() || number.label, number: number._id, iban: value });
+      return bankaccounts.create({ condo: condo._id, label: String(label ?? '').trim() || number.label, number: number._id, iban: value, bic: value && code });
     });
   }
 
-  async updateAccount(condo, accountid, { label, iban }) {
+  async updateAccount(condo, accountid, { label, iban, bic }) {
     const account = await this.getAccount(condo, accountid);
-    return bankaccounts.update(condo._id, account._id, { ...account, label, iban: this.prepareIban(iban) });
+    const value = this.prepareIban(iban);
+    const code = bic === undefined && value === account.iban ? account.bic : prepareBic(bic);
+    return bankaccounts.update(condo._id, account._id, { ...account, label, iban: value, bic: value && code });
   }
 
   async removeAccount(condo, accountid) {

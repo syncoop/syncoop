@@ -3,6 +3,7 @@ import { contracts, logentries, matters, suppliers } from '../db/management.js';
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { isIban, cleanIban } from './bankformats.js';
+import { prepareBic } from './bic.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { checkReferences } from './places.js';
 import { addDays, addMonths, getToday, toDay } from './scirules.js';
@@ -71,7 +72,7 @@ export default class SupplierService {
     if (values.iban && !isIban(iban)) {
       throw new RuleError('iban', 'The IBAN is not valid.');
     }
-    const supplier = { ...values, iban, siren: values.siren && String(values.siren).replace(/\s/g, ''), condo: condo._id };
+    const supplier = { ...values, iban, bic: iban ? prepareBic(values.bic) : undefined, siren: values.siren && String(values.siren).replace(/\s/g, ''), condo: condo._id };
     return supplierid ? suppliers.update(condo._id, sci.toId(supplierid), supplier) : suppliers.create(supplier);
   }
 

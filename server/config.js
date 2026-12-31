@@ -1,3 +1,5 @@
+import { prepareBic } from './services/bic.js';
+
 const tokenSecret = process.env.TOKEN_SECRET;
 if (!tokenSecret) {
   throw new Error('The TOKEN_SECRET environment variable is required, see .env.example.');
@@ -80,7 +82,7 @@ export function getPlan(env) {
     ...(env.PLAN_PAYPAL_CLIENT && env.PLAN_PAYPAL_SECRET && { paypal: { client: env.PLAN_PAYPAL_CLIENT, secret: env.PLAN_PAYPAL_SECRET, test: isOn(env.PLAN_PAYPAL_TEST) } })
   };
   const seller = { name: env.PLAN_SELLER_NAME, address: env.PLAN_SELLER_ADDRESS, siren: env.PLAN_SELLER_SIREN, vat: env.PLAN_SELLER_VAT, note: env.PLAN_SELLER_NOTE };
-  const plan = { autoRenew: env.PLAN_AUTO_RENEW === 'true', name: env.PLAN_NAME || 'Premium', description: env.PLAN_DESCRIPTION, terms: env.PLAN_TERMS_URL, price, vat: Number(env.PLAN_VAT || 20), months: Number(env.PLAN_MONTHS || 12), iban: env.PLAN_IBAN?.replace(/\s/g, ''), seller, providers };
+  const plan = { autoRenew: env.PLAN_AUTO_RENEW === 'true', name: env.PLAN_NAME || 'Premium', description: env.PLAN_DESCRIPTION, terms: env.PLAN_TERMS_URL, price, vat: Number(env.PLAN_VAT || 20), months: Number(env.PLAN_MONTHS || 12), iban: env.PLAN_IBAN?.replace(/\s/g, ''), bic: prepareBic(env.PLAN_BIC), seller, providers };
   plan.person = getNumber(env.PLAN_PRICE_PERSON);
   plan.letters = getPlanLetters(env);
   plan.signatures = getPlanSignatures(env);

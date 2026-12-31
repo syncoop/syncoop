@@ -42,11 +42,14 @@ export default class SCIService {
     return { fromdate: from, todate: last, label: last.getUTCFullYear().toString() };
   }
 
-  async create(hoaid, { name, company, exercise, associates, rentalLots }, userid) {
+  async create(hoaid, { name, company, exercise, associates, rentalLots, managerIndex }, userid) {
     if (!String(name ?? '').trim() || !exercise?.fromdate || Number.isNaN(new Date(exercise.fromdate).getTime())) {
       throw new InvalidRequestError('The name and the first day of the accounting year are required.');
     }
     const values = sci.check({ majorities: { ordinary: 'unanimity', extraordinary: 'unanimity' }, ...company }, sci.company);
+    if (values.managerAssociate || (managerIndex != null && (values.regime === 'bic' || !Number.isInteger(managerIndex) || !associates?.[managerIndex]))) {
+      throw new InvalidRequestError('Invalid manager selection.');
+    }
     if (values.regime === 'bic') {
       delete values.capital; // An owner is not a company
     }
@@ -64,7 +67,7 @@ export default class SCIService {
     this.logger.info('Creating new SCI for HOA #' + hoaid);
     return allocate(hoaid, 'entities', async () => {
       const property = rentalLots === undefined ? null : await this.rentalProperty(rentalLots, userid, values.regime);
-      const condo = await this.write(hoaid, name, values, first, people);
+      const condo = await this.write(hoaid, name, values, first, people, managerIndex);
       if (property) await sci.properties.create({ ...property, condo: condo._id });
       return condo;
     });
@@ -92,7 +95,7 @@ export default class SCIService {
     };
   }
 
-  async write(hoaid, name, values, first, people) {
+  async write(hoaid, name, values, first, people, managerIndex) {
     const condo = await condominiums.create(id(hoaid.toString()), {
       name: name.trim(), type: 'sci', region: SCI_REGION, unit_surface: 'meter', unit_money: 'euro', company: values
     });
@@ -110,6 +113,11 @@ export default class SCIService {
       }
       created.push({ associate, shares });
     }
+    if (managerIndex != null) {
+      const { associate } = created[managerIndex];
+      condo.company = { ...values, managerAssociate: associate._id, manager: associate.name };
+      await condominiums.setCompany(condo._id, condo.name, condo.company);
+    }
     // To confirm once the money is received
     const parts = divideAmount(values.capital || 0, created.map(({ shares }) => shares));
     for (const [index, { associate }] of created.entries()) {
@@ -126,6 +134,11 @@ export default class SCIService {
     const values = sci.check(company, sci.company);
     if (values.regime !== condo.company.regime) {
       throw new RuleError('sci_regime', 'The tax regime cannot change.');
+    }
+    if (values.managerAssociate) {
+      const associate = await sci.associates.getById(condo._id, values.managerAssociate);
+      if (!associate || values.regime === 'bic') throw new InvalidRequestError('Invalid manager selection.');
+      values.manager = associate.name;
     }
     if (!String(name ?? '').trim()) {
       throw new InvalidRequestError('The name is required.');
@@ -169,13 +182,18 @@ export default class SCIService {
     if (!associate) {
       return null;
     }
+    const save = async (person, filters) => {
+      const result = await sci.associates.update(condoid, associateid, person, filters);
+      if (result.matched) await condominiums.updateManagerName(condoid, associateid, person.name);
+      return result;
+    };
     if (values.self === true) {
       const user = id(String(userid));
       if (associate.user || !associate.guest || await sci.associates.count(condoid, { user })) {
         throw new RuleError('associate_linked', 'This person or account is already linked.');
       }
       const { contact } = await this.container.get('user').getById(user);
-      return sci.associates.update(condoid, associateid, {
+      return save({
         num: associate.num, professional: associate.professional, user,
         email: contact.email, name: [contact.firstname, contact.lastname].filter(Boolean).join(' ')
       }, { guest: associate.guest });
@@ -187,10 +205,13 @@ export default class SCIService {
     } else if (contact) {
       guest = (await this.container.get('guest').create({ contact }))._id;
     }
-    return sci.associates.update(condoid, associateid, { num: associate.num, guest, ...person });
+    return save({ num: associate.num, guest, ...person });
   }
 
   async removeAssociate(condoid, associateid) {
+    if (isSame((await condominiums.getById(condoid))?.company?.managerAssociate, associateid)) {
+      throw new RuleError('associate_manager', 'Change the manager before removing this associate.');
+    }
     if (await sci.moves.count(condoid, { $or: [{ from: associateid }, { to: associateid }] }) > 0 || await sci.operations.count(condoid, { $or: [{ associate: associateid }, { paidby: associateid }] }) > 0) {
       throw new RuleError('associate_used', 'The associate has shares or operations.');
     }

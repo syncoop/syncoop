@@ -63,6 +63,10 @@ function update(condoid, condo) {
   }
 }
 
+export function updateManagerName(condoid, associate, name) {
+  return condominiums.update({ _id: condoid, 'company.managerAssociate': associate }, { $set: { 'company.manager': name } });
+}
+
 function setCompany(condoid, name, company) {
   return condominiums.update({ _id: condoid, type: 'sci' }, { $set: { name, company } });
 }

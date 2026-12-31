@@ -8,6 +8,7 @@ export const bankaccounts = new Store('bankaccounts', {
   label: text(100).required(),
   number: oid().required(),
   iban: text(34),
+  bic: text(11),
   // Read from the bank by a provider, instead of the files
   sync: Joi.object().keys({
     provider: text(50), // Bank which gave a key to its customer. Otherwise there is a session, until the end of the agreement

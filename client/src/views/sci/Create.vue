@@ -34,12 +34,15 @@
 
         <PeopleFields v-model="form.associates" :label="$t(isOwner ? 'sci.owner.owners' : 'sci.associates')" :disabled="sending" :columns="columns">
           <template #actions="{ person }">
+            <v-checkbox-btn v-if="!isOwner" :model-value="managerPerson === person" :label="$t('sci.manager')"
+              :disabled="sending" @update:model-value="managerPerson = $event ? person : null" />
             <v-btn v-if="!person.email" type="button" variant="text" color="primary" size="small" prepend-icon="mdi-account-check-outline"
               :disabled="sending || loadingProfile" @click="useProfile(person)">{{ $t('sci.owner.me') }}</v-btn>
           </template>
         </PeopleFields>
         <p class="text-medium-emphasis mb-4">{{ $t(isOwner ? 'sci.owner.owners_help' : 'sci.associates_help') }}<template v-if="isOwner"> {{ $t('sci.joint.group') }}</template></p>
         <v-text-field v-if="isOwner" v-model="form.company.manager" :label="$t('sci.owner.manager')" :hint="$t('sci.owner.manager_help')" persistent-hint class="mb-4" :disabled="sending"></v-text-field>
+        <v-text-field v-else-if="managerIndex < 0" v-model="form.company.manager" :label="$t('sci.manager')" :disabled="sending" />
 
         <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-2">
           <span class="text-medium-emphasis">{{ $t(isOwner ? 'sci.owner.address' : 'sci.address') }}</span>
@@ -85,6 +88,7 @@ export default {
       associates: [{}]
     },
     loadingProfile: false,
+    managerPerson: null,
     source: null,
     sourceName: '',
     sourceError: false,
@@ -97,6 +101,9 @@ export default {
     sending: false
   }),
   computed: {
+    managerIndex () {
+      return this.form.associates.indexOf(this.managerPerson)
+    },
     isOwner () {
       return !!this.$route.meta.owner
     },
@@ -187,7 +194,8 @@ export default {
         const { address, ...company } = this.form.company
         const hoaid = this.$route.params.hoaid || await this.$refs.target.resolve(this.form.name, address)
         const rentalLots = this.source ? { condo: this.source, ids: [this.mainLot, ...this.annexes] } : undefined
-        const { _id } = await SCIService.create(hoaid, { ...this.form, rentalLots, company: { ...company, ...(address.street && { address }) } })
+        const managerIndex = !this.isOwner && this.managerIndex >= 0 ? this.managerIndex : undefined
+        const { _id } = await SCIService.create(hoaid, { ...this.form, managerIndex, rentalLots, company: { ...company, ...(address.street && { address }) } })
         this.$router.push('/condominium/' + _id + '/dashboard' + (this.reference ? '?reference=articles_of_association' : ''))
       } catch (error) {
         UIService.showRestError(error, this.$t('error.creation'))

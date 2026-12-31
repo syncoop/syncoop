@@ -19,6 +19,35 @@ describe('SCI', () => {
     return (await api('GET', c.base + '/accounting/exercise/' + exercise._id + '/entries', { token: c.admin.token })).data;
   };
 
+  it('Links the manager to a local associate, follows edits and allows a free name again', async () => {
+    const get = async () => (await api('GET', c.base + '/properties', { token: c.admin.token })).data.company;
+    const save = values => c.f('PUT', '/company', { name: c.condo.name, company: { ...c.condo.company, ...values } });
+    const { data: person } = await c.f('POST', '/associate', { firstname: 'Lou', lastname: 'Test' });
+    expect((await save({ managerAssociate: c.property._id })).status).to.equal(400);
+    expect((await save({ managerAssociate: person._id, manager: 'Ignored' })).status).to.equal(200);
+    expect(await get()).to.include({ manager: 'Lou Test', managerAssociate: person._id });
+    await c.f('PUT', '/associate/' + person._id, { firstname: 'Lou', lastname: 'Martin' });
+    expect((await get()).manager).to.equal('Lou Martin');
+    expectCode(await c.f('DELETE', '/associate/' + person._id), 'associate_manager');
+    await save({ manager: 'External manager' });
+    expect(await get()).to.have.property('manager', 'External manager');
+    expect(await get()).not.to.have.property('managerAssociate');
+    expect((await c.f('DELETE', '/associate/' + person._id)).status).to.equal(200);
+  });
+
+  it('Resolves a manager chosen at creation to the new associate ID', async () => {
+    const body = {
+      name: 'Other', company: { regime: 'is' }, exercise: { fromdate: YEAR + '-01-01' },
+      associates: [{ firstname: 'Lou', lastname: 'Test', shares: 100 }], managerIndex: 0
+    };
+    const create = body => api('POST', '/hoa/' + c.hoa._id + '/sci', { token: c.admin.token, body });
+    expect((await create({ ...body, managerIndex: 1 })).status).to.equal(400);
+    const { data, status } = await create(body);
+    expect(status, JSON.stringify(data)).to.equal(200);
+    const { data: [person] } = await api('GET', '/condominium/' + data._id + '/sci/associates', { token: c.admin.token });
+    expect(data.company).to.include({ manager: person.name, managerAssociate: person._id });
+  });
+
   it('Should be created with its associates, its accounts and a calendar year', async () => {
     expect(c.condo).to.include({ type: 'sci', region: 'fr-sci' });
     expect(c.associates.map(({ num, usufruct, bare, total }) => [num, usufruct, bare, total])).to.deep.equal([[1, 60, 60, 100], [2, 40, 40, 100]]);

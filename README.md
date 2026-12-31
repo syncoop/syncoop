@@ -167,7 +167,7 @@ The registered letters are sent on paper with **your** account ([MySendingBox](h
 
 The electronic signatures work the same way with **your** account (`PLAN_SIGN_PROVIDER` is `yousign`, `docage` or `docusign`): `PLAN_SIGNATURES` documents for each condominium or SCI. When none is left, the signature made by this server and the own account of an organisation still work.
 
-A plan is paid with a bank transfer (`PLAN_IBAN`), that an administrator confirms in "Administration", or with a provider (`PLAN_STRIPE_KEY`, `PLAN_MOLLIE_KEY` or `PLAN_PAYPAL_CLIENT`). Renewal is manual by default. See docs/exploitation-saas.md for optional renewal via Stripe (card or SEPA), Mollie or PayPal. Without a plan, nothing else is limited.
+A plan is paid with a bank transfer (`PLAN_IBAN` and optionally `PLAN_BIC`), that an administrator confirms in "Administration", or with a provider (`PLAN_STRIPE_KEY`, `PLAN_MOLLIE_KEY` or `PLAN_PAYPAL_CLIENT`). Renewal is manual by default. See docs/exploitation-saas.md for optional renewal via Stripe (card or SEPA), Mollie or PayPal. Without a plan, nothing else is limited.
 
 The server asks the providers for the result of a payment: there is no webhook to configure, but `WEBSITE_ROOT` has to be the public address.
 

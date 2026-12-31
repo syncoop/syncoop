@@ -203,7 +203,9 @@ export default {
       return !userid || this.associates.some(person => person.user === userid)
     },
     company () {
-      return this.condoStore.properties.company || {}
+      const company = this.condoStore.properties.company || {}
+      const manager = company.managerAssociate && this.getAssociateName(company.managerAssociate)
+      return manager ? { ...company, manager } : company
     },
     details () {
       const { siren, regime, capital, manager, address, majorities, reducedrate, vat, vatscope, micro, previouslosses, previousdeferred, previousproperty } = this.company
@@ -283,11 +285,15 @@ export default {
       const { majorities: current, ...company } = this.company
       this.openForm({
         title: this.$t('sci.company'),
-        fields: ({ vat }) => [
+        fields: ({ vat, managerAssociate }) => [
           { key: 'name', label: this.$t('sci.name'), required: true },
           { key: 'siren', label: this.$t('sci.siren'), hint: this.isOwner ? this.$t('sci.owner.siren_help') : undefined },
           ...(this.isOwner ? [] : [{ key: 'capital', label: this.$t('sci.capital'), type: 'money' }]),
-          { key: 'manager', label: this.$t('sci.manager') },
+          ...(!this.isOwner && this.associates.length ? [{
+            key: 'managerAssociate', type: 'select', label: this.$t('sci.manager_associate'), hint: this.$t('sci.manager_free'),
+            items: this.associates.map(({ _id, name, num }) => ({ value: _id, label: name + ' · ' + num }))
+          }] : []),
+          ...(managerAssociate ? [] : [{ key: 'manager', label: this.$t('sci.manager') }]),
           ...(this.isOwner ? [
             { key: 'micro', label: this.$t('sci.owner.micro'), hint: this.$t('sci.owner.micro_help'), type: 'checkbox' }
           ] : []),

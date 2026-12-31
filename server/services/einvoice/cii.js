@@ -45,9 +45,9 @@ export function getAmounts({ lines, vat }) {
 }
 
 /**
- * @param {object} invoice number, date, duedate, from, to, seller, buyer, lines: [{ label, amount }], rate, vat, iban, preceding: { number, date } of the invoice it corrects
+ * @param {object} invoice number, date, duedate, from, to, seller, buyer, lines: [{ label, amount }], rate, vat, iban, bic, preceding: { number, date } of the invoice it corrects
  */
-export function buildInvoice({ number, date, duedate, from, to, seller, buyer, lines, rate, vat, iban, preceding }) {
+export function buildInvoice({ number, date, duedate, from, to, seller, buyer, lines, rate, vat, iban, bic, preceding }) {
   const { isCredit, used, net, tax, total } = getAmounts({ lines, vat });
   const category = { 'ram:TypeCode': 'VAT', 'ram:CategoryCode': 'S', 'ram:RateApplicablePercent': rate };
   const period = { 'ram:BillingSpecifiedPeriod': { 'ram:StartDateTime': toDate(from), 'ram:EndDateTime': toDate(to) } };
@@ -79,7 +79,7 @@ export function buildInvoice({ number, date, duedate, from, to, seller, buyer, l
         'ram:ApplicableHeaderTradeSettlement': {
           'ram:PaymentReference': number,
           'ram:InvoiceCurrencyCode': 'EUR',
-          'ram:SpecifiedTradeSettlementPaymentMeans': { 'ram:TypeCode': iban ? TRANSFER : '1', ...(iban && { 'ram:PayeePartyCreditorFinancialAccount': { 'ram:IBANID': iban } }) },
+          'ram:SpecifiedTradeSettlementPaymentMeans': { 'ram:TypeCode': iban ? TRANSFER : '1', ...(iban && { 'ram:PayeePartyCreditorFinancialAccount': { 'ram:IBANID': iban } }), ...(iban && bic && { 'ram:PayeeSpecifiedCreditorFinancialInstitution': { 'ram:BICID': bic } }) },
           'ram:ApplicableTradeTax': {
             'ram:CalculatedAmount': toMoney(tax), 'ram:TypeCode': 'VAT', 'ram:BasisAmount': toMoney(net), 'ram:CategoryCode': 'S', 'ram:DueDateTypeCode': VAT_ON_PAYMENT, 'ram:RateApplicablePercent': rate
           },

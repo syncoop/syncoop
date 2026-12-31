@@ -100,6 +100,7 @@ export default {
         title: this.$t(item ? 'form.edit' : 'supplier.add'), item, path: '/suppliers',
         fields: [
           field('name', { required: true }), field('activity'), field('siren'), field('contact'), field('phone'), field('email'), field('address', { type: 'address' }), field('iban'),
+          { key: 'bic', label: 'BIC' },
           { key: 'title', type: 'title', label: this.$t('supplier.insurance') }, field('insurance.company'), field('insurance.number'), field('insurance.until', { type: 'date', hint: this.$t('supplier.insurance_help') }), field('note', { type: 'textarea' })
         ]
       })

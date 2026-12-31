@@ -4,7 +4,7 @@
     <p class="mb-4">{{ $t('debits.help') }}</p>
     <v-card class="mb-6">
       <v-card-title>{{ $t('debits.creditor') }}</v-card-title>
-      <v-card-text v-if="creditor.ics">{{ creditor.name }} - {{ $t('debits.ics') }} {{ creditor.ics }} - IBAN {{ creditor.iban }}</v-card-text>
+      <v-card-text v-if="creditor.ics">{{ creditor.name }} - {{ $t('debits.ics') }} {{ creditor.ics }} - IBAN {{ creditor.iban }}<template v-if="creditor.bic"> · BIC {{ creditor.bic }}</template></v-card-text>
       <v-card-text v-else>{{ $t('debits.creditor_help') }}</v-card-text>
       <v-card-actions v-if="canWrite"><v-btn color="primary" variant="text" @click="editCreditor">{{ $t('form.edit') }}</v-btn></v-card-actions>
     </v-card>
@@ -15,7 +15,7 @@
         <thead><tr><th>{{ $t('debits.target') }}</th><th>{{ $t('debits.reference') }}</th><th>{{ $t('debits.signed') }}</th><th>IBAN</th><th class="text-right">{{ $t('debits.due') }}</th><th></th></tr></thead>
         <tbody>
           <tr v-for="mandate in mandates" :key="mandate._id" :class="{ 'text-medium-emphasis': !mandate.usable }">
-            <td>{{ mandate.label || mandate.name }}</td><td>{{ mandate.reference }}</td><td>{{ formatDay(mandate.signed) }}</td><td>{{ mandate.iban }}</td>
+            <td>{{ mandate.label || mandate.name }}</td><td>{{ mandate.reference }}</td><td>{{ formatDay(mandate.signed) }}</td><td>{{ mandate.iban }}<div v-if="mandate.bic">BIC {{ mandate.bic }}</div></td>
             <td class="text-right"><MoneyValue :value="mandate.due" nomark /></td>
             <td class="text-right text-no-wrap">
               <v-chip v-if="!mandate.usable" size="small">{{ $t(mandate.revoked ? 'debits.revoked' : 'debits.unusable') }}</v-chip>

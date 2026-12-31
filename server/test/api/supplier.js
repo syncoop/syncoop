@@ -36,6 +36,9 @@ describe('Suppliers and maintenance log', () => {
     expect(data.proposals).to.eql([]);
     expect(data.suppliers[0]).to.include({ spent: 80, invoices: 1 });
     expect((await call('POST', '/suppliers', { name: 'x', iban: 'FR00' })).data.code).to.equal('iban');
+    const account = { name: 'Other', iban: 'FR7630006000011234567890189' };
+    expect((await call('POST', '/suppliers', { ...account, bic: 'BAD' })).data.code).to.equal('bic');
+    expect((await call('POST', '/suppliers', { ...account, bic: 'agrifrpp xxx' })).data.bic).to.equal('AGRIFRPPXXX');
     // An invoice typed without its file
     const { data: same } = await call('POST', '/invoice/compare', { supplier: 'EAU SA', siren: '552081317', number: 'a-1' });
     expect(same.duplicates).to.have.length(1);

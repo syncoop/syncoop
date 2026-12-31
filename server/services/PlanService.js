@@ -130,7 +130,7 @@ export default class PlanService {
     const { suspended, trial } = await policy(target);
     return {
       suspended, trial, canRenew: !!config.plan.autoRenew,
-      enabled: true, description, terms, months, ...await this.getQuote(target), base, person, entity, iban, seller: seller.name, providers: await this.getProviders(), until: await this.getEnd(target._id), ...(shared && { shared }),
+      enabled: true, description, terms, months, ...await this.getQuote(target), base, person, entity, iban, bic: config.plan.bic, seller: seller.name, providers: await this.getProviders(), until: await this.getEnd(target._id), ...(shared && { shared }),
       ...(letters && { mail: { price: letters.price, pages: letters.pages, ...await this.getIncluded(target, 'letters') } }),
       ...(signing && { sign: { people: signing.people, ...await this.getIncluded(target, 'signatures') } }), bank: !!await this.container.get('bank').getReader(),
       orders: (await orders.getAll(target._id, {}, { created: -1 })).map(({ user, seller: own, payment, ...order }) => order)

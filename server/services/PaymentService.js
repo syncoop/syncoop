@@ -108,7 +108,7 @@ export default class PaymentService {
 
   /** Something to give to the payers: a provider, or at least an IBAN. */
   async isUsable(condo) {
-    return (await this.getProviders(condo._id)).length > 0 || !!await this.getIban(condo);
+    return (await this.getProviders(condo._id)).length > 0 || !!(await this.getTransferDetails(condo)).iban;
   }
 
   async getLinks(condo) {
@@ -139,9 +139,10 @@ export default class PaymentService {
     return { condo, ...found };
   }
 
-  async getIban(condo) {
-    // Or the one which receives the direct debits
-    return (await this.container.get('bank').getAccounts(condo))[0]?.iban || (await this.container.get('sepa').getCreditor(condo))?.iban;
+  async getTransferDetails(condo) {
+    const [account] = await this.container.get('bank').getAccounts(condo);
+    const { iban, bic } = (account?.iban ? account : await this.container.get('sepa').getCreditor(condo)) || {};
+    return { iban, bic };
   }
 
   /** What the payer sees. */
@@ -149,7 +150,7 @@ export default class PaymentService {
     const own = await payments.getAll(condo._id, { kind: 'charge', target: id(target), payer }, { created: -1 });
     const pending = sum(own.filter(({ state, test }) => state === 'pending' && !test).map(({ amount }) => amount));
     return {
-      name: condo.name, type: condo.type || 'condominium', label, due, pending, payable: Math.max(0, roundAmount(due - pending)), iban: await this.getIban(condo),
+      name: condo.name, type: condo.type || 'condominium', label, due, pending, payable: Math.max(0, roundAmount(due - pending)), ...await this.getTransferDetails(condo),
       providers: (await this.getProviders(condo._id)).map(({ provider, name, test }) => ({ provider, name, test })),
       payments: own.filter(({ state }) => ['pending', 'paid'].includes(state)).slice(0, 10).map(hide)
     };

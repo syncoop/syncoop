@@ -6,6 +6,7 @@
         <v-card height="100%" :variant="item._id === accountid ? 'outlined' : 'elevated'" @click="select(item._id)">
           <v-card-title>{{ item.label }}</v-card-title>
           <v-card-subtitle>{{ item.iban ? formatIban(item.iban) : $t('bank.iban_missing') }}</v-card-subtitle>
+          <v-card-subtitle v-if="item.bic">BIC {{ item.bic }}</v-card-subtitle>
           <v-card-text>
             <div>{{ $t('bank.books') }}: <MoneyValue :value="item.books" nomark /></div>
             <div v-if="item.bank">{{ $t('bank.balance', { date: formatDay(item.bank.date) }) }}: <MoneyValue :value="item.bank.balance" nomark /></div>
@@ -223,9 +224,9 @@ export default {
     edit (account = undefined) {
       this.openForm({
         title: this.$t(account ? 'bank.account' : 'bank.add'),
-        fields: [{ key: 'label', label: this.$t('sci.label'), required: true }, { key: 'iban', label: 'IBAN' }],
-        values: account && { label: account.label, iban: account.iban },
-        save: ({ label, iban }) => this.call(account ? 'put' : 'post', '/bank/account' + (account ? '/' + account._id : ''), { label, iban: iban || undefined })
+        fields: [{ key: 'label', label: this.$t('sci.label'), required: true }, { key: 'iban', label: 'IBAN' }, { key: 'bic', label: 'BIC' }],
+        values: account && { label: account.label, iban: account.iban, bic: account.bic },
+        save: ({ label, iban, bic }) => this.call(account ? 'put' : 'post', '/bank/account' + (account ? '/' + account._id : ''), { label, iban: iban || undefined, bic: bic || '' })
       })
     },
     importFile ({ _id }) {

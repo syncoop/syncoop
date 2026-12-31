@@ -12,7 +12,7 @@
           <template v-if="page.iban">
             <h4 class="text-title-medium">{{ $t('online.transfer') }}</h4>
             <p>{{ $t('online.transfer_help') }}</p>
-            <p class="my-2">{{ $t('online.beneficiary') }}: <strong>{{ page.name }}</strong><br />IBAN: <strong>{{ page.iban.replace(/(.{4})/g, '$1 ').trim() }}</strong><br />{{ $t('online.transfer_label') }}: <strong>{{ page.label }}</strong></p>
+            <p class="my-2">{{ $t('online.beneficiary') }}: <strong>{{ page.name }}</strong><br />IBAN: <strong>{{ page.iban.replace(/(.{4})/g, '$1 ').trim() }}</strong><template v-if="page.bic"><br />BIC: <strong>{{ page.bic }}</strong></template><br />{{ $t('online.transfer_label') }}: <strong>{{ page.label }}</strong></p>
           </template>
           <v-form v-if="page.providers.length > 0" class="mt-6" @submit.prevent>
             <h4 class="text-title-medium mb-2">{{ $t('online.card') }}</h4>

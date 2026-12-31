@@ -112,7 +112,11 @@ export default class SignatureService {
     }
     if (['lease', 'inspection'].includes(letter?.kind)) {
       const owners = letter.kind === 'lease' ? (letter.values.owners || []).map(({ name }) => find(name)).filter(Boolean) : [];
-      const lessor = (condo.company?.manager && find(condo.company.manager)) || people.find(({ group }) => group === 'manager');
+      const linked = condo.company?.managerAssociate;
+      const associate = linked && await sci.associates.getById(condo._id, linked);
+      const lessor = linked
+        ? associate && (await this.container.get('mail').getPerson(condo._id, associate.user || associate.guest))?.contact
+        : (condo.company?.manager && find(condo.company.manager)) || people.find(({ group }) => group === 'manager');
       return [
         ...(owners.length > 0 ? owners : [lessor].filter(Boolean)).map(({ firstname, lastname, email }) => ({ role: 'lessor', firstname, lastname, email })),
         ...people.filter(({ lease }) => isSame(lease, letter.lease)).map(({ firstname, lastname, email }) => ({ role: 'tenant', firstname, lastname, email }))

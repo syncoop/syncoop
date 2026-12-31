@@ -101,6 +101,7 @@ export const company = Joi.object().keys({
   previousdeferred: amount(), // The same for the depreciation which was not deducted
   previousproperty: amount(), // The same for the deficits of the unfurnished rentals
   manager: text(),
+  managerAssociate: oid(),
   vat: Joi.string().valid('month', 'quarter'), // It has to declare the VAT, on what it receives
   vatscope: Joi.string().valid('all', 'commissions'), // Only the commissions of the foreign platforms, for an exempted activity
   reducedrate: Joi.boolean(), // The conditions of the reduced rate of the corporate tax are met

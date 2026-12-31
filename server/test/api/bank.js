@@ -121,6 +121,13 @@ describe('Bank of a condominium', () => {
     expect(await books.getBalances()).to.include({ '512-02': 7 });
     await bank.undo(item);
     expectCode(await bank.call('POST', '/bank/account', { label: 'X', iban: 'FR76' }), 'iban');
+    const update = bic => bank.call('PUT', '/bank/account/' + saving._id, { label: saving.label, iban: IBAN, bic });
+    const read = async () => (await bank.ok('GET', '/bank')).find(item => item._id === saving._id);
+    expectCode(await update('INVALID'), 'bic');
+    expect((await update(' agrifr pp ')).status).to.equal(200);
+    expect(await read()).to.include({ iban: IBAN, bic: 'AGRIFRPP' });
+    await update('');
+    expect(await read()).not.to.have.property('bic');
     expectCode(await bank.call('DELETE', '/bank/account/' + await bank.getAccount()), 'bank_used');
     expect((await bank.call('DELETE', '/bank/account/' + saving._id)).status).to.equal(200);
     // The payments still use the current account
