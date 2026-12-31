@@ -28,14 +28,15 @@
           <p v-if="plan.mail && plan.mail.total > 0" class="my-2"><strong>{{ $t('plan.letters_left', plan.mail) }}</strong></p>
           <p v-if="plan.sign && plan.sign.total > 0" class="my-2"><strong>{{ $t('plan.signatures_left', plan.sign) }}</strong></p>
           <p v-if="plan.mail || plan.sign" class="text-medium-emphasis">{{ $t('plan.letters_end') }}</p>
-          <p class="text-medium-emphasis">{{ $t(plan.canRenew ? 'plan.renewHelp' : 'plan.help') }}</p>
+          <v-alert v-if="plan.checkout === false" type="info" variant="tonal">{{ $t('error.codes.plan_checkout') }}</v-alert>
+          <p v-else class="text-medium-emphasis">{{ $t(plan.canRenew ? 'plan.renewHelp' : 'plan.help') }}</p>
           <div v-for="active in plan.orders.filter(item => item.autoRenew && item.state === 'paid')" :key="active._id">
             {{ $t('plan.renewActive', { amount: formatAmount(active.total), date: active.to.slice(0, 10) }) }}
             <v-btn v-if="writable" variant="text" :disabled="sending" @click="run(() => call('put', '/order/' + active._id + '/stop'))">{{ $t('plan.stopRenew') }}</v-btn>
           </div>
           <p v-if="plan.terms"><a :href="plan.terms" target="_blank" rel="noopener noreferrer">{{ $t('plan.terms') }}</a></p>
         </v-card-text>
-        <v-card-actions v-if="writable && !waiting">
+        <v-card-actions v-if="writable && !waiting && plan.checkout !== false">
           <v-btn color="primary" variant="text" :disabled="sending || plan.suspended" @click="order('plan')">{{ $t(plan.until ? 'plan.extend' : 'plan.order') }}</v-btn>
           <v-btn v-if="plan.until && plan.mail && plan.mail.price > 0" variant="text" :disabled="sending || plan.suspended" @click="order('letters')">{{ $t('plan.add_letters') }}</v-btn>
         </v-card-actions>

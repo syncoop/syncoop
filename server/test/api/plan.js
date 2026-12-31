@@ -55,10 +55,52 @@ describe('Plan of the service', () => {
     const env = { PLAN_PRICE: '9.9', PLAN_SELLER_NAME: 'a', PLAN_SELLER_ADDRESS: 'b', PLAN_SELLER_SIREN: 'c', PLAN_SELLER_VAT: 'd', PLAN_IBAN: 'FR76 1' };
     expect(getPlan({})).to.equal(undefined);
     expect(getPlan(env)).to.deep.include({ price: 9.9, vat: 20, months: 12, iban: 'FR761', providers: {} });
-    for (const values of [{ PLAN_PRICE: 'x' }, { PLAN_SELLER_VAT: '' }, { PLAN_IBAN: '' }, { PLAN_MONTHS: '1.5' }]) {
+    for (const values of [{ PLAN_PRICE: 'x' }, { PLAN_MONTHS: '1.5' }]) {
       expect(() => getPlan({ ...env, ...values }), JSON.stringify(values)).to.throw(/PLAN_/);
     }
     expect(getPlan({ ...env, PLAN_VAT: '0', PLAN_SELLER_VAT: '' }).vat).to.equal(0);
+  });
+
+  it('Should use legal notice details only for missing seller fields', async () => {
+    const { getPlan } = await import('../../config.js');
+    const env = {
+      PLAN_PRICE: '60', PLAN_IBAN: 'test', PLAN_SELLER_NAME: ' ', PLAN_SELLER_ADDRESS: '',
+      VITE_LEGAL_COMPANY: 'Operator', VITE_LEGAL_ADDRESS: PLAN.seller.address,
+      VITE_LEGAL_REGISTRATION: 'RCS Strasbourg 552 100 554', VITE_LEGAL_VAT: PLAN.seller.vat
+    };
+    expect(getPlan(env).seller).to.deep.include(PLAN.seller);
+    expect(getPlan({ ...env, PLAN_SELLER_NAME: 'Billing', VITE_LEGAL_REGISTRATION: '55210055400013' }).seller)
+      .to.deep.include({ ...PLAN.seller, name: 'Billing' });
+    expect(getPlan({ ...env, PLAN_SELLER_SIREN: 'override', PLAN_SELLER_ADDRESS: 'Paris', PLAN_SELLER_VAT: 'vat' }).seller)
+      .to.deep.include({ siren: 'override', address: 'Paris', vat: 'vat' });
+    try {
+      config.plan = getPlan(env);
+      expect((await f('GET')).data).to.include({ checkout: true, seller: 'Operator' });
+      config.plan = getPlan({ ...env, VITE_LEGAL_REGISTRATION: 'RCS Paris 123456789' });
+      expect((await f('GET')).data.checkout).to.equal(false);
+    } finally {
+      delete config.plan;
+    }
+  });
+
+  it('Should publish prices without accepting orders until billing is ready', async () => {
+    const { getPlan } = await import('../../config.js');
+    const env = { PLAN_PRICE: '60', PLAN_SELLER_NAME: 'Test', PLAN_SELLER_ADDRESS: 'Paris', PLAN_SELLER_SIREN: '123', PLAN_SELLER_VAT: 'FR123' };
+    try {
+      for (const values of [{ PLAN_PRICE: '60' }, env, { ...env, PLAN_IBAN: 'test', PLAN_SELLER_VAT: '' }]) {
+        config.plan = getPlan(values);
+        expect((await api('GET', '/plan/pricing')).data).to.include({ enabled: true, checkout: false });
+        expect((await api('POST', '/plan/estimate', { body: { level: 'premium' } })).data.total).to.equal(72);
+        expectCode(await f('POST', '/order', { accept: true }), 'plan_checkout');
+        const state = (await f('GET')).data;
+        expect(state.checkout).to.equal(false);
+        expect(state.orders).to.be.empty;
+      }
+      config.plan = getPlan({ ...env, PLAN_IBAN: 'test' });
+      expect((await f('GET')).data.checkout).to.equal(true);
+    } finally {
+      delete config.plan;
+    }
   });
 
   it('Should be paid with a bank transfer, that the operator confirms', async () => {

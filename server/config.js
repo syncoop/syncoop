@@ -1,4 +1,5 @@
 import { prepareBic } from './services/bic.js';
+import { registrationSiren } from './services/siren.js';
 
 const tokenSecret = process.env.TOKEN_SECRET;
 if (!tokenSecret) {
@@ -70,7 +71,7 @@ function getPlanSignatures(env) {
   return signatures;
 }
 
-/** Paid plans of the service, optional: nothing exists without a price, neither the one of the organisations without its own price. The operator is the seller, so all its details are required. */
+/** Prices enable the catalogue. PlanService checks billing details before taking orders. */
 export function getPlan(env) {
   const price = Number(env.PLAN_PRICE);
   if (!env.PLAN_PRICE) {
@@ -81,7 +82,13 @@ export function getPlan(env) {
     ...(env.PLAN_MOLLIE_KEY && { mollie: { key: env.PLAN_MOLLIE_KEY } }),
     ...(env.PLAN_PAYPAL_CLIENT && env.PLAN_PAYPAL_SECRET && { paypal: { client: env.PLAN_PAYPAL_CLIENT, secret: env.PLAN_PAYPAL_SECRET, test: isOn(env.PLAN_PAYPAL_TEST) } })
   };
-  const seller = { name: env.PLAN_SELLER_NAME, address: env.PLAN_SELLER_ADDRESS, siren: env.PLAN_SELLER_SIREN, vat: env.PLAN_SELLER_VAT, note: env.PLAN_SELLER_NOTE };
+  const seller = {
+    name: env.PLAN_SELLER_NAME?.trim() || env.VITE_LEGAL_COMPANY?.trim(),
+    address: env.PLAN_SELLER_ADDRESS?.trim() || env.VITE_LEGAL_ADDRESS?.trim(),
+    siren: env.PLAN_SELLER_SIREN?.trim() || registrationSiren(env.VITE_LEGAL_REGISTRATION),
+    vat: env.PLAN_SELLER_VAT?.trim() || env.VITE_LEGAL_VAT?.trim(),
+    note: env.PLAN_SELLER_NOTE
+  };
   const plan = { autoRenew: env.PLAN_AUTO_RENEW === 'true', name: env.PLAN_NAME || 'Premium', description: env.PLAN_DESCRIPTION, terms: env.PLAN_TERMS_URL, price, vat: Number(env.PLAN_VAT || 20), months: Number(env.PLAN_MONTHS || 12), iban: env.PLAN_IBAN?.replace(/\s/g, ''), bic: prepareBic(env.PLAN_BIC), seller, providers };
   plan.person = getNumber(env.PLAN_PRICE_PERSON);
   plan.letters = getPlanLetters(env);
@@ -142,12 +149,6 @@ export function getPlan(env) {
   }
   if (!(price > 0) || !(plan.vat >= 0) || !(Number.isInteger(plan.months) && plan.months > 0)) {
     throw new Error('PLAN_PRICE, PLAN_VAT and PLAN_MONTHS must be numbers, see .env.example.');
-  }
-  if (!seller.name || !seller.address || !seller.siren || (plan.vat > 0 && !seller.vat)) {
-    throw new Error('PLAN_SELLER_NAME, PLAN_SELLER_ADDRESS, PLAN_SELLER_SIREN and PLAN_SELLER_VAT are required for the invoices of the plan, see .env.example.');
-  }
-  if (!plan.iban && Object.keys(providers).length === 0) {
-    throw new Error('The plan cannot be paid: PLAN_IBAN or the key of a provider is required, see .env.example.');
   }
   return plan;
 }

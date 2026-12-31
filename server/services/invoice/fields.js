@@ -1,3 +1,4 @@
+import { isSiren } from '../siren.js';
 import { roundAmount } from '../AccountingService.js';
 import { cleanIban, isIban } from '../bankformats.js';
 import { getVatNumber } from '../einvoice/cii.js';
@@ -10,13 +11,7 @@ const REQUIRED = ['supplier', 'number', 'date', 'total'];
 const plain = (value) => value.normalize('NFC').replace(/[^\0-\x7f]/g, (char) => char.normalize('NFD')[0]);
 const getDigits = (value) => String(value ?? '').replace(/\D/g, '');
 
-/** Nine digits, whose last one checks the others (Luhn). */
-export function isSiren(value) {
-  return /^\d{9}$/.test(value) && Number(value) > 0 && [...value].reduce((sum, digit, index) => {
-    const number = Number(digit) * (index % 2 ? 2 : 1);
-    return sum + (number > 9 ? number - 9 : number);
-  }, 0) % 10 === 0;
-}
+export { isSiren };
 
 function toDate(year, month, day) {
   const date = new Date(Date.UTC(year < 100 ? 2000 + year : year, month - 1, day));

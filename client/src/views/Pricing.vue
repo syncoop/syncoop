@@ -9,6 +9,7 @@
     <template v-if="catalog?.enabled">
       <h2 class="text-headline-small mb-2">{{ tr('Syncoop hébergé · SaaS', 'Hosted Syncoop · SaaS') }}</h2>
       <p class="mb-4">{{ tr('Prix mensuels HT par organisation, facturés en une fois pour', 'Monthly prices per organisation excluding VAT, billed upfront for') }} {{ catalog.months }} {{ tr('mois', 'months') }}.</p>
+      <v-alert v-if="catalog.checkout === false" type="info" variant="tonal" class="mb-4">{{ $t('error.codes.plan_checkout') }}</v-alert>
       <table class="comparison mb-4" :style="{ '--columns': catalog.offers.length + 1 }">
         <thead>
           <tr>

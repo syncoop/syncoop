@@ -64,7 +64,7 @@ export default class PlanService {
     if (pro) offers.push(this.getOffer({ type: 'hoa', professional: true }));
     // Keep the original Pro fields for clients using the first version of the simulator.
     const { name, price, person, entity, extras, trialDays: trial } = pro || premium;
-    return { enabled: true, hosting: 'saas', months, vat, offers, name, price, person, entity, extras, trialDays: trial,
+    return { enabled: true, checkout: (await this.billing()).checkout, hosting: 'saas', months, vat, offers, name, price, person, entity, extras, trialDays: trial,
       bank: !!await this.container.get('bank').getReader(),
       ...(config.plan.units ? { freeUnits: config.plan.freeUnits, includeAnnexes: config.plan.includeAnnexes,
         includedLetters: letters?.included || 0, includedSignatures: signatures?.count || 0 }
@@ -139,6 +139,24 @@ export default class PlanService {
       signatures: only || !signing ? 0 : signing.count * (level === 'pro' && !units ? entities : 1), price, rate, vat, total: roundAmount(price + vat) };
   }
 
+  hasSeller() {
+    const { seller, vat } = this.getPlan();
+    return !!(seller?.name?.trim() && seller.address?.trim() && seller.siren?.trim() && (!vat || seller.vat?.trim()));
+  }
+
+  async billing() {
+    const ready = this.hasSeller();
+    const providers = ready ? await this.getProviders() : [];
+    const iban = ready ? config.plan.iban : undefined;
+    return { checkout: !!(iban || providers.length), iban, providers };
+  }
+
+  async requireCheckout() {
+    const billing = await this.billing();
+    if (!billing.checkout) throw new RuleError('plan_checkout', 'Subscriptions are currently unavailable.');
+    return billing;
+  }
+
   async getProviders() {
     const accounts = config.plan?.providers || {};
     return (await this.container.get('module').getActive('payment')).filter(({ id: provider }) => accounts[provider]).map(({ id: provider, name, isTest, prepareRenewal }) => ({
@@ -203,17 +221,18 @@ export default class PlanService {
     if (!config.plan || (target.type === 'hoa' && !config.plan.pro && !config.plan.units)) {
       return { enabled: false };
     }
-    const { description, terms, months, iban, seller, letters, signatures: signing } = config.plan;
+    const { description, terms, months, seller, letters, signatures: signing } = config.plan;
+    const billing = await this.billing();
     const individual = config.plan.units && target.type !== 'hoa';
     const owner = individual && user && (await this.container.get('hoa').getById(target.hoa))?.owner;
     const { person, entity, price: base } = this.getOffer(target);
     const shared = target.hoa && await this.getEnd(id(target.hoa.toString()));
     const { suspended, trial } = await policy(target);
     return {
-      suspended, trial, canRenew: !!config.plan.autoRenew,
+      suspended, trial, canRenew: billing.checkout && !!config.plan.autoRenew,
       enabled: true, description, terms, months, freeUnits: config.plan.freeUnits,
       ...(individual ? { managedBy: target.hoa, canManage: !!owner && isSame(owner, user._id) } : await this.getQuote(target)),
-      base, person, entity, iban, bic: config.plan.bic, seller: seller.name, providers: await this.getProviders(), until: await this.getEnd(target._id), ...(shared && { shared }),
+      base, person, entity, ...billing, bic: config.plan.bic, seller: seller.name, until: await this.getEnd(target._id), ...(shared && { shared }),
       ...(letters && { mail: { price: letters.price, pages: letters.pages, ...await this.getIncluded(target, 'letters') } }),
       ...(signing && { sign: { people: signing.people, ...await this.getIncluded(target, 'signatures') } }), bank: !!await this.container.get('bank').getReader(),
       orders: (await orders.getAll(target._id, {}, { created: -1 })).map(({ user, seller: own, payment, ...order }) => order)
@@ -321,6 +340,7 @@ export default class PlanService {
   order(condo, { accept, category, kind = 'plan', letters = 0, total, siren }, user) {
     return runAlone('plan' + condo._id, async () => {
       const { months, letters: offer } = this.getPlan();
+      await this.requireCheckout();
       if ((await policy(condo)).suspended) throw new RuleError('plan_suspended', 'Paid services are suspended.');
       this.getOffer(condo);
       if (accept !== true) {
@@ -373,7 +393,7 @@ export default class PlanService {
     return runAlone('plan' + condo._id, async () => {
       if ((await policy(condo)).suspended) throw new RuleError('plan_suspended', 'Paid services are suspended.');
       const order = await this.getOrder(condo._id, orderid);
-      const found = (await this.getProviders()).find((item) => item.provider === provider);
+      const found = (await this.requireCheckout()).providers.find((item) => item.provider === provider);
       if (!found) {
         throw new RuleError('connector_missing', 'This provider is not connected.');
       }
@@ -463,6 +483,7 @@ export default class PlanService {
   }
 
   getSeller() {
+    if (!this.hasSeller()) throw new RuleError('plan_checkout', 'Seller details are required for invoicing.');
     return Object.fromEntries(Object.entries(this.getPlan().seller).filter(([, value]) => value));
   }
 
@@ -573,7 +594,7 @@ export default class PlanService {
 
   /** The bank transfer is on the account of the operator. */
   async confirmTransfer(orderid, { date }) {
-    this.getPlan();
+    await this.requireCheckout();
     const order = await this.getAny(orderid);
     const day = date ? toDay(date) : getToday();
     if (!(day <= getToday() && day >= addDays(order.created, -1))) {
@@ -634,7 +655,7 @@ export default class PlanService {
   }
 
   async renewDue(now) {
-    if (!config.plan?.autoRenew) return;
+    if (!config.plan?.autoRenew || !(await this.billing()).checkout) return;
     const available = (await this.getProviders()).filter(item => item.recurring && !item.test);
     const due = await orders.collection.find({ autoRenew: true, state: 'paid', to: { $lte: now } });
     for (const { condo, _id } of due) {
