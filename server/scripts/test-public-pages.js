@@ -65,7 +65,7 @@ try {
   await page.goto(root + '/tarifs');
   await page.waitForSelector('.v-app-bar a[href="/tarifs"]');
   await page.waitForFunction(() => document.querySelector('main').innerText.includes('120'));
-  assert.equal(await page.$$eval('main h3', nodes => nodes.length), 1);
+  assert.equal(await page.$$eval('table.comparison thead th', nodes => nodes.length), 3);
   for (const path of ['/', '/home', '/help', '/about']) {
     await page.goto(root + path);
     await page.waitForSelector('.v-application h1');

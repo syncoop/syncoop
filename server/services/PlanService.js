@@ -1,4 +1,4 @@
-import { policy } from './subscriptions.js';
+import { policy, portfolioUnits } from './subscriptions.js';
 import { randomInt } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pug from 'pug';
@@ -25,17 +25,13 @@ const INCLUDED = {
   signatures: { collection: signatures.collection, unsent: { state: 'failed', reference: { $exists: false }, error: { $ne: 'signature_uncertain' } } }
 };
 const isSame = (a, b) => String(a) === String(b);
+const isOrganisation = order => order.organisation || order.level === 'pro';
 
-/** Buyer of the `pro` level: an organisation, for everything it manages. It has no documents and no books here. */
+/** Organisation subscriptions have a single invoice and no automatic posting in a member's books. */
 export const getOrganisation = (hoa) => ({ _id: hoa._id, type: 'hoa', name: hoa.name, address: hoa.address,
   professional: hoa.profile === 'professional', collaborators: (hoa.users?.length || 0) + (hoa.accountants?.length || 0) });
 
-/**
- * Paid plans of the service, only when the operator sets a price. A condominium or an SCI orders `premium` for itself, an organisation orders `pro`
- * for everything it manages. They order it for some months, and pay the operator with a bank transfer or a provider. The price depends on the
- * number of people, as the registered letters do: a plan includes some, and more can be bought. Renewal requires explicit opt-in. Once paid, the invoice is in its documents and in its books. Without the plan
- * anymore, only what costs money to the operator stops (the automatic reading of the bank, the included letters and signatures): the data and all the rest stay available.
- */
+/** Portfolio pricing bills the organisation. Keep individual orders readable and payable for older installations. */
 export default class PlanService {
   constructor(container) {
     this.container = container;
@@ -49,10 +45,10 @@ export default class PlanService {
     return config.plan;
   }
 
-  getOffer({ type }) {
-    const { name, price, person = 0, pro } = this.getPlan();
-    if (type !== 'hoa') {
-      return { level: 'premium', name, price, person, entity: 0 };
+  getOffer({ type, professional }) {
+    const { name, price, person = 0, pro, units } = this.getPlan();
+    if (type !== 'hoa' || (units && (!professional || !pro))) {
+      return { level: 'premium', name, price, person, entity: 0, ...(units && { units }) };
     }
     if (!pro) {
       throw new RuleError('plan_off', 'There is no plan on this server.');
@@ -65,16 +61,27 @@ export default class PlanService {
     const { months, vat, letters, signatures, trialDays, pro } = config.plan;
     const premium = { ...this.getOffer({}), trialDays };
     const offers = [premium];
-    if (pro) offers.push(this.getOffer({ type: 'hoa' }));
+    if (pro) offers.push(this.getOffer({ type: 'hoa', professional: true }));
     // Keep the original Pro fields for clients using the first version of the simulator.
     const { name, price, person, entity, extras, trialDays: trial } = pro || premium;
     return { enabled: true, hosting: 'saas', months, vat, offers, name, price, person, entity, extras, trialDays: trial,
-      bank: !!await this.container.get('bank').getReader(), lettersPerPerson: letters?.person || 0,
-      signaturesPerEntity: signatures?.count || 0 };
+      bank: !!await this.container.get('bank').getReader(),
+      ...(config.plan.units ? { freeUnits: config.plan.freeUnits, includeAnnexes: config.plan.includeAnnexes,
+        includedLetters: letters?.included || 0, includedSignatures: signatures?.count || 0 }
+        : { lettersPerPerson: letters?.person || 0, signaturesPerEntity: signatures?.count || 0 }) };
   }
 
   /** Who the letters are for: the co-owners, or the associates and the tenants. */
   async count(target) {
+    if (config.plan?.units) {
+      const counts = await portfolioUnits(target._id);
+      if (target.professional) {
+        counts.collaborator = target.collaborators;
+        const settings = await db.get('agencysettings').findOne({ _id: target._id });
+        counts.activities = settings?.settings.activities || ['syndic'];
+      }
+      return counts;
+    }
     const list = target.type === 'hoa' ? await this.container.get('hoa').getAllCondominiums(target._id) : [target];
     const people = await Promise.all(list.map(async (condo) => (await this.container.get('mail').getPeople(condo)).filter(({ ended }) => !ended).length));
     const counts = { people: people.reduce((total, value) => total + value, 0) };
@@ -99,21 +106,37 @@ export default class PlanService {
 
   /** What an order costs, `added` being the letters bought on top of the included ones. */
   async getQuote(target, kind = 'plan', added = 0) {
-    return this.quote(this.getOffer(target), await this.count(target), kind, added);
+    const offer = this.getOffer(target);
+    if (offer.units && target.type !== 'hoa') throw new RuleError('plan_organisation', 'Subscribe from the organisation.');
+    const quote = this.quote(offer, await this.count(target), kind, added);
+    if (offer.units) quote.organisation = true;
+    return quote;
   }
 
-  quote({ level, name, price: base, person = 0, entity = 0, extras: rates }, counts, kind = 'plan', added = 0) {
+  quote({ level, name, price: base, person = 0, entity = 0, extras: rates, units }, counts, kind = 'plan', added = 0) {
     const { vat: rate, letters, signatures: signing } = this.getPlan();
     const { people = 0, entities = 0, activities = [] } = counts;
     const only = kind === 'letters';
-    const included = only ? 0 : Math.ceil((letters?.person || 0) * people);
+    const included = only ? 0 : units ? (letters?.included || 0) : Math.ceil((letters?.person || 0) * people);
     const extras = only ? [] : Object.entries(rates || {}).map(([key, unit]) => ({
       key, unit, count: counts[key] ?? Number(activities.includes(key))
     })).filter(line => line.count > 0);
+    const usage = !only && units && { lot: counts.lot || 0, rental: counts.rental || 0, included: units.included };
+    if (usage) {
+      // Share the allowance across the portfolio, discounting the most expensive units first.
+      let left = units.included;
+      for (const key of ['lot', 'rental'].sort((a, b) => units[b] - units[a])) {
+        const free = Math.min(left, usage[key]);
+        left -= free;
+        if (usage[key] > free && units[key]) extras.push({ key, count: usage[key] - free, unit: units[key] });
+      }
+    }
     const supplements = extras.reduce((sum, line) => sum + line.count * line.unit, 0);
     const price = roundAmount((only ? 0 : base + person * people + entity * entities + supplements) + added * (letters?.price || 0));
     const vat = roundAmount(price * rate / 100);
-    return { level, kind, name, people, ...(extras.length && { extras }), ...(level === 'pro' && { entities }), letters: included + added, signatures: only || !signing ? 0 : signing.count * (level === 'pro' ? entities : 1), price, rate, vat, total: roundAmount(price + vat) };
+    return { level, kind, name, people, ...(usage && { units: usage }), ...(extras.length && { extras }),
+      ...(level === 'pro' && !units && { entities }), letters: included + added,
+      signatures: only || !signing ? 0 : signing.count * (level === 'pro' && !units ? entities : 1), price, rate, vat, total: roundAmount(price + vat) };
   }
 
   async getProviders() {
@@ -151,13 +174,14 @@ export default class PlanService {
     if (!config.plan) return { ...quotas, enabled: false };
     const ids = [hoa._id, ...entities.map(c => c._id)];
     const paid = await orders.collection.find({ condo: { $in: ids }, kind: 'plan', state: 'paid', to: { $gt: getToday() } },
-      { sort: { to: -1 }, projection: { condo: 1, to: 1 } });
+      { sort: { to: -1 }, projection: { condo: 1, to: 1, name: 1 } });
     const ends = new Map();
     for (const order of paid) {
       const key = String(order.condo);
       if (!ends.has(key)) ends.set(key, order.to);
     }
     return { ...quotas, enabled: true, pro: !!config.plan.pro, suspended, trial: trial > new Date() ? trial : undefined,
+      freeUnits: config.plan.freeUnits, sharedName: paid.find(order => isSame(order.condo, hoa._id))?.name,
       shared: ends.get(String(hoa._id)), individual: entities.filter(c => ends.has(String(c._id))).map(c => ({ id: c._id, until: ends.get(String(c._id)) })) };
   }
 
@@ -175,17 +199,21 @@ export default class PlanService {
     }
   }
 
-  async getState(target) {
-    if (!config.plan || (target.type === 'hoa' && !config.plan.pro)) {
+  async getState(target, user) {
+    if (!config.plan || (target.type === 'hoa' && !config.plan.pro && !config.plan.units)) {
       return { enabled: false };
     }
     const { description, terms, months, iban, seller, letters, signatures: signing } = config.plan;
+    const individual = config.plan.units && target.type !== 'hoa';
+    const owner = individual && user && (await this.container.get('hoa').getById(target.hoa))?.owner;
     const { person, entity, price: base } = this.getOffer(target);
     const shared = target.hoa && await this.getEnd(id(target.hoa.toString()));
     const { suspended, trial } = await policy(target);
     return {
       suspended, trial, canRenew: !!config.plan.autoRenew,
-      enabled: true, description, terms, months, ...await this.getQuote(target), base, person, entity, iban, bic: config.plan.bic, seller: seller.name, providers: await this.getProviders(), until: await this.getEnd(target._id), ...(shared && { shared }),
+      enabled: true, description, terms, months, freeUnits: config.plan.freeUnits,
+      ...(individual ? { managedBy: target.hoa, canManage: !!owner && isSame(owner, user._id) } : await this.getQuote(target)),
+      base, person, entity, iban, bic: config.plan.bic, seller: seller.name, providers: await this.getProviders(), until: await this.getEnd(target._id), ...(shared && { shared }),
       ...(letters && { mail: { price: letters.price, pages: letters.pages, ...await this.getIncluded(target, 'letters') } }),
       ...(signing && { sign: { people: signing.people, ...await this.getIncluded(target, 'signatures') } }), bank: !!await this.container.get('bank').getReader(),
       orders: (await orders.getAll(target._id, {}, { created: -1 })).map(({ user, seller: own, payment, ...order }) => order)
@@ -322,13 +350,14 @@ export default class PlanService {
     });
   }
 
-  getPage({ level, condo }) {
-    return (level === 'pro' ? '/hoa/' : '/condominium/') + condo + '/plan';
+  getPage(order) {
+    return (isOrganisation(order) ? '/hoa/' : '/condominium/') + order.condo + '/plan';
   }
 
   /** The condominium, the SCI or the organisation which ordered it. */
-  async getCustomer({ level, condo }) {
-    if (level !== 'pro') {
+  async getCustomer(order) {
+    const { condo } = order;
+    if (!isOrganisation(order)) {
       return condominiums.getById(condo);
     }
     const hoa = await this.container.get('hoa').getById(condo);
@@ -460,7 +489,7 @@ export default class PlanService {
       if (!condo) {
         return;
       }
-      if (order.level === 'pro') {
+      if (isOrganisation(order)) {
         // It has no documents: its invoices are on the page of the plan
         await orders.set(condoid, _id, { 'invoice.filed': true, ...(order.credit && { 'credit.filed': true }) });
         return;
@@ -577,7 +606,7 @@ export default class PlanService {
 
   async notifyManagers(order, type) {
     try {
-      const pro = order.level === 'pro';
+      const pro = isOrganisation(order);
       const users = pro ? [(await this.container.get('hoa').getById(order.condo)).owner] : await this.container.get('condominium').getManagers(await condominiums.getById(order.condo));
       await this.container.get('notification').pushNotificationToUsers(users, {
         title: 'notif.' + type, description: 'notif.' + type + (pro ? '_pro' : '') + '_descr', ...(!pro && { condo: order.condo }), icon: 'star-circle', category: 'other', label: order.name + ' - ' + order.reference, route: this.getPage(order)
@@ -619,12 +648,16 @@ export default class PlanService {
           const stop = () => orders.set(condo, _id, { autoRenew: false });
           if (!target || target.archived || !old.user || old.to < now || (await policy(target)).suspended ||
               await this.getEnd(condo, now) || await orders.count(condo, { state: 'waiting' })) return stop();
+          if (config.plan.units && target.type !== 'hoa') {
+            await stop();
+            return this.notifyManagers(old, 'plan_end');
+          }
           const quote = await this.getQuote(target);
           const source = await payments.getById(condo, old.payment);
           const original = source?.sourcePayment ? await payments.getById(condo, source.sourcePayment) : source;
           if (!original?.recurring || original.provider !== provider || source.provider !== provider || source.test || source.state !== 'paid' || original.kind !== 'plan' || source.kind !== 'plan' || !isSame(source.target, _id) || original.test || original.state !== 'paid' || original.refunded || source.refunded ||
               old.seller?.siren !== config.plan.seller.siren || old.months !== config.plan.months || JSON.stringify(old.extras) !== JSON.stringify(quote.extras) ||
-              ['name', 'total', 'rate', 'letters', 'signatures'].some(k => quote[k] !== old[k])) {
+              ['level', 'name', 'total', 'rate', 'letters', 'signatures'].some(k => quote[k] !== old[k])) {
             await stop();
             return this.notifyManagers(old, 'plan_end');
           }

@@ -8,11 +8,53 @@ const entities = db.get('condominiums');
 const hoas = db.get('hoas');
 export async function startTrial(hoa, days) {
   const trial = new Date(Date.now() + days * 86400000);
-  await policies.insert({ _id: hoa._id, trial });
+  await policies.update({ _id: hoa._id }, { $setOnInsert: { trial } }, { upsert: true });
 }
 
 export async function policy(target) {
   return await policies.findOne({ _id: id(target.hoa || target._id) }) || {};
+}
+
+/** Count linked lots only once within the same active portfolio, including vacant properties. */
+export async function portfolioUnits(hoa) {
+  const active = await entities.find({ hoa: id(hoa), archived: { $exists: false } }, { projection: { _id: 1 } });
+  const condo = { $in: active.map(c => c._id) };
+  const annexes = config.plan.includeAnnexes;
+  const lots = await db.get('estates').find({ condo, ...(!annexes && { type: { $nin: ['parking_space', 'cellar', 'attic', 'garden'] } }) }, { projection: { _id: 1 } });
+  const ids = new Set(lots.map(l => String(l._id)));
+  const properties = await db.get('sciproperties').find({ condo, ...(!annexes && { type: { $ne: 'parking' } }),
+    $or: [{ saledate: null }, { saledate: { $gt: getToday() } }] }, { projection: { link: 1 } });
+  return { lot: lots.length, rental: properties.filter(p => !ids.has(String(p.link?.estate))).length };
+}
+
+export async function subscribed(hoa, pro = false) {
+  if (!config.plan?.units) return true;
+  if (pro && !config.plan.pro) return false;
+  const options = await policy({ _id: hoa });
+  if (options.suspended) return false;
+  return options.trial > new Date() || !!await db.get('planorders').findOne({
+    condo: id(hoa), kind: 'plan', state: 'paid', to: { $gt: getToday() }, ...(pro && { level: 'pro' })
+  }, { projection: { _id: 1 } });
+}
+
+// Check the final portfolio, not each intermediate row of a building or import.
+export async function withUnits(hoa, task) {
+  if (!config.plan?.units) return task();
+  return db.transaction(async () => {
+    const _id = id(hoa);
+    await policies.update({ _id }, { $inc: { version: 1 } }, { upsert: true });
+    if (await subscribed(_id)) return task();
+    const total = async () => {
+      const counts = await portfolioUnits(_id);
+      return counts.lot + counts.rental;
+    };
+    const before = await total();
+    const result = await task();
+    if (await total() > Math.max(before, config.plan.freeUnits)) {
+      throw new RuleError('plan_units', 'The free portfolio allowance has been reached.');
+    }
+    return result;
+  });
 }
 
 // Serialize competing allocations through the policy document in the same transaction.
@@ -27,7 +69,7 @@ export function allocate(hoa, field, task) {
         : (current.users?.length || 0) + (current.accountants?.length || 0);
       if (count >= options[field]) throw new RuleError('organisation_quota', 'The organisation has reached its limit.');
     }
-    return task();
+    return field === 'entities' ? withUnits(_id, task) : task();
   });
 }
 

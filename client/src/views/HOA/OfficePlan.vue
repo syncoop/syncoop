@@ -6,10 +6,11 @@
         <v-chip v-if="plan.suspended" color="error">{{ tr('Abonnement suspendu', 'Subscription suspended') }}</v-chip>
         <template v-else>
           <v-chip v-if="plan.trial">{{ tr('Essai jusqu’au', 'Trial until') }} {{ when(plan.trial) }}</v-chip>
-          <v-chip v-if="plan.shared" :color="soon(plan.shared) ? 'warning' : 'success'">Pro · {{ when(plan.shared) }}</v-chip>
-          <v-chip v-if="!plan.shared && !plan.trial">Premium · {{ plan.individual.length }} / {{ entities.length }}</v-chip>
+          <v-chip v-if="plan.shared" :color="soon(plan.shared) ? 'warning' : 'success'">{{ plan.sharedName || 'Pro' }} · {{ when(plan.shared) }}</v-chip>
+          <v-chip v-else-if="!plan.trial && plan.freeUnits != null">{{ tr('Gratuit', 'Free') }} · {{ $t('plan.allowance', { count: plan.freeUnits }) }}</v-chip>
+          <v-chip v-else-if="!plan.trial">Premium · {{ plan.individual.length }} / {{ entities.length }}</v-chip>
         </template>
-        <v-btn v-if="plan.pro" variant="text" size="small" :to="'/hoa/' + hoa + '/plan'">{{ tr('Gérer le plan', 'Manage plan') }}</v-btn>
+        <v-btn v-if="plan.pro || plan.freeUnits != null" variant="text" size="small" :to="'/hoa/' + hoa + '/plan'">{{ tr('Gérer le plan', 'Manage plan') }}</v-btn>
         <v-btn v-if="plan.individual.length" variant="text" size="small" @click="expanded = !expanded">{{ tr('Échéances Premium', 'Premium expiry dates') }}</v-btn>
       </template>
     </div>

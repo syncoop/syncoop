@@ -1,3 +1,5 @@
+import { subscribed } from '../services/subscriptions.js';
+import { RuleError } from '../services/errors.js';
 import { receiveFile } from './condominium/route.js';
 import { contract } from '../services/syndic/contract.js';
 import { officeContext, office, officeNavigation, officeSummary, assign, batch, previewMandates, search, saveRecord, history, incident, issue, propose, attachment, report } from '../services/office.js';
@@ -31,6 +33,11 @@ export function officeRoutes(app, container) {
           !(req.hoa.users || []).some(u => String(u) === String(req.user._id))) return res.sendStatus(403);
         try {
           const ctx = await officeContext(container, req.hoa, req.user._id);
+          if (!condoid && !(await subscribed(req.hoa._id, true))) {
+            if (method !== 'get' && path !== '/search') throw new RuleError('plan_required', 'A Pro subscription is required.');
+            ctx.write = false;
+            ctx.readOnly = true;
+          }
           if (condoid) {
             const condo = ctx.condos.find(c => String(c._id) === condoid);
             if (!condo || !ctx.types.includes('visit')) return res.sendStatus(403);

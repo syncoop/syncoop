@@ -171,6 +171,8 @@
   "planinvoice_vatnumber": "N° de TVA :",
   "planinvoice_service": "Prestation",
   "planinvoice_letters": "Lettres recommandées",
+  "planinvoice_units": "Lots et biens :",
+  "planinvoice_allowance": "forfait de",
   "planinvoice_lot": "Lots de copropriété",
   "planinvoice_rental": "Biens sous mandat de gestion",
   "planinvoice_collaborator": "Collaborateurs",

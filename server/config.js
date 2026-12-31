@@ -87,6 +87,11 @@ export function getPlan(env) {
   plan.letters = getPlanLetters(env);
   plan.signatures = getPlanSignatures(env);
   plan.pro = env.PLAN_PRO_PRICE ? { name: env.PLAN_PRO_NAME || 'Pro', price: Number(env.PLAN_PRO_PRICE), entity: getNumber(env.PLAN_PRO_PRICE_ENTITY), person: getNumber(env.PLAN_PRO_PRICE_PERSON, plan.person) } : undefined;
+  const unitPrice = (key, fallback = 0) => {
+    const value = env[key] || String(fallback);
+    if (!/^\d+(\.\d{1,2})?$/.test(value) || Number(value) > 1e6) throw new Error('Invalid ' + key);
+    return Number(value);
+  };
   const trialDays = key => {
     const days = getNumber(env[key]);
     if (!Number.isInteger(days) || days < 0 || days > 3650) throw new Error('Invalid ' + key);
@@ -98,10 +103,9 @@ export function getPlan(env) {
     const extras = {};
     for (const key of ['lot', 'rental', 'collaborator', 'syndic', 'management', 'letting']) {
       const name = 'PLAN_PRO_PRICE_' + key.toUpperCase();
-      const value = env[name];
-      if (!value) continue;
-      if (!/^\d+(\.\d{1,2})?$/.test(value) || Number(value) > 1e6) throw new Error('Invalid ' + name);
-      if (Number(value)) extras[key] = Number(value);
+      if (env.PLAN_FREE_UNITS && ['lot', 'rental'].includes(key)) continue;
+      const value = unitPrice(name);
+      if (value) extras[key] = value;
     }
     if (Object.keys(extras).length) plan.pro.extras = extras;
     const days = trialDays('PLAN_PRO_TRIAL_DAYS');
@@ -110,12 +114,30 @@ export function getPlan(env) {
   if (!(plan.person >= 0) || (plan.pro && !(plan.pro.price > 0 && plan.pro.entity >= 0 && plan.pro.person >= 0))) {
     throw new Error('PLAN_PRICE_PERSON, PLAN_PRO_PRICE, PLAN_PRO_PRICE_ENTITY and PLAN_PRO_PRICE_PERSON must be numbers, see .env.example.');
   }
-  // The letters cost money for each person: with a fixed price, the operator would lose some with the large condominiums
-  if (plan.letters?.person > 0 && !(plan.person > 0 && (!plan.pro || plan.pro.person > 0))) {
+  // An explicit free allowance switches the whole installation to portfolio pricing.
+  if (env.PLAN_FREE_UNITS) {
+    const integer = (key, fallback) => {
+      const value = getNumber(env[key], fallback);
+      if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid ' + key);
+      return value;
+    };
+    const unit = unitPrice('PLAN_PRICE_UNIT', 6);
+    plan.freeUnits = integer('PLAN_FREE_UNITS', 5);
+    plan.includeAnnexes = env.PLAN_INCLUDE_ANNEXES !== 'false';
+    plan.units = { included: integer('PLAN_INCLUDED_UNITS', 15), lot: unit, rental: unit };
+    plan.person = 0;
+    if (plan.pro) {
+      plan.pro.entity = plan.pro.person = 0;
+      plan.pro.units = { included: integer('PLAN_PRO_INCLUDED_UNITS', 50), lot: unitPrice('PLAN_PRO_PRICE_LOT', 2.4), rental: unitPrice('PLAN_PRO_PRICE_RENTAL', 9.6) };
+    }
+    // A fixed pool per subscription avoids unlimited credits through unbilled contacts or empty structures.
+    if (plan.letters) plan.letters.included = integer('PLAN_INCLUDED_LETTERS', 0);
+  }
+  if (!plan.units && plan.letters?.person > 0 && !(plan.person > 0 && (!plan.pro || plan.pro.person > 0))) {
     throw new Error('The included letters need a price for each person: set PLAN_PRICE_PERSON, or PLAN_LETTERS_PERSON=0, see .env.example.');
   }
   // An organisation gets some for each condominium or SCI
-  if (plan.signatures && plan.pro && !(plan.pro.entity > 0)) {
+  if (!plan.units && plan.signatures && plan.pro && !(plan.pro.entity > 0)) {
     throw new Error('The included signatures need a price for each condominium: set PLAN_PRO_PRICE_ENTITY, see .env.example.');
   }
   if (!(price > 0) || !(plan.vat >= 0) || !(Number.isInteger(plan.months) && plan.months > 0)) {

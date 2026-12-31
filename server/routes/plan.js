@@ -10,6 +10,7 @@ export default function (app, container) {
   // Public estimator. No organisation IDs, buyer details or provider configuration.
   const count = Joi.number().integer().min(0).max(1000000).default(0);
   const premium = Joi.object({ level: Joi.valid('premium').required(), people: count }).required();
+  const portfolio = premium.keys({ lot: count, rental: count });
   const pro = Joi.object({
     level: Joi.valid('pro'),
     people: count, entities: count, lot: count, rental: count, collaborator: count,
@@ -25,9 +26,10 @@ export default function (app, container) {
   app.post('/plan/estimate', (req, res) => {
     const single = req.body?.level === 'premium';
     if (!config.plan || (!single && !config.plan.pro)) return res.sendStatus(404);
-    const { error, value } = (single ? premium : pro).validate(req.body, { convert: false });
-    if (error || (value.rental && !value.activities.includes('management'))) return res.sendStatus(400);
-    res.json(plan.quote(plan.getOffer(single ? {} : { type: 'hoa' }), value));
+    const schema = single ? (config.plan.units ? portfolio : premium) : pro;
+    const { error, value } = schema.validate(req.body, { convert: false });
+    if (error || (!config.plan.units && value.rental && !value.activities.includes('management'))) return res.sendStatus(400);
+    res.json(plan.quote(plan.getOffer(single ? {} : { type: 'hoa', professional: true }), value));
   });
 
   const route = (method, path, task) => app[method]('/plan' + path, authService.authenticateAccessToken, authService.checkIsAdmin, async (req, res) => {

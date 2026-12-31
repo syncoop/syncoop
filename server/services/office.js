@@ -134,7 +134,7 @@ export async function officeSummary(ctx) {
 export async function officeNavigation(ctx) {
   const full = !specialist(ctx.profile);
   const agency = full && !ctx.visitsOnly ? await configuration(ctx) : undefined;
-  return { full, owner: ctx.owner, types: ctx.types, ...(agency && { agency }) };
+  return { full, owner: ctx.owner, types: ctx.types, ...(agency && { agency }), ...(ctx.readOnly && { readOnly: true }) };
 }
 
 export async function office(ctx, includeCounts = true) {

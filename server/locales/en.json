@@ -171,6 +171,8 @@
   "planinvoice_vatnumber": "VAT number:",
   "planinvoice_service": "Service",
   "planinvoice_letters": "Registered letters",
+  "planinvoice_units": "Lots and properties:",
+  "planinvoice_allowance": "included allowance",
   "planinvoice_lot": "Condominium lots",
   "planinvoice_rental": "Managed properties",
   "planinvoice_collaborator": "Collaborators",

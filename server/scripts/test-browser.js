@@ -26,7 +26,8 @@ const [DB_PORT, API_PORT, WEB_PORT, MAIL_PORT] = [27317, 4300, 8380, 2525];
 const API = 'http://localhost:' + API_PORT;
 const WEB = 'http://localhost:' + WEB_PORT;
 const env = {
-  ...(only === 'agency' && { PLAN_PRO_PRICE_LOT: '2', PLAN_PRO_PRICE_SYNDIC: '10', PLAN_PRO_TRIAL_DAYS: '14' }),
+  ...(only === 'agency' && { PLAN_FREE_UNITS: '5', PLAN_INCLUDED_UNITS: '15', PLAN_PRICE_UNIT: '6', PLAN_TRIAL_DAYS: '30',
+    PLAN_PRO_INCLUDED_UNITS: '50', PLAN_PRO_PRICE_LOT: '2', PLAN_PRO_PRICE_SYNDIC: '10', PLAN_PRO_TRIAL_DAYS: '14' }),
   ...process.env, NODE_ENV: 'test', TIME_ZONE: 'UTC', PORT: String(API_PORT), TOKEN_SECRET: 'only-for-this-test', MONGODB_URI: 'mongodb://127.0.0.1:' + DB_PORT + '/syncoop', WEBSITE_ROOT: WEB, PDF_ROOT: WEB, UPLOAD_DIRECTORY: path.join(data, 'uploads'),
   VITE_API_BASE: API, SMTP_HOST: '127.0.0.1', SMTP_PORT: String(MAIL_PORT), SMTP_USER: '', EMAIL_FROM: 'syncoop@example.com', LIMIT_ATTEMPTS: 'false',
   MCP: 'true', RENT_INDEXES: 'false', CHARGE_PAYMENTS: 'true', PLAN_PRICE: '100', PLAN_PRICE_PERSON: '15', PLAN_PRO_PRICE: '200', PLAN_PRO_PRICE_ENTITY: '20', PLAN_MAIL_PROVIDER: 'mysendingbox', PLAN_MAIL_KEY: 'test_1', PLAN_LETTER_PRICE: '10', PLAN_SIGN_PROVIDER: 'yousign', PLAN_SIGN_KEY: 'test_1', PLAN_SIGN_TEST: 'true', PLAN_IBAN: 'FR7630006000011234567890189', PLAN_SELLER_NAME: 'Exploitant du Test', PLAN_SELLER_ADDRESS: '1 rue du Test\n67000 Strasbourg', PLAN_SELLER_SIREN: '552100554', PLAN_SELLER_VAT: 'FR96552100554'
@@ -2464,10 +2465,16 @@ try {
     await visitor.page.click('.v-app-bar a[href="/tarifs"]');
     await visitor.expect('Auto-hébergement');
     await visitor.expect('120,00');
-    await visitor.page.evaluate(() => [...document.querySelectorAll('main h3')].find(el => el.innerText === 'Pro').click());
+    await visitor.page.waitForSelector('main table.comparison');
+    await visitor.page.waitForFunction(() => [...document.querySelectorAll('table.comparison thead th')].slice(1).map(cell => cell.textContent).join() === 'Gratuit,Premium,Pro');
+    await visitor.page.waitForFunction(() => [...document.querySelectorAll('table.comparison tbody tr')].some(row => row.cells[0].textContent === 'Lots ou biens inclus' && row.cells[2].textContent === '15'));
+    await visitor.expect('Lots ou biens inclus');
+    await visitor.fill('Lots de copropriété', '16');
+    await visitor.expect('127,20');
+    await visitor.page.click('[data-plan="pro"]');
     await visitor.expect('Essai de 14 jours');
-    await visitor.fill('Lots de copropriété', '5');
-    await visitor.expect('288,00');
+    await visitor.fill('Lots de copropriété', '55');
+    await visitor.expect('264,00');
     await visitor.shot('pricing');
     await visitor.page.browserContext().close();
     const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });

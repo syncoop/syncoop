@@ -122,12 +122,14 @@ export default class HOAService {
     const agreement = this.getProcessing(owner, processing);
     const user = await this.container.get('user').getById(owner);
     const { firstname, lastname, address: home } = user.contact || {};
-    return hoas.ensurePersonal(owner, {
+    const personal = await hoas.ensurePersonal(owner, {
       name: [firstname, lastname].filter(Boolean).join(' ').trim() || user.username,
       language: language ?? (user.language === 'fr' ? 'fr' : 'en'),
       address: home?.street ? home : address,
       processing: agreement
     });
+    if (personal.created && config.plan?.trialDays) await startTrial(personal, config.plan.trialDays);
+    return personal;
   }
 
   async create(userid, hoa) {

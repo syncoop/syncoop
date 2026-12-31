@@ -7,11 +7,16 @@
       <v-alert v-if="plan.suspended" type="warning" class="mb-4">{{ $t('ops.suspended') }}</v-alert>
       <v-alert v-else-if="plan.trial && new Date(plan.trial) > new Date()" type="info" class="mb-4">{{ $t('ops.trial') }} · {{ plan.trial.slice(0, 10) }}</v-alert>
       <v-alert v-if="plan.shared" type="info" variant="tonal" class="mb-4">{{ $t('plan.shared', { date: formatLastDay(plan.shared) }) }}</v-alert>
-      <v-card class="mb-4">
+      <v-alert v-if="plan.managedBy" class="mb-4" type="info" variant="tonal">
+        {{ $t('plan.managed') }}
+        <v-btn v-if="plan.canManage" variant="text" :to="'/hoa/' + plan.managedBy + '/plan'">{{ $t('plan.title_pro') }}</v-btn>
+      </v-alert>
+      <v-card v-else class="mb-4">
         <v-card-title class="text-wrap">{{ plan.name }} <v-chip v-if="plan.until" size="small" color="success">{{ $t('plan.until', { date: formatLastDay(plan.until) }) }}</v-chip></v-card-title>
         <v-card-text>
           <p v-if="plan.description" class="mb-2 text-pre-line">{{ plan.description }}</p>
           <p v-if="hoaid" class="mb-2">{{ $t('plan.pro_covers') }}</p>
+          <p v-if="plan.units">{{ $t('plan.usage', { count: plan.units.lot + plan.units.rental, included: plan.units.included }) }}</p>
           <ul class="ml-5 mb-2">
             <li v-if="plan.bank">{{ $t('plan.bank') }}</li>
             <li v-if="plan.letters > 0">{{ $t('plan.letters', { count: plan.letters }) }}. {{ $t('plan.letters_long', { pages: plan.mail.pages }) }}</li>
@@ -100,7 +105,7 @@ export default {
       return [
         this.$t('plan.detail.base', { price: formatAmount(base) }), ...(entity > 0 ? [this.$t('plan.detail.entity', { count: entities, price: formatAmount(entity) })] : []),
         ...(person > 0 ? [this.$t('plan.detail.person', { count: people, price: formatAmount(person) })] : []),
-        ...(this.plan.extras || []).map(line => this.$t('plan.units.' + line.key) + ' · ' + line.count + ' × ' + formatAmount(line.unit) + ' €')
+        ...(this.plan.extras || []).map(line => this.$t(this.plan.units && line.key === 'rental' ? 'plan.properties' : 'plan.units.' + line.key) + ' · ' + line.count + ' × ' + formatAmount(line.unit) + ' €')
       ]
     },
     waiting () {

@@ -1,3 +1,4 @@
+import { withUnits } from './subscriptions.js';
 import { id } from '../db/connection.js';
 import * as estates from '../db/estates.js';
 import * as guests from '../db/guests.js';
@@ -217,7 +218,7 @@ export default class CondominiumImportService {
     if (difference !== 0) {
       throw Object.assign(new RuleError('import_balance', 'The balances are not equal: ' + difference), { details: { difference } });
     }
-    return change(condo._id, async () => {
+    return change(condo._id, () => withUnits(condo.hoa, async () => {
       if (await this.isUsed(condo)) throw new RuleError('import_used', 'Already imported.');
       const accounting = this.container.get('accounting');
       const estateService = this.container.get('estate');
@@ -266,6 +267,6 @@ export default class CondominiumImportService {
       }
       this.logger.info(lots.length + ' lots imported in condominium #' + condo._id);
       return { lots: lots.length, owners: people.size };
-    });
+    }));
   }
 }

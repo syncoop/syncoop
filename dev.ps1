@@ -79,8 +79,14 @@ $settings = @{
 if ($Demo) {
   # Sample prices in euros excluding VAT. Use a dummy transfer, no payment provider.
   $planDefaults = @{
-    PLAN_PRICE                  = '100'
-    PLAN_PRICE_PERSON           = '1'
+    PLAN_PRICE                  = '60'
+    PLAN_FREE_UNITS             = '5'
+    PLAN_INCLUDED_UNITS         = '15'
+    PLAN_PRICE_UNIT             = '6'
+    PLAN_INCLUDE_ANNEXES        = 'false'
+    PLAN_TRIAL_DAYS             = '30'
+    PLAN_PRO_TRIAL_DAYS         = '30'
+    PLAN_PRO_INCLUDED_UNITS     = '50'
     PLAN_PRO_PRICE              = '228'
     PLAN_PRO_PRICE_PERSON       = '0'
     PLAN_PRO_PRICE_LOT          = '2.40'

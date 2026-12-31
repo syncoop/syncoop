@@ -1,3 +1,4 @@
+import { withUnits } from '../../services/subscriptions.js';
 import { privateFiles } from '../../services/privateFiles.js';
 import { createRouter, receiveFile } from './route.js';
 import { estimateRent } from '../../services/market.js';
@@ -70,12 +71,12 @@ export default function (app, container) {
 
   route('get', '/properties', 'read', (condo) => company.getProperties(condo._id));
   route('get', '/linkable', 'write', (condo, { req }) => company.getLinkableEstates(req.user._id));
-  route('post', '/property', 'write', (condo, { body, req }) => company.createProperty(condo._id, body, req.user._id), 'sciproperty');
-  route('put', '/property/:itemid', 'write', (condo, { body, itemid, req }) => company.updateProperty(condo._id, itemid, body, req.user._id), 'sciproperty');
+  route('post', '/property', 'write', (condo, { body, req }) => withUnits(condo.hoa, () => company.createProperty(condo._id, body, req.user._id)), 'sciproperty');
+  route('put', '/property/:itemid', 'write', (condo, { body, itemid, req }) => withUnits(condo.hoa, () => company.updateProperty(condo._id, itemid, body, req.user._id)), 'sciproperty');
   route('delete', '/property/:itemid', 'write', (condo, { itemid }) => attachments.removeParent(condo, 'property', itemid, () => company.removeProperty(condo._id, itemid)), 'sciproperty', true);
 
   route('get', '/buildings', 'read', (condo) => company.getBuildings(condo._id));
-  route('post', '/building', 'write', (condo, { body, req }) => company.createBuilding(condo._id, body, req.user._id), 'scibuilding');
+  route('post', '/building', 'write', (condo, { body, req }) => withUnits(condo.hoa, () => company.createBuilding(condo._id, body, req.user._id)), 'scibuilding');
   route('put', '/building/:itemid', 'write', (condo, { body, itemid }) => company.updateBuilding(condo._id, itemid, body), 'scibuilding');
   route('put', '/building/:itemid/properties', 'write', (condo, { body, itemid }) => company.attachProperties(condo._id, itemid, body), 'scibuilding');
   route('put', '/building/:itemid/documents', 'write', (condo, { body, itemid }) => company.setBuildingDocuments(condo._id, itemid, body.documents), 'scibuilding');

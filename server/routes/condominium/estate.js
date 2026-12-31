@@ -1,3 +1,4 @@
+import { withUnits } from '../../services/subscriptions.js';
 import { getPeople, isCurrentOwner } from '../../services/owners.js';
 import { sendError } from '../errors.js';
 
@@ -49,7 +50,7 @@ export default function (app, container) {
   });
 
   app.post('/condominium/:condoid/estate', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    estates.create(req.params.condoid, req.body, req.condo.region).then((estate) => {
+    withUnits(req.condo.hoa, () => estates.create(req.params.condoid, req.body, req.condo.region)).then((estate) => {
       res.json(estate);
       track(req, estate._id, 'created');
     }).catch((error) => sendError(res, error));
@@ -64,7 +65,7 @@ export default function (app, container) {
   });
 
   app.post('/condominium/:condoid/estate/:estateid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'write'), (req, res) => {
-    estates.update(req.params.condoid, req.params.estateid, req.body).then((estate) => {
+    withUnits(req.condo.hoa, () => estates.update(req.params.condoid, req.params.estateid, req.body)).then((estate) => {
       res.json(estate);
       track(req, req.params.estateid, 'updated');
     }).catch((error) => sendError(res, error));

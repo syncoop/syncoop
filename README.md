@@ -158,32 +158,23 @@ Conso API belongs to an individual and has no commitment. Its rule is one call a
 
 **Self-hosting** is free. Leave `PLAN_PRICE` empty to use all Syncoop features, including Premium and Pro, without a subscription or a trial. Hosting and third-party services such as registered mail and electronic signatures may still cost money. You supply your own provider accounts.
 
-**Hosted service (SaaS)** operators can set `PLAN_PRICE` to offer Premium and optionally `PLAN_PRO_PRICE` to add Pro. This enables the public pricing link. The free tier includes accounting, votes and data export. See `.env.example` for the available settings.
+**Hosted service (SaaS)** operators can set `PLAN_PRICE=60`, `PLAN_FREE_UNITS=5` and optionally `PLAN_PRO_PRICE=228` to enable portfolio pricing and the public estimator at `/tarifs`. The estimator and checkout use the same calculation. The demo uses these examples in euros excluding VAT for a full 12-month period (`PLAN_MONTHS`).
 
-| | Premium (`PLAN_PRICE`) | Pro (`PLAN_PRO_PRICE`, optional) |
-|---|---|---|
-| Ordered by | A condominium or an SCI, on its page "Plan" | The owner of an organisation, for everything it manages |
-| Price | Fixed part + `PLAN_PRICE_PERSON` for each co-owner (or associate and tenant) | The same, + `PLAN_PRO_PRICE_ENTITY` for each condominium or SCI |
-| Adds | Reading of the bank, registered letters, signatures with a provider | The same, for all of them. The letters and the signatures are shared |
-| Invoice | In the documents and the books of the customer | On the page of the plan: an organisation has no books |
+| Plan | Base per year | Included lots or properties | Annual supplements |
+|---|---:|---:|---|
+| Free, including SCIs and volunteer syndics | €0 | 5 | Upgrade to add more |
+| Premium | €60 | 15 (`PLAN_INCLUDED_UNITS`) | €6 per additional unit (`PLAN_PRICE_UNIT`) |
+| Pro for professional organisations | €228 | 50 (`PLAN_PRO_INCLUDED_UNITS`) | €2.40 per extra lot, €9.60 per extra rental property, €60 per manager or accountant excluding the owner |
 
-The public estimator at `/tarifs` uses the same server calculation as Premium and Pro orders. The monthly equivalent is indicative. The full `PLAN_MONTHS` period is billed at once. Set `PLAN_TRIAL_DAYS` for a trial on creation of an organisation. When Pro is available, new professional organisations use `PLAN_PRO_TRIAL_DAYS` instead. Both default to zero and apply only to new organisations.
+The owner orders one subscription for the organisation. Its invoice stays with the organisation. Count lots and unsold properties across all active structures, including vacant properties. Count a property linked to a counted lot once. `PLAN_INCLUDE_ANNEXES=false` excludes ancillary units such as parking spaces and cellars. The allowance covers the most expensive units first. The number of structures, co-owners, associates and tenants does not affect the price.
 
-Optional Pro supplements default to zero and add up with the existing base, entity and person rates. Set unused rates to zero. Enter amounts in euros excluding VAT per period with a decimal point and at most two decimals.
+Set Pro rates with `PLAN_PRO_PRICE_LOT`, `PLAN_PRO_PRICE_RENTAL` and `PLAN_PRO_PRICE_COLLABORATOR`. Optional activity fees (`PLAN_PRO_PRICE_SYNDIC`, `PLAN_PRO_PRICE_MANAGEMENT`, `PLAN_PRO_PRICE_LETTING`) apply once per enabled activity. Changes affect the next quote. Paid orders retain their quantities and prices. Automatic renewal stops when the supplement breakdown changes.
 
-| Variable | Quantity used at checkout |
-|---|---|
-| `PLAN_PRO_PRICE_LOT` | All lots of unarchived condominiums, including parking spaces and cellars |
-| `PLAN_PRO_PRICE_RENTAL` | Distinct properties under an active rental management mandate, including vacant ones, when management is enabled |
-| `PLAN_PRO_PRICE_COLLABORATOR` | Managers and accountants, excluding the organisation owner |
-| `PLAN_PRO_PRICE_SYNDIC`, `PLAN_PRO_PRICE_MANAGEMENT`, `PLAN_PRO_PRICE_LETTING` | Once per enabled professional activity |
-| `PLAN_PRO_TRIAL_DAYS` | Free trial in days on creation of a professional organisation. Zero disables it. No payment is triggered at expiry. |
+Trials apply to new organisations. Set `PLAN_TRIAL_DAYS` or, for professional organisations with Pro, `PLAN_PRO_TRIAL_DAYS`. Zero disables the trial. Expiry triggers no payment. Existing data remains accessible above the free limit, but further growth requires a subscription. Professional office tools become read-only without Pro.
 
-Changes to the portfolio affect the next quote. Paid orders retain their quantities and prices. Automatic renewal stops when the supplement breakdown changes. A trial grants access to plan features without creating paid letter or signature credits.
+Free features include accounting, votes and data export. Paid services include bank feeds and optional provider credits. Configure registered mail with `PLAN_MAIL_PROVIDER` (MySendingBox or Maileva) and electronic signatures with `PLAN_SIGN_PROVIDER` (Yousign, Docage or DocuSign). Check that your contracts allow customer use. Paid subscriptions share `PLAN_INCLUDED_LETTERS` letters and `PLAN_SIGNATURES` documents across the organisation. Trials grant no credits. Set `PLAN_LETTER_PRICE` to sell more letters. Long letters consume one credit per block of `PLAN_LETTER_PAGES` pages.
 
-The registered letters are sent on paper with **your** account ([MySendingBox](https://www.mysendingbox.fr) or [Maileva](https://www.maileva.com), `PLAN_MAIL_PROVIDER`), and you pay them. Check first that its contract allows you to send for your customers. Each plan includes `PLAN_LETTERS_PERSON` letters for each person (1.5 by default), and `PLAN_LETTER_PRICE` sells more of them. A letter over `PLAN_LETTER_PAGES` pages counts for several ones. Nothing is sent beyond what is paid, a letter which fails before it leaves is given back, and "Administration" compares what the letters of each order cost you. The server refuses to start with included letters but no price for each person: a large condominium would make you lose money.
-
-The electronic signatures work the same way with **your** account (`PLAN_SIGN_PROVIDER` is `yousign`, `docage` or `docusign`): `PLAN_SIGNATURES` documents for each condominium or SCI. When none is left, the signature made by this server and the own account of an organisation still work.
+Existing SaaS deployments can leave `PLAN_FREE_UNITS` empty to keep per-structure Premium orders and legacy person, entity and letter rates. Review existing renewals before changing models.
 
 A plan is paid with a bank transfer (`PLAN_IBAN` and optionally `PLAN_BIC`), that an administrator confirms in "Administration", or with a provider (`PLAN_STRIPE_KEY`, `PLAN_MOLLIE_KEY` or `PLAN_PAYPAL_CLIENT`). Renewal is manual by default. See docs/exploitation-saas.md for optional renewal via Stripe (card or SEPA), Mollie or PayPal. Without a plan, nothing else is limited.
 

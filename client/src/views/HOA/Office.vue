@@ -8,6 +8,7 @@
     </div>
     <v-alert v-if="error" type="warning">{{ label('error') }}</v-alert>
     <template v-if="data">
+      <v-alert v-if="data.readOnly" type="info" class="mb-3">{{ tr('Cabinet en lecture seule. La gestion professionnelle nécessite une offre Pro active.', 'The office is read-only. Professional management requires an active Pro subscription.') }}</v-alert>
       <OfficePlan v-if="data.plan && ['overview', 'workspace', 'portfolio'].includes(section)" :plan="data.plan" :entities="data.entities" :hoa="hoa" />
       <Agency v-if="section === 'workspace'" :office="data" :hoa="hoa" @refresh="refresh" />
       <template v-else>

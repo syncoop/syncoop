@@ -7,6 +7,7 @@ import { api, createCondominium, createUser } from '../helpers.js';
 const PUBLIC = [
   'get /', 'get /health', 'post /auth/login', 'post /auth/twofactor', 'post /auth/twofactor/code', 'post /auth/passkey', 'post /auth/passkey/options', 'post /auth/register', 'put /auth/confirm/:username/:code', 'put /auth/confirmemail/:code',
   'post /copies', 'get /vote', 'get /delivery', 'get /sign', 'post /sign', 'get /pay', 'put /auth/lostpassword/:email', 'post /auth/resetpassword/:email/:code',
+  'get /plan/pricing', 'post /plan/estimate',
   'get /modules/public', 'get /demo/:profile', 'post /oauth/register', 'post /oauth/token', 'post /oauth/revoke'
 ];
 // The CalDAV discovery redirect accepts every method. Its destination checks credentials.
