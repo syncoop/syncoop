@@ -268,8 +268,18 @@ const routes = [
       {
         path: 'dashboard',
         name: 'HOA Dashboard',
+        beforeEnter: to => to.query.mandate
+          ? { name: 'HOA Office', params: to.params, query: { ...to.query, section: 'mandate' } }
+          : true,
         meta: { breadCrumb: 'menu.dashboard' },
         component: () => import('../views/HOA/Dashboard.vue')
+      },
+      {
+        path: 'office',
+        name: 'HOA Office',
+        meta: { breadCrumb: 'office.office' },
+        props: route => ({ hoa: route.params.hoaid }),
+        component: () => import('../views/HOA/Office.vue')
       },
       {
         path: 'create',

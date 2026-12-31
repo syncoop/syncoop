@@ -1,4 +1,6 @@
 import { officeReport } from './officeReport.js';
+import { terms } from './syndic/contract.js';
+import { configuration } from './agency.js';
 import { MIME, prepareFile } from './files.js';
 import { resolutions } from './worksfund.js';
 import Joi from 'joi';
@@ -91,18 +93,25 @@ function lines(items) {
   })));
 }
 
+export async function officeNavigation(ctx) {
+  const full = !specialist(ctx.profile);
+  const agency = full && !ctx.visitsOnly ? await configuration(ctx) : undefined;
+  return { full, owner: ctx.owner, types: ctx.types, ...(agency && { agency }) };
+}
+
 export async function office(ctx, includeCounts = true) {
-  const { owner, members, profiles, write, types, scope, entities, hoa, profile } = ctx;
+  const { owner, members, profiles, write, scope, entities, hoa } = ctx;
   const items = await records.find(scope, { sort: { date: -1 }, projection: { history: 0 } });
   const query = { condo: scope.condo };
-  const full = !specialist(profile);
+  const navigation = await officeNavigation(ctx);
+  const { full } = navigation;
   const cabinet = full && !ctx.visitsOnly;
   const decisions = cabinet ? await resolutions(scope.condo, true) : [];
   const [lots, matters, assemblies, docs, invoices, buildings] = await Promise.all([
     db.get('estates').find(query, { projection: { condo: 1, num: 1 } }),
     cabinet ? db.get('matters').find({ ...query, state: { $nin: ['done', 'refused'] } }, { projection: { condo: 1, type: 1, title: 1 } }) : [],
     cabinet ? db.get('assemblies').find(query, { projection: { condo: 1, label: 1, date: 1, state: 1 } }) : [],
-    full ? db.get('documents').find(query, { projection: { condo: 1, name: 1 } }) : [],
+    full ? db.get('documents').find({ ...query, tags: { $ne: 'syndic_project' } }, { projection: { condo: 1, name: 1 } }) : [],
     cabinet ? bills.find({ ...query, hoa: hoa._id }) : [],
     cabinet ? db.get('estatesets').find({ ...query, address: { $exists: true } }, { sort: { _id: 1 }, projection: { condo: 1, address: 1 } }) : []
   ]);
@@ -124,7 +133,7 @@ export async function office(ctx, includeCounts = true) {
     for (const row of incoming) processing.push({ condo: row.condo, _id: row._id, title: row.number });
   }
   const reserved = new Map(invoices.map(b => [b.key, b]));
-  return { owner, write, types, full, decisions, arrears, processing, items, lots, matters, assemblies, docs, invoices,
+  return { ...navigation, write, decisions, arrears, processing, items, lots, matters, assemblies, docs, invoices,
     fees: lines(items).filter(line => !reserved.has(line.key)).map(line => {
       const row = items.find(m => String(m._id) === line.key.split(':')[0]);
       const mandate = row.kind === 'extra' ? items.find(m => String(m._id) === row.mandate) : row;
@@ -133,7 +142,7 @@ export async function office(ctx, includeCounts = true) {
       return { ...line, approved: !!(adopted(mandate) || documented) && (!row.works || adopted(row)) };
     }),
     members: members.map(m => ({ id: m._id, name: [m.contact.firstname, m.contact.lastname].join(' '), owner: m.owner, accountant: m.accountant })),
-    profiles: owner && !ctx.visitsOnly ? profiles : [], entities: entities.map(({ _id, name, type, siren }) => ({ id: _id, name, type, siren, address: buildings.find(b => String(b.condo) === String(_id))?.address })) };
+    profiles: owner && !ctx.visitsOnly ? profiles : [], entities: entities.map(({ _id, name, type, siren, region }) => ({ id: _id, name, type, siren, region, address: buildings.find(b => String(b.condo) === String(_id))?.address })) };
 }
 
 export async function saveRecord(ctx, body) {
@@ -144,7 +153,7 @@ export async function saveRecord(ctx, body) {
   check(condo && (!data.person || ctx.members.some(m => String(m._id) === data.person && allows(ctx.profiles.find(p => p.user === data.person), condo._id))));
   data.condo = condo._id;
   if (data.documents?.length) {
-    check(!specialist(ctx.profile) && await db.get('documents').count({ condo: condo._id, _id: { $in: data.documents.map(v => id(v)) } }) === data.documents.length);
+    check(!specialist(ctx.profile) && await db.get('documents').count({ condo: condo._id, tags: { $ne: 'syndic_project' }, _id: { $in: data.documents.map(v => id(v)) } }) === data.documents.length);
   }
   if (data.lot) check(await db.get('estates').findOne({ condo: condo._id, _id: id(data.lot) }));
   if (data.decision) {
@@ -281,10 +290,6 @@ export async function search(ctx, input) {
   return { count: result.length, rows: result.slice(page * 25, page * 25 + 25) };
 }
 
-function terms(m) {
-  return [m.date, m.end, m.annual, m.rate, m.interval, m.visits, m.revision, m.revised].join('|');
-}
-
 export async function propose(ctx, key, body) {
   check(ctx.write && ctx.types.includes('mandate'));
   const { assembly, version } = valid(Joi.object({ assembly: ref.required(), version: Joi.number().integer().required() }), body);
@@ -308,7 +313,7 @@ export async function propose(ctx, key, body) {
       ...(m.revision ? ['Forfait annuel révisé au ' + m.revision + ' selon le contrat, soit ' + money(m.revised) + ' HT.'] : [])
     ].join('\n');
     const { _id: item } = await ctx.container.get('assembly').createAgendaItem(m.condo, meeting._id, { level: 0, state: 'opened', majority: 'absolute', label, description });
-    const proposal = { item, meeting: meeting._id, description, terms: terms(m) };
+    const proposal = { item, meeting: meeting._id, description, terms: terms(m), previousVersion: m.version };
     await records.update({ _id: m._id }, { $set: { proposal }, $inc: { version: 1 }, $push: { history: { actor: ctx.actor, at: new Date(), data: { proposal } } } });
     return proposal;
   }));

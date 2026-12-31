@@ -101,6 +101,8 @@
         <v-card-title>{{ $t('meeting.assembly.convocation') }}</v-card-title>
         <v-card-text>
           <p>{{ $t('meeting.assembly.convocation_descr') }}</p>
+          <v-select v-if="contracts.length" v-model="contract" :items="contracts" item-title="name" item-value="_id" clearable
+            :disabled="sending" :label="$t('office.enclose')" :hint="$t('office.encloseHint')" persistent-hint class="mt-4" />
           <v-select v-if="years.length > 0" v-model="accounts" :items="years" item-title="label" item-value="_id" clearable :disabled="sending" :label="$t('meeting.assembly.convocation_accounts')" :hint="$t('meeting.assembly.convocation_accounts_help')" persistent-hint class="mt-4"></v-select>
           <v-alert v-else type="info" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_noaccounts') }}</v-alert>
           <v-alert v-if="incomplete" type="warning" color="orange-darken-4" variant="tonal" density="compact" class="mt-4">{{ $t('meeting.assembly.convocation_incomplete') }}</v-alert>
@@ -224,6 +226,8 @@ export default {
     statediag: false,
     minutesdiag: false,
     convocationdiag: false,
+    contracts: [],
+    contract: null,
     sheetdiag: false,
     years: [],
     accounts: undefined,
@@ -366,11 +370,13 @@ export default {
       return SignatureService.callAssembly(this.assembly.condo, this.assembly._id, 'post', '/sheet/own', { image })
     },
     generateConvocation () {
-      return this.generate('generateAssemblyConvocation', { accounts: this.accounts || undefined })
+      return this.generate('generateAssemblyConvocation', { accounts: this.accounts || undefined, contract: this.contract || undefined })
     },
     /** The accounts of the last closed year are proposed when they still have to be approved. */
     async openConvocation () {
       try {
+        this.contract = null
+        this.contracts = this.assembly.region === 'fr' ? await CondominiumService.assemblyContracts(this.assembly.condo, this.assembly._id) : []
         const exercises = await CondominiumService.getAccountingExercises(this.assembly.condo)
         this.years = exercises.filter(({ state }) => state === 'closed').sort((a, b) => b.fromdate.localeCompare(a.fromdate))
         this.accounts = this.years.find(year => year._id === this.assembly.preparedAccounts)?._id ??

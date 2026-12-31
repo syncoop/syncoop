@@ -29,6 +29,7 @@
               <option value="copropriete">Copropriété</option>
               <option value="sci">SCI</option>
               <option value="location">Location en nom propre</option>
+              <option value="agence">Agence immobilière</option>
             </select>
             <v-spacer />
             <v-btn href="/register" color="primary" size="small">Créer mon espace</v-btn>

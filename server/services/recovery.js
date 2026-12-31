@@ -13,6 +13,8 @@ import { RuleError } from './errors.js';
 
 const unzip = promisify(gunzip);
 const owned = new Set(('accountingaccounts accountingentries accountingexercices accountingnumbers assemblies governance resolutiontemplates budgets documents estates estatesets expensecategories expenseReviews expenses fundraisings messages sharekeys tasks votedbudgets bankaccounts bankrules bankstatements banktransactions contracts estateprices estatesales events fundings latefees letters lettertemplates logentries matters meterreadings meters polls reminders sciassets sciassociates scibuildings sciclosings scigains sciinspections scileaseletters scileases sciloans scioperations sciproperties scirentcalls sciseasons scisharemoves scitaxyears scivatreturns sepabatches sepacreditors sepamandates suppliers worksfundrecords worksplans postersettings obligations officerecords').split(' '));
+owned.add('agencyrecords');
+owned.add('agencyjournal');
 const check = (ok) => {
   if (!ok) throw new RuleError('backup_conflict', 'Snapshot unavailable, incomplete or in conflict with current data.');
 };
@@ -78,7 +80,14 @@ export function recover(name, hoaid, confirmation, apply = false) {
     for (const { name: collection } of manifest.collections) {
       if (!owned.has(collection) || (!missing.length && collection !== 'documents')) continue;
       const data = await rows(collection);
-      const restore = data.filter(row => ids.has(String(row.condo)));
+      const restore = data.filter(row => ids.has(String(row.condo)) && (!collection.startsWith('agency') || String(row.hoa) === hoaid));
+      if (collection === 'agencyrecords') {
+        for (const row of restore) {
+          delete row.reader;
+          delete row.secret;
+          delete row.expires;
+        }
+      }
       if (restore.length) inserts.set(collection, restore);
       if (collection !== 'documents') continue;
       const existing = new Map((await db.get('documents').find({ condo: { $in: present.map(item => item._id) } })).map(doc => [String(doc._id), doc]));

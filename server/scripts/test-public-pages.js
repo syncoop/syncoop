@@ -5,11 +5,17 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 
 for (const enabled of [false, true]) {
-  const home = generate(enabled).get('fr/index.html');
+  const files = generate(enabled);
+  const home = files.get('fr/index.html');
+  assert.ok([...files.values()].every(content => !content.includes('/fr/demonstration')));
+  assert.ok(!files.has('fr/demonstration/index.html'));
+  for (const id of ['copro', 'sci', 'location', 'agence']) assert.ok(home.includes('id="' + id + '"'));
+  assert.equal((home.match(/<figure>/g) || []).length, 16);
+  assert.equal((home.match(/<img [^>]+src="\/visuels\/fr\/agence-/g) || []).length, 4);
   const links = [...home.matchAll(/<a class="cta" href="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(links, enabled
-    ? ['/demo/copropriete', '/demo/copropriete', '/demo/sci', '/demo/location']
-    : ['copro', 'sci', 'location'].map(type => '/fr/demonstration/#' + type));
+    ? ['/demo/copropriete', '/demo/sci', '/demo/location', '/demo/agence']
+    : ['copro', 'sci', 'location', 'agence'].map(type => '/fr/#' + type));
 }
 
 const site = await preview({
@@ -19,8 +25,33 @@ const site = await preview({
 const root = 'http://127.0.0.1:' + site.httpServer.address().port;
 let browser;
 try {
+  for (const suffix of ['', '/', '/index.html']) {
+    const response = await fetch(root + '/fr/demonstration' + suffix, { redirect: 'manual' });
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('location'), '/fr/');
+  }
   browser = await puppeteer.launch({ headless: true });
   const page = await browser.newPage();
+  await page.setJavaScriptEnabled(false);
+  const urls = [...(await (await fetch(root + '/sitemap.xml')).text()).matchAll(/<loc>https:\/\/syncoop\.org([^<]+)<\/loc>/g)].map(match => match[1]);
+  for (const url of ['/', '/about', '/help', '/fr/']) assert.ok(urls.includes(url));
+  for (const url of [...urls, '/home']) {
+    await page.goto(root + url);
+    assert.equal(await page.$$eval('h1', nodes => nodes.length), 1, url);
+    assert.equal(await page.$eval('link[rel=canonical]', link => link.href), 'https://syncoop.org' + (url === '/home' ? '/' : url));
+    assert.ok(await page.$eval('#app', el => el.innerText.length > 300), url);
+    assert.ok(await page.$eval('script[type="application/ld+json"]', el => JSON.parse(el.textContent).url));
+    assert.ok(await page.$('a[href="/fr/"]'), url);
+  }
+  await page.goto(root + '/login');
+  assert.ok(await page.$('meta[name=robots][content=noindex]'));
+  assert.equal(await page.$('link[rel=canonical]'), null);
+  await page.setJavaScriptEnabled(true);
+  for (const path of ['/', '/home', '/help', '/about']) {
+    await page.goto(root + path);
+    await page.waitForSelector('.v-application h1');
+    assert.equal(await page.$$eval('h1', nodes => nodes.length), 1);
+  }
   const errors = [];
   page.on('pageerror', error => errors.push(String(error)));
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()); });
@@ -28,7 +59,7 @@ try {
     await page.setViewport({ width, height: 900 });
     const used = new Set();
     for (const key of generate().keys()) {
-      if (!key.endsWith('html')) continue;
+      if (!key.startsWith('fr/') || !key.endsWith('html')) continue;
       const url = '/' + key.replace('index.html', '');
       await page.goto(root + url);
       await page.waitForSelector('.fr-content h1');

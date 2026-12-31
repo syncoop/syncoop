@@ -1,6 +1,6 @@
 // Fill an empty development database with an administrator and the default accounting data.
 // With --demo, also add an example: a condominium and an SCI, with their accounts.
-// Usage: MONGODB_URI=... TOKEN_SECRET=... node scripts/dev-seed.js [--demo]
+// Usage: MONGODB_URI=... TOKEN_SECRET=... node scripts/dev-seed.js [--demo [--large]]
 import { MongoClient } from 'mongodb';
 
 if (process.env.NODE_ENV === 'production') {
@@ -42,7 +42,7 @@ if (createDefaults) {
 
 if (withDemo) {
   const { createDemo } = await import('./dev-demo.js');
-  await createDemo({ container, db, config });
+  await createDemo({ container, db, config, large: process.argv.includes('--large') });
 }
 
 await db.close();

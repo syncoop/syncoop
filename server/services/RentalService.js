@@ -36,10 +36,21 @@ export default class RentalService {
 
   /* ---- Leases ---- */
 
-  /** The calls of a lease with what is paid, and its balance. */
+  /** Group before allocating payments. Keep the same chronological order for each lease. */
+  async getAccounts(condo, leases) {
+    const lease = { $in: leases.map(l => l._id) };
+    const byLease = row => String(row.lease);
+    const calls = Map.groupBy(await sci.rentcalls.getAll(condo, { lease }, { duedate: 1, _id: 1 }), byLease);
+    const operations = Map.groupBy(await sci.operations.getAll(condo, { lease, state: 'confirmed' }, { date: 1, _id: 1 }), byLease);
+    return leases.map(item => this.calculateAccount(item, calls.get(String(item._id)) || [], operations.get(String(item._id)) || []));
+  }
+
   async getAccount(lease) {
-    const calls = await sci.rentcalls.getAll(lease.condo, { lease: lease._id }, { duedate: 1, _id: 1 });
-    const operations = await sci.operations.getAll(lease.condo, { lease: lease._id, state: 'confirmed' }, { date: 1, _id: 1 });
+    const [account] = await this.getAccounts(lease.condo, [lease]);
+    return account;
+  }
+
+  calculateAccount(lease, calls, operations) {
     const payments = operations.filter(({ category }) => ['rent', 'rent_refund'].includes(category))
       .map(({ _id, date, amount, category, payer }) => ({ _id, date, amount: category === 'rent' ? amount : -amount, ...(payer === 'aid' && { payer }) }));
     const today = getToday();
@@ -173,9 +184,15 @@ export default class RentalService {
 
   async getAll(condoid) {
     const result = [];
-    for (const lease of await sci.leases.getAll(condoid, {}, { num: 1 })) {
-      const { late, remaining, advance, depositpaid, aidstate, pendingRents } = await this.getAccount(lease);
-      result.push({ ...lease, ...this.getCurrent(lease), renewal: this.getRenewal(lease), active: this.isActive(lease), late, remaining, advance, depositpaid, aidstate, pendingRents });
+    const leases = await sci.leases.getAll(condoid, {}, { num: 1 });
+    const batchSize = 100;
+    for (let offset = 0; offset < leases.length; offset += batchSize) {
+      const batch = leases.slice(offset, offset + batchSize);
+      const accounts = await this.getAccounts(condoid, batch);
+      batch.forEach((lease, i) => {
+        const { late, remaining, advance, depositpaid, aidstate, pendingRents } = accounts[i];
+        result.push({ ...lease, ...this.getCurrent(lease), renewal: this.getRenewal(lease), active: this.isActive(lease), late, remaining, advance, depositpaid, aidstate, pendingRents });
+      });
     }
     return result;
   }
@@ -636,16 +653,29 @@ export default class RentalService {
     if (!lease || !(Number(year) >= 2000)) {
       return null;
     }
+    return this.chargeStatement(lease, await this.chargeInputs(condoid, year, leaseid));
+  }
+
+  async chargeInputs(condoid, year, leaseid) {
     const start = new Date(Date.UTC(year, 0, 1));
     const end = new Date(Date.UTC(year, 11, 31));
+    const filter = leaseid ? { lease: leaseid } : {};
+    const calls = await sci.rentcalls.getAll(condoid, { ...filter, type: { $in: ['rent', 'correction'] }, fromdate: { $gte: start, $lte: end } });
+    const settled = await sci.rentcalls.getAll(condoid, { ...filter, type: 'settlement', period: String(year), canceled: { $exists: false } });
+    const operations = await sci.operations.getAll(condoid, { state: 'confirmed', recoverable: { $gt: 0 }, date: { $gte: start, $lte: end } }, { date: 1 });
+    const { getPart } = await this.container.get('sharekey').getDivider(condoid);
+    const byLease = row => String(row.lease);
+    return { start, end, year, operations, getPart, grouped: Map.groupBy(calls.filter(call => !isSettlement(call)), byLease), settled: new Set(settled.map(byLease)) };
+  }
+
+  chargeStatement(lease, { start, end, year, operations, getPart, grouped, settled }) {
     const fromdate = max(start, lease.startdate);
     const todate = min(end, lease.enddate || end);
     const days = countDays(fromdate, todate);
     const total = countDays(start, end);
-    const calls = (await sci.rentcalls.getAll(condoid, { lease: leaseid, type: { $in: ['rent', 'correction'] }, fromdate: { $gte: start, $lte: end } })).filter((call) => !isSettlement(call));
+    const calls = grouped.get(String(lease._id)) || [];
     const items = [];
-    const { getPart } = await this.container.get('sharekey').getDivider(condoid);
-    for (const operation of await sci.operations.getAll(condoid, { state: 'confirmed', recoverable: { $gt: 0 }, date: { $gte: start, $lte: end } }, { date: 1 })) {
+    for (const operation of operations) {
       const recoverable = getPart(operation, lease.property, operation.recoverable);
       if (recoverable > 0) {
         items.push({ operation: operation._id, date: operation.date, label: operation.label, amount: recoverable, part: roundAmount(recoverable * days / total) });
@@ -654,16 +684,16 @@ export default class RentalService {
     const sum = (values) => roundAmount(values.reduce((result, value) => result + value, 0));
     const provisions = sum(calls.map(({ charges }) => charges));
     const costs = sum(items.map(({ part }) => part));
-    const done = await sci.rentcalls.count(condoid, { lease: leaseid, type: 'settlement', period: String(year), canceled: { $exists: false } }) > 0;
+    const done = settled.has(String(lease._id));
     return { year: Number(year), fromdate, todate, days, total, provisions, items, costs, balance: roundAmount(costs - provisions), done };
   }
 
   /** The recoverable expenses of the year are known, and differ from what the tenant paid in advance. */
-  async isSettlementExpected(condoid, lease, year) {
+  isSettlementExpected(lease, inputs) {
     if (lease.flatcharges || !lease.terms.some(({ charges }) => charges > 0)) {
       return false;
     }
-    const { days, items, balance, done } = await this.getChargeStatement(condoid, lease._id, year);
+    const { days, items, balance, done } = this.chargeStatement(lease, inputs);
     return days > 0 && items.length > 0 && balance !== 0 && !done;
   }
 
@@ -795,14 +825,15 @@ export default class RentalService {
   async getSuggestions(condoid) {
     const suggestions = [];
     const today = getToday();
-    const properties = await sci.properties.getAll(condoid);
+    const properties = new Map((await sci.properties.getAll(condoid)).map(property => [String(property._id), property]));
+    const inputs = await this.chargeInputs(condoid, today.getUTCFullYear() - 1);
     for (const lease of await this.getAll(condoid)) {
       const values = { label: this.getTenantName(lease), target: lease._id };
-      const next = this.getRevisionReminder(lease, properties.find(({ _id }) => isSame(_id, lease.property)), today);
+      const next = this.getRevisionReminder(lease, properties.get(String(lease.property)), today);
       if (next) {
         suggestions.push({ type: 'rent_revision', ...values, date: next });
       }
-      if (await this.isSettlementExpected(condoid, lease, today.getUTCFullYear() - 1)) {
+      if (this.isSettlementExpected(lease, inputs)) {
         suggestions.push({ type: 'rent_charges', ...values, label: values.label + ' (' + (today.getUTCFullYear() - 1) + ')', date: new Date(Date.UTC(today.getUTCFullYear(), 11, 31)) });
       }
       const { rent, arrears, reminder, settled, departure } = lease.aidstate || {};

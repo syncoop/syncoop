@@ -10,6 +10,15 @@ const { VITE_API_BASE: target } = process.env
 const enabled = process.env.VITE_DEMO_ENABLED === 'true'
 const proxy = target?.startsWith('http') ? Object.fromEntries(['^/mcp$', '^/oauth/', '^/\\.well-known/oauth-', '^/caldav(/|$)', '^/\\.well-known/caldav$'].map(path => [path, { target }])) : undefined
 
+const landing = new Map([['/', 'index.html'], ['/index.html', 'index.html'], ['/home', 'index.html'], ['/about', 'about.html'], ['/help', 'help.html']])
+function redirectOldDemo (server) {
+  server.middlewares.use((req, res, next) => {
+    if (!/^\/fr\/demonstration(?:\/(?:index\.html)?)?$/.test(req.url.split('?')[0])) return next()
+    res.writeHead(301, { Location: '/fr/' })
+    res.end()
+  })
+}
+
 export default defineConfig({
   plugins: [
     {
@@ -18,19 +27,33 @@ export default defineConfig({
         order: 'post',
         handler (_, bundle) {
           const index = String(bundle['index.html'].source)
+          this.emitFile({ type: 'asset', fileName: 'app.html', source: index.replace('</head>', '<meta name="robots" content="noindex"></head>') })
           const assets = index.match(/<script type="module"[^>]*><\/script>|<link rel="stylesheet"[^>]*>/g)
           if (!assets?.some(tag => tag.startsWith('<script'))) throw new Error('Missing Vue entry point')
           for (const [fileName, content] of generate(enabled)) {
-            const source = content.replace('</head>', assets.join('') + '</head>')
-            this.emitFile({ type: 'asset', fileName, source })
+            const source = content.replace('</head>', '<link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#1976D2">' + assets.join('') + '</head>')
+            if (fileName === 'index.html') bundle[fileName].source = source
+            else this.emitFile({ type: 'asset', fileName, source })
           }
         }
       },
+      configurePreviewServer (server) {
+        redirectOldDemo(server)
+        server.middlewares.use((req, res, next) => {
+          const path = req.url.split('?')[0]
+          const file = landing.get(path)
+          if (file) req.url = '/' + file
+          else if (!/^\/fr(?:\/|$)/.test(path) && !path.includes('.') && req.headers.accept?.includes('text/html')) req.url = '/app.html'
+          next()
+        })
+      },
       configureServer (server) {
+        redirectOldDemo(server)
         server.middlewares.use((req, res, next) => {
           const path = req.url.split('?')[0].slice(1)
-          if (!['fr', 'sitemap.xml', 'robots.txt'].includes(path) && !path.startsWith('fr/')) return next()
-          const file = path.startsWith('fr') ? path.replace(/[/]?$/, '/index.html') : path
+          const page = landing.get('/' + path)
+          if (!page && !['fr', 'sitemap.xml', 'robots.txt'].includes(path) && !path.startsWith('fr/')) return next()
+          const file = page || (path.startsWith('fr') ? path.replace(/[/]?$/, '/index.html') : path)
           const content = generate(enabled).get(file)?.replace('</head>', '<script type="module" src="/src/main.js"></script></head>')
           if (!content) return next()
           const type = file.endsWith('.xml') ? 'application/xml' : file.endsWith('.txt') ? 'text/plain' : 'text/html'

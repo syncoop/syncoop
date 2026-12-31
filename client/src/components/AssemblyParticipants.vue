@@ -3,7 +3,8 @@
     <div v-if="condoStore.hasWritePermission && assembly.state === 'published'" class="d-flex justify-end mt-2">
       <v-btn size="small" variant="tonal" prepend-icon="mdi-message-text" :disabled="sending" @click="askSms">{{ $t('sms.assembly') }}</v-btn>
     </div>
-    <v-data-table :headers="headers" :items="rows" :sort-by="[{ key: 'fullname' }]">
+    <ListFilter v-model="shown" :items="rows" :texts="row => [row.fullname, row.attendance]" scope="participants" />
+    <v-data-table :headers="headers" :items="shown" :sort-by="[{ key: 'fullname' }]">
       <template v-slot:item.attendance="{ item }">
         {{ item.attendance }}
         <v-chip size="small" v-if="item.participant.remote || (!item.participant.attend && item.participant.remoteRequested)">{{ $t(item.participant.remote ? 'live.remote' : 'live.requested') }}</v-chip>
@@ -66,9 +67,11 @@ import ConnectorService from '@/services/ConnectorService'
 import CondominiumService from '@/services/CondominiumService'
 import UIService from '@/services/UIService'
 import { getName } from '@/utils/assembly'
+import ListFilter from './ListFilter.vue'
 
 export default {
   components: {
+    ListFilter,
     DateField,
     FormDialog,
     UserOrGuestSelection
@@ -76,6 +79,7 @@ export default {
   props: ['assembly'],
   emits: ['changed'],
   data: () => ({
+    shown: [],
     showProcurationDialogFlag: false,
     showCorrespondenceDialogFlag: false,
     received: undefined,

@@ -1,5 +1,7 @@
 import { guides } from './guides.mjs'
 import { pages } from './pages.mjs'
+import { fr } from '../src/plugins/home.js'
+import help from '../src/plugins/help.js'
 
 const brand = 'https://syncoop.org'
 const repo = 'https://github.com/syncoop/syncoop'
@@ -8,9 +10,19 @@ const anchor = (slug, text) => `<a href="${path(slug)}">${text}</a>`
 const subjects = {
   copro: ['Copropriété', 'Résidence des Lilas', ['lots', 'calls', 'papers']],
   sci: ['SCI', 'SCI du Rhin', ['rentals', 'operations', 'results']],
-  location: ['Location en nom propre', 'Locations de Chloé', ['lease', 'seasonal', 'furnished']]
+  location: ['Location en nom propre', 'Locations de Chloé', ['lease', 'seasonal', 'furnished']],
+  agence: ['Agence immobilière', 'Agence des Tilleuls', ['applications', 'messages', 'mandate']]
 }
 const tours = {
+  agence: {
+    overview: 'Votre agence fait de la location, du syndic ou les deux ? Activez les activités de votre équipe, puis attribuez à chaque gestionnaire les dossiers qu’il suit. L’agenda regroupe les tâches et les visites du portefeuille. Pour le syndic, préparez un projet de contrat depuis le mandat et joignez-le aux convocations d’assemblée générale.',
+    visit: 'À l’Agence des Tilleuls, Lou Martin prépare une visite pour la maison de Chloé Bernard et suit une réparation dans son deux-pièces. Parcourez les trois écrans pour retrouver la candidature, le message à la propriétaire et le calcul du reversement.',
+    steps: {
+      applications: 'Tom Petit souhaite louer la maison avec jardin proposée à 1 100 € par mois. Sa candidature est au stade « Visite ». Dans l’agenda, Lou retrouve le rendez-vous du 12 juin à 14 h 30. Si la candidature est acceptée, elle peut préparer le bail avec le bien, le loyer et les coordonnées déjà renseignés.',
+      messages: 'Le plombier a réparé la fuite le 8 juin. Dans la messagerie du dossier, Lou confirme la fin de l’intervention à Chloé. La propriétaire invitée peut répondre depuis son portail et y télécharger son compte rendu de gestion.',
+      mandate: 'Sur les 950 € encaissés, 100 € correspondent aux charges. Les honoraires de 7 % portent sur les 850 € de loyer, soit 59,50 €. Après les 120 € de plomberie, il reste 770,50 € pour Chloé. La somme est réservée. L’agence confirmera le reversement après vérification du virement sur son relevé bancaire.'
+    }
+  },
   copro: {
     overview: 'Vous reprenez un syndic bénévole ou préparez la prochaine AG ? Commencez par vérifier les lots et les soldes, puis passez du budget aux appels de fonds et aux décisions à soumettre au vote.',
     visit: 'Dans cette résidence de trois lots, retrouvez l’appel de provisions de 2 000 € puis consultez la facture d’eau dans les documents. Ouvrez ensuite l’assemblée générale et son onglet de pièces justificatives.'
@@ -25,6 +37,9 @@ const tours = {
   }
 }
 const labels = {
+  applications: 'De la candidature à la visite',
+  messages: 'Suivi d’une intervention avec la propriétaire',
+  mandate: 'Détail du reversement pour le mandat G-104',
   dashboard: 'Tableau de bord',
   accounting: 'Comptabilité',
   meeting: 'Ordre du jour de l’assemblée générale',
@@ -51,7 +66,8 @@ function picture (name, lazy = false) {
   if (!subjects[type] || !labels[screen]) throw new Error('Unknown screenshot: ' + name)
   const caption = labels[screen] + ' · ' + subjects[type][1]
   const src = '/visuels/fr/' + name + '.webp'
-  const dimensions = name === 'location-payouts' ? 'width="1128" height="171"' : 'width="1440" height="970"'
+  const panelHeight = { 'location-payouts': 171, 'agence-applications': 445, 'agence-messages': 445, 'agence-mandate': 698 }[name]
+  const dimensions = panelHeight ? `width="1128" height="${panelHeight}"` : 'width="1440" height="970"'
   return `<figure><a href="${src}"><img ${dimensions} ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} src="${src}" alt="${caption} dans Syncoop"></a><figcaption>${caption} · Données fictives</figcaption></figure>`
 }
 function walkthrough (guide) {
@@ -72,8 +88,12 @@ function walkthrough (guide) {
   </section>`
 }
 
-function layout (slug, title, lead, image, body) {
-  const url = brand + path(slug)
+const navigation = '<nav aria-label="Syncoop"><a href="/">Syncoop</a><a href="/fr/">Fonctionnalités et démonstrations</a><a href="/help">Aide</a><a href="/about">À propos</a></nav>'
+function layout (slug, title, lead, image, body, landing = false) {
+  const url = brand + (landing ? slug : path(slug))
+  const structured = { '@context': 'https://schema.org', '@type': slug === '/' ? 'WebSite' : 'WebPage', name: slug === '/' ? 'Syncoop' : title, description: lead, url, inLanguage: 'fr' }
+  if (slug === '/') structured.about = { '@type': 'SoftwareApplication', name: 'Syncoop', applicationCategory: 'BusinessApplication', operatingSystem: 'Web', url, license: brand + '/license' }
+  const article = landing ? `<main class="fr-content">${navigation}${body}</main>` : `<div class="fr-content">${body}</div>`
   return `<!doctype html>
 <html lang="fr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -83,39 +103,67 @@ function layout (slug, title, lead, image, body) {
 <meta property="og:title" content="${title} | Syncoop"><meta property="og:description" content="${lead}">
 <meta property="og:image" content="${brand}/visuels/fr/${image === 'installation' ? 'installation.svg' : image + '.webp'}">
 <link rel="stylesheet" href="/visuels/fr/site.css">
-</head><body><div id="app"><div class="fr-content">${body}</div></div></body></html>`
+<script type="application/ld+json">${JSON.stringify(structured).replaceAll('<', '\\u003c')}</script>
+</head><body>${landing ? '' : '<noscript>' + navigation + '</noscript>'}<div id="app">${article}</div></body></html>`
+}
+
+// Use the same French copy as Vue. Never read a session or make an API call at build time.
+function landingPages () {
+  const { home, about } = fr
+  const cards = items => Object.values(items).map(({ title, text }) => `<article><h3>${title}</h3><p>${text}</p></article>`).join('')
+  const profiles = Object.entries({ condo: 'copro', sci: 'sci', owner: 'location', agency: 'agence' }).map(([key, anchor]) => {
+    const { title, text, features } = home[key]
+    return `<article><h2><a href="/fr/#${anchor}">${title}</a></h2><p>${text}</p><ul>${features.map(feature => '<li>' + feature + '</li>').join('')}</ul></article>`
+  }).join('')
+  const name = about.name
+  return [
+    ['/', 'Logiciel libre de gestion immobilière pour copropriétés, SCI, bailleurs et agences', home.catchMsg,
+      `<h1>${home.title}</h1><p class="lead">${home.catchMsg}</p><a class="cta" href="/fr/">${home.explore}</a>
+       <div class="grid profiles">${profiles}</div><h2>${home.both_title}</h2><div class="grid">${cards(home.both)}</div>
+       <p>${home.optional}</p><h2>${home.values_title}</h2><div class="grid profiles">${cards(home.values)}</div>
+       <h2>${home.start_title}</h2><p>${home.start_text}</p><a href="/register">${home.action_button}</a> · <a href="/login">${home.login_button}</a>`],
+    ['/about', 'À propos de Syncoop', about.text,
+      `<h1>Syncoop</h1><p>${about.text}</p><p>${about.license} <a href="${repo}">Code source</a></p><p>${about.limits}</p>
+       <h2>${name.title}</h2><em>${name.word}</em><ol><li>${name.faint}</li><li>${name.letters}</li><li>${name.saint}</li></ol><p>Syncoop ${name.cure}</p>`],
+    ['/help', 'Aide à la gestion immobilière', fr.help.intro,
+      `<h1>Aide Syncoop</h1><p>${fr.help.intro}</p><h2>${help.fr.help.questions}</h2>${cards(help.fr.help.topics)}`]
+  ]
 }
 const demoPath = type => '/demo/' + (type === 'copro' ? 'copropriete' : type)
-const examplePath = (type, enabled) => enabled ? demoPath(type) : '/fr/demonstration/#' + type
+const examplePath = (type, enabled) => enabled ? demoPath(type) : '/fr/#' + type
 
-function demo (type, enabled) {
+function gallery (type) {
   const [name, example, screens] = subjects[type]
-  return `<section id="${type}"><small>${example}</small><h2>${name}</h2><p>${tours[type].visit}</p>
-  ${enabled ? '<a class="cta" href="' + demoPath(type) + '">Ouvrir en lecture seule</a>' : ''}
-  <div class="grid">${screens.map(screen => picture(type + '-' + screen, true)).join('')}</div></section>`
+  const { visit, steps } = tours[type]
+  return `<section id="${type}"><small>${example}</small><h2>${name}</h2><p>${visit}</p>
+  <div class="${steps ? 'tour-steps' : 'grid'}">${screens.map(screen => {
+    const image = picture(type + '-' + screen, true)
+    return steps ? `<article class="hero"><div><h3>${labels[screen]}</h3><p>${steps[screen]}</p></div>${image}</article>` : image
+  }).join('')}</div></section>`
 }
 export function generate (enabled = false) {
   const files = new Map()
   const urls = []
+  for (const [url, title, lead, body] of landingPages()) {
+    urls.push(brand + url)
+    files.set(url === '/' ? 'index.html' : url.slice(1) + '.html', layout(url, title, lead, 'copro-dashboard', body, true))
+  }
   function add (slug, ...args) {
     urls.push(brand + path(slug))
     files.set(path(slug).slice(1) + 'index.html', layout(slug, ...args))
   }
   const links = pages.map(([slug, title]) => anchor(slug, title))
-  const title = 'Gestion immobilière libre pour les copropriétés, SCI et bailleurs'
+  const title = 'Gestion immobilière libre pour les copropriétés, SCI, bailleurs et agences'
   const lead = 'Choisissez votre activité pour découvrir les comptes, les assemblées et les locations dans Syncoop, en ligne ou sur votre serveur.'
   add('', title, lead, 'copro-dashboard', `<h1>${title}</h1><p class="lead">${lead}</p>
-  ${enabled ? `<a class="cta" href="${demoPath('copro')}">Essayer sans inscription</a>` : ''}
-  <div class="grid">${Object.entries(subjects).map(([type, [name]]) => `<article>${picture(type + '-dashboard')}<h2>${name}</h2><p>${tours[type].overview}</p>
+  ${enabled ? '<p>Essayez Syncoop sans inscription pendant deux heures, en lecture seule sur des données fictives.</p>' : ''}
+  <nav>${Object.entries(subjects).map(([key, [name]]) => `<a href="#${key}">${name}</a>`).join('')}</nav>
+  <div class="grid profiles">${Object.entries(subjects).map(([type, [name]]) => `<article>${picture(type + '-dashboard')}<h2>${name}</h2><p>${tours[type].overview}</p>
   <a class="cta" href="${examplePath(type, enabled)}">${enabled ? 'Essayer' : 'Voir l’exemple'} · ${name}</a>
   ${pages.map((p, i) => p[3].startsWith(type) ? links[i] : '').join('')}</article>`).join('')}</div>
+  ${Object.keys(subjects).map(gallery).join('')}
+  <p>Pour gérer vos propres biens, <a href="/register">créez votre espace</a>.</p>
   <h2>Installer Syncoop</h2>${links.at(-1)}`)
-  const intro = enabled ? 'Explorez les écrans de Syncoop en lecture seule avec des données fictives. Votre visite dure deux heures et ne nécessite aucun compte.' : 'Découvrez trois exemples fictifs et cliquez sur les captures pour voir les écrans en détail.'
-  add('demonstration', 'Démonstration de Syncoop sans inscription', intro, 'location-dashboard',
-    `<h1>${enabled ? 'Essayer sans inscription' : 'Voir les exemples'}</h1><p class="lead">${intro}</p>
-    <p>Pour gérer vos propres biens, <a href="/register">créez votre espace</a>.</p>
-    <nav>${Object.entries(subjects).map(([key, [name]]) => `<a href="#${key}">${name}</a>`).join('')}</nav>
-    ${Object.keys(subjects).map(type => demo(type, enabled)).join('')}`)
   for (const [slug, title, lead, image, heading, example, question, answer] of pages) {
     const type = image.split('-')[0]
     const install = slug === 'auto-hebergement'

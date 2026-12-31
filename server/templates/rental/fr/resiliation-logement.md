@@ -1,0 +1,1 @@
+Le contrat de location est résilié de plein droit pour défaut de paiement du loyer ou des charges aux termes convenus{{depot}}. La clause de résiliation de plein droit ne produit effet que six semaines après la date d'un commandement de payer demeuré infructueux.

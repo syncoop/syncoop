@@ -1,0 +1,1 @@
+À son terme, il est reconduit tacitement pour la même durée. Le locataire peut le résilier à tout moment avec un préavis de trois mois, réduit à un mois dans les cas prévus par la loi, notamment en zone tendue. Le bailleur peut y mettre fin à son terme, avec un préavis de six mois, pour vendre le logement, ou pour un motif légitime et sérieux.

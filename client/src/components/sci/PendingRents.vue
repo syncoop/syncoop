@@ -18,7 +18,7 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="row in rows" :key="row._id">
+        <tr v-for="row in rows.slice((page - 1) * pageSize, page * pageSize)" :key="row._id">
           <td><v-checkbox-btn :aria-label="row.label" :model-value="row.index < counts[row.lease]" @update:model-value="counts[row.lease] = row.index + Number($event)" /></td>
           <td>{{ row.tenant }}<div class="text-medium-emphasis">{{ row.property }}</div></td>
           <td>{{ row.period }}</td>
@@ -27,6 +27,7 @@
         </tr>
       </tbody>
     </v-table>
+    <v-pagination v-if="rows.length > pageSize" v-model="page" :length="Math.ceil(rows.length / pageSize)" :total-visible="6" />
     <FormDialog ref="dialog" />
   </v-card>
 </template>
@@ -42,17 +43,19 @@ export default {
   components: { FormDialog },
   props: { leases: Array, properties: Array },
   emits: ['saved'],
-  data: () => ({ counts: {} }),
+  data: () => ({ counts: {}, page: 1, pageSize: 25 }),
   watch: {
     leases () {
+      this.page = 1
       this.counts = {}
     }
   },
   computed: {
     rows () {
+      const labels = new Map(this.properties?.map(item => [item._id, item.label]))
       return this.leases.flatMap(lease => {
         const tenant = this.getTenantName(lease)
-        const property = this.properties?.find(item => item._id === lease.property)?.label
+        const property = labels.get(lease.property)
         return (lease.pendingRents || []).map((rent, index) => ({
           ...rent, index, lease: lease._id, tenant, property,
           label: [this.$t('sci.rent'), rent.period, tenant, property].filter(Boolean).join(' - ')

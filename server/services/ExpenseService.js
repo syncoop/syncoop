@@ -37,8 +37,7 @@ export function getOccurrence(expense, n) {
 
 /** First occurrence from the given day, undefined when the expense is over. */
 export function getNextDate(expense, from = new Date()) {
-  const day = new Date(from);
-  day.setUTCHours(0, 0, 0, 0);
+  const day = toDay(from);
   const once = !expense.frequency || !expense.frequency.type || expense.frequency.type === 'once';
   let date = new Date(expense.fromdate);
   for (let n = 1; date < day; ++n) {
@@ -47,7 +46,7 @@ export function getNextDate(expense, from = new Date()) {
     }
     date = getOccurrence(expense, n);
   }
-  return (!once && expense.todate && date > new Date(expense.todate)) ? undefined : date;
+  return (!once && expense.todate && toDay(date) > toDay(expense.todate)) ? undefined : date;
 }
 
 /** The key stays on the form when another type is chosen. */
@@ -366,21 +365,22 @@ export default class ExpenseService {
     const condoid = expense.condo;
 
     const exercises = await accounting.getAllExercises(condoid, ['draft', 'opened']);
-    const lastdate = new Date(Math.min(
-      Math.max(...exercises.map(exercise => exercise.todate.getTime())),
-      expense.todate ? expense.todate.getTime() : Infinity
-    ));
+    if (!exercises.length) {
+      return [];
+    }
     const periods = [];
     if (expense.frequency.type === 'once') {
       periods.push(expense.fromdate);
     } else {
-      for (let n = 0, date = getOccurrence(expense, 0); date <= lastdate; date = getOccurrence(expense, ++n)) {
+      const end = Math.max(...exercises.map(exercise => exercise.todate.getTime()));
+      const lastday = toDay(expense.todate ? Math.min(end, expense.todate.getTime()) : end);
+      for (let n = 0, date = getOccurrence(expense, 0); toDay(date) <= lastday; date = getOccurrence(expense, ++n)) {
         periods.push(date);
       }
     }
     const dues = periods.filter(filter).map(date => ({
       date,
-      exercise: exercises.find(exercise => date >= exercise.fromdate && date <= exercise.todate)
+      exercise: exercises.find(exercise => accounting.isInExercise(date, exercise))
     })).filter(due => due.exercise !== undefined);
     if (dues.length === 0) {
       return [];

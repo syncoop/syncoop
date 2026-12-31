@@ -1,0 +1,185 @@
+<template>
+  <div class="mb-4">
+    <div class="d-flex flex-wrap ga-2 align-center">
+      <v-btn v-if="office.owner" variant="text" prepend-icon="mdi-cog" @click="edit('settings', office.agency)">{{ name('settings') }}</v-btn>
+    </div>
+    <v-alert v-if="error && !form" type="warning">{{ error }}</v-alert>
+    <template v-if="data">
+      <v-alert v-if="!office.entities.length" variant="tonal">{{ tr('Ajoutez un premier dossier dans votre organisation.', 'Add a first entity to your organisation.') }}</v-alert>
+      <v-autocomplete v-model="condo" class="mt-3" :items="office.entities" item-value="id" item-title="name" clearable :label="tr('Dossier du portefeuille', 'Portfolio entity')" />
+      <div v-if="alerts.length" class="d-flex flex-wrap ga-2 mb-3">
+        <v-chip v-for="item in alerts" :key="item.kind" color="warning" :variant="alertKind === item.kind ? 'flat' : 'tonal'" @click="focus(item.kind)">{{ item.title }} · {{ item.count }}</v-chip>
+      </div>
+      <v-tabs v-model="tab" show-arrows color="primary">
+        <v-tab v-for="k in tabs" :key="k" :value="k">{{ name(k) }} · {{ byKind(k).length }}</v-tab>
+      </v-tabs>
+      <div class="my-3 d-flex align-center flex-wrap ga-2">
+        <v-text-field v-model="search" hide-details density="compact" clearable prepend-inner-icon="mdi-magnify" :label="tr('Rechercher', 'Search')" />
+        <v-select v-if="tab === 'task'" v-model="person" :items="office.members" item-value="id" item-title="name" :label="name('person')" clearable density="compact" hide-details />
+        <v-btn v-if="condo && rental" :to="'/condominium/' + condo + '/rentals'" variant="tonal">{{ tr('Baux et loyers', 'Leases and rent') }}</v-btn>
+        <v-btn v-if="canImport" variant="tonal" prepend-icon="mdi-file-upload-outline" @click="importing = !importing">{{ tr('Importer', 'Import') }}</v-btn>
+        <v-btn v-if="office.write && (tab !== 'mandate' || office.owner)" color="primary" :disabled="!condo || (needsProperty && !properties.length)" @click="create">{{ label('add') }}</v-btn>
+      </div>
+      <p v-if="!condo" class="text-medium-emphasis">{{ tr('Sélectionnez un dossier pour ajouter des éléments.', 'Select an entity to add items.') }}</p>
+      <p v-else-if="needsProperty && !properties.length">{{ tr('Choisissez un dossier locatif contenant un bien.', 'Choose a rental entity with a property.') }}</p>
+      <template v-if="canImport && importing">
+        <v-file-input :key="condo + tab" accept=".csv,.xlsx" density="compact" :label="tab === 'contact' ? tr('Importer CSV ou Excel · Nom, Email, Téléphone', 'Import CSV or Excel · Nom, Email, Téléphone') : tr('Importer les encaissements', 'Import receipts')" @update:model-value="preview" />
+        <p v-if="tab === 'mandate'">CSV / Excel · Mandat, Date (AAAA-MM-JJ), Référence, Montant (€), Charges (€)</p>
+        <template v-if="lines.length">
+          <v-list max-height="200"><v-list-item v-for="line in lines" :key="line.line" :title="[line.line, line.number, line.data.label, line.data.email, line.data.date, line.data.amount && money(line.data.amount), line.error].filter(Boolean).join(' · ')" :class="{ 'text-error': line.error }" /></v-list>
+          <v-btn :disabled="busy || !valid.length || (tab === 'mandate' && valid.length !== lines.length)" @click="save(valid)">{{ tr('Importer les lignes valides', 'Import valid rows') }} · {{ valid.length }}</v-btn>
+        </template>
+      </template>
+      <v-alert v-if="token" closable type="info" @click:close="token = ''">{{ tr('Code personnel à transmettre au client par un canal sécurisé, valable 24 h', 'Share privately with the client, valid for 24 hours') }} <code class="text-break">{{ token }}</code></v-alert>
+      <AgencyLedger v-if="tab === 'mandate'" :example="office.example" :mandates="shown" :movements="data.movements" :owner="office.owner" :describe="describe" @edit="edit" @save="save" @report="(m, month) => run(() => statement(m, hoa, month))" />
+      <v-list v-else max-height="440">
+        <v-list-item v-for="r in shown" :key="r._id" :title="[r.label, describe(r)].filter(Boolean).join(' · ')" :subtitle="r.note">
+          <template #append>
+            <template v-if="tab === 'contact' && office.owner && condo">
+              <v-btn v-for="lease in matchingLeases(r)" :key="lease._id" size="small" variant="text" @click="shareLease(r, lease)">
+                {{ name('tenant') }} · {{ lookup.get(lease.property) }} · {{ when(lease.startdate) }}
+              </v-btn>
+              <v-btn size="small" variant="text" @click="invite(r, false)">{{ tr('Inviter', 'Invite') }}</v-btn>
+              <v-btn v-if="r.reader || r.expires" size="small" variant="text" @click="invite(r, true)">{{ tr('Révoquer', 'Revoke') }}</v-btn>
+            </template>
+            <v-btn v-if="tab === 'message' && office.write" size="small" @click="edit('message', { contact: r.contact, condo: r.condo, label: r.label })">{{ tr('Répondre', 'Reply') }}</v-btn>
+            <v-btn v-if="tab === 'candidate' && office.write && r.stage === 'accepted'" size="small" :to="{ path: '/condominium/' + r.condo + '/rentals', query: { agency: hoa, candidate: r._id } }">{{ tr('Préparer le bail', 'Prepare lease') }}</v-btn>
+            <v-menu v-if="r.stage">
+              <template #activator="{ props }"><v-btn v-bind="props" :disabled="!office.write" size="small">{{ name(r.stage) }}</v-btn></template>
+              <v-list><v-list-item v-for="stage in data.stages?.[tab]" :key="stage" :title="name(stage)" @click="save([{ kind: 'stage', data: { record: r._id, stage, previous: r.stage } }])" /></v-list>
+            </v-menu>
+          </template>
+        </v-list-item>
+      </v-list>
+      <p v-if="!shown.length" class="text-medium-emphasis">{{ label('empty') }}</p>
+      <v-divider class="my-4" />
+    </template>
+    <AgencyForm v-if="form" v-bind="form" :office="office" :rows="rows.filter(r => r.condo === (form.initial.condo || condo))" :properties="properties" :error="error" :busy="busy" @close="form = null; error = ''" @save="save" />
+  </div>
+</template>
+<script setup>
+import { ref, computed, watch, onMounted } from 'vue'
+import api from '@/services/HOAService'
+import { useAgency, statement } from './agency'
+import { today } from './officeText'
+import AgencyForm from './AgencyForm.vue'
+import AgencyLedger from './AgencyLedger.vue'
+const props = defineProps({ office: Object, hoa: String })
+const emit = defineEmits(['refresh'])
+const { tr, name, label, money, when } = useAgency()
+const active = key => props.office.agency.activities.includes(key)
+const busy = ref(false)
+const error = ref('')
+const tab = ref(props.office.example ? 'mandate' : 'task')
+const condo = ref(props.office.entities.length === 1 ? props.office.entities[0].id : null)
+const data = ref()
+const form = ref()
+const search = ref('')
+const token = ref('')
+const lines = ref([])
+const importing = ref(false)
+const canImport = computed(() => condo.value && ((tab.value === 'contact' && props.office.write) || (tab.value === 'mandate' && props.office.owner)))
+const importKind = computed(() => tab.value === 'contact' ? 'contact' : 'receipt')
+const valid = computed(() => lines.value.filter(l => !l.error).map(l => ({ kind: importKind.value, data: l.data })))
+const person = ref()
+const alertKind = ref()
+const deadline = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10)
+const priority = {
+  task: r => r.stage === 'open' && r.date <= today(),
+  mandate: r => r.end >= today() && r.end <= deadline,
+  candidate: r => r.stage === 'new'
+}
+const alerts = computed(() => [
+  { kind: 'task', title: tr('À traiter aujourd’hui ou en retard', 'Due or overdue') },
+  { kind: 'mandate', title: tr('Échéance sous 90 jours', 'Ending within 90 days') },
+  { kind: 'candidate', title: tr('Nouvelles candidatures', 'New applications') }
+].map(item => ({ ...item, count: byKind(item.kind).filter(priority[item.kind]).length })).filter(item => item.count))
+function focus (kind) {
+  alertKind.value = alertKind.value === kind ? null : kind
+  person.value = null
+  search.value = ''
+  tab.value = kind
+}
+const tabs = computed(() => ['task', 'contact', 'message', ...(active('management') ? ['mandate'] : []), ...(active('letting') ? ['listing', 'candidate'] : [])])
+const rental = computed(() => props.office.entities.some(e => e.id === condo.value && e.type === 'sci'))
+const needsProperty = computed(() => ['mandate', 'listing'].includes(tab.value))
+const matches = r => !condo.value || r.condo === condo.value
+const properties = computed(() => data.value?.properties.filter(matches) || [])
+const rows = computed(() => data.value?.rows.filter(matches) || [])
+const byKind = k => rows.value.filter(r => r.kind === k)
+const lookup = computed(() => new Map([...rows.value, ...properties.value].map(r => [r._id, r.label])))
+function describe (r) {
+  return [props.office.entities.find(e => e.id === r.condo)?.name, lookup.value.get(r.contact), lookup.value.get(r.listing), lookup.value.get(r.property),
+    props.office.members.find(m => m.id === r.person)?.name, r.email, r.phone, r.rent && money(r.rent), !r.balance && when(r.date || r.at), r.time,
+    r.kind === 'message' && (r.incoming ? '←' : '→')].filter(Boolean).join(' · ')
+}
+const shown = computed(() => byKind(tab.value)
+  .filter(r => (!person.value || tab.value !== 'task' || r.person === person.value) && (alertKind.value !== r.kind || priority[r.kind](r)))
+  .filter(r => [r.label, describe(r), r.note].join(' ').toLowerCase().includes(search.value?.toLowerCase() || ''))
+  .sort((a, b) => tab.value === 'task' ? (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')) : b.at.localeCompare(a.at)))
+async function run (fn) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try { await fn() } catch (e) { error.value = e.response?.data?.message || label('error') } finally { busy.value = false }
+}
+async function load () {
+  data.value = await api.office(props.hoa, '/agency')
+  if (!alerts.value.some(item => item.kind === alertKind.value)) alertKind.value = null
+}
+function edit (kind, initial) {
+  error.value = ''
+  form.value = { kind, initial: { ...initial } }
+}
+function create () {
+  edit(tab.value, tab.value === 'candidate' ? {} : { condo: condo.value })
+}
+function save (batch) {
+  run(async () => {
+    await api.office(props.hoa, '/agency', batch)
+    form.value = null
+    importing.value = false
+    lines.value = []
+    if (batch[0].kind === 'settings') emit('refresh')
+    else await load()
+  })
+}
+function preview (file) {
+  lines.value = []
+  const target = condo.value
+  const kind = importKind.value
+  if (file) run(async () => {
+    const result = await api.agencyPreview(props.hoa, target, file, kind)
+    if (target === condo.value && kind === importKind.value) lines.value = result
+  })
+}
+function matchingLeases (r) {
+  return data.value.rentals.filter(l => l.condo === r.condo && l.tenants.some(t => t.email?.trim().toLowerCase() === r.email) &&
+    !rows.value.some(g => g.kind === 'tenant' && g.contact === r._id && g.lease === l._id))
+}
+function shareLease (r, lease) {
+  if (window.confirm(r.label + ' · ' + tr('Partager le solde du bail et les quittances sur ce portail ?', 'Share this lease balance and receipts in this portal?'))) {
+    save([{ kind: 'tenant', data: { condo: r.condo, lease: lease._id, contact: r._id } }])
+  }
+}
+function invite (r, revoke) {
+  if (!window.confirm(r.label + ' · ' + tr('Remplacer ou révoquer l’accès au portail et aux comptes rendus liés ?', 'Replace or revoke access to this portal and linked statements?'))) return
+  run(async () => {
+    const result = await api.office(props.hoa, '/agency/invite', { contact: r._id, revoke })
+    token.value = result.token || ''
+    await load()
+  })
+}
+watch([tab, condo], ([kind, entity], [, previous]) => {
+  importing.value = false
+  if (entity !== previous || kind !== alertKind.value) alertKind.value = null
+  lines.value = []
+  token.value = ''
+  search.value = ''
+})
+watch(() => props.office, () => {
+  if (!tabs.value.includes(tab.value)) tab.value = 'task'
+  run(load)
+})
+onMounted(() => run(load))
+</script>

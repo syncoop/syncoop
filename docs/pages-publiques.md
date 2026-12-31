@@ -1,6 +1,10 @@
 # Pages publiques de Syncoop
 
+L’accueil (`/` et `/home`), la présentation (`/about`) et les questions d’aide (`/help`) sont disponibles en HTML français dès la première requête. Le générateur utilise les traductions de Vue. Après chargement, Vue reprend la navigation et la langue de l’utilisateur. Le plan du site retient uniquement `/` pour l’accueil. Les autres écrans de l’application passent par `app.html` avec une directive `noindex`. Toute configuration alternative à Caddy doit conserver cette séparation.
+
 Les pages françaises commencent sous `/fr/`. Le contenu des dix fiches se trouve dans `client/scripts/pages.mjs`. Les parcours détaillés, les tableaux et les questions complémentaires sont dans `client/scripts/guides.mjs`. Lors du renouvellement des exemples, rapprocher les chiffres des fiches de ceux des dossiers fictifs. Le générateur `client/scripts/public-site.mjs` produit aussi l’accueil, la présentation des démonstrations, le plan du site et robots.txt. Les URL canoniques pointent sur https://syncoop.org. Caddy sert les fichiers de ce répertoire sans redirection vers l’application Vue.
+
+La page `/fr/` regroupe les quatre profils et les galeries de captures. Caddy et Vite redirigent définitivement `/fr/demonstration/` vers `/fr/`. Les ancres `#copro`, `#sci`, `#location` et `#agence` restent valables pour les anciens favoris.
 
 ## Mettre à jour les captures
 
@@ -23,9 +27,9 @@ L’article est présent dans le HTML généré. Une fois Vue chargé, PublicCon
 
 ## Démonstration en lecture seule
 
-Pour publier les trois visites, régler `DEMO_ENABLED=true` dans le fichier .env de Compose et reconstruire le client et le serveur. Le paramètre est désactivé par défaut. Sans Compose, passer `VITE_DEMO_ENABLED=true` à la commande de build du client et `DEMO_ENABLED=true` au lancement du serveur. Laisser les deux variables désactivées pour ne présenter que les captures.
+Pour publier les quatre visites, régler `DEMO_ENABLED=true` dans le fichier .env de Compose et reconstruire le client et le serveur. Le paramètre est désactivé par défaut. Sans Compose, passer `VITE_DEMO_ENABLED=true` à la commande de build du client et `DEMO_ENABLED=true` au lancement du serveur. Laisser les deux variables désactivées pour ne présenter que les captures et le scénario agence.
 
-Les entrées sont `/demo/copropriete`, `/demo/sci` et `/demo/location`. Le sélecteur de profil conserve la même échéance de deux heures dans l’onglet. Sur `/fr/`, le bouton principal ouvre directement la copropriété et chaque colonne ouvre son profil. Si la démo est désactivée, les colonnes renvoient aux captures du profil correspondant. Quitter ramène à `/fr/`. Les vues sont parcourues en mémoire, recharger la page revient au tableau de bord.
+Les entrées sont `/demo/copropriete`, `/demo/sci`, `/demo/location` et `/demo/agence`. Le profil agence ajoute aux locations fictives de Chloé le portefeuille défini dans `server/demo-data/agence.js`. Son journal utilise les règles du serveur. Le sélecteur conserve la même échéance de deux heures dans l’onglet. Quitter ramène à `/fr/`. Les vues sont parcourues en mémoire, recharger la page revient au tableau de bord.
 
 L’API publique GET /demo/:profile renvoie uniquement un fichier JSON d’exemple, avec ses PDF fictifs. Elle ne délivre aucun jeton et ne consulte aucune collection. L’échéance est une limite de visite côté navigateur. Les exemples sont publics et téléchargeables. Ne jamais déposer de données personnelles ni de captures de production dans server/demo-data.
 
@@ -37,7 +41,8 @@ Depuis la racine du dépôt, sur un poste de développement avec les dépendance
 
 ```sh
 node server/scripts/test-browser.js server/demo-data demo-data
+node server/scripts/test-demo.js --agency-screens
 node server/scripts/test-demo.js
 ```
 
-La première commande régénère les trois fichiers depuis une base de test jetable et des documents synthétiques. La seconde suppose un client déjà compilé avec VITE_API_BASE=/api et VITE_DEMO_ENABLED=true. Vérifier le calendrier des exemples après un changement d’exercice. Le serveur lit ces fichiers au démarrage.
+La première commande régénère les trois fichiers depuis une base de test jetable et des documents synthétiques. Les deux suivantes supposent un client déjà compilé avec VITE_API_BASE=/api et VITE_DEMO_ENABLED=true. L’option `--agency-screens` actualise les quatre captures de l’agence dans `client/public/visuels/fr`. Recompiler le client pour les inclure dans les pages publiques. Vérifier le calendrier des exemples après un changement d’exercice. Le serveur lit ces fichiers au démarrage.

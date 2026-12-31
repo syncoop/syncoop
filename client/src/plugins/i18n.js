@@ -209,7 +209,7 @@ const messages = {
       expensecategories_defaults: 'Create Default Expense Categories'
     },
     hoa: {
-      profile: 'Organisation type', siren_help: 'Enter the nine digits of the SIREN.', profiles: { unspecified: 'Unspecified', personal: 'Personal', professional: 'Professional property manager', volunteer: 'Volunteer property manager', cooperative: 'Cooperative management', other: 'Other' },
+      profile: 'Organisation type', siren_help: 'Enter the nine digits of the SIREN.', profiles: { unspecified: 'Unspecified', personal: 'Personal', professional: 'Property agency or professional manager', volunteer: 'Volunteer property manager', cooperative: 'Cooperative management', other: 'Other' },
       overview: { title: 'Overview', balance: 'Bank balance', late: 'Late rents', exercise: 'Accounting year', todo: 'To do' },
       title: 'Organisation',
       name: 'Name of the organisation',
@@ -1125,7 +1125,7 @@ const messages = {
       expensecategories_defaults: 'Créer les catégories de dépenses par défaut'
     },
     hoa: {
-      profile: 'Type d’organisation', siren_help: 'Saisissez les neuf chiffres du SIREN.', profiles: { unspecified: 'Non défini', personal: 'Personnel', professional: 'Syndic professionnel', volunteer: 'Syndic bénévole', cooperative: 'Syndic coopératif', other: 'Autre' },
+      profile: 'Type d’organisation', siren_help: 'Saisissez les neuf chiffres du SIREN.', profiles: { unspecified: 'Non défini', personal: 'Personnel', professional: 'Agence immobilière ou syndic professionnel', volunteer: 'Syndic bénévole', cooperative: 'Syndic coopératif', other: 'Autre' },
       overview: { title: 'Vue d\'ensemble', balance: 'Solde bancaire', late: 'Loyers en retard', exercise: 'Exercice', todo: 'À faire' },
       title: 'Organisation',
       personal: 'Mon espace personnel',

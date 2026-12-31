@@ -20,6 +20,8 @@ let browser;
 try {
   browser = await puppeteer.launch({ headless: true });
   const page = await browser.newPage();
+  const capture = process.argv.includes('--agency-screens');
+  if (capture) await page.setViewport({ width: 1440, height: 970 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('request', r => {
@@ -28,7 +30,8 @@ try {
   });
   page.on('console', m => { if (m.type() === 'error') console.log(m.text().slice(0,150)); });
   await page.evaluateOnNewDocument(() => localStorage.setItem('user', '{"accessToken":"sentinel","_id":"prod"}'));
-  for (const profile of ['copropriete', 'sci', 'location']) {
+  for (const profile of ['copropriete', 'sci', 'location', 'agence']) {
+    if (capture && profile !== 'agence') continue;
     const url = target + '/demo/' + profile;
     for (const method of ['POST', 'DELETE', 'PUT']) assert.equal((await fetch(url, { method })).status, 404);
     const { id, pages, data } = await (await fetch(url)).json();
@@ -37,6 +40,26 @@ try {
     await new Promise(resolve => setTimeout(resolve, 900));
     console.log(profile, pages.length, 'example views');
     await page.waitForSelector('.demo-banner', { timeout: 3000 });
+    assert.equal(await page.$eval('.demo-banner select', select => select.value), profile);
+    if (profile === 'agence') {
+      await page.waitForSelector('.v-expansion-panel-title');
+      await page.click('.v-expansion-panel-title');
+      await page.waitForFunction(() => document.body.innerText.includes('Plomberie') && document.body.innerText.includes('770,50'), { timeout: 5000 });
+      if (capture) {
+        const panel = await page.$('.v-card:has(.v-expansion-panel-title)');
+        const save = async (target, view) => {
+          await page.evaluate(() => document.fonts.ready.then(() => true));
+          await new Promise(resolve => setTimeout(resolve, 600));
+          await target.screenshot({ path: path.resolve(import.meta.dirname, '../../client/public/visuels/fr/agence-' + view + '.webp'), quality: 90 });
+        };
+        await save(panel, 'mandate');
+        for (const [tab, view] of [['Candidatures', 'applications'], ['Messagerie', 'messages'], ['Agenda', 'dashboard']]) {
+          await panel.evaluate((el, label) => [...el.querySelectorAll('.v-tab')].find(t => t.textContent.trim().startsWith(label)).click(), tab);
+          await save(view === 'dashboard' ? page : panel, view);
+        }
+        continue;
+      }
+    }
     for (const view of pages) {
       await page.evaluate(route => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push(route).then(() => null), '/condominium/' + id + '/' + view);
       await new Promise(resolve => setTimeout(resolve, 450));

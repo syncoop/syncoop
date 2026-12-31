@@ -68,6 +68,8 @@
             </v-col>
           </v-row>
         </v-form>
+        <SyndicContract v-if="r.kind === 'mandate' && r._id && data.full && condos.find(c => c.id === r.condo)?.region === 'fr'"
+          :record="initial" :hoa="hoa" :disabled="changed || busy" :write="data.write" />
         <div v-if="['visit', 'dispute'].includes(r.kind)">
           <p v-if="!r._id">{{ tr('Enregistrez avant d’ajouter des photos ou des PDF.', 'Save before attaching photos or PDFs.') }}</p>
           <v-file-input v-else-if="data.write" :disabled="busy" accept="image/jpeg,image/png,application/pdf" multiple :label="tr('Photos et PDF internes', 'Internal photos and PDFs')" @update:model-value="upload" />
@@ -111,6 +113,7 @@
 <script setup>
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import BankService from '@/services/BankService'
+import SyndicContract from './SyndicContract.vue'
 import api from '@/services/HOAService'
 import { clean, options, today, useOfficeText } from './officeText'
 

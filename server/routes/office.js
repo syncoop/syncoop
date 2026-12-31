@@ -1,10 +1,25 @@
 import { receiveFile } from './condominium/route.js';
-import { officeContext, office, assign, search, saveRecord, history, incident, issue, propose, attachment, report } from '../services/office.js';
+import { contract } from '../services/syndic/contract.js';
+import { officeContext, office, officeNavigation, assign, search, saveRecord, history, incident, issue, propose, attachment, report } from '../services/office.js';
 import { sendError } from './errors.js';
+import { changeAgency, invite, leaseDraft, portal, preview, statement, workspace } from '../services/agency.js';
 
 export function officeRoutes(app, container) {
   const auth = container.get('authentication');
   const service = container.get('hoa');
+  const client = async (req, res) => {
+    try {
+      const result = await portal(container, req.user, req.method === 'POST' ? req.body : undefined, req.params.report);
+      res.set('Cache-Control', 'no-store');
+      if (result.content) return res.type(result.type).send(result.content);
+      res.json(result);
+    } catch (error) {
+      sendError(res, error);
+    }
+  };
+  app.get('/agency-portal', auth.authenticateAccessToken, client);
+  app.get('/agency-portal/:report', auth.authenticateAccessToken, client);
+  app.post('/agency-portal', auth.authenticateAccessToken, client);
   const route = (method, path, handler, owner = false, upload = false) => {
     const paths = ['/hoa/:hoaid/office' + path];
     if (!path || (path.startsWith('/record') && !path.endsWith('/agenda'))) paths.push('/hoa/:hoaid/visits/:condoid' + path);
@@ -33,9 +48,21 @@ export function officeRoutes(app, container) {
       });
   };
   route('get', '', ctx => office(ctx));
+  route('get', '/navigation', ctx => officeNavigation(ctx));
+  route('get', '/agency', ctx => workspace(ctx));
+  route('get', '/agency/candidate/:key', leaseDraft);
+  route('get', '/agency/summary', ctx => ctx.types.includes('mandate') ? workspace(ctx, true) : {});
+  route('post', '/agency', changeAgency);
+  route('post', '/agency/invite', invite, true);
+  route('post', '/agency/preview', preview, false, true);
+  route('get', '/agency/:key/report', statement);
+  route('get', '/agency/:key/report/:month', statement);
   route('post', '/search', search);
   route('put', '/portfolio', assign, true);
   route('post', '/record', saveRecord);
+  route('get', '/record/:key/contract', (ctx, body, params) => contract(ctx, params.key));
+  route('post', '/record/:key/contract', (ctx, body, params) => contract(ctx, params.key, body || {}));
+  route('post', '/record/:key/signed', (ctx, body, params, file) => contract(ctx, params.key, body, file), false, true);
   route('get', '/record/:key', (ctx, body, params) => history(ctx, params.key));
   route('post', '/record/:key/incident', (ctx, body, params) => incident(ctx, params.key));
   route('post', '/record/:key/agenda', (ctx, body, params) => propose(ctx, params.key, body));

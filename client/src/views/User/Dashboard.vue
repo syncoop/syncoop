@@ -6,6 +6,7 @@
         <UserFirstSteps v-if="ready" :portfolio-size="size" :personal-enabled="personalEnabled" />
       </template>
     </Condominiums>
+    <AgencyPortal v-if="ready" />
     <h3 class="text-headline-large mt-8 mb-5">{{ $t('hoa.title') }}</h3>
     <Hoas :hoas="hoas" />
     <OrganisationTransfer v-if="hoas.length" :organisations="hoas" />
@@ -25,6 +26,7 @@
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import GuidedTour from '@/components/GuidedTour.vue'
+import AgencyPortal from './AgencyPortal.vue'
 import UserFirstSteps from '@/components/UserFirstSteps.vue'
 import OrganisationTransfer from '@/components/OrganisationTransfer.vue'
 import LinkCard from '@/components/LinkCard.vue'
@@ -52,6 +54,7 @@ export default {
     }
   },
   components: {
+    AgencyPortal,
     GuidedTour,
     UserFirstSteps,
     OrganisationTransfer,

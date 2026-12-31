@@ -1,17 +1,20 @@
 <template>
   <v-card class="mb-6 pa-4" variant="outlined" :loading="busy">
     <div class="d-flex align-center mb-3">
-      <h4 class="text-title-large">{{ label('office') }}</h4>
+      <h4 class="text-title-large">{{ label(section || 'office') }}</h4>
       <v-spacer />
       <OfficeSearch v-if="data?.full" :hoa="hoa" />
       <v-btn icon="mdi-refresh" :aria-label="label('refresh')" variant="text" @click="refresh" />
     </div>
     <v-alert v-if="error" type="warning">{{ label('error') }}</v-alert>
     <template v-if="data">
-      <v-row density="compact">
+      <Agency v-if="section === 'workspace'" :office="data" :hoa="hoa" @refresh="refresh" />
+      <template v-else>
+      <v-row v-if="section !== 'portfolio'" density="compact">
         <v-col cols="12" sm="6"><v-autocomplete v-model="condo" :items="condos" item-title="name" item-value="id" :label="label('condo')" clearable density="compact" hide-details /></v-col>
         <v-col cols="12" sm="6"><v-select v-model="person" :items="data.members" item-title="name" item-value="id" :label="label('person')" clearable density="compact" hide-details /></v-col>
       </v-row>
+      <template v-if="section === 'overview'">
       <Indicators v-if="data.full" :ids="condos.filter(c => inScope(c.id)).map(c => c.id)" />
       <v-row density="compact" class="my-3">
         <v-col v-for="tile in tiles" :key="tile.key" cols="6" md="3">
@@ -21,10 +24,7 @@
           </v-card>
         </v-col>
       </v-row>
-      <v-tabs v-model="tab" show-arrows color="primary">
-        <v-tab v-for="key in tabs" :key="key" :value="key">{{ label(key) }}</v-tab>
-      </v-tabs>
-      <v-divider />
+      </template>
       <div v-if="tab === 'portfolio'" class="mt-4">
         <v-alert variant="tonal" class="mb-3">{{ tr('Le rôle habituel reste défini dans les paramètres. Les profils spécialisés ouvrent uniquement les rubriques indiquées du cabinet. Les droits personnels de copropriétaire sont conservés.', 'Regular roles are defined in settings. Specialists only access the indicated office sections. Personal ownership rights remain unchanged.') }}</v-alert>
         <v-select :items="data.members.filter(m => !m.owner)" item-value="id" item-title="name" :label="label('person')" :model-value="profile?.user" @update:model-value="selectProfile" />
@@ -40,9 +40,9 @@
         </template>
       </div>
       <OfficeFees v-else-if="tab === 'fees'" :data="data" :rows="fees" :billed="billed" :hoa="hoa" @refresh="refresh" />
-      <template v-else>
+      <template v-else-if="tab">
         <div class="my-3 d-flex align-center flex-wrap ga-2">
-          <strong>{{ label(tab) }}</strong>
+          <strong v-if="section === 'overview'">{{ label(tab) }}</strong>
           <v-spacer />
           <v-btn v-if="data.write && data.types.includes(tab)" color="primary" prepend-icon="mdi-plus" :disabled="!condos.length" @click="edit()">{{ label('add') }}</v-btn>
         </div>
@@ -58,6 +58,7 @@
         </v-list>
         <p v-else class="text-medium-emphasis">{{ label('empty') }}</p>
       </template>
+      </template>
       <OfficeRecord v-if="selected" :initial="selected" :data="data" :hoa="hoa" @close="selected = null; refresh()" @saved="selected = null; refresh()" />
     </template>
 
@@ -66,13 +67,14 @@
 
 <script setup>
 import { useRoute } from 'vue-router'
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, inject, onMounted, watch } from 'vue'
 import api from '@/services/HOAService'
-import { clean, options, today, useOfficeText } from './officeText'
+import { clean, officeSections, options, today, useOfficeText } from './officeText'
 import Indicators from '@/components/Indicators.vue'
 import OfficeSearch from './OfficeSearch.vue'
 import OfficeRecord from './OfficeRecord.vue'
 import OfficeFees from './OfficeFees.vue'
+import Agency from './Agency.vue'
 
 const props = defineProps({ hoa: { type: String, required: true } })
 const { label, tr, when, euro } = useOfficeText()
@@ -90,7 +92,17 @@ const items = computed(() => data.value.items.filter(r => (!condo.value || condo
 const filterFees = list => list.filter(r => items.value.some(i => i._id === r.key.split(':')[0]))
 const fees = computed(() => filterFees(data.value.fees))
 const billed = computed(() => filterFees(data.value.invoices))
-const tabs = computed(() => [...data.value.types, ...(data.value.full ? ['fees'] : []), ...(data.value.owner ? ['portfolio'] : [])])
+const updateOffice = inject('updateOffice')
+const route = useRoute()
+const section = computed(() => {
+  if (!data.value) return
+  const sections = officeSections(data.value)
+  return sections.includes(route.query.section) ? route.query.section : sections[0]
+})
+watch(section, key => {
+  selected.value = null
+  tab.value = key === 'overview' ? '' : key
+})
 const end = m => m.termination || m.end
 const visits = m => data.value.items.filter(v => v.kind === 'visit' && v.condo === m.condo && v.done && v.date >= m.date && v.date <= end(m)).length
 const tiles = computed(() => {
@@ -129,7 +141,7 @@ async function refresh () {
   error.value = false
   try {
     data.value = await api.office(props.hoa)
-    if (!tab.value) tab.value = data.value.types[0]
+    updateOffice(data.value)
   } catch {
     data.value = null
     error.value = true
@@ -148,7 +160,6 @@ async function saveProfile () {
     await refresh()
   } catch { error.value = true } finally { busy.value = false }
 }
-const route = useRoute()
 watch([() => route.query.mandate, () => !!data.value], ([key]) => {
   const match = key && data.value?.items.find(row => row.kind === 'mandate' && row._id === key)
   if (match) edit(match)

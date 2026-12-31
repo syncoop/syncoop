@@ -5,8 +5,9 @@
       <v-chip :color="signed.length === expected.length ? 'success' : 'primary'">{{ $t('meeting.assembly.sheet_progress', { count: signed.length, total: expected.length }) }}</v-chip>
       <v-btn v-if="canWrite && signed.length === 0" size="small" variant="text" :disabled="sending" @click="stop">{{ $t('meeting.assembly.sheet_stop') }}</v-btn>
     </div>
+    <ListFilter v-model="shown" :items="sheet.people" :texts="person => [person.name, ...person.owners]" scope="attendance" />
     <v-list>
-      <v-list-item v-for="person in sheet.people" :key="person.person" :prepend-icon="person.signature ? 'mdi-check-circle' : 'mdi-account'" :base-color="person.signature ? 'success' : undefined" class="px-0" lines="two">
+      <v-list-item v-for="person in shown" :key="person.person" :prepend-icon="person.signature ? 'mdi-check-circle' : 'mdi-account'" :base-color="person.signature ? 'success' : undefined" class="px-0" lines="two">
         <v-list-item-title class="text-wrap">{{ person.name }} - {{ $t('meeting.assembly.votecount', { count: person.votes, total: assembly.totalweight }) }}</v-list-item-title>
         <v-list-item-subtitle v-if="person.owners.length > 0" class="text-wrap">{{ $t('meeting.assembly.sheet_for', { names: person.owners.join(', ') }) }}</v-list-item-subtitle>
         <v-list-item-subtitle v-if="person.signature" class="text-wrap">{{ $t('sign.signed_on', { date: $datetime(person.signature.date) }) }}</v-list-item-subtitle>
@@ -34,6 +35,7 @@ import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import FormDialog from '@/components/FormDialog.vue'
 import SignaturePadDialog from '@/components/SignaturePadDialog.vue'
+import ListFilter from './ListFilter.vue'
 import SignatureService from '@/services/SignatureService'
 import UIService from '@/services/UIService'
 
@@ -41,6 +43,7 @@ import UIService from '@/services/UIService'
 export default {
   name: 'AssemblySheet',
   components: {
+    ListFilter,
     FormDialog,
     SignaturePadDialog
   },
@@ -50,6 +53,7 @@ export default {
   emits: ['changed'],
   data: () => ({
     sheet: undefined,
+    shown: [],
     sending: false
   }),
   computed: {

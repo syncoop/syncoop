@@ -1,0 +1,1 @@
+Le locataire peut y mettre fin à tout moment, avec un préavis de six mois. Chaque partie peut notifier à l'autre son intention de ne pas le renouveler à son terme, avec le même préavis. Ces notifications sont faites par lettre recommandée avec demande d'avis de réception ou par acte de commissaire de justice.

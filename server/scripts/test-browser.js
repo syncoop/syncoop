@@ -12,6 +12,7 @@ import { MongoClient, ObjectId } from 'mongodb';
 import puppeteer from 'puppeteer';
 import { createInvoicePDF, drawInvoice } from '../test/invoicefile.js';
 import { getCode, getCounter } from '../services/totp.js';
+import { getHalfYear, getNextHalfYear } from '../services/legalrates.js';
 
 // Fixtures use UTC calendar days. Keep the runner, API and browser on the same
 // day, including the hours when Paris has already crossed midnight.
@@ -118,7 +119,7 @@ async function openPage(session = undefined) {
   }
   const settle = async () => {
     await wait(250);
-    await page.waitForNetworkIdle({ idleTime: 250 });
+    await page.waitForNetworkIdle({ idleTime: 250, timeout: 60000 });
     await wait(150);
     if (only !== 'tours' && await page.$('dialog[open] #tour-title')) await page.keyboard.press('Escape');
   };
@@ -177,7 +178,7 @@ async function openPage(session = undefined) {
       await checkLayout();
     },
     press: async (text, ready = settle) => {
-      const element = await find((text) => [...document.querySelectorAll('button, .v-btn, .v-tab')].filter((item) => (item.innerText.trim().toLowerCase() === text.toLowerCase() || item.title === text) && item.offsetParent && !item.disabled).pop(), 'the button ' + text, text);
+      const element = await find((text) => [...document.querySelectorAll('button, .v-btn, .v-tab, .v-navigation-drawer a')].filter((item) => (item.innerText.trim().toLowerCase() === text.toLowerCase() || item.title === text) && item.offsetParent && !item.disabled).pop(), 'the button or link ' + text, text);
       await element.evaluate((item) => item.click());
       await ready();
     },
@@ -690,8 +691,10 @@ async function useOffice(user, call, hoa) {
     building = '/condominium/' + condo._id;
     await call('POST', base + '/office/record', { kind: 'mandate', condo: condo._id, title: 'Forfait annuel', date: YEAR + '-01-01', end: YEAR + '-12-31', annual: 2400, rate: 20, visits: 4, interval: 3 });
     await user.go(base + '/dashboard');
+    await user.press('Mandats');
     await user.expect('Forfait annuel');
     await user.shot('office');
+    await user.press('Suivi du cabinet');
     await user.press('Indicateurs');
     await user.expect('Budget consommé');
     await user.shot('office-indicators');
@@ -736,6 +739,7 @@ async function useOffice(user, call, hoa) {
     await user.press('Enregistrer');
     await user.expect('Visite automnale');
     await user.go('/hoa/' + hoa._id + '/dashboard');
+    await user.press('Mandats');
     await user.expect('Forfait annuel');
     await user.press('Visites');
     await user.expect('Visite automnale');
@@ -745,6 +749,7 @@ async function useOffice(user, call, hoa) {
     await call('POST', base + '/condominium', { condo: { name: 'Parc Nord', region: 'fr', unit_surface: 'meter', unit_money: 'euro' }, estatesets: [{ type: 'building', address }], nbestates: 0, exercise: { fromdate: new Date(YEAR, 0, 1).toISOString() } });
     await user.go(building + '/dashboard');
     await user.go(base + '/dashboard');
+    await user.press('Suivi du cabinet');
     await user.press('Indicateurs');
     await user.expect('Total · EUR');
     await user.expect('Parc Nord');
@@ -1270,9 +1275,8 @@ async function useCondominium(user, call, hoa) {
     await user.expect('Payée');
     await user.shot('plan-admin');
     // A legal rate which was found for the next half-year
-    const next = new Date();
-    next.setUTCMonth(next.getUTCMonth() + 6);
-    await db.collection('legalrates').insertOne({ period: next.getUTCFullYear() + (next.getUTCMonth() < 6 ? '-1' : '-2'), state: 'proposed', rate: 2.6, found: new Date() });
+    const period = getHalfYear(getNextHalfYear(new Date()));
+    await db.collection('legalrates').insertOne({ period, state: 'proposed', rate: 2.6, found: new Date() });
     await user.go('/admin/legalrates');
     await user.expect('À confirmer');
     await user.shot('legal-rates');
@@ -2257,8 +2261,12 @@ try {
   const build = ended(start(client, vite, 'build', '--outDir', path.join(data, 'web')));
   start(server, 'scripts/dev-db.js', String(DB_PORT), path.join(data, 'db'));
   await waitForPort(DB_PORT);
+  const largeDemo = only === 'large' && Number(process.env.PORTFOLIO_SIZE || 300) === 300;
   if (await ended(start(server, 'scripts/dev-seed.js', '--demo')) !== 0) {
     throw new Error('The database is not ready');
+  }
+  if (largeDemo && await ended(start(server, 'scripts/dev-seed.js', '--demo', '--large')) !== 0) {
+    throw new Error('Could not extend the existing demo');
   }
   if (await build !== 0) {
     throw new Error('The client cannot be built');
@@ -2307,6 +2315,149 @@ try {
     await admin.page.reload({ waitUntil: 'networkidle0' });
     await admin.expect('Compte');
     if (/premiers pas|ajouter une clé/i.test(await admin.text())) throw new Error('Completed checklist still visible');
+  } else if (only === 'portfolio') {
+    const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
+    const user = await openPage(JSON.stringify(session));
+    const hoa = await db.collection('hoas').findOne({ name: 'Syndic de démonstration' });
+    for (const base of ['/user', '/hoa/' + hoa._id]) {
+      await user.go(base + '/dashboard');
+      await user.expect('SCI du Rhin');
+      await user.fill('Rechercher', 'RESIDENCE lilas');
+      await user.expect('1 sur 3');
+      await user.press('Mes biens');
+      await user.expect('Deux-pièces meublé');
+      await user.fill('Rechercher', 'chloe meuble');
+      await user.expect('Deux-pièces meublé');
+      if ((await user.text()).includes('Studio de vacances')) throw new Error('Unfiltered properties');
+      await user.fill('Rechercher', 'introuvable');
+      await user.expect('Aucun bien ne correspond');
+      await user.press('Mes structures');
+      await user.expect('1 sur 3');
+      await user.fill('Rechercher', 'introuvable');
+      await user.expect('Aucune structure ne correspond');
+    }
+  } else if (only === 'contract') {
+    const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
+    const user = await openPage(JSON.stringify(session));
+    const call = api(session.accessToken);
+    const hoa = await call('POST', '/hoa', { name: 'Syndic test', address, processing, profile: 'professional', siren: '732829320' });
+    const base = '/hoa/' + hoa._id;
+    const condo = await call('POST', base + '/condominium', { condo: { name: 'Parc Monceau', region: 'fr', unit_surface: 'meter', unit_money: 'euro' }, estatesets: [{ type: 'building', address }], nbestates: 1, exercise: { fromdate: YEAR + '-01-01' } });
+    const m = await call('POST', base + '/office/record', { kind: 'mandate', condo: condo._id, title: 'Forfait annuel', date: YEAR + '-01-01', end: YEAR + '-12-31', annual: 2400, rate: 20, visits: 4, interval: 3 });
+    const url = base + '/office/record/' + m._id + '/contract';
+    const { fields, numeric } = await call('GET', url);
+    const values = Object.fromEntries(Object.keys(Object.assign({}, ...Object.values(fields))).map(key => [key, numeric.includes(key) ? 10 : 'Exemple']));
+    values.meeting = YEAR + '-01-01';
+    const { preview } = await call('POST', url, { version: 1, values });
+    await call('POST', url, { version: 1, values, preview });
+    await user.go(base + '/office?section=mandate');
+    await user.expect('Forfait annuel');
+    await user.page.click('main .v-list-item');
+    await user.press('Contrat de syndic');
+    await user.press('Générer le contrat');
+    await user.page.waitForSelector('iframe[title="Aperçu du contrat"]');
+    await user.page.click('.v-overlay--active:last-child input[type="checkbox"]');
+    await user.press('Archiver dans la GED');
+    const { history } = await call('GET', url);
+    if (history.length !== 2) throw new Error('Missing archived contract');
+    const building = '/condominium/' + condo._id;
+    const [lot] = await call('GET', building + '/estates');
+    await call('POST', building + '/estate/' + lot._id + '/owner', { type: 'user', user: { email: 'alice@example.com' } });
+    const meeting = await call('POST', building + '/meeting/assembly', { label: 'AG', type: 'ordinary', date: day(40) + 'T18:00:00Z' });
+    const assembly = building + '/meeting/assembly/' + meeting._id;
+    await call('POST', base + '/office/record/' + m._id + '/agenda', { assembly: meeting._id, version: 1 });
+    await call('PUT', assembly + '/state', { state: 'published' });
+    await call('POST', assembly + '/convocation', { contract: history[0]._id });
+    const { participants } = await call('GET', assembly);
+    for (const suffix of ['', '?owner=' + participants[0].owner]) {
+      await user.go('/pdf' + building + '/meeting/' + meeting._id + '/convocation' + suffix);
+      await user.page.waitForSelector('#convocation .contract');
+      await user.expect(history[0].model + ' · v2');
+    }
+  } else if (only === 'large') {
+    const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
+    const user = await openPage(JSON.stringify(session));
+    const call = api(session.accessToken);
+    const hoa = await db.collection('hoas').findOne({ name: 'Syndic de démonstration' });
+    const size = Number(process.env.PORTFOLIO_SIZE || 300);
+    const base = '/hoa/' + hoa._id;
+    const condo = largeDemo ? await db.collection('condominiums').findOne({ name: 'Grand Parc' }) : await call('POST', base + '/condominium', { condo: { name: 'Grand Parc', region: 'fr', unit_surface: 'meter', unit_money: 'euro' },
+      estatesets: [{ type: 'building', address }], nbestates: size, exercise: { fromdate: new Date(YEAR, 0, 1).toISOString() } });
+    const company = await db.collection('condominiums').findOne({ name: 'SCI du Rhin' });
+    const building = { _id: new ObjectId(), condo: company._id, label: 'Grande résidence', address };
+    await db.collection('scibuildings').insertOne(building);
+    const properties = Array.from({ length: size }, (_, i) => ({ _id: new ObjectId(), condo: company._id, label: 'Logement ' + (i + 1), type: 'dwelling', building: building._id }));
+    await db.collection('sciproperties').insertMany(properties);
+    const example = await db.collection('scileases').findOne({ condo: company._id });
+    await db.collection('scileases').insertMany(properties.map((property, i) => ({
+      ...example, _id: new ObjectId(), property: property._id, num: i + 100, tenants: [{ firstname: 'Lou', lastname: 'Test' + (i + 1) }]
+    })));
+    const sci = '/condominium/' + company._id;
+    const checkTable = async () => {
+      await user.page.waitForFunction(() => document.querySelectorAll('main .v-table tbody tr').length === 25, { timeout: 8000 });
+    };
+    await user.go('/condominium/' + condo._id + '/details');
+    await checkTable();
+    await user.fill('Rechercher', String(size));
+    await user.expect('1 sur ' + size);
+    if (largeDemo) {
+      await user.go('/hoa/' + condo.hoa + '/dashboard');
+      await user.press('Suivi du cabinet');
+      await user.expect('300');
+      await user.press('Mandats');
+      await user.expect('Ajouter');
+      await user.press('Visites');
+      await user.expect('Contrôle des accès aux trois bâtiments');
+      await user.shot('large-office');
+    }
+    await user.go(base + '/dashboard');
+    await user.press('Mes biens');
+    await user.expect('Grande résidence');
+    await user.fill('Rechercher', 'Logement ' + size);
+    await user.expect('Grande résidence');
+    if (await user.page.$('main .v-expansion-panel-title')) throw new Error('Large building exposes its lots');
+    await user.go(sci + '/building/' + building._id);
+    await checkTable();
+    await user.fill('Rechercher', 'Test' + size);
+    await user.expect('Logement ' + size);
+    await user.go(sci + '/rentals');
+    await user.fill('Rechercher', 'Test' + size);
+    await user.expect('Logement ' + size);
+    await user.press('Cartes');
+    await user.page.reload({ waitUntil: 'networkidle0' });
+    await user.page.waitForSelector('main .card-grid .v-card');
+    await user.press('Tableau');
+    await user.go(sci + '/details?tab=properties&property=' + properties.at(-1)._id);
+    await user.page.waitForSelector('#property-' + properties.at(-1)._id);
+  } else if (only === 'agency') {
+    const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
+    const user = await openPage(JSON.stringify(session));
+    const call = api(session.accessToken);
+    const hoa = await call('POST', '/hoa', { name: 'Agence test', address, processing, profile: 'professional', siren: '732829320', activities: ['management', 'letting'] });
+    const base = '/hoa/' + hoa._id;
+    const created = await call('POST', base + '/sci', { name: 'SCI du Parc', company: { regime: 'is', siren: '732829320', capital: 1000, manager: 'Camille Test', address }, exercise: { fromdate: YEAR + '-01-01' }, associates: [{ firstname: 'Camille', lastname: 'Test', email: 'manager@example.com', shares: 100 }] });
+    const property = await call('POST', '/condominium/' + created._id + '/sci/property', { label: 'Appartement', type: 'dwelling' });
+    await user.go(base + '/dashboard');
+    await user.press('Espace agence');
+    await user.press('Contacts · 0');
+    await user.press('Ajouter');
+    await user.fill('Intitulé', 'Camille');
+    await user.fill('email', 'camille@example.org');
+    await user.press('Enregistrer');
+    await user.expect('camille@example.org');
+    const endpoint = base + '/office/agency';
+    const contact = (await call('GET', endpoint)).rows[0]._id;
+    await call('POST', endpoint, [{ kind: 'mandate', data: { condo: created._id, property: property._id, contact, label: 'G-100', date: '2020-01-01', end: '2099-12-31', basisPoints: 700 } }]);
+    await user.page.reload({ waitUntil: 'networkidle0' });
+    await user.press('Mandats locatifs · 1');
+    await user.page.click('.v-expansion-panel-title');
+    await user.press('Encaissement');
+    await user.fill('Référence bancaire unique', 'BANK-001');
+    await user.fill('Montant (€)', '950');
+    await user.fill('Dont charges (€)', '100');
+    await user.press('Enregistrer');
+    await user.expect('890,50');
+    await user.shot('agency-mandates');
   } else if (only === 'tours') {
     const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
     const user = await openPage(JSON.stringify(session));

@@ -17,7 +17,7 @@ import { useLangStore } from './store/lang'
 import './assets/scss/syncoop.scss'
 import './assets/scss/brick.scss'
 
-if (!publicContent) document.title = config.VITE_TITLE
+if (!document.querySelector('link[rel="canonical"]')) document.title = config.VITE_TITLE
 if (profile) {
   const robots = document.createElement('meta')
   robots.name = 'robots'

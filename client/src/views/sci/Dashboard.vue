@@ -1,5 +1,9 @@
 <template>
   <div>
+    <v-card v-if="exampleOffice" variant="outlined" class="mb-6 pa-4">
+      <h2 class="text-headline-small">{{ exampleOffice.agency.brand }}</h2>
+      <Agency :office="exampleOffice" :hoa="condoid" />
+    </v-card>
     <div class="d-flex align-center ga-2 mb-5">
       <h3 data-tour="entity" class="text-headline-large">{{ condoStore.properties.name }}</h3>
       <GuidedTour :key="condoid" :tour="isOwner ? 'rental' : 'sci'" />
@@ -46,12 +50,15 @@ import CondominiumService from '@/services/CondominiumService'
 import { formatAmount } from '@/plugins/format'
 import sci from '@/utils/sci'
 import InvestorPanel from '@/components/sci/InvestorPanel.vue'
+import { demo } from '@/demo'
+import Agency from '../HOA/Agency.vue'
 import { useAuthStore } from '@/store/auth'
 
 export default {
   name: 'SCIDashboard',
   mixins: [sci],
   components: {
+    Agency,
     InvestorPanel,
     ReferenceDocuments,
     ContactSharing,
@@ -61,6 +68,7 @@ export default {
     Suggestions
   },
   data: () => ({
+    exampleOffice: demo.office,
     choices: {},
     overview: {},
     suggestions: [],

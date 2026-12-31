@@ -61,31 +61,33 @@
       </v-tabs-window-item>
 
       <v-tabs-window-item value="properties">
-        <v-card v-for="building in buildings" :key="building._id" :id="'building-' + building._id" class="mb-6" variant="outlined">
-          <v-card-title><router-link :to="'/condominium/' + condoid + '/building/' + building._id">{{ building.label }}</router-link></v-card-title>
-          <v-card-subtitle v-if="building.address">{{ building.address.street }}, {{ building.address.postalcode }} {{ building.address.city }}</v-card-subtitle>
+        <v-card v-for="{ building, lots } in propertyGroups" :key="building?._id || 'other'" :id="building && 'building-' + building._id" class="mb-6" :variant="building ? 'outlined' : 'flat'">
+          <template v-if="building">
+            <v-card-title><router-link :to="'/condominium/' + condoid + '/building/' + building._id">{{ building.label }}</router-link></v-card-title>
+            <v-card-subtitle v-if="building.address">{{ building.address.street }}, {{ building.address.postalcode }} {{ building.address.city }}</v-card-subtitle>
+          </template>
+          <h4 v-else-if="buildings.length" class="text-title-large mb-4">{{ $t('sci.building.others') }}</h4>
           <v-card-text>
-            <p v-if="building.note" class="mb-4 text-pre-line">{{ building.note }}</p>
-            <v-row>
-              <v-col cols="12" sm="6" v-for="property in getLots(building)" :key="property._id" :id="'property-' + property._id" :class="{ 'bg-surface-variant': $route.query.property === property._id }">
-                <PropertyCard :condoid="condoid" :property="property" :part="getPart(building, property)" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" :privateFiles="privateFiles" @files="loadPrivateFiles" @owners="tab = 'associates'" />
-              </v-col>
-            </v-row>
-            <p v-if="getLots(building).length === 0">{{ $t('sci.building.empty') }}</p>
+            <p v-if="building?.note" class="mb-4 text-pre-line">{{ building.note }}</p>
+            <PortfolioList v-if="lots.length" :items="lots" preference="properties" :scope="'properties-' + (building?._id || 'other')" :focus="$route.query.property" :texts="propertyTexts" :columns="['sci.property', 'sci.type', 'sci.area']">
+              <template #property="{ item }">{{ item.label }}</template>
+              <template #type="{ item }">{{ $t('sci.type_' + item.type) }}</template>
+              <template #area="{ item }">{{ item.area ? item.area + ' m²' : '—' }}</template>
+              <template #card="{ item: property }">
+                <div :id="'property-' + property._id" :class="{ 'bg-surface-variant': $route.query.property === property._id }">
+                  <PropertyCard :condoid="condoid" :property="property" :part="building ? getPart(building, property) : undefined" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" :privateFiles="privateFiles" @files="loadPrivateFiles" @owners="tab = 'associates'" />
+                </div>
+              </template>
+            </PortfolioList>
+            <p v-else>{{ $t('sci.building.empty') }}</p>
           </v-card-text>
-          <v-card-actions v-if="canWrite">
+          <v-card-actions v-if="building && canWrite">
             <v-btn color="primary" variant="text" @click="editProperty(undefined, building)">{{ $t('sci.property_add') }}</v-btn>
             <v-btn variant="text" @click="$refs.lots.open(building)">{{ $t('sci.building.join') }}</v-btn>
             <v-btn variant="text" @click="editBuilding(building)">{{ $t('sci.building.edit') }}</v-btn>
-            <v-btn v-if="getLots(building).length === 0" variant="text" @click="askRemoval(building.label, '/building/' + building._id)">{{ $t('form.remove') }}</v-btn>
+            <v-btn v-if="lots.length === 0" variant="text" @click="askRemoval(building.label, '/building/' + building._id)">{{ $t('form.remove') }}</v-btn>
           </v-card-actions>
         </v-card>
-        <h4 v-if="buildings.length > 0 && getLots().length > 0" class="text-title-large mb-4">{{ $t('sci.building.others') }}</h4>
-        <v-row>
-          <v-col cols="12" sm="6" v-for="property in getLots()" :key="property._id" :id="'property-' + property._id" :class="{ 'bg-surface-variant': $route.query.property === property._id }">
-            <PropertyCard :condoid="condoid" :property="property" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" :privateFiles="privateFiles" @files="loadPrivateFiles" @owners="tab = 'associates'" />
-          </v-col>
-        </v-row>
         <template v-if="canWrite">
           <v-btn class="mt-4 mr-2" color="primary" @click="editProperty()">{{ $t('sci.property_add') }}</v-btn>
           <v-btn class="mt-4" color="primary" variant="tonal" prepend-icon="mdi-office-building" @click="$refs.lots.open()">{{ $t('sci.building.add') }}</v-btn>
@@ -160,6 +162,7 @@ import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import PrivateFiles from '@/components/sci/PrivateFiles.vue'
 import PropertyCard from '@/components/sci/PropertyCard.vue'
+import PortfolioList from '@/components/PortfolioList.vue'
 import AssociatesTable from '@/components/sci/AssociatesTable.vue'
 import OwnerAccounts from '@/components/sci/OwnerAccounts.vue'
 import ShareKeys from '@/components/ShareKeys.vue'
@@ -180,6 +183,7 @@ export default {
     BookletDialog,
     PrivateFiles,
     PropertyCard,
+    PortfolioList,
     BuildingLots,
     FormDialog,
     MoneyValue,
@@ -202,6 +206,15 @@ export default {
     scheduleKeys: ['capital', 'interest', 'insurance', 'total', 'remaining']
   }),
   computed: {
+    propertyGroups () {
+      const groups = new Map(this.buildings.map(building => [building._id, { building, lots: [] }]))
+      const other = { lots: [] }
+      for (const property of this.properties) {
+        const group = groups.get(property.building) || other
+        group.lots.push(property)
+      }
+      return [...groups.values(), ...(other.lots.length ? [other] : [])]
+    },
     alreadyLinked () {
       const userid = useAuthStore().user?._id
       return !userid || this.associates.some(person => person.user === userid)
@@ -374,9 +387,9 @@ export default {
         save: values => SCIService.post(this.condoid, '/move', { ...values, right: values.from && values.to ? values.right : 'full' })
       })
     },
-    /** Properties of a building, or the ones without building. */
-    getLots (building = undefined) {
-      return this.properties.filter(property => building ? property.building === building._id : !this.buildings.some(({ _id }) => _id === property.building))
+    propertyTexts (property) {
+      const { street, postalcode, city } = property.address || {}
+      return [property.label, this.$t('sci.type_' + property.type), street, postalcode, city]
     },
     /** Percent of the building. */
     getPart ({ key }, { _id }) {

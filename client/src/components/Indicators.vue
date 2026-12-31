@@ -103,7 +103,7 @@ const failed = ref(false)
 const headers = computed(() => [label('condo'), label('arrears'), tr('Solde bancaire', 'Bank balance'), tr('Budget consommé', 'Budget used'), tr('Factures à traiter', 'Invoices for review'), tr('AG en brouillon', 'Draft meetings'), tr('Incidents · jours', 'Incidents · days'), tr('Échéances à 90 j', 'Due in 90 days')])
 const kinds = computed(() => ({ contract: tr('Fin du contrat', 'Contract end'), notice: tr('Préavis', 'Notice deadline'), mandate: tr('Fin du mandat', 'Mandate end') }))
 const link = (r, path) => profile && !demo.pages.includes(path.split('?')[0]) ? undefined : '/condominium/' + r.id + '/' + path
-const dates = computed(() => rows.value.flatMap(r => (r.deadlines || []).map(d => ({ ...d, name: r.name, to: d.office ? '/hoa/' + d.office + '/dashboard?mandate=' + d.key : link(r, d.type === 'mandate' ? 'details?tab=governance' : 'suppliers') }))).sort((a, b) => a.date.localeCompare(b.date)))
+const dates = computed(() => rows.value.flatMap(r => (r.deadlines || []).map(d => ({ ...d, name: r.name, to: d.office ? '/hoa/' + d.office + '/office?section=mandate&mandate=' + d.key : link(r, d.type === 'mandate' ? 'details?tab=governance' : 'suppliers') }))).sort((a, b) => a.date.localeCompare(b.date)))
 const money = (r, v) => v == null ? '—' : new Intl.NumberFormat(lang.language, { style: 'currency', currency: r.currency }).format(v)
 const ratio = (a, b) => b ? (100 * a / b).toLocaleString(lang.language, { maximumFractionDigits: 1 }) + ' %' : '—'
 const average = r => r.resolved ? Math.round(r.days * 10 / r.resolved) / 10 : '—'

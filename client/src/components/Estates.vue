@@ -1,7 +1,7 @@
 <template>
   <div>
     <v-alert v-if="!readOnly && missingShares.length > 0" type="warning" color="orange-darken-4" variant="tonal" class="ma-2">
-      {{ $t('estate.shares.missing', { nums: missingShares.join(', ') }) }}
+      {{ $t('estate.shares.missing', { nums: missingShares.slice(0, 12).join(', ') + (missingShares.length > 12 ? '… (' + missingShares.length + ')' : '') }) }}
       <template v-slot:append>
         <v-btn color="primary" size="small" @click="$refs.shares.open()">{{ $t('estate.shares.fill') }}</v-btn>
       </template>
@@ -12,6 +12,8 @@
     </v-alert>
     <div v-if="canGroup && selected.length" class="d-flex align-center flex-wrap ga-2 ma-2">
       <strong>{{ $t('estate.shares.selected', { count: selected.length, sum: selectedTotal }) }}</strong>
+      <v-btn size="small" variant="text" @click="exportSelection">{{ $t('auditLog.export') }}</v-btn>
+      <v-btn size="small" variant="text" @click="selected = []">{{ $t('form.cancel') }}</v-btn>
       <span v-if="balance !== null">{{ $t('accounting.balance.title') }} <MoneyValue :value="balance" /></span>
       <v-spacer />
       <v-btn v-if="selected.length > 1 && !wholeGroup" prepend-icon="mdi-link" :disabled="busy" @click="group(false)">{{ $t('estate.shares.link') }}</v-btn>
@@ -19,7 +21,8 @@
       <v-btn color="primary" :disabled="busy" :to="{ path: getEstateLink(selected[0]) + '/owner', query: { lots: selected.join(',') } }">{{ $t('estate.changeowner') }}</v-btn>
     </div>
     <FormDialog ref="confirmGuests" />
-    <v-data-table v-model="selected" :show-select="canGroup" item-value="_id" :headers="headers" :items="estates" :sort-by="[{ key: 'fullname' }]">
+    <ListFilter v-model="shown" :items="estates" :texts="estateTexts" :selects="filters" />
+    <v-data-table v-model="selected" :show-select="canGroup" item-value="_id" :headers="headers" :items="shown" :items-per-page="25" :sort-by="[{ key: 'fullname' }]">
       <template v-slot:item.num="{ item }">
         {{ item.num }} <span v-if="item.type" class="text-medium-emphasis">({{ $t('estate.type_' + item.type) }})</span>
       </template>
@@ -59,6 +62,8 @@
 
 <script>
 import { getSum } from '@/utils/shares'
+import ListFilter from './ListFilter.vue'
+import { csv } from '@/views/HOA/officeText'
 import { mapStores } from 'pinia'
 import { useCondoStore } from '@/store/condo'
 import FormDialog from '@/components/FormDialog.vue'
@@ -72,6 +77,7 @@ export default {
   name: 'Estates',
   components: {
     EstateSharesDialog,
+    ListFilter,
     FormDialog,
     ImportDialog,
     MoneyValue
@@ -79,6 +85,8 @@ export default {
   props: ['condoid', 'estatesetid', 'readOnly'],
   data: () => ({
     estates: [],
+    shown: [],
+    buildings: [],
     selected: [],
     busy: false,
     headers: []
@@ -116,6 +124,33 @@ export default {
     ...mapStores(useCondoStore),
     canGroup () {
       return !this.readOnly && !this.estatesetid && !this.condoStore.isSCI
+    },
+    filters () {
+      const filters = []
+      if (this.buildings.length > 1) filters.push({
+        key: 'building', label: this.$t('estateset.title'),
+        items: this.buildings.map(({ _id, label, address }, i) => ({
+          value: _id, label: [label, address?.street, address?.city].filter(Boolean).join(' · ') || this.$t('estateset.numbered', { number: i + 1 })
+        })),
+        test: (row, value) => row.estateset === value
+      })
+      const types = [...new Set(this.estates.map(e => e.type).filter(Boolean))]
+      if (types.length > 1) filters.push({
+        key: 'type', label: this.$t('estate.type'), items: types.map(value => ({ value, label: this.$t('estate.type_' + value) })),
+        test: (row, value) => row.type === value
+      })
+      const flags = []
+      if (this.missingShares.length) flags.push('missingShares')
+      if (this.estates.some(row => Number.isFinite(row.refs?.account?.balance?.current))) flags.push('hasDebt', 'settled', 'credit')
+      if (flags.length) filters.push({
+        key: 'status', label: this.$t('home.status'), items: flags.map(value => ({ value, label: this.$t('home.' + value) })),
+        test: (row, value) => {
+          if (value === 'missingShares') return !(Number(row.fraction) > 0)
+          const balance = row.refs?.account?.balance?.current
+          return Number.isFinite(balance) && (value === 'hasDebt' ? balance < 0 : value === 'credit' ? balance > 0 : balance === 0)
+        }
+      })
+      return filters
     },
     groups () {
       const groups = {}
@@ -166,6 +201,16 @@ export default {
     }
   },
   methods: {
+    estateTexts (row) {
+      const owner = row.refs?.owner?.contact
+      return [String(row.num), owner?.firstname, owner?.lastname, row.type && this.$t('estate.type_' + row.type)]
+    },
+    exportSelection () {
+      csv([[this.$t('estate.num'), this.$t('estate.owner'), this.$t('accounting.balance.title')], ...this.selection.map(row => {
+        const owner = row.refs?.owner?.contact
+        return [row.num, [owner?.firstname, owner?.lastname].filter(Boolean).join(' '), row.refs?.account?.balance?.current]
+      })])
+    },
     async group (unlink) {
       this.busy = true
       const ids = [...this.selected]
@@ -193,9 +238,12 @@ export default {
     },
     getEstates () {
       return CondominiumService.getEstates(this.condoid, this.estatesetid).then(
-        (estates) => {
+        async (estates) => {
           this.selected = []
           this.estates = estates
+          if (!this.estatesetid && new Set(estates.map(e => e.estateset).filter(Boolean)).size > 1) {
+            this.buildings = await CondominiumService.getEstatesets(this.condoid).catch(() => [])
+          }
         },
         UIService.showRestError
       )

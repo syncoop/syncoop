@@ -23,6 +23,12 @@
 	handle @calendars {
 		import backend
 	}
+	@oldDemo path /fr/demonstration /fr/demonstration/ /fr/demonstration/index.html
+	redir @oldDemo /fr/ 301
+	@home path /home /home/
+	rewrite @home /index.html
+	@info path /about /help
+	rewrite @info {path}.html
 	@french path /fr /fr/*
 	handle @french {
 		root * /srv
@@ -34,7 +40,7 @@
 		header @assets Cache-Control "public, max-age=31536000, immutable"
 		@pages not path /assets/*
 		header @pages Cache-Control no-cache
-		try_files {path} /index.html
+		try_files {path} /app.html
 		file_server
 	}
 }

@@ -1,3 +1,4 @@
+import { candidates, printedContract } from '../../services/syndic/contract.js';
 import { estimateShares } from '../../services/assemblyestimates.js';
 import GovernanceService, { governance } from '../../services/GovernanceService.js';
 import { listTemplates, saveTemplate, deleteTemplate, addTemplate } from '../../services/ResolutionLibrary.js';
@@ -361,6 +362,11 @@ export default function (app, container) {
   management('post', '/assembly/:itemid/library/:template', (condo, { itemid, template }) => addTemplate(container, condo, itemid, template), { action: 'updated' });
 
   const papers = createRouter(app, container, 'meeting/assembly', 'assembly');
+  papers('get', '/:itemid/contracts', async (condo, { itemid }) => {
+    const projects = await candidates(await assemblies.getById(condo._id, itemid));
+    return projects.map(({ _id, name }) => ({ _id, name }));
+  });
+  papers('get', '/:itemid/contract', async (condo, { itemid }) => printedContract(await assemblies.getById(condo._id, itemid)));
   const service = container.get('assemblypaper');
   papers('get', '/:itemid/papers', (condo, { itemid, reader }) => service.getAll(condo, itemid, reader), { everybody: true });
   papers('put', '/:itemid/papers', (condo, { itemid, body }) => service.save(condo, itemid, body), { action: 'updated' });

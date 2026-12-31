@@ -1,4 +1,5 @@
 import { inspectContract } from './leaseimport.js';
+import { readTemplate, render } from './templates.js';
 import * as sci from '../db/sci.js';
 import { roundAmount } from './AccountingService.js';
 import { InvalidRequestError, RuleError } from './errors.js';
@@ -11,6 +12,31 @@ const NAMES = {
   insurance: "Demande d'attestation d'assurance", guarantee: 'Acte de cautionnement', inspection: 'État des lieux'
 };
 const MAX_TEXT = 5000;
+
+const clauses = {
+  preavisCourt: readTemplate('rental/fr/preavis-court').body,
+  etudiant: readTemplate('rental/fr/etudiant').body,
+  mobilite: readTemplate('rental/fr/mobilite').body,
+  dureeMobilite: readTemplate('rental/fr/duree-mobilite').body,
+  mobilier: readTemplate('rental/fr/mobilier').body,
+  reconductionMeuble: readTemplate('rental/fr/reconduction-meuble').body,
+  reconductionVide: readTemplate('rental/fr/reconduction-vide').body,
+  travauxLogement: readTemplate('rental/fr/travaux-logement').body,
+  depotMobilite: readTemplate('rental/fr/depot-mobilite').body,
+  solidarite: readTemplate('rental/fr/solidarite').body,
+  cheque: readTemplate('rental/fr/cheque').body,
+  assurance: readTemplate('rental/fr/assurance').body,
+  stationnement: readTemplate('rental/fr/stationnement').body,
+  parkingIndependant: readTemplate('rental/fr/parking-independant').body,
+  residenceSecondaire: readTemplate('rental/fr/residence-secondaire').body,
+  inventaire: readTemplate('rental/fr/inventaire').body,
+  resiliationLibre: readTemplate('rental/fr/resiliation-libre').body,
+  congeProfessionnel: readTemplate('rental/fr/conge-professionnel').body,
+  derogatoire: readTemplate('rental/fr/derogatoire').body,
+  travauxCommerce: readTemplate('rental/fr/travaux-commerce').body,
+  resiliationCommerce: readTemplate('rental/fr/resiliation-commerce').body,
+  resiliationLogement: readTemplate('rental/fr/resiliation-logement').body
+};
 
 /** Contracts, letters and inspections of a lease: the figures come from the lease, and stay as they were on that day. */
 export default class LeaseLetterService {
@@ -33,7 +59,12 @@ export default class LeaseLetterService {
     const property = lease && await sci.properties.getById(condo._id, lease.property);
     const inspection = letter.inspection && await sci.inspections.getById(condo._id, letter.inspection);
     const previous = inspection?.type === 'out' && (await sci.inspections.getAll(condo._id, { lease: letter.lease, type: 'in' }, { date: -1 }))[0];
-    return { ...letter, lease, property, inspection, previous: previous || undefined };
+    const result = { ...letter, lease, property, inspection, previous: previous || undefined };
+    if (letter.kind === 'lease') {
+      const depot = lease.kind === 'mobility' ? '' : ', ou pour non-versement du dépôt de garantie';
+      result.clauses = { ...clauses, resiliationLogement: render(clauses.resiliationLogement, { depot }) };
+    }
+    return result;
   }
 
   /** The texts written by the user, and nothing else. */

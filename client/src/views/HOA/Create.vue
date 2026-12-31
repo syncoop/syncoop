@@ -10,6 +10,7 @@
               <v-text-field autocomplete="organization" v-model="form.name" :disabled="sending" :label="$t('hoa.name')"
               :rules="$rules('required', $t('hoa.name'))" required></v-text-field>
             </div>
+            <OrganisationProfile v-model="form" :disabled="sending" creating />
             <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-4">
               <span class="text-medium-emphasis">{{ $t('hoa.address') }}</span>
               <ProfileAddress :disabled="sending" @load="form.address = $event" />
@@ -34,6 +35,7 @@
 <script>
 import Address from '../../components/form/Address.vue'
 import ProfileAddress from '@/components/form/ProfileAddress.vue'
+import OrganisationProfile from '@/components/form/OrganisationProfile.vue'
 import LegalAcceptance from '@/components/LegalAcceptance.vue'
 import HOAService from '../../services/HOAService'
 import UIService from '@/services/UIService'
@@ -42,6 +44,7 @@ export default {
   name: 'HOACreate',
   components: {
     Address,
+    OrganisationProfile,
     LegalAcceptance,
     ProfileAddress
   },

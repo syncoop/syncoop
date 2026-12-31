@@ -1,0 +1,32 @@
+import { posting, totals } from '../services/agencyRules.js';
+
+export function agencyExample(condo, properties) {
+  const office = {
+    agency: { brand: 'Agence des Tilleuls', activities: ['management', 'letting'] },
+    members: [{ id: 'manager', name: 'Lou Martin' }],
+    entities: [{ id: condo, type: 'sci', name: 'Locations de Chloé' }],
+    owner: false, write: false, example: true
+  };
+  const mandate = { _id: 'mandate', kind: 'mandate', label: 'G-104', property: properties[0]._id, contact: 'owner',
+    date: '2025-01-01', end: '2027-12-31', basisPoints: 700 };
+  const movements = [];
+  for (const [kind, line] of [
+    ['receipt', { amount: 95000, charges: 10000, label: 'Loyer de juin', date: '2026-06-05' }],
+    ['expense', { amount: 12000, label: 'Plomberie', date: '2026-06-08' }],
+    ['reserve', { amount: 77050 }]
+  ]) {
+    const entry = posting(kind, { mandate: mandate._id, ...line }, mandate, movements, '2026-06-10');
+    movements.push({ ...entry, _id: kind, sequence: movements.length + 1 });
+  }
+  mandate.balance = totals(movements);
+  const rows = [
+    mandate,
+    { kind: 'contact', _id: 'owner', label: 'Chloé Bernard', email: 'chloe@example.org' },
+    { kind: 'contact', _id: 'applicant', label: 'Tom Petit', email: 'tom@example.org' },
+    { kind: 'listing', _id: 'listing', stage: 'open', label: 'Maison avec jardin', rent: 110000, property: properties[1]._id },
+    { kind: 'candidate', _id: 'application', stage: 'visit', contact: 'applicant', listing: 'listing', date: '2026-06-12' },
+    { kind: 'task', _id: 'appointment', stage: 'open', label: 'Visite avec Tom Petit', person: 'manager', date: '2026-06-12', time: '14:30' },
+    { kind: 'message', _id: 'message', label: 'Intervention terminée', contact: 'owner', note: 'Le plombier a réparé la fuite le 8 juin.' }
+  ].map(row => ({ ...row, condo, at: '2026-06-10' }));
+  return { office, workspace: { rows, properties, movements } };
+}

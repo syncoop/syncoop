@@ -128,6 +128,14 @@ describe('Expenses', () => {
   const summary = (list) => list.map((entry) => [day(entry.date), entry.splits[0].debit]);
   const confirm = (entry) => api('PUT', c.base + '/accounting/entry/' + entry._id + '/state', { token, body: { state: 'confirmed' } });
 
+  for (const type of ['once', 'monthly']) {
+    it('Should include the last evening of the exercise for a ' + type + ' expense', async () => {
+      const last = day(exercise.todate);
+      await create({ fromdate: last + 'T20:00:00.000Z', todate: last + 'T23:59:59.999Z', frequency: { type, factor: 1 } });
+      expect(summary(await entries('invoice'))).to.deep.equal([[last, 100]]);
+    });
+  }
+
   it('Should recreate all the entries when nothing is paid', async () => {
     const expense = await create();
     expect(await entries()).to.have.length(16);

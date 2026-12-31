@@ -11,8 +11,10 @@
     <v-progress-linear v-if="!loaded && !failed" indeterminate />
     <v-alert v-if="failed" type="warning">{{ $t('error.dataloading') }}</v-alert>
     <UserProperties v-if="tab === 'assets' && loaded" :structures="condos" :managed="!!hoaid" />
+    <ListFilter v-if="loaded && tab === 'structures'" v-model="shown" :items="allStructures" :texts="structureTexts" :selects="typeFilter" :min="0" />
+    <p v-if="loaded && tab === 'structures' && allStructures.length && !shown.length" class="mb-4">{{ $t('home.noMatchingStructures') }}</p>
     <div v-show="tab === 'structures'" class="card-grid">
-      <LinkCard v-for="condo in condos" :key="condo._id" :title="condo.name" :text="getEntityLabel($t, condo)" :icon="getIcon(condo)" :to="'/condominium/' + condo._id">
+      <LinkCard v-for="condo in visibleStructures" :key="condo._id" :title="condo.name" :text="getEntityLabel($t, condo)" :icon="getIcon(condo)" :to="'/condominium/' + condo._id">
         <template v-if="condo.cover" v-slot:media="{ to }"><BuildingPicture :to="to" :condoid="condo._id" :target="condo.cover.target" :picture="condo.cover" :height="140" /></template>
       </LinkCard>
       <LinkCard data-tour="new-condominium" v-if="isOwner || personalEnabled" :title="$t('condo.new.title')" :text="$t('condo.new.description', { rental: $t('sci.owner.new.title') })" icon="mdi-plus" :to="hoaid ? '/hoa/' + hoaid + '/create' : '/user/create/condominium'" :action="$t('form.create')" />
@@ -20,10 +22,10 @@
       <LinkCard data-tour="new-owner" v-if="isOwner || !hoaid" :title="$t('sci.owner.new.title')" :text="$t('sci.owner.new.description')" icon="mdi-plus" :to="(hoaid ? '/hoa/' + hoaid + '/create-owner' : '/user/create/owner')" :action="$t('form.create')" />
     </div>
 
-    <template v-if="tab === 'structures' && archives.length > 0">
+    <template v-if="tab === 'structures' && visibleArchives.length > 0">
       <h4 class="text-headline-small mt-8 mb-2">{{ $t('books.archived') }}</h4>
       <v-list>
-        <v-list-item v-for="condo in archives" :key="condo._id" :title="condo.name" :subtitle="getEntityLabel($t, condo)">
+        <v-list-item v-for="condo in visibleArchives" :key="condo._id" :title="condo.name" :subtitle="getEntityLabel($t, condo)">
           <template v-slot:append>
             <v-btn v-if="authStore.status.isAdmin" variant="text" :to="'/condominium/' + condo._id">{{ $t('form.view') }}</v-btn>
             <v-btn v-if="isOwner" variant="text" color="primary" @click="restore(condo)">{{ $t('books.restore') }}</v-btn>
@@ -38,6 +40,7 @@
 import BuildingPicture from '@/components/BuildingPicture.vue'
 import UserProperties from '@/components/UserProperties.vue'
 import LinkCard from '@/components/LinkCard.vue'
+import ListFilter from '@/components/ListFilter.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import HOAService from '../services/HOAService'
@@ -48,6 +51,7 @@ import { getEntityIcon, getEntityLabel } from '@/utils/sci'
 export default {
   components: {
     UserProperties,
+    ListFilter,
     BuildingPicture,
     LinkCard
   },
@@ -58,10 +62,28 @@ export default {
     loaded: false,
     failed: false,
     condos: [],
+    shown: [],
     archives: []
   }),
   computed: {
     ...mapStores(useAuthStore),
+    allStructures () {
+      return [...this.condos, ...this.archives]
+    },
+    visibleStructures () {
+      return this.shown.filter(c => !c.archived)
+    },
+    visibleArchives () {
+      return this.shown.filter(c => c.archived)
+    },
+    typeFilter () {
+      const types = [...new Set(this.allStructures.map(c => getEntityLabel(this.$t, c)))]
+      return types.length < 2 ? [] : [{
+        key: 'type', label: this.$t('home.structureType'),
+        items: types.map(label => ({ label, value: label })),
+        test: (c, value) => getEntityLabel(this.$t, c) === value
+      }]
+    },
     hoaid () {
       return this.hoa?._id
     },
@@ -71,6 +93,9 @@ export default {
     }
   },
   methods: {
+    structureTexts (c) {
+      return [c.name, getEntityLabel(this.$t, c), c.siren, c.company?.siren, c.archived ? this.$t('books.archived') : '']
+    },
     getEntityLabel,
     getIcon: getEntityIcon,
     async loadArchives () {

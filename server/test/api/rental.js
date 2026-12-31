@@ -18,6 +18,19 @@ describe('Rentals of an SCI', () => {
   const tenants = [{ firstname: 'Tina', lastname: 'Tenant', email: 'tina@example.com' }];
   const rent = (values = {}) => c.f('POST', '/lease', { property: c.property._id, type: 'empty', tenants, startdate: YEAR + '-01-01', rent: 500, charges: 50, deposit: 500, ...values });
   const get = async (lease) => (await c.f('GET', '/lease/' + lease._id)).data;
+  it('keeps rent balances separate when loading leases together', async () => {
+    const { data: other } = await c.f('POST', '/property', { label: 'Second flat', type: 'dwelling' });
+    const first = (await rent()).data;
+    const second = (await rent({ property: other._id, rent: 700 })).data;
+    await c.operate('rent', 100, { lease: first._id, date: YEAR + '-01-02' });
+    const { data: leases } = await c.f('GET', '/leases');
+    for (const [lease, outstanding] of [[first, 450], [second, 750]]) {
+      const row = leases.find(item => item._id === lease._id);
+      expect(row.pendingRents[0].amount).to.equal(outstanding);
+      expect(row.pendingRents).to.eql((await get(lease)).pendingRents);
+    }
+  });
+
   it('records outstanding rents once and rolls back a stale batch', async () => {
     const lease = (await rent()).data;
     await c.operate('rent', 100, { lease: lease._id, date: YEAR + '-01-02' });

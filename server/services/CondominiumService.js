@@ -258,7 +258,7 @@ export default class CondominiumService {
   async remove(condoid) {
     const condo = id(condoid.toString());
     await this.container.get('meterlink').stopAll(condo);
-    if (await countEntries({ condo, state: 'confirmed' }) > 0 || await orders.count(condo, { state: { $in: ['paid', 'refunded'] } }) > 0 || await mailings.count(condo, {}) > 0 || await signatures.count(condo, { $or: [{ state: { $in: ['signed', 'completing'] }, test: { $ne: true } }, { fund: { $exists: true } }] }) > 0) {
+    if (await db.get('agencyjournal').findOne({ condo }) || await countEntries({ condo, state: 'confirmed' }) > 0 || await orders.count(condo, { state: { $in: ['paid', 'refunded'] } }) > 0 || await mailings.count(condo, {}) > 0 || await signatures.count(condo, { $or: [{ state: { $in: ['signed', 'completing'] }, test: { $ne: true } }, { fund: { $exists: true } }] }) > 0) {
       this.logger.info('Archiving condominium #' + condoid);
       await condominiums.setArchived(condo, new Date());
       return { archived: 1 };

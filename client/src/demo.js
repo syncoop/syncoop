@@ -1,7 +1,7 @@
 import config from './config'
 import axios from 'axios'
 
-export const profile = location.pathname.match(/^\/demo\/(copropriete|sci|location)\/?$/)?.[1]
+export const profile = location.pathname.match(/^\/demo\/(copropriete|sci|location|agence)\/?$/)?.[1]
 export const demo = { pages: [] }
 export const demoHome = '/fr/'
 export const exampleBase = () => '/condominium/' + demo.id + '/'
@@ -9,7 +9,11 @@ export const exampleBase = () => '/condominium/' + demo.id + '/'
 export async function startDemo () {
   const response = await fetch(config.VITE_API_BASE + '/demo/' + profile, { credentials: 'omit' })
   if (!response.ok) throw new Error('Demo unavailable')
-  const { id, pages, data, duration, categories, files } = await response.json()
+  const { id, pages, data, duration, categories, files, agency } = await response.json()
+  if (agency) {
+    demo.office = agency.office
+    data['/hoa/' + id + '/office/agency'] = agency.workspace
+  }
   const key = 'syncoop-demo-expiry'
   const saved = Number(sessionStorage.getItem(key))
   const now = Date.now()

@@ -1,4 +1,5 @@
 import { visible, portfolios } from './portfolio.js';
+import { settings as agencySettings, validate } from './agencyRules.js';
 import * as estates from '../db/estates.js';
 import { allocate } from './subscriptions.js';
 import { supportRead } from './audit.js';
@@ -140,6 +141,15 @@ export default class HOAService {
     delete hoa.look;
 
     this.logger.info('Creating new HOA for user #' + userid);
+    if (hoa.profile === 'professional' && hoa.activities !== undefined) {
+      const settings = validate(agencySettings, { brand: hoa.name, activities: hoa.activities });
+      delete hoa.activities;
+      return db.transaction(async () => {
+        const created = await hoas.create(id(userid.toString()), { ...hoa });
+        await db.get('agencysettings').insert({ _id: created._id, settings, version: 1 });
+        return created;
+      });
+    }
     return hoas.create(id(userid.toString()), hoa);
   }
 
@@ -263,6 +273,7 @@ export default class HOAService {
     // Its accounts with the register and the letter providers
     await this.container.get('drive').forget(id(hoaid.toString()));
     await connectors.remove(id(hoaid.toString()), {});
+    await db.get('agencysettings').remove({ _id: id(hoaid.toString()) });
     return hoas.removeById(id(hoaid.toString()));
   }
 

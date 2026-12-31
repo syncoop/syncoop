@@ -75,6 +75,47 @@ describe('Professional office', () => {
     expect((await call('/record', { ...extra, date: '2025-12-01' })).status).to.equal(400);
   });
 
+  it('previews, archives and encloses the proposed French contract without approving a fee', async () => {
+    const token = c.admin.token;
+    const { data: m } = await call('/record', mandate);
+    const path = '/record/' + m._id;
+    const { fields, numeric } = (await call(path + '/contract')).data;
+    const values = Object.fromEntries(Object.keys(Object.assign({}, ...Object.values(fields))).map(key => [key, numeric.includes(key) ? 10 : 'Test']));
+    values.meeting = '2024-12-20';
+    const send = body => call(path + '/contract', { version: 1, values, ...body });
+    expect((await send({ values: { ...values, fee_statement: 400 } })).status).to.equal(400);
+    const draft = await send();
+    expect(draft.status, JSON.stringify(draft.data).slice(0, 100)).to.equal(200);
+    expect(Buffer.from(draft.data.pdf, 'base64').subarray(0, 5).toString()).to.equal('%PDF-');
+    const preview = draft.data.preview;
+    expect((await send({ preview, values: { ...values, agent: 'Changed' } })).status).to.equal(400);
+    const result = await send({ preview });
+    expect(result.status, JSON.stringify(result.data)).to.equal(200);
+    const doc = result.data._id;
+    expect((await send({ preview })).status).to.equal(400);
+    expect((await call('/record', { ...mandate, _id: m._id, version: 1, documents: [doc], prior: 'AG' })).status).to.equal(400);
+    const meetingBase = c.base + '/meeting/assembly';
+    const { data: meeting } = await api('POST', meetingBase, { token, body: { label: 'AG', type: 'ordinary', date: new Date(Date.now() + 40 * 86400000).toISOString() } });
+    await call(path + '/agenda', { assembly: meeting._id, version: 1 });
+    const list = await api('GET', meetingBase + '/' + meeting._id + '/contracts', { token });
+    expect(list.data.map(x => x._id)).to.eql([doc]);
+    expect((await call()).data.fees[0].approved).to.equal(false);
+    const snapshot = await context.db.collection('syndiccontracts').findOne({ _id: new ObjectId(doc) });
+    expect(snapshot.text).to.include('1200,00 € TTC').and.not.include('{{');
+    const { PDFDocument } = await import('@cantoo/pdf-lib');
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    const upload = new FormData();
+    upload.append('version', '2');
+    upload.append('source', doc);
+    upload.append('file', new Blob([await pdf.save()], { type: 'application/pdf' }), 'signed.pdf');
+    const signed = await call(path + '/signed', upload);
+    expect(signed.status, JSON.stringify(signed.data)).to.equal(200);
+    expect((await call(path + '/signed', upload)).status).to.equal(400);
+    expect((await call(path + '/contract')).data.history).to.have.length(2);
+    expect((await send()).status).to.equal(400);
+  });
+
   it('links the actual vote of a closed meeting to the proposed fee', async () => {
     const { data: meeting } = await api('POST', c.base + '/meeting/assembly', { token: c.admin.token, body: { label: 'AG', type: 'ordinary', date: new Date(Date.now() + 40 * 86400000).toISOString() } });
     const { data: m } = await call('/record', mandate);
@@ -137,6 +178,7 @@ describe('Professional office', () => {
     await call('/portfolio', { ...profile, cover: [mandate.condo], from: '2020-01-01', until: '2099-12-31' });
     expect((await direct()).status).to.equal(200);
     await call('/portfolio', { ...profile, job: 'technical', entities: [mandate.condo] });
+    expect((await call('/navigation', undefined, token)).data).to.eql({ full: false, owner: false, types: ['visit'] });
     expect((await direct()).status).to.equal(401);
     expect((await call('/record', mandate, token)).status).to.equal(400);
     const visit = { kind: 'visit', condo: mandate.condo, date: '2025-04-01', title: 'Inspection', done: true, checks: [{ label: 'Roof', ok: false }] };

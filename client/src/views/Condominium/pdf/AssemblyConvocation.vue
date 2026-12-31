@@ -65,6 +65,9 @@
         <p class="mb-6">{{ $t('accounting.fromdate') }} {{ $date(statements.exercise.fromdate) }} {{ $t('accounting.todate') }} {{ $date(statements.exercise.todate) }}</p>
         <component :is="condoStore.isSCI ? 'SCIStatements' : 'Statements'" :statements="statements" />
       </section>
+      <section v-if="contract" class="page contract">
+        <p v-for="(line, i) in contract" :key="i" :class="{ heading: line.startsWith('# ') }">{{ line.replace(/^# /, '') }}</p>
+      </section>
     </template>
   </div>
 </template>
@@ -94,6 +97,7 @@ export default {
     hoa: undefined,
     assembly: undefined,
     estatesets: undefined,
+    contract: null,
     statements: undefined, // The accounts to approve, if they are joined
     blank: '........................................'
   }),
@@ -125,6 +129,7 @@ export default {
       this.estatesets = estatesets
     }, UIService.showRestError)
     CondominiumService.getAssembly(condoid, assemblyid, true).then(async (assembly) => {
+      if (assembly.syndicContract) this.contract = (await CondominiumService.assemblyContracts(condoid, assemblyid, true)).text.split('\n')
       if (assembly.accounts) {
         this.statements = await CondominiumService.getStatements(condoid, assembly.accounts)
       }
@@ -137,6 +142,8 @@ export default {
 }
 </script>
 <style scoped>
+.contract p { margin-bottom: 5pt; font-size: 10pt; line-height: 1.4; }
+.contract .heading { font-size: 12pt; font-weight: bold; break-after: avoid; }
 .page {
   break-before: page;
 }

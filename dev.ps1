@@ -11,7 +11,7 @@
   .\dev.ps1 -MongoUri mongodb://localhost/syncoop
 #>
 param(
-  # Add an example to a new database: a condominium and an SCI, with their accounts
+  # Include the professional office with 300 lots alongside the small examples
   [switch]$Demo,
   [int]$ApiPort = 4000,
   [int]$ClientPort = 8080,
@@ -90,7 +90,7 @@ try {
     $database = Start-Node $serverDir @('scripts/dev-db.js', $DbPort, '.dev/db')
     $processes += $database
     Wait-Port $DbPort 'database' $database 600
-    $seed = Start-Node $serverDir (@('scripts/dev-seed.js') + $(if ($Demo) { '--demo' }))
+    $seed = Start-Node $serverDir (@('scripts/dev-seed.js') + $(if ($Demo) { '--demo'; '--large' }))
     $seed.WaitForExit()
     if ($seed.ExitCode -ne 0) { throw 'The database could not be initialized, see the messages above.' }
   }

@@ -1,6 +1,6 @@
 <template>
   <div class="w-100">
-    <h3 class="text-headline-large mb-5">{{ $t('menu.help') }}</h3>
+    <h1 class="text-headline-large mb-5">{{ $t('menu.help') }}</h1>
     <p class="mb-4">{{ $t('help.intro') }}</p>
     <v-tabs v-model="kind" class="mb-4">
       <v-tab v-for="(list, name) in steps" :key="name" :value="name">{{ $t('help.' + name) }}</v-tab>

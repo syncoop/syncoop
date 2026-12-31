@@ -283,6 +283,10 @@ class CondominiumService extends BaseService {
       .then(this.returnResponse)
   }
 
+  assemblyContracts (condoid, assemblyid, selected = false) {
+    return this.api.get(API_URL + condoid + '/meeting/assembly/' + assemblyid + (selected ? '/contract' : '/contracts')).then(this.returnResponse)
+  }
+
   getAssembly (condoid, assemblyid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/meeting/assembly/' + assemblyid + '?withRefs=' + withRefs)

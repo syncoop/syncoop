@@ -1,0 +1,1 @@
+La durée totale des baux dérogatoires successifs pour le même fonds dans les mêmes locaux ne dépasse pas trois ans. Si le preneur reste dans les lieux et y est laissé en possession plus d'un mois après le terme, un bail soumis au statut des baux commerciaux prend effet.

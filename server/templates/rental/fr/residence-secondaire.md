@@ -1,0 +1,1 @@
+Le logement n'est pas loué comme résidence principale au sens de la loi n° 89-462 du 6 juillet 1989. Le locataire le reconnaît, et ne peut pas en faire sa résidence principale sans un nouveau contrat.

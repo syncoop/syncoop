@@ -1,4 +1,7 @@
 const labels = {
+  enclose: ['Projet de contrat de syndic à joindre', 'Management contract to enclose'],
+  encloseHint: ['Le projet sélectionné sera imprimé dans chaque convocation.', 'The selected draft will be included in every letter.'],
+  overview: ['Suivi du cabinet', 'Office overview'], workspace: ['Espace agence', 'Agency workspace'],
   restricted: ['Commencer sans accès aux immeubles et attribuer le portefeuille depuis le cabinet', 'Start without building access and assign a portfolio from the office'],
   arrears: ['Impayés', 'Arrears'], processing: ['Factures reçues à traiter', 'Incoming invoices to process'],
   office: ['Cabinet', 'Office'], mandate: ['Mandats', 'Mandates'], extra: ['Prestations', 'Services'], visit: ['Visites', 'Inspections'], dispute: ['Contentieux', 'Disputes'],

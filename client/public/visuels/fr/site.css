@@ -1,3 +1,6 @@
+body:not(:has(.v-application)) { margin: 0 auto; max-width: 1160px; padding: 1rem; font: 1rem/1.6 system-ui, sans-serif; overflow-wrap: anywhere }
+main.fr-content ul, main.fr-content ol { padding-inline-start: 1.4rem }
+main.fr-content nav { border-bottom: 1px solid #c7dce9; padding-bottom: 1rem }
 .fr-content {
   color: #142f48;
   line-height: 1.6;
@@ -16,6 +19,9 @@
   .hero{grid-template-columns:4fr 5fr;align-items:center}
   .columns{grid-template-columns:1fr 1fr;gap:5%;margin:3rem 0}
   .grid,section{margin-top:2rem}
+  .profiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tour-steps .hero{margin-top:2rem}
+  section[id]{scroll-margin-top:5rem}
   section,aside{border-top:1px solid #c7dce9;padding-block:2rem}
   figure{margin:0}
   figure img{display:block;width:100%;height:auto;border-radius:.8rem;border:1px solid #cedeea;box-shadow:0 10px 24px #18466b12}

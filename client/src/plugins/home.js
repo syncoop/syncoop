@@ -25,12 +25,22 @@ export const en = {
   },
   home: {
     entities: 'My structures',
+    cards: 'Cards', table: 'Table', occupied: 'Let', vacant: 'Vacant', occupancy: 'Occupancy', active: 'Active', status: 'Status',
+    missingShares: 'Missing shares', hasDebt: 'Outstanding balance', settled: 'Zero balance', credit: 'Credit balance',
+    structureType: 'Structure type',
+    noMatchingStructures: 'No matching structures.',
+    noMatchingAssets: 'No matching properties.',
     assets: 'My properties',
     noAssets: 'No properties in your active structures.',
     no_notification: 'No notification.',
     calm: 'All is well, breathe.',
     read_all: 'Mark all as read',
-    title: 'Manage your condominium, your SCI or your rentals yourselves',
+    title: 'Manage your property portfolio',
+    agency: {
+      title: 'For property agencies',
+      text: 'Choose condominium management, rental management or letting for your team.',
+      features: ['Shared portfolios, calendar and client messages', 'Contact import from Excel or CSV', 'Listings, applications and viewings', 'Management mandates and PDF statements', 'French management contract drafts for meeting notices', 'Fee tracking and manual transfer confirmation']
+    },
     catchMsg: 'Accounts, assemblies, rents, letters and taxes in one place, with the French rules built in. For volunteers, families and professionals who like transparency. Freely.',
     explore: 'Discover Syncoop',
     action_button: 'Create an account',
@@ -98,12 +108,12 @@ export const en = {
     start_text: 'Create your account, then your first condominium, SCI or rental. The help shows the steps.'
   },
   about: {
-    text: 'Syncoop is a free software to manage French condominiums and property companies (SCI), with income tax or corporate tax, and rentals in one\'s own name, furnished or not. It covers the accounts, the assemblies, the rentals, the letters and the daily life.',
+    text: 'Syncoop is free software for managing French condominiums, property companies (SCI) and furnished or unfurnished rentals. Agencies can combine condominium management, rental management and letting, assign portfolios and share management statements through a client portal.',
     license: 'Its source code is open, with the AGPL license: anybody can read it, improve it and host it.',
     limits: 'It prepares the accounts, the documents and the figures of the declarations, but does not replace the advice of an accountant or a lawyer.',
     name: {
       title: 'Why "Syncoop"?', word: 'syncope (noun)', faint: 'Short faint, common when opening a call for funds.',
-      letters: 'Loss of letters in the middle of a word, as in the French "syn(dicat) coop(ératif)": a condominium managed by its own co-owners.', saint: 'In French, sounds like "saint coop", the patron saint of the condominiums. Hence the halo above the house.',
+      letters: 'Letters disappear from the French words “syn(dicat) coop(ératif)”. Think of a condominium managed by its co-owners. Or by a professional property manager who works closely with them.', saint: 'In French, sounds like "saint coop", the patron saint of the condominiums. Hence the halo above the house.',
       cure: '(own name): the cure for the first one, thanks to the second one, with the blessing of the third one.'
     }
   },
@@ -164,12 +174,22 @@ export const fr = {
   },
   home: {
     entities: 'Mes structures',
+    cards: 'Cartes', table: 'Tableau', occupied: 'Loué', vacant: 'Vacant', occupancy: 'Occupation', active: 'En cours', status: 'Statut',
+    missingShares: 'Tantièmes manquants', hasDebt: 'Solde débiteur', settled: 'Solde nul', credit: 'Solde créditeur',
+    structureType: 'Type de structure',
+    noMatchingStructures: 'Aucune structure ne correspond à la recherche.',
+    noMatchingAssets: 'Aucun bien ne correspond à la recherche.',
     assets: 'Mes biens',
     noAssets: 'Aucun bien dans vos structures actives.',
     no_notification: 'Aucune notification.',
     calm: 'Tout va bien, respirez.',
     read_all: 'Tout marquer comme lu',
-    title: 'Gérez vous-mêmes votre copropriété, votre SCI ou vos locations',
+    title: 'Gérez votre portefeuille immobilier',
+    agency: {
+      title: 'Pour les agences',
+      text: 'Activez les activités de votre équipe parmi le syndic, la gestion locative et la mise en location.',
+      features: ['Portefeuilles, agenda partagé et messagerie client', 'Import des contacts depuis Excel ou CSV', 'Annonces, candidatures et visites', 'Mandats de gestion et comptes rendus PDF', 'Projets de contrat de syndic à joindre aux convocations d’AG', 'Suivi des honoraires et confirmation manuelle des reversements']
+    },
     catchMsg: 'Comptes, assemblées, loyers, courriers et fiscalité au même endroit, avec les règles françaises intégrées. Pour les bénévoles, les familles et les professionnels qui aiment la transparence. Libre et gratuit.',
     explore: 'Découvrir Syncoop',
     action_button: 'Créer un compte',
@@ -237,12 +257,12 @@ export const fr = {
     start_text: 'Créez votre compte, puis votre première copropriété, SCI ou location. L\'aide montre les étapes.'
   },
   about: {
-    text: 'Syncoop est un logiciel libre pour gérer les copropriétés et les sociétés civiles immobilières (SCI), à l\'impôt sur le revenu ou sur les sociétés, et les locations en nom propre, meublées ou vides. Il couvre les comptes, les assemblées, les locations, les courriers et la vie courante.',
+    text: 'Syncoop est un logiciel libre de gestion des copropriétés, des SCI à l’IR ou à l’IS et des locations en nom propre, meublées ou vides. Les agences peuvent combiner syndic, gestion locative et mise en location, répartir les portefeuilles et partager les comptes rendus de gestion dans un portail client.',
     license: 'Son code source est ouvert, sous licence AGPL : chacun peut le lire, l\'améliorer et l\'héberger.',
     limits: 'Il prépare les comptes, les documents et les montants des déclarations, mais ne remplace pas les conseils d\'un comptable ou d\'un avocat.',
     name: {
       title: 'Pourquoi « Syncoop » ?', word: 'syncope (n. f.)', faint: 'Malaise bref, fréquent à l\'ouverture d\'un appel de fonds.',
-      letters: 'Disparition de lettres au milieu d\'un mot : syn(dicat) coop(ératif), une copropriété gérée par ses propres copropriétaires.', saint: 'Se prononce presque « saint coop », patron des copropriétés. D\'où l\'auréole au-dessus de la maison.',
+      letters: 'Disparition de lettres au milieu d’un mot, comme dans « syn(dicat) coop(ératif) », une copropriété gérée par ses propres copropriétaires. Ou par un syndic professionnel qui travaille en étroite coopération avec les copropriétaires.', saint: 'Se prononce presque « saint coop », patron des copropriétés. D\'où l\'auréole au-dessus de la maison.',
       cure: '(n. pr.) : le remède à la première, grâce à la deuxième, avec la bénédiction de la troisième.'
     }
   },

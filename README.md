@@ -2,7 +2,9 @@
 
 [![Build on main](https://github.com/syncoop/syncoop/actions/workflows/checks.yml/badge.svg?branch=main&event=push)](https://github.com/syncoop/syncoop/actions/workflows/checks.yml?query=branch%3Amain)
 
-Management of French condominiums, property companies (SCI) and rentals in one's own name, with the French rules built in.
+Syncoop helps property agencies, condominium managers, property companies (SCI) and individual landlords manage French real estate.
+
+- **Agencies** can combine condominium management, rental management and letting in one professional organisation. Existing portfolios control access to contacts, tasks, applications and mandates. The [agency guide](docs/agence.md) explains the client portal, the separate management journal and its limits. Transfers are recorded manually. With demos enabled, visit `/demo/agence` from the French home page.
 
 - **Condominiums**: accounting and its five statements, budgets, calls for funds, works fund and plan, assemblies with votes in the room, by correspondence or by a representative, sales of estates (figures before the promise, statement for the notary, opposition to the price), national register
 - **SCI**, with income tax (IR) or corporate tax (IS): leases, rents, receipts, revisions, associates, figures of the declarations 2072, 2065 and 2033, VAT
@@ -304,7 +306,9 @@ This installs the dependencies if needed, then runs a database, the server and t
 
 MongoDB doesn't need to be installed. The data and uploaded files are kept in `server/.dev`: delete this folder to start again from scratch. Use `-ApiPort` and `-ClientPort` to change the ports, or `-MongoUri` to use your own database, which must be a replica set too.
 
-`.\dev.ps1 -Demo` also adds an example to a database without condominium: a condominium whose last year is closed, with an assembly to prepare, and an SCI which declares the VAT, and rentals in one's own name, furnished and unfurnished. Its co-owners are `alice`, `bruno` and `chloe`, with the password `demo`. With your own database, run `npm run seed -- --demo` in `server` instead. It refuses to run with `NODE_ENV=production`.
+`.\dev.ps1 -Demo` adds a condominium with a closed financial year, an SCI that declares VAT and furnished and unfurnished rentals to an empty development database. The example accounts are `alice`, `bruno` and `chloe`, with the password `demo`.
+
+Sign in as `admin` and open **Cabinet du Parc → Grand Parc** to explore 300 lots in three buildings with 200 owners. The script also adds this professional organisation to the existing **Syndic de démonstration** example. Subsequent runs keep the data. To seed your own development database, run `npm run seed -- --demo --large` in `server`. Omit `--large` for the smaller examples. Seeding is disabled with `NODE_ENV=production`.
 
 The sections below describe the manual setup.
 

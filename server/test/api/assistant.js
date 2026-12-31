@@ -149,6 +149,9 @@ describe('Assistants', () => {
     const { tools } = await manager.client.listTools();
     expect(tools.filter(({ annotations }) => !annotations.readOnlyHint).map(({ name }) => name)).to.deep.equal(['create_task', 'complete_task', 'create_expense', 'create_operation']);
     expect(await manager.call('list_entities')).to.deep.equal([{ _id: c.condo._id, name: 'My condominium', type: 'condominium', organisation: 'My HOA' }]);
+    expect(await manager.call('agency_summary')).to.eql([]);
+    await api('POST', '/hoa/' + c.hoa._id + '/properties', { token: c.admin.token, body: { name: 'My HOA', profile: 'professional', siren: '732829320' } });
+    expect(await manager.call('agency_summary')).to.eql([{ organisation: 'My HOA', activities: ['syndic'], properties: 0, tasks: 0, listings: 0, mandates: [] }]);
     const entity = c.condo._id;
     const books = getBooks(c);
     await books.write('450-1', '701', 30);

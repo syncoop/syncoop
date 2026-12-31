@@ -17,8 +17,7 @@
           <v-text-field v-model="form.name" :disabled="sending || !isOwner" :label="$t('hoa.name')"
             :rules="$rules('required', $t('hoa.name'))" required></v-text-field>
 
-          <v-select v-model="form.profile" :disabled="sending || !isOwner" :label="$t('hoa.profile')" :items="profiles" @update:model-value="value => { if (value !== 'professional') delete form.siren }" />
-          <v-text-field v-if="form.profile === 'professional'" v-model.trim="form.siren" :disabled="sending || !isOwner" label="SIREN" inputmode="numeric" maxlength="9" :rules="[value => /^\d{9}$/.test(value) || $t('hoa.siren_help')]" required />
+          <OrganisationProfile v-model="form" :disabled="sending || !isOwner" />
           <v-select v-model="form.language" :disabled="sending || !isOwner" :label="$t('hoa.language')" :items="languages" item-title="label" item-value="value" :hint="$t('hoa.language_help')" persistent-hint></v-select>
 
           <v-list-subheader>{{ $t("hoa.address") }}</v-list-subheader>
@@ -49,6 +48,7 @@ import LegalAcceptance from '@/components/LegalAcceptance.vue'
 import { versions } from '@/plugins/legal'
 import GenericDeleteButton from './GenericDeleteButton.vue'
 import LookForm from './LookForm.vue'
+import OrganisationProfile from './OrganisationProfile.vue'
 import HOAService from '../../services/HOAService'
 import UIService from '@/services/UIService'
 
@@ -57,6 +57,7 @@ export default {
   components: {
     Address,
     GenericDeleteButton,
+    OrganisationProfile,
     LegalAcceptance,
     LookForm
   },
@@ -76,9 +77,6 @@ export default {
   }),
   computed: {
     ...mapStores(useAuthStore),
-    profiles () {
-      return ['unspecified', 'personal', 'professional', 'volunteer', 'cooperative', 'other'].map(value => ({ value, title: this.$t('hoa.profiles.' + value) }))
-    },
     isAccepted () {
       return this.form.processing?.version === versions.processing
     },

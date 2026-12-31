@@ -2,6 +2,17 @@ import { useLangStore } from '@/store/lang'
 
 import { useI18n } from 'vue-i18n'
 
+export function officeSections ({ agency, types, owner, full }) {
+  const sections = []
+  if (!agency || agency.activities.includes('syndic')) {
+    sections.push('overview', ...types)
+    if (full) sections.push('fees')
+  }
+  if (agency) sections.push('workspace')
+  if (owner) sections.push('portfolio')
+  return sections
+}
+
 export function useOfficeText () {
   const lang = useLangStore()
   const tr = (fr, en) => lang.language === 'fr' ? fr : en
@@ -17,10 +28,13 @@ export const options = (keys, t) => keys.map(value => ({ value, title: t(value) 
 export const clean = data => Object.fromEntries(Object.entries(data).filter(([, value]) => value != null && value !== ''))
 export function csv (rows) {
   const cell = v => '"' + String(v ?? '').replace(/^(\s*[=+@-])/, "'$1").replaceAll('"', '""') + '"'
-  const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map(row => row.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }))
+  downloadFile(new Blob(['\uFEFF' + rows.map(row => row.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'syncoop.csv')
+}
+export function downloadFile (blob, name) {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = 'syncoop.csv'
+  a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

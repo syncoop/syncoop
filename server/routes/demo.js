@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { agencyExample } from '../demo-data/agence.js';
 
 // Public synthetic data only. No account, business service, database query or session token.
 export default function demoRoutes(app, enabled) {
@@ -12,6 +13,7 @@ export default function demoRoutes(app, enabled) {
         throw new Error('Invalid example ' + profile);
       }
       examples.set(profile, { id, pages, data, categories, files });
+      if (profile === 'location') examples.set('agence', { ...examples.get(profile), agency: agencyExample(id, data[prefix + 'sci/properties']) });
     }
   }
   app.get('/demo/:profile', (req, res) => {

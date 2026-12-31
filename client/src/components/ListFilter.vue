@@ -17,6 +17,8 @@ const memory = new Map()
 export default {
   name: 'ListFilter',
   props: {
+    scope: String,
+    remember: { type: Boolean, default: true },
     modelValue: { type: Array, default: undefined },
     items: { type: Array, required: true },
     /** Texts and numbers of an item where the search looks. */
@@ -54,15 +56,13 @@ export default {
     values: {
       deep: true,
       handler (values) {
-        memory.set(this.name, { ...values })
+        if (this.remember) memory.set(this.name, { ...values })
       }
     }
   },
-  beforeCreate () {
-    this.name = this.$route.path + ' ' + this.$parent?.$options.name
-  },
   created () {
-    this.values = { ...memory.get(this.name) }
+    this.name = this.$route.path + ' ' + (this.scope || this.$parent?.$options.name)
+    if (this.remember) this.values = { ...memory.get(this.name) }
   }
 }
 </script>

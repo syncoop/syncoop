@@ -45,6 +45,19 @@ const showExercise = ({ _id, label, fromdate, todate, state }) => ({ _id, label,
 
 export const tools = [
   {
+    name: 'agency_summary', title: 'Agency portfolio',
+    description: 'Read professional portfolio counts and management balances in EUR cents. Pending transfers have not been paid.',
+    async run(args, api) {
+      const results = [];
+      for (const org of await api.get('/hoa/list')) {
+        if (org.profile !== 'professional') continue;
+        const summary = await api.get('/hoa/' + org._id + '/office/agency/summary');
+        if (summary.activities) results.push(summary);
+      }
+      return results;
+    }
+  },
+  {
     name: 'list_entities', title: 'Condominiums and companies',
     description: 'List the condominiums and the property companies (SCI) that the user can access. Start with it: the other tools need the _id of one of them.',
     async run(args, api) {

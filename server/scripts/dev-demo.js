@@ -11,8 +11,11 @@ const iso = (offset = 0) => new Date(Date.now() + offset * DAY).toISOString();
  * Example of a condominium, of an SCI and of furnished rentals, for the development. Everything goes through the API, as if somebody did it on the website: the
  * rules are checked, and the accounts are right.
  */
-export async function createDemo({ container, db, config }) {
-  if (await db.get('condominiums').count({}) > 0) {
+export async function createDemo({ container, db, config, large = false }) {
+  const existing = await db.get('condominiums').count({}) > 0;
+  const admin = await db.get('users').findOne({ roles: 'ROLE_ADMIN' });
+  if (existing && !(large && admin && await db.get('hoas').count({ name: 'Syndic de démonstration', owner: admin._id }) &&
+    !await db.get('hoas').count({ name: 'Cabinet du Parc' }))) {
     console.log('There is already a condominium or an SCI: the example is not added.');
     return;
   }
@@ -20,7 +23,6 @@ export async function createDemo({ container, db, config }) {
   const server = await new Promise((resolve) => { const instance = app.listen(0, '127.0.0.1', () => resolve(instance)); });
   const root = 'http://127.0.0.1:' + server.address().port;
   try {
-    const admin = await db.get('users').findOne({ roles: 'ROLE_ADMIN' });
     if (!admin) {
       throw new Error('An administrator is required.');
     }
@@ -47,10 +49,13 @@ export async function createDemo({ container, db, config }) {
       }
       people.push({ email, firstname, lastname });
     }
-    const hoa = await call('POST', '/hoa', { name: 'Syndic de démonstration', address, language: 'fr', processing: config.legal.processing });
-    await createCondominium({ call, invoice, people, hoa });
-    await createCompany({ call, invoice, people, hoa });
-    await createOwner({ call, people, hoa });
+    if (!existing) {
+      const hoa = await call('POST', '/hoa', { name: 'Syndic de démonstration', address, language: 'fr', processing: config.legal.processing });
+      await createCondominium({ call, invoice, people, hoa });
+      await createCompany({ call, invoice, people, hoa });
+      await createOwner({ call, people, hoa });
+    }
+    if (large) await createLargeResidence(call, config, people);
     // The history is written in the background
     await new Promise((resolve) => setTimeout(resolve, 1000));
     console.log('Example created. Co-owners and associates: alice, bruno, chloe / ' + PASSWORD);
@@ -114,6 +119,40 @@ async function createCondominium({ call, invoice, people, hoa }) {
   }
   await call('POST', base + '/budget', { label: 'Fonds de travaux', type: 'worksfund', amount: 500, division: fraction });
   await call('POST', base + '/matters', { title: 'Ampoule grillée au deuxième étage', type: 'incident', description: 'À remplacer.' });
+}
+
+async function createLargeResidence(call, config, people) {
+  const hoa = await call('POST', '/hoa', { name: 'Cabinet du Parc', address, language: 'fr', processing: config.legal.processing,
+    profile: 'professional', siren: '732829320', activities: ['syndic'] });
+  // 50 groups of 200 shares, distributed over three buildings.
+  const estates = Array.from({ length: 300 }, (_, i) => ({
+    type: ['appartment', 'appartment', 'appartment', 'appartment', 'parking_space', 'cellar'][i % 6],
+    fraction: [40, 50, 60, 30, 15, 5][i % 6], area: [57, 72, 85, 43, 13, 6][i % 6], resident: [2, 3, 4, 1, 0, 0][i % 6]
+  }));
+  const condo = await call('POST', '/hoa/' + hoa._id + '/condominium', {
+    condo: { name: 'Grand Parc', region: 'fr', unit_surface: 'meter', unit_money: 'euro' },
+    estatesets: [2, 4, 6].map(n => ({ type: 'building', address: { ...address, street: n + ' avenue du Parc' } })),
+    nbestates: estates.length, estates, exercise: { fromdate: new Date().getUTCFullYear() + '-01-01' }
+  });
+  const base = '/condominium/' + condo._id;
+  const lots = (await call('GET', base + '/estates')).sort((a, b) => a.num - b.num);
+  const firstnames = ['Emma', 'Nicolas', 'Léa', 'Mehdi', 'Louise', 'Hugo', 'Sofia', 'Lucas', 'Jade', 'Paul'];
+  const lastnames = ['Durand', 'Moreau', 'Meyer', 'Klein', 'Schmitt', 'Roux', 'Petitjean', 'Lopez', 'Blanc', 'Laurent',
+    'Dubois', 'Leroy', 'Garcia', 'Robert', 'Richard', 'Simon', 'Thomas', 'Michel', 'Weber', 'Nguyen'];
+  for (let i = 0; i < 200; i++) {
+    const index = Math.floor(i / 4) * 6 + i % 4;
+    const estateids = [lots[index]._id];
+    if (i % 4 < 2) estateids.push(lots[index + 4]._id);
+    const owner = i < people.length ? { type: 'user', user: { email: people[i].email } } :
+      { type: 'guest', guest: { contact: { firstname: firstnames[i % 10], lastname: lastnames[Math.floor(i / 10)] } } };
+    await call('POST', base + '/estate/' + estateids[0] + '/owner', { ...owner, estateids });
+  }
+  const record = '/hoa/' + hoa._id + '/office/record';
+  const year = new Date().getUTCFullYear();
+  await call('POST', record, { kind: 'mandate', condo: condo._id, title: 'Grand Parc – Mandat de syndic', date: year + '-01-01',
+    end: year + '-12-31', annual: 24000, rate: 20, visits: 4, interval: 3 });
+  await call('POST', record, { kind: 'visit', condo: condo._id, title: 'Contrôle des accès aux trois bâtiments', date: iso(7).slice(0, 10), done: false });
+  console.log('Cabinet du Parc / Grand Parc: 300 lots');
 }
 
 /** A company which pays the corporate tax and declares the VAT, with a shop and a flat. */

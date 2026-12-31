@@ -22,17 +22,19 @@
         <v-tab value="keys">{{ $t('sharekey.list') }}</v-tab>
       </v-tabs>
       <template v-if="tab === 'units'">
-        <div class="card-grid">
-          <v-card v-for="unit in units" :key="unit._id">
-            <v-card-title class="text-wrap">{{ unit.label }}</v-card-title>
-            <v-card-subtitle>{{ $t('sci.type_' + unit.type) }} <span v-if="unit.area">· {{ unit.area }} m²</span></v-card-subtitle>
-            <v-card-actions class="flex-wrap">
+        <PortfolioList :items="units" preference="units" scope="building" :columns="['sci.property', 'sci.type', 'sci.area', 'home.occupancy', 'form.actions']" :texts="unitTexts" :selects="unitFilters">
+          <template #property="{ item }">{{ item.label }}</template>
+          <template #type="{ item }">{{ $t('sci.type_' + item.type) }}</template>
+          <template #area="{ item }">{{ item.area ? item.area + ' m²' : '—' }}</template>
+          <template #occupancy="{ item }">{{ $t(item.leases.length ? 'home.occupied' : 'home.vacant') }}</template>
+          <template #actions="{ item: unit }">
+            <div class="d-flex flex-wrap ga-1">
               <v-btn :to="base + '/details?tab=properties&property=' + unit._id" color="primary">{{ $t('sci.property') }}</v-btn>
               <v-btn v-for="lease in unit.leases" :key="lease._id" :to="base + '/lease/' + lease._id">{{ getTenantName(lease) || $t('sci.lease') }}</v-btn>
               <v-btn v-if="unit.tourism" :to="base + '/seasonal'">{{ $t('sci.seasonal.title') }}</v-btn>
-            </v-card-actions>
-          </v-card>
-        </div>
+            </div>
+          </template>
+        </PortfolioList>
         <p v-if="!units.length">{{ $t('sci.building.empty') }}</p>
         <BuildingLots v-if="canWrite" ref="lots" :condoid="condoid" :properties="properties" @saved="load(building._id)" />
         <v-btn v-if="canWrite" class="mt-4 me-2" color="primary" @click="$refs.lots.open(building)">{{ $t('sci.building.join') }}</v-btn>
@@ -77,18 +79,20 @@
 
 <script>
 import sci from '@/utils/sci'
+import { activeLeases } from '@/utils/portfolio'
 import pictures from '@/utils/pictures'
 import SCIService from '@/services/SCIService'
 import CondominiumService from '@/services/CondominiumService'
 import BuildingPicture from '@/components/BuildingPicture.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import BuildingLots from '@/components/sci/BuildingLots.vue'
+import PortfolioList from '@/components/PortfolioList.vue'
 import InvestorPanel from '@/components/sci/InvestorPanel.vue'
 
 export default {
   name: 'SCIBuilding',
   mixins: [sci, pictures],
-  components: { BuildingPicture, MoneyValue, InvestorPanel, BuildingLots },
+  components: { BuildingPicture, MoneyValue, InvestorPanel, BuildingLots, PortfolioList },
   data: () => ({
     loading: true, building: null, properties: [], units: [], loans: [], keys: [], documents: [], selected: [], invoices: []
   }),
@@ -103,6 +107,13 @@ export default {
       return [a?.street, a?.postalcode, a?.city].filter(Boolean).join(' ')
     },
     occupied () { return this.units.filter(unit => unit.leases.length).length },
+    unitFilters () {
+      return [{
+        key: 'occupied', label: this.$t('home.occupancy'),
+        items: [true, false].map(value => ({ value, label: this.$t(value ? 'home.occupied' : 'home.vacant') })),
+        test: (item, value) => !!item.leases.length === value
+      }]
+    },
     linked () {
       return this.documents.filter(doc => this.building.documents?.includes(doc._id) || this.invoices.includes(doc._id))
     },
@@ -112,6 +123,9 @@ export default {
     '$route.params.buildingid': { immediate: true, handler (id) { if (id) this.load(id) } }
   },
   methods: {
+    unitTexts (unit) {
+      return [unit.label, this.$t('sci.type_' + unit.type), ...unit.leases.map(this.getTenantName)]
+    },
     async load (id) {
       this.loading = true
       this.building = null
@@ -124,7 +138,8 @@ export default {
         if (this.$route.params.buildingid !== id) return
         const building = buildings.find(b => b._id === id)
         if (!building) return
-        const units = properties.filter(p => p.building === id).map(p => ({ ...p, leases: leases.filter(l => l.active && l.property === p._id) }))
+        const active = activeLeases(leases)
+        const units = properties.filter(p => p.building === id).map(p => ({ ...p, leases: active.get(p._id) || [] }))
         const labels = new Map(units.map(p => [p._id, p.label]))
         const related = keys.filter(k => k.shares.some(s => labels.has(s.item))).map(k => {
           const total = k.shares.reduce((n, s) => n + s.value, 0)

@@ -1,4 +1,5 @@
 import { publish } from './AssemblyLiveService.js';
+import { enclosure } from './syndic/contract.js';
 import crypto from 'node:crypto';
 import config from '../config.js';
 import { id } from '../db/connection.js';
@@ -396,7 +397,7 @@ export default class AssemblyService {
    * managers: they are the only ones to see it, as it contains the addresses. `accounts` is the year whose accounts are joined to each letter:
    * a closed one, as they cannot change between two letters.
    */
-  async generateConvocation(condoid, assemblyid, { accounts } = {}) {
+  async generateConvocation(condoid, assemblyid, { accounts, contract } = {}) {
     const assembly = await this.getById(condoid, assemblyid);
     if (!assembly) {
       return null;
@@ -406,7 +407,8 @@ export default class AssemblyService {
       throw new RuleError('convocation_accounts', 'Only the accounts of a closed year can be joined.');
     }
     const user = await this.getSyndic(assembly.condo);
-    return this.generateDocument(assembly, 'convocation', ['published'], user, { organizer: user.contact.email, accounts: exercise?._id ?? null }, { forusers: [] });
+    const syndicContract = contract ? await enclosure(assembly, contract) : null;
+    return this.generateDocument(assembly, 'convocation', ['published'], user, { organizer: user.contact.email, accounts: exercise?._id ?? null, syndicContract }, { forusers: [] });
   }
 
   /**

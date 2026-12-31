@@ -1,0 +1,1 @@
+À son terme, il est reconduit tacitement pour un an. Le locataire peut le résilier à tout moment avec un préavis d'un mois. Le bailleur peut y mettre fin à son terme, avec un préavis de trois mois, pour vendre le logement, ou pour un motif légitime et sérieux.

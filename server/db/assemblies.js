@@ -57,6 +57,7 @@ const schema = pubschema.keys({
   sheet: Joi.object().keys({ electronic: Joi.boolean().required(), signed: Joi.array().items(Joi.objectId().mongoid()).required() }), // Attendance sheet signed on a screen, see signatures.js
   state: stateschema,
   region: Joi.string().required(), // Its law gives the voting rules
+  syndicContract: Joi.objectId().mongoid().allow(null),
   accounts: Joi.objectId().mongoid().allow(null), // Closed year whose accounts are in the convening letters
   papers: Joi.array().items(Joi.objectId().mongoid()), // Supporting documents that the participants can read before the assembly
   smsdate: Joi.date(), // Last reminder by text message

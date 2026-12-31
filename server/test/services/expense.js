@@ -17,6 +17,7 @@ describe('Next date of the expenses', () => {
 
   it('Should include today', () => {
     expect(next('monthly', 1, '2026-01-15', '2026-03-15T18:00:00Z')).to.equal('2026-03-15');
+    expect(next('monthly', 1, '2026-01-31T20:00:00Z', '2026-12-31', '2026-12-31')).to.equal('2026-12-31');
     expect(next('once', 1, '2026-03-15', '2026-03-15T18:00:00Z')).to.equal('2026-03-15');
   });
 

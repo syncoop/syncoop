@@ -1,0 +1,1 @@
+Le contrat est également résilié de plein droit si le locataire n'est pas assuré contre les risques locatifs, un mois après un commandement demeuré infructueux, ou en cas de troubles de voisinage constatés par une décision de justice passée en force de chose jugée.

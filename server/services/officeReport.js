@@ -3,13 +3,10 @@ import { toLines } from './signature/page.js';
 import { MIME } from './files.js';
 import { InvalidRequestError } from './errors.js';
 
-export async function officeReport(ctx, condo, row) {
+export async function officePdf(render) {
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const fr = ctx.hoa.language !== 'en';
-  const tr = (a, b) => fr ? a : b;
-  const money = n => Number(n).toFixed(2) + ' EUR';
   const blue = rgb(0.06, 0.26, 0.43);
   let page, y;
   const write = (value, size = 11, heading = false) => {
@@ -26,6 +23,18 @@ export async function officeReport(ctx, condo, row) {
     }
     y -= 6;
   };
+  await render(write, pdf, () => { page = undefined; });
+  return Buffer.from(await pdf.save());
+}
+
+export async function officeReport(ctx, condo, row) {
+  return officePdf((write, pdf) => renderReport(ctx, condo, row, write, pdf));
+}
+
+async function renderReport(ctx, condo, row, write, pdf) {
+  const fr = ctx.hoa.language !== 'en';
+  const tr = (a, b) => fr ? a : b;
+  const money = n => Number(n).toFixed(2) + ' EUR';
   write(ctx.hoa.name + '   /   ' + condo.name, 12, true);
   write(row.title, 20, true);
   write(row.date);
@@ -66,5 +75,4 @@ export async function officeReport(ctx, condo, row) {
       write(tr('Pièce jointe', 'Attachment') + '   /   ' + name);
     }
   }
-  return Buffer.from(await pdf.save());
 }
