@@ -35,10 +35,10 @@ import { profile } from '@/demo'
 
 const props = defineProps({ tour: { type: String, required: true } })
 const routes = {
-  user: ['spaces', 'new-condominium', 'new-sci', 'new-owner', 'support', 'profile', 'security', 'data', 'drive', 'calendar'],
+  user: ['spaces', 'new-condominium', 'new-sci', 'new-owner', 'profile', 'security', 'data', 'drive', 'calendar', 'support'],
   condo: ['building', 'balance', 'details', 'task', 'finance', 'management', 'meeting', 'document', 'message', 'notification'],
-  sci: ['entity', 'partners', 'details', 'rentals', 'seasonal', 'operations', 'deadlines', 'result', 'meeting', 'document'],
-  rental: ['entity', 'late', 'details', 'rentals', 'seasonal', 'operations', 'document']
+  sci: ['entity', 'views', 'period', 'partners', 'details', 'rentals', 'seasonal', 'operations', 'deadlines', 'result', 'meeting', 'document'],
+  rental: ['entity', 'views', 'period', 'late', 'details', 'rentals', 'seasonal', 'operations', 'document']
 }
 const drawer = inject('tourDrawer', () => {})
 const dialog = ref(null)

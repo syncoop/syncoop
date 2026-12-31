@@ -429,18 +429,46 @@ export default class SCIReportService {
 
   /* ---- Profitability ---- */
 
-  /** What each property brings: the rents received, without the VAT, and what was paid during a year. */
-  async getProfitability(condo, value) {
-    const year = this.container.get('sciresult').getYear(value);
-    const from = new Date(Date.UTC(year, 0, 1));
-    const to = new Date(Date.UTC(year, 11, 31));
+  /** Annual report or dashboard over an inclusive date range. */
+  async getProfitability(condo, value, range) {
+    const year = range ? undefined : this.container.get('sciresult').getYear(value);
+    const parse = (day) => {
+      if (typeof day !== 'string' || !/^20\d\d-\d\d-\d\d$/.test(day) || !Number.isFinite(Date.parse(day)) || toDay(day).toISOString().slice(0, 10) !== day) {
+        throw new InvalidRequestError('Invalid day.');
+      }
+      return toDay(day);
+    };
+    const from = range ? parse(range.from) : new Date(Date.UTC(year, 0, 1));
+    const to = range ? parse(range.to) : new Date(Date.UTC(year, 11, 31));
+    if (from > to) throw new InvalidRequestError('Invalid period.');
+    const previousFrom = addDays(from, -countDays(from, to));
+    const previous = { rents: 0, expenses: 0, loans: 0 };
+    const months = {};
+    const categories = {};
+    if (range) {
+      for (let date = getMonthStart(getMonth(from)); date <= to; date = addMonths(date, 1)) {
+        months[date.toISOString().slice(0, 7)] = { rents: 0, expenses: 0, loans: 0 };
+      }
+    }
     const isIn = (date) => toDay(date) >= from && toDay(date) <= to;
-    const properties = await sci.properties.getAll(condo._id, {}, { label: 1 });
+    // Return the current period's share while collecting the comparison in the same pass.
+    const record = (date, key, amount, category) => {
+      if (!range) return isIn(date) ? amount : 0;
+      const day = toDay(date);
+      if (day < previousFrom || day > to) return 0;
+      const bucket = day < from ? previous : months[day.toISOString().slice(0, 7)];
+      bucket[key] += amount;
+      if (day < from) return 0;
+      if (category && amount) categories[category] = (categories[category] || 0) + amount;
+      return amount;
+    };
+    const properties = (await sci.properties.getAll(condo._id, {}, { label: 1 }))
+      .filter(property => !range?.building || (property.building && isSame(property.building, range.building)));
     const leases = await sci.leases.getAll(condo._id);
     const operations = await sci.operations.getAll(condo._id, { state: 'confirmed' });
     const loans = await sci.loans.getAll(condo._id);
     const divider = await this.container.get('sharekey').getDivider(condo._id);
-    const seasons = (await sci.seasons.getAll(condo._id)).filter(({ todate }) => isIn(todate));
+    const seasons = (await sci.seasons.getAll(condo._id)).filter(({ todate }) => range || isIn(todate));
     const list = [];
     for (const { _id, label, purchasedate, saledate } of properties) {
       const own = leases.filter(({ property }) => isSame(property, _id));
@@ -450,9 +478,9 @@ export default class SCIReportService {
         const { payments, late: due } = await this.container.get('rental').getAccount(lease);
         const rate = 1 + (lease.vat || 0) / 100;
         for (const { date, rent, charges, fees, advance, credit, refunds, returned } of payments) {
-          rents += !credit && isIn(date) ? rent + charges + fees + sum([advance, ...refunds.map(({ amount }) => amount)]) / rate : 0;
-          rents -= sum(returned.filter((refund) => isIn(refund.date)).map((refund) => refund.rent + refund.charges + refund.fees));
-          rents -= sum(refunds.filter((refund) => isIn(refund.date)).map(({ amount }) => amount)) / rate;
+          if (!credit) rents += record(date, 'rents', rent + charges + fees + sum([advance, ...refunds.map(({ amount }) => amount)]) / rate);
+          for (const refund of returned) rents += record(refund.date, 'rents', -(refund.rent + refund.charges + refund.fees));
+          for (const refund of refunds) rents += record(refund.date, 'rents', -refund.amount / rate);
         }
         late += due;
         for (let day = new Date(Math.max(from, toDay(lease.startdate))); day <= Math.min(to, lease.enddate ? toDay(lease.enddate) : to); day = addDays(day, 1)) {
@@ -460,24 +488,34 @@ export default class SCIReportService {
         }
       }
       const stays = seasons.filter(({ property }) => isSame(property, _id));
-      rents += sum(stays.map(getSeasonReceipts));
+      let expenses = 0;
+      if (!range) {
+        rents += sum(stays.map(getSeasonReceipts));
+        expenses = sum(stays.map(getSeasonCommission));
+      }
       stays.forEach(({ fromdate, nights }) => Array.from({ length: nights }, (_, index) => occupied.add(addDays(fromdate, index).getTime())));
-      let expenses = sum(stays.map(getSeasonCommission));
       let invested = 0;
       for (const operation of operations) {
         const amount = divider.getPart(operation, _id, roundAmount(operation.amount - (operation.vat || 0)));
         if (amount !== undefined) {
-          if (EXPENSES.includes(operation.category) && isIn(operation.date)) {
-            expenses += amount;
+          if (range && operation.category === 'seasonal_payout') {
+            // A scheduled payout is a draft. Only its confirmation establishes the receipt date.
+            const stay = stays.find(item => operation.source === 'season:' + item._id);
+            rents += record(operation.date, 'rents', stay ? getSeasonReceipts(stay) : amount);
+            if (stay) expenses += record(operation.date, 'expenses', getSeasonCommission(stay), 'platform_fees');
+          } else if (range && operation.category === 'seasonal_refund') {
+            rents += record(operation.date, 'rents', -amount);
+          } else if (EXPENSES.includes(operation.category)) {
+            expenses += record(operation.date, 'expenses', amount, operation.category);
           } else if (['purchase', 'works', 'furniture', 'acquisition_fees'].includes(operation.category) && toDay(operation.date) <= to) {
             invested += amount;
           }
         }
       }
-      const payments = operations.filter(({ category, date }) => category === 'loan_payment' && isIn(date)).map((operation) => {
+      const payments = operations.filter(({ category }) => category === 'loan_payment').map((operation) => {
         const { key, property } = loans.find((loan) => isSame(loan._id, operation.loan)) || {};
         const get = (amount) => (key || property ? divider.getPart({ key, property, date: operation.date }, _id, amount) : 0) || 0;
-        return { amount: get(operation.amount), interests: get(roundAmount((operation.interest || 0) + (operation.insurance || 0))) };
+        return { amount: record(operation.date, 'loans', get(operation.amount)), interests: isIn(operation.date) ? get(roundAmount((operation.interest || 0) + (operation.insurance || 0))) : 0 };
       });
       const interests = sum(payments.map((payment) => payment.interests));
       const first = new Date(Math.max(from, purchasedate ? toDay(purchasedate) : from));
@@ -485,12 +523,30 @@ export default class SCIReportService {
       const days = first <= last ? countDays(first, last) : 0;
       const present = [...occupied].filter((day) => day >= first.getTime() && day <= last.getTime()).length;
       const net = roundAmount(rents - expenses);
-      const percent = (amount) => (invested > 0 && days > 0 ? Math.round(amount / invested * (countDays(from, to) / days) * 10000) / 100 : undefined);
+      const annualDays = range ? countDays(from, addMonths(from, 12)) - 1 : countDays(from, to);
+      const percent = (amount) => (invested > 0 && days > 0 ? Math.round(amount / invested * (annualDays / days) * 10000) / 100 : undefined);
       list.push({
         property: _id, label, rents: roundAmount(rents), expenses: roundAmount(expenses), net, interests, cash: roundAmount(net - sum(payments.map(({ amount }) => amount))), late: roundAmount(late), invested: roundAmount(invested),
         grossyield: percent(rents), netyield: percent(net), occupancy: days > 0 ? Math.round(present / days * 100) : undefined
       });
     }
-    return { year, properties: list, total: Object.fromEntries(['rents', 'expenses', 'net', 'interests', 'cash', 'late', 'invested'].map((key) => [key, sum(list.map((item) => item[key]))])) };
+    const total = Object.fromEntries(['rents', 'expenses', 'net', 'interests', 'cash', 'late', 'invested'].map((key) => [key, sum(list.map((item) => item[key]))]));
+    if (!range) return { year, properties: list, total };
+    // Include structure-wide charges and loans without a property allocation.
+    for (const op of range.building ? [] : operations) {
+      if (EXPENSES.includes(op.category) && !op.key && !op.property) {
+        total.expenses += record(op.date, 'expenses', roundAmount(op.amount - (op.vat || 0)), op.category);
+      }
+      if (op.category === 'loan_payment') {
+        const loan = loans.find(item => isSame(item._id, op.loan));
+        if (!loan?.key && !loan?.property) total.cash -= record(op.date, 'loans', op.amount);
+      }
+    }
+    const net = roundAmount(total.rents - total.expenses);
+    total.cash = roundAmount(total.cash + net - total.net);
+    total.net = net;
+    previous.net = roundAmount(previous.rents - previous.expenses);
+    previous.cash = roundAmount(previous.net - previous.loans);
+    return { properties: list, total, months, categories, previous, previousFrom, previousTo: addDays(from, -1) };
   }
 }

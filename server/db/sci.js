@@ -131,6 +131,7 @@ export const moves = new Store('scisharemoves', {
 
 /** Building with several properties, which are rented apart. What concerns all of them is divided with its key. */
 export const buildings = new Store('scibuildings', {
+  documents: Joi.array().items(oid()).max(200).unique(),
   label: text().required(),
   address: models.address,
   purchasedate: Joi.date(),
@@ -144,6 +145,7 @@ export const prices = new Store('estateprices', {
 prices.collection.createIndex({ condo: 1, estate: 1, date: 1 }, { unique: true });
 
 export const properties = new Store('sciproperties', {
+  ownaddress: Joi.boolean(),
   label: text().required(),
   building: oid(),
   share: amount(), // Of the building

@@ -326,6 +326,12 @@ const routes = [
         component: byType(() => import('../views/Condominium/Details.vue'), () => import('../views/sci/Company.vue'))
       },
       {
+        path: 'building/:buildingid',
+        name: 'SCI Building',
+        meta: { breadCrumb: 'sci.building.title' },
+        component: () => import('../views/sci/Building.vue')
+      },
+      {
         path: 'rentals',
         name: 'SCI Rentals',
         meta: { breadCrumb: 'sci.rentals' },

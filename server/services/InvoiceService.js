@@ -160,5 +160,6 @@ export default class InvoiceService {
     const query = { condo: sci.toId(condoid), document: sci.toId(docid) };
     await expenses.forgetDocument(query);
     await sci.operations.collection.updateAll(query, { $unset: { document: '' } });
+    await sci.buildings.collection.updateAll({ condo: query.condo, documents: query.document }, { $pull: { documents: query.document } });
   }
 }

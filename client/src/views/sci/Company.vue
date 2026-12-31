@@ -61,13 +61,13 @@
       </v-tabs-window-item>
 
       <v-tabs-window-item value="properties">
-        <v-card v-for="building in buildings" :key="building._id" class="mb-6" variant="outlined">
-          <v-card-title>{{ building.label }}</v-card-title>
+        <v-card v-for="building in buildings" :key="building._id" :id="'building-' + building._id" class="mb-6" variant="outlined">
+          <v-card-title><router-link :to="'/condominium/' + condoid + '/building/' + building._id">{{ building.label }}</router-link></v-card-title>
           <v-card-subtitle v-if="building.address">{{ building.address.street }}, {{ building.address.postalcode }} {{ building.address.city }}</v-card-subtitle>
           <v-card-text>
             <p v-if="building.note" class="mb-4 text-pre-line">{{ building.note }}</p>
             <v-row>
-              <v-col cols="12" sm="6" v-for="property in getLots(building)" :key="property._id">
+              <v-col cols="12" sm="6" v-for="property in getLots(building)" :key="property._id" :id="'property-' + property._id" :class="{ 'bg-surface-variant': $route.query.property === property._id }">
                 <PropertyCard :condoid="condoid" :property="property" :part="getPart(building, property)" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" :privateFiles="privateFiles" @files="loadPrivateFiles" @owners="tab = 'associates'" />
               </v-col>
             </v-row>
@@ -75,19 +75,20 @@
           </v-card-text>
           <v-card-actions v-if="canWrite">
             <v-btn color="primary" variant="text" @click="editProperty(undefined, building)">{{ $t('sci.property_add') }}</v-btn>
+            <v-btn variant="text" @click="$refs.lots.open(building)">{{ $t('sci.building.join') }}</v-btn>
             <v-btn variant="text" @click="editBuilding(building)">{{ $t('sci.building.edit') }}</v-btn>
             <v-btn v-if="getLots(building).length === 0" variant="text" @click="askRemoval(building.label, '/building/' + building._id)">{{ $t('form.remove') }}</v-btn>
           </v-card-actions>
         </v-card>
         <h4 v-if="buildings.length > 0 && getLots().length > 0" class="text-title-large mb-4">{{ $t('sci.building.others') }}</h4>
         <v-row>
-          <v-col cols="12" sm="6" v-for="property in getLots()" :key="property._id">
+          <v-col cols="12" sm="6" v-for="property in getLots()" :key="property._id" :id="'property-' + property._id" :class="{ 'bg-surface-variant': $route.query.property === property._id }">
             <PropertyCard :condoid="condoid" :property="property" :picture="pictures[property._id]" :search="searchPictures" :canWrite="canWrite" @change="loadPictures" @edit="editProperty(property)" @remove="askRemoval(property.label, '/property/' + property._id)" :privateFiles="privateFiles" @files="loadPrivateFiles" @owners="tab = 'associates'" />
           </v-col>
         </v-row>
         <template v-if="canWrite">
           <v-btn class="mt-4 mr-2" color="primary" @click="editProperty()">{{ $t('sci.property_add') }}</v-btn>
-          <v-btn class="mt-4" color="primary" variant="tonal" prepend-icon="mdi-office-building" @click="editBuilding()">{{ $t('sci.building.add') }}</v-btn>
+          <v-btn class="mt-4" color="primary" variant="tonal" prepend-icon="mdi-office-building" @click="$refs.lots.open()">{{ $t('sci.building.add') }}</v-btn>
         </template>
       </v-tabs-window-item>
 
@@ -146,6 +147,7 @@
         <v-card-actions><v-spacer></v-spacer><v-btn variant="text" @click="scheduleShown = false">{{ $t('form.close') }}</v-btn></v-card-actions>
       </v-card>
     </v-dialog>
+    <BuildingLots ref="lots" :condoid="condoid" :properties="properties" @saved="refresh" />
     <FormDialog ref="dialog" />
   </div>
 </template>
@@ -153,6 +155,7 @@
 <script>
 import OrganisationTransfer from '@/components/OrganisationTransfer.vue'
 import BookletDialog from '@/components/BookletDialog.vue'
+import BuildingLots from '@/components/sci/BuildingLots.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import PrivateFiles from '@/components/sci/PrivateFiles.vue'
@@ -177,6 +180,7 @@ export default {
     BookletDialog,
     PrivateFiles,
     PropertyCard,
+    BuildingLots,
     FormDialog,
     MoneyValue,
     AssociatesTable,
@@ -250,7 +254,12 @@ export default {
   },
   mounted: function () {
     this.tab = this.$route.query.tab || (this.canWrite ? 'associates' : 'company')
-    this.refresh()
+    this.refresh().then(async () => {
+      await this.$nextTick()
+      const property = this.$route.query.property
+      if (property) document.getElementById('property-' + property)?.scrollIntoView({ block: 'center' })
+      else if (this.$route.query.building) document.getElementById('building-' + this.$route.query.building)?.scrollIntoView({ block: 'start' })
+    })
     this.loadPictures()
   },
   methods: {
@@ -375,25 +384,17 @@ export default {
       const value = shares.find(({ item }) => item === _id)?.value
       return value ? Math.round(value / shares.reduce((total, share) => total + share.value, 0) * 1000) / 10 : undefined
     },
-    editBuilding (building = undefined) {
-      const types = ['dwelling', 'commercial', 'parking', 'other'].map(value => ({ value, label: this.$t('sci.type_' + value) }))
+    editBuilding (building) {
       this.openForm({
-        title: this.$t(building ? 'sci.building.edit' : 'sci.building.add'), width: 900, text: this.$t('sci.building.help') + (building ? '' : '\n\n' + this.$t('sci.building.share') + ' : ' + this.$t('sci.building.share_help')),
+        title: this.$t('sci.building.edit'), width: 900, text: this.$t('sci.building.help'),
         fields: [
           { key: 'label', label: this.$t('sci.label'), required: true },
           { key: 'address', label: this.$t('sci.address_property'), type: 'address' },
           { key: 'purchasedate', label: this.$t('sci.purchasedate'), type: 'date' },
-          ...(building ? [] : [{
-            key: 'lots', label: this.$t('sci.building.lots'), type: 'people',
-            columns: [
-              { key: 'label', label: this.$t('sci.label'), required: true }, { key: 'type', label: this.$t('sci.type'), items: types, required: true },
-              { key: 'area', label: this.$t('sci.area') + ' (m²)', type: 'number', step: 0.01 }, { key: 'share', label: this.$t('sci.building.share'), type: 'number', step: 0.01 }
-            ]
-          }]),
           { key: 'note', label: this.$t('sci.note'), type: 'textarea' }
         ],
-        values: { lots: [{}, {}], ...building, address: building?.address || { country: 'FR' } },
-        save: values => building ? SCIService.put(this.condoid, '/building/' + building._id, values) : SCIService.post(this.condoid, '/building', values)
+        values: { ...building, address: building.address || { country: 'FR' } },
+        save: values => SCIService.put(this.condoid, '/building/' + building._id, values)
       })
     },
     async editProperty (property = undefined, parent = undefined) {
@@ -416,7 +417,7 @@ export default {
       }
       this.openForm({
         title: this.$t('sci.property'),
-        fields: ({ type, tourist, mainhome, building, estate }) => [
+        fields: ({ type, tourist, mainhome, building, estate, ownaddress }) => [
           { key: 'label', label: this.$t('sci.label'), required: true },
           ...(this.buildings.length > 0 ? [{ key: 'building', label: this.$t('sci.building.title'), type: 'select', items: this.buildings.map(({ _id, label }) => ({ value: _id, label })) }] : []),
           ...(building ? [{ key: 'share', label: this.$t('sci.building.share'), type: 'number', hint: this.$t('sci.building.share_help') }] : []),
@@ -436,9 +437,10 @@ export default {
           ] : []),
           ...(linkable.length > 0 ? [{ key: 'estate', label: this.$t('sci.link'), type: 'select', items: options(linkable), hint: this.$t('sci.link_help') }] : []),
           ...(estate && annexOptions(estate).length ? [{ key: 'annexes', label: this.$t('sci.annexes'), type: 'select', multiple: true, items: options(annexOptions(estate)) }] : []),
-          ...(building ? [] : [{ key: 'address', label: this.$t('sci.address_property'), type: 'address' }])
+          ...(building ? [{ key: 'ownaddress', label: this.$t('sci.building.ownAddress'), type: 'checkbox' }] : []),
+          ...(building && !ownaddress ? [] : [{ key: 'address', label: this.$t('sci.address_property'), type: 'address' }])
         ],
-        values: { type: 'dwelling', limit: 120, building: parent?._id, purchasedate: parent?.purchasedate, ...property, ...property?.tourism, tourist: !!property?.tourism, estate: current?.estate, annexes: current?.annexes || [], address: property?.address || { country: 'FR' } },
+        values: { type: 'dwelling', limit: 120, building: parent?._id, ownaddress: !!property && !property.building, purchasedate: parent?.purchasedate, ...property, ...property?.tourism, tourist: !!property?.tourism, estate: current?.estate, annexes: current?.annexes || [], address: property?.address || { country: 'FR' } },
         changed: values => {
           const valid = annexOptions(values.estate)
           if (values.annexes?.some(key => !valid.some(item => item.estate === key))) {
@@ -447,6 +449,7 @@ export default {
         },
         save: ({ estate, annexes, link, tourist, tourism, number, classifieduntil, services, mainhome, limit, ...values }) => {
           const target = linkable.find(item => item.estate === estate) || (estate && link)
+          if (!values.address?.street) delete values.address
           if (values.type !== 'dwelling') delete values.dwellingtype
           const isTourist = tourist && values.type === 'dwelling'
           const body = { ...values, ...(isTourist && { tourism: { number: (number || '').replace(/\s/g, ''), classifieduntil, services: !!services, mainhome: !!mainhome, ...(mainhome && { limit }) } }), ...(target && { link: { condo: target.condo, estate: target.estate, annexes: annexes || [] } }) }

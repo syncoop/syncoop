@@ -92,7 +92,7 @@ export default {
       CondominiumService.getAll().then(
         (condos) => {
           this.condos = condos
-          this.$emit('portfolio', condos.length)
+          this.$emit('portfolio', condos.length, condos)
         },
         error => {
           UIService.showRestError(error, this.$t('error.dataloading'))

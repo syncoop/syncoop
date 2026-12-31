@@ -321,8 +321,10 @@ export default class SCIService {
       if (!building) {
         throw new InvalidRequestError('Unknown building.');
       }
-      property.address = building.address || property.address;
+      if (previous && !isSame(previous.building, property.building) && property.ownaddress === undefined) property.ownaddress = true;
+      if (!property.ownaddress) property.address = building.address || property.address;
     } else {
+      delete property.ownaddress;
       delete property.share;
     }
     const link = property.link;
@@ -393,21 +395,72 @@ export default class SCIService {
     }
   }
 
-  /** With its properties: [{ label, type, area, share }]. */
-  async createBuilding(condoid, { lots, ...values }, userid) {
-    const building = sci.buildings.validate({ ...values, key: undefined, condo: condoid });
-    if (!Array.isArray(lots) || lots.length === 0 || lots.length > 200) {
+  /** Resolve the complete selection before any write. Only the membership and share may change. */
+  async buildingMembers(condoid, selection, building = undefined) {
+    if (!Array.isArray(selection) || !selection.length || selection.length > 200) {
+      throw new InvalidRequestError('Invalid building selection.');
+    }
+    const available = await sci.properties.getAll(condoid);
+    const current = building ? available.filter(p => isSame(p.building, building._id)) : [];
+    const remaining = new Set(current.map(p => String(p._id)));
+    const byId = new Map(available.map(p => [String(p._id), p]));
+    const members = selection.map(row => {
+      const property = byId.get(row?.property);
+      if (!property || (property.building && !remaining.delete(row.property)) || (!property.building && property.saledate)) {
+        throw new InvalidRequestError('Property unavailable.');
+      }
+      byId.delete(row.property);
+      const share = Number(row.share);
+      if (!Number.isFinite(share) || share <= 0 || share > 1e10) throw new InvalidRequestError('Invalid share.');
+      return { property, share };
+    });
+    if (remaining.size || members.length <= current.length) throw new InvalidRequestError('The building selection has changed.');
+    return members;
+  }
+
+  async linkBuildingMembers(condoid, building, members, applyAddress) {
+    for (const { property, share } of members) {
+      if (property.building && property.share === share) continue;
+      const inherit = applyAddress === true && !!building.address;
+      await sci.properties.set(condoid, property._id, {
+        building: building._id, share,
+        ...(!property.building && { ownaddress: !inherit, ...(inherit && { address: building.address }) })
+      });
+    }
+    await this.saveBuildingKey(condoid, building._id);
+  }
+
+  async attachProperties(condoid, buildingid, { existing, applyAddress }) {
+    const building = await sci.buildings.getById(condoid, buildingid);
+    if (!building) return null;
+    const members = await this.buildingMembers(condoid, existing, building);
+    if (!building.address) {
+      building.address = members.find(member => !member.property.building)?.property.address;
+      if (building.address) await sci.buildings.set(condoid, buildingid, { address: building.address });
+    }
+    await this.linkBuildingMembers(condoid, building, members, applyAddress);
+    return { _id: buildingid };
+  }
+
+  async createBuilding(condoid, { lots = [], existing = [], applyAddress, ...values }, userid) {
+    const building = sci.buildings.validate({ ...values, documents: undefined, key: undefined, condo: condoid });
+    if (!Array.isArray(lots) || !Array.isArray(existing) || !(lots.length + existing.length) || lots.length + existing.length > 200) {
       throw new InvalidRequestError('A building needs its properties.');
     }
+    const members = existing.length ? await this.buildingMembers(condoid, existing) : [];
+    if (!building.address && members[0]?.property.address) building.address = members[0].property.address;
     const { address, purchasedate } = building;
     const properties = lots.map(({ label, type, area, share }) => ({ label, type, area, share, address, purchasedate }));
-    properties.forEach((property) => sci.properties.validate({ ...property, condo: condoid }));
+    for (const property of properties) {
+      sci.properties.validate({ ...property, condo: condoid });
+      if (members.length && !(property.share > 0)) throw new InvalidRequestError('Missing share.');
+    }
     this.logger.info('Creating new building for SCI #' + condoid);
     const created = await sci.buildings.create(building);
     for (const property of properties) {
       await sci.properties.create(await this.prepareProperty(condoid, { ...property, building: created._id }, userid));
     }
-    await this.saveBuildingKey(condoid, created._id);
+    await this.linkBuildingMembers(condoid, created, members, applyAddress);
     return created;
   }
 
@@ -417,12 +470,12 @@ export default class SCIService {
     if (!previous) {
       return null;
     }
-    const building = sci.buildings.validate({ ...values, key: previous.key, condo: condoid });
+    const building = sci.buildings.validate({ ...values, documents: previous.documents, key: previous.key, condo: condoid });
     const result = await sci.buildings.update(condoid, buildingid, building);
     const getTime = (date) => date && toDay(date).getTime();
-    for (const { _id, purchasedate } of await sci.properties.getAll(condoid, { building: buildingid })) {
+    for (const { _id, purchasedate, ownaddress } of await sci.properties.getAll(condoid, { building: buildingid })) {
       const isShared = !purchasedate || getTime(purchasedate) === getTime(previous.purchasedate);
-      const changes = { ...(building.address && { address: building.address }), ...(isShared && building.purchasedate && { purchasedate: building.purchasedate }) };
+      const changes = { ...(!ownaddress && building.address && { address: building.address }), ...(isShared && building.purchasedate && { purchasedate: building.purchasedate }) };
       if (Object.keys(changes).length > 0) {
         await sci.properties.set(condoid, _id, changes);
       }
@@ -431,10 +484,20 @@ export default class SCIService {
     return result;
   }
 
+  async setBuildingDocuments(condoid, buildingid, documents) {
+    const building = await sci.buildings.getById(condoid, buildingid);
+    if (!building) return null;
+    const checked = sci.buildings.validate({ condo: condoid, label: building.label, documents });
+    if (!checked.documents) throw new InvalidRequestError('Missing documents.');
+    for (const document of checked.documents) await this.container.get('invoice').checkDocument(condoid, document);
+    return sci.buildings.set(condoid, buildingid, { documents: checked.documents });
+  }
+
   async removeBuilding(condoid, buildingid) {
     if (await sci.properties.count(condoid, { building: buildingid }) > 0) {
       throw new RuleError('building_used', 'The building still has properties.');
     }
+    await this.container.get('picture').forget(condoid, buildingid);
     return sci.buildings.remove(condoid, { _id: buildingid });
   }
 

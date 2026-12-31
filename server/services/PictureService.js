@@ -52,8 +52,9 @@ export default class PictureService {
     return geocoder && sources.length > 0 ? { geocoder, sources } : undefined;
   }
 
-  getTargets(condo) {
-    return condo.type === 'sci' ? sci.properties.getAll(condo._id) : estatesets.getAllByCondo(condo._id);
+  async getTargets(condo) {
+    if (condo.type !== 'sci') return estatesets.getAllByCondo(condo._id);
+    return (await Promise.all([sci.properties.getAll(condo._id), sci.buildings.getAll(condo._id)])).flat();
   }
 
   async getTarget(condo, targetid) {

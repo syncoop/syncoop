@@ -1,6 +1,6 @@
 <template>
   <v-card>
-    <div class="pa-4"><v-select v-model="year" :items="years" :label="$t('sci.year')" density="compact" hide-details max-width="140" @update:model-value="refresh"></v-select></div>
+    <div v-if="!report" class="pa-4"><v-select v-model="year" :items="years" :label="$t('sci.year')" density="compact" hide-details max-width="140" @update:model-value="refresh"></v-select></div>
     <v-table v-if="result?.properties.length > 0" density="compact">
       <thead><tr><th>{{ $t('sci.property') }}</th><th v-for="key in keys" :key="key" class="text-right">{{ $t('sci.profitability.' + key) }}</th></tr></thead>
       <tbody>
@@ -16,7 +16,7 @@
         </tr>
       </tbody>
     </v-table>
-    <v-card-text>{{ $t('sci.profitability.help') }}</v-card-text>
+    <v-card-text>{{ $t(building ? 'sci.building.scope' : report ? 'sci.performance.help' : 'sci.profitability.help') }}</v-card-text>
   </v-card>
 </template>
 
@@ -30,18 +30,20 @@ const RATES = ['grossyield', 'netyield', 'occupancy']
 
 export default {
   name: 'ProfitabilityTab',
+  props: { report: Object, building: String },
   mixins: [sci],
   components: {
     MoneyValue
   },
   data: () => ({
     year: demo.year ?? new Date().getFullYear(),
-    result: undefined,
+    annual: undefined,
     amounts: AMOUNTS,
     rates: RATES,
     keys: [...AMOUNTS, ...RATES]
   }),
   computed: {
+    result () { return this.report || this.annual },
     years () {
       if (demo.year) return [demo.year]
       const year = new Date().getFullYear()
@@ -49,12 +51,12 @@ export default {
     }
   },
   mounted: function () {
-    this.refresh()
+    if (!this.report) this.refresh()
   },
   methods: {
     async refresh () {
       try {
-        this.result = await this.get('/profitability/' + this.year)
+        this.annual = await this.get('/profitability/' + this.year)
       } catch (error) {
         this.showError(error)
       }

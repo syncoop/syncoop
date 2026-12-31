@@ -4,7 +4,7 @@
     <v-card-title>{{ property.label }}</v-card-title>
     <v-card-subtitle>{{ $t('sci.type_' + property.type) }}<template v-if="property.area"> - {{ property.area }} m²</template><template v-if="part"> - {{ $t('sci.building.part', { part }) }}</template></v-card-subtitle>
     <v-card-text>
-      <div v-if="property.address && !property.building">{{ property.address.street }}, {{ property.address.postalcode }} {{ property.address.city }}</div>
+      <div v-if="property.address && (!property.building || property.ownaddress)">{{ property.address.street }}, {{ property.address.postalcode }} {{ property.address.city }}</div>
       <div v-if="property.energyclass">{{ $t('sci.energyclass') }}: {{ property.energyclass }}</div>
       <div v-if="property.tourism">{{ $t('sci.seasonal.tourist') }}<template v-if="property.tourism.number"> - {{ property.tourism.number }}</template></div>
       <div v-if="property.purchasedate">{{ $t('sci.purchasedate') }} · {{ formatDay(property.purchasedate) }}</div>

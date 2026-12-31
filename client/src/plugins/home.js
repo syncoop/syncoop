@@ -24,7 +24,9 @@ export const en = {
     bonuses: { subsidy: 'Subsidy', volunteer: 'Volunteer with a trowel', unanimity: 'Unanimous vote' }
   },
   home: {
-    entities: 'Condominiums, SCI and rentals',
+    entities: 'My structures',
+    assets: 'My properties',
+    noAssets: 'No properties in your active structures.',
     no_notification: 'No notification.',
     calm: 'All is well, breathe.',
     read_all: 'Mark all as read',
@@ -161,7 +163,9 @@ export const fr = {
     bonuses: { subsidy: 'Subvention', volunteer: 'Bénévole avec une truelle', unanimity: 'Vote à l\'unanimité' }
   },
   home: {
-    entities: 'Copropriétés, SCI et locations',
+    entities: 'Mes structures',
+    assets: 'Mes biens',
+    noAssets: 'Aucun bien dans vos structures actives.',
     no_notification: 'Aucune notification.',
     calm: 'Tout va bien, respirez.',
     read_all: 'Tout marquer comme lu',

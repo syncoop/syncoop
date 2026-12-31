@@ -14,6 +14,7 @@
       </v-col>
     </v-row>
     <v-btn variant="text" size="small" prepend-icon="mdi-plus" :disabled="disabled" @click="$emit('update:modelValue', [...modelValue, {}])">{{ $t('form.add') }}</v-btn>
+    <slot name="after-add" />
   </div>
 </template>
 

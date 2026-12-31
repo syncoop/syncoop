@@ -2338,14 +2338,78 @@ try {
           return el.querySelector('button:last-child').innerText.trim().toLowerCase();
         });
         console.log(i + 1, label);
-        if (label === 'terminer' && i !== (name.startsWith('Locations') ? 6 : 9)) throw new Error('Missing tour steps');
+        const expected = name.startsWith('Locations') ? 9 : name.startsWith('SCI') ? (await page.$('[data-tour="period"]') ? 12 : 11) : 10;
+        if (label === 'terminer' && i + 1 !== expected) throw new Error('Missing tour steps');
         await page.click('dialog[open] button:last-child');
         await wait(150);
         if (label === 'terminer') break;
       }
       if (await page.$('dialog[open]')) throw new Error('Tour did not close');
       await page.setViewport({ width: 1400, height: 1000 });
+      await wait(500);
+      if (!name) {
+        await page.click('[data-tour="spaces"] [role="tab"]:last-of-type');
+        await page.waitForSelector('a[href*="tab=properties&property="]', { visible: true });
+      } else if (name.startsWith('Locations') || name.startsWith('SCI')) {
+        const tabs = '[data-tour="views"] [role="tab"]';
+        await page.$eval(tabs, el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        await page.click(tabs + ':first-of-type');
+        await user.expect('Cash-flow');
+        await page.click(tabs + ':last-of-type');
+        await page.waitForSelector('[data-tour="balance"]');
+        await page.reload({ waitUntil: 'networkidle0' });
+        await page.waitForSelector('[data-tour="balance"]');
+      }
     }
+    const company = await db.collection('condominiums').findOne({ name: 'SCI du Rhin' });
+    const root = '/condominium/' + company._id;
+    const call = api(session.accessToken);
+    const createBuilding = (label, names) => call('POST', root + '/sci/building', { label, address, lots: names.map(label => ({ label, type: 'dwelling' })) });
+    const grouped = await createBuilding('Résidence test', ['Studio A', 'Studio B']);
+    const single = await createBuilding('Annexe test', ['Studio seul']);
+    await user.go('/user/dashboard');
+    await page.click('[data-tour="spaces"] [role="tab"]:last-of-type');
+    await user.expect('Studio seul');
+    const path = root + '/building/' + grouped._id;
+    if (await page.$('a[href="' + root + '/building/' + single._id + '"]')) throw new Error('Single unit grouped');
+    await page.$eval('a[href="' + path + '"]', link => link.closest('.v-card').querySelector('.v-expansion-panel-title').click());
+    await user.expect('Studio A');
+    await user.expect('Studio B');
+    await page.click('a[href="' + path + '"]');
+    await user.expect('Studio A');
+    await user.go(path + '?tab=performance');
+    await user.expect('Cash-flow');
+    for (const tab of ['documents', 'loans', 'keys']) await user.go(path + '?tab=' + tab);
+    const flats = [];
+    for (const area of [60, 40, 20]) {
+      flats.push(await call('POST', root + '/sci/property', { label: 'Appartement ' + area, type: 'dwelling', area, address: { ...address, street: area + ' rue du Test' } }));
+    }
+    await user.go(root + '/details?tab=properties');
+    await user.press('Ajouter un immeuble');
+    await user.press('Ajouter un bien existant');
+    await page.$eval('.v-dialog .mdi-delete', icon => icon.closest('button').click());
+    await wait(300);
+    await user.fill('Libellé', 'Immeuble regroupé');
+    const selectFlat = async area => {
+      await user.pick('Biens existants', 'Appartement ' + area);
+      await page.keyboard.press('Escape');
+      await wait(300);
+    };
+    await selectFlat(60);
+    await selectFlat(40);
+    await user.expect('60 rue du Test');
+    await user.press('Enregistrer');
+    await user.expect('Immeuble regroupé');
+    const created = (await call('GET', root + '/sci/buildings')).find(b => b.label === 'Immeuble regroupé');
+    if (created.address.street !== '60 rue du Test') throw new Error('Wrong address copied');
+    await user.go(root + '/building/' + created._id);
+    await user.press('Rattacher un bien existant');
+    await selectFlat(20);
+    await user.press('Enregistrer');
+    await user.expect('Appartement 20');
+    const attached = (await call('GET', root + '/sci/properties')).filter(p => p.building === created._id);
+    if (attached.some(p => p.address.street !== p.area + ' rue du Test')) throw new Error('Property address changed');
+    if (attached.length !== 3 || !flats.every(flat => attached.some(p => p._id === flat._id && p.share === flat.area * 10))) throw new Error('Incorrect building shares or properties');
   } else if (only === 'guides') {
     await captureGuides();
   } else if (only === 'demo-data') {

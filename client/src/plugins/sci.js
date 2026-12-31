@@ -248,6 +248,11 @@ const en = {
     dividends: 'Dividends paid',
     other_expense: 'Other expense'
   },
+  performance: {
+    investor: 'Investor', accounting: 'Accounting', period: 'Period', month: 'This month', year: 'This year', rolling: 'Last 12 months', last: 'Last year', custom: 'Custom',
+    from: 'From', to: 'To', comparison: 'Previous period', monthly: 'Monthly cash flow', loans: 'Loan repayments', cash: 'Cash flow', invalid: 'Choose a valid period ending today or earlier.',
+    help: 'Receipts including charges, excluding VAT and income taxes. Cash flow deducts loan payments including principal. Totals include unallocated costs. Annualised yields require recorded investments.'
+  },
   dashboard: { balance: 'Bank balance', late: 'Late rents', leases: 'Current leases', drafts: 'Operations to confirm' },
   result: 'Results and taxes',
   income: {
@@ -585,6 +590,11 @@ const fr = {
     corporate_tax: 'Paiement de l\'impôt sur les sociétés',
     dividends: 'Dividendes versés',
     other_expense: 'Autre dépense'
+  },
+  performance: {
+    investor: 'Investisseur', accounting: 'Comptable', period: 'Période', month: 'Ce mois', year: 'Cette année', rolling: '12 derniers mois', last: 'Année précédente', custom: 'Personnalisée',
+    from: 'Du', to: 'Au', comparison: 'Période précédente', monthly: 'Flux mensuels', loans: 'Emprunts remboursés', cash: 'Cash-flow', invalid: 'Choisissez une période valide se terminant au plus tard aujourd’hui.',
+    help: 'Recettes charges comprises, hors TVA et impôt sur les revenus. Le cash-flow déduit les échéances, capital inclus. Les totaux incluent les frais non affectés. Les rendements annualisés nécessitent des investissements renseignés.'
   },
   dashboard: { balance: 'Solde bancaire', late: 'Loyers en retard', leases: 'Baux en cours', drafts: 'Opérations à confirmer' },
   result: 'Résultats et fiscalité',

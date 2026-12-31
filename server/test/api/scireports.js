@@ -76,6 +76,14 @@ describe('VAT and reports of an SCI', () => {
     expect(found).to.include({ rents: 1650, expenses: 100, net: 1550, invested: 2000, grossyield: 82.5, netyield: 77.5, occupancy: 100 });
     expect(properties.find(({ property }) => property === s.property._id)).to.include({ rents: 0, occupancy: 0 });
     expect(total.net).to.equal(1550);
+    const report = (await s.f('GET', '/performance?from=' + YEAR + '-02-01&to=' + YEAR + '-02-28')).data;
+    expect(report.total).to.include({ rents: 550, expenses: 100, net: 450, cash: 450 });
+    expect(report.previous.rents).to.equal(1100);
+    expect(report.categories.repairs).to.equal(100);
+    expect(report.months[YEAR + '-02'].rents).to.equal(550);
+    const across = (await s.f('GET', '/performance?from=' + (YEAR - 1) + '-12-01&to=' + YEAR + '-01-10')).data;
+    expect(across.total.rents).to.equal(1100);
+    expect(Object.keys(across.months)).to.have.length(2);
   });
 
   it('Should list the next deadlines', async () => {

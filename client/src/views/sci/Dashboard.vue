@@ -6,8 +6,13 @@
     </div>
     <GuideCard ref="guide" :condoid="condoid" />
     <ContactSharing class="mb-5" />
+    <v-tabs v-model="view" color="primary" data-tour="views" class="mb-4">
+      <v-tab value="investor">{{ $t('sci.performance.investor') }}</v-tab>
+      <v-tab value="accounting">{{ $t('sci.performance.accounting') }}</v-tab>
+    </v-tabs>
+    <InvestorPanel v-if="view === 'investor'" :key="preference" class="mb-5" />
     <v-row>
-      <v-col cols="12" sm="6" md="3" v-for="tile in tiles" :key="tile.key">
+      <v-col cols="12" sm="6" :md="12 / tiles.length" v-for="tile in tiles" :key="tile.key">
         <v-card :data-tour="tile.key" height="100%" :to="'/condominium/' + condoid + '/' + tile.link">
           <v-card-subtitle class="pt-4 text-wrap">{{ $t('sci.dashboard.' + tile.key) }}</v-card-subtitle>
           <v-card-title :class="{ 'text-red': tile.alert }">{{ tile.value }}</v-card-title>
@@ -40,11 +45,14 @@ import { useUIStore } from '@/store/ui'
 import CondominiumService from '@/services/CondominiumService'
 import { formatAmount } from '@/plugins/format'
 import sci from '@/utils/sci'
+import InvestorPanel from '@/components/sci/InvestorPanel.vue'
+import { useAuthStore } from '@/store/auth'
 
 export default {
   name: 'SCIDashboard',
   mixins: [sci],
   components: {
+    InvestorPanel,
     ReferenceDocuments,
     ContactSharing,
     AssociatesTable,
@@ -53,12 +61,26 @@ export default {
     Suggestions
   },
   data: () => ({
+    choices: {},
     overview: {},
     suggestions: [],
     associates: [],
     loaded: false
   }),
   computed: {
+    preference () {
+      return 'dashboard:' + useAuthStore().user._id + ':' + this.condoid
+    },
+    view: {
+      get () {
+        const saved = this.choices[this.preference] || localStorage.getItem(this.preference)
+        return ['investor', 'accounting'].includes(saved) ? saved : this.regime === 'is' ? 'accounting' : 'investor'
+      },
+      set (value) {
+        this.choices[this.preference] = value
+        localStorage.setItem(this.preference, value)
+      }
+    },
     tiles () {
       const { balance = 0, late = 0, leases = 0, drafts = 0 } = this.overview
       return [
@@ -66,7 +88,7 @@ export default {
         { key: 'late', value: formatAmount(late) + ' €', link: 'rentals', alert: late > 0 },
         { key: 'leases', value: leases, link: 'rentals' },
         { key: 'drafts', value: drafts, link: 'operations' }
-      ]
+      ].filter(tile => this.view === 'accounting' || tile.key !== 'balance')
     }
   },
   mounted: function () {

@@ -239,7 +239,10 @@ describe('Tourist rentals', () => {
     const [shown] = (await api('GET', s.base + '/calendar', { token: s.admin.token })).data.filter(({ type }) => type === 'stay');
     expect(shown).to.include({ target: data._id, property: s.property._id, label: 'Airbnb - Flat', nights: 20, amount: 2010 });
     expect([shown.date, shown.enddate].map((date) => date.slice(0, 10))).to.eql([stay.fromdate, stay.todate]);
+    const performance = async () => (await s.f('GET', '/performance?from=' + YEAR + '-08-01&to=' + YEAR + '-08-31')).data.total;
+    expect((await performance()).rents).to.equal(0);
     await s.f('PUT', '/operation/' + drafts[0]._id + '/confirm');
+    expect(await performance()).to.include({ rents: 2300, expenses: 330, cash: 1970 });
     expectCode(await s.f('DELETE', '/season/' + data._id), 'season_used');
     const year = await getYear();
     expect(year).to.include({ expected: 0, taxdue: 40 });

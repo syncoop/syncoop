@@ -77,6 +77,8 @@ export default function (app, container) {
   route('get', '/buildings', 'read', (condo) => company.getBuildings(condo._id));
   route('post', '/building', 'write', (condo, { body, req }) => company.createBuilding(condo._id, body, req.user._id), 'scibuilding');
   route('put', '/building/:itemid', 'write', (condo, { body, itemid }) => company.updateBuilding(condo._id, itemid, body), 'scibuilding');
+  route('put', '/building/:itemid/properties', 'write', (condo, { body, itemid }) => company.attachProperties(condo._id, itemid, body), 'scibuilding');
+  route('put', '/building/:itemid/documents', 'write', (condo, { body, itemid }) => company.setBuildingDocuments(condo._id, itemid, body.documents), 'scibuilding');
   route('delete', '/building/:itemid', 'write', (condo, { itemid }) => company.removeBuilding(condo._id, itemid), 'scibuilding');
 
   route('get', '/loans', 'read', (condo) => company.getLoans(condo._id));
@@ -158,6 +160,7 @@ export default function (app, container) {
   const reports = container.get('scireport');
   route('get', '/statements/:itemid/forms', 'read', (condo, { itemid }) => reports.getForms(condo, itemid));
   route('get', '/deadlines', 'read', (condo) => reports.getDeadlines(condo));
+  route('get', '/performance', 'read', (condo, { query }) => reports.getProfitability(condo, undefined, query));
   route('get', '/profitability/:year', 'read', (condo, { req }) => reports.getProfitability(condo, req.params.year));
   route('get', '/vat', 'read', (condo) => reports.getVatReturns(condo));
   route('get', '/vat/:period', 'read', (condo, { req }) => reports.getVatReturn(condo, req.params.period));
