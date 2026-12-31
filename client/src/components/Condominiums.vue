@@ -1,6 +1,17 @@
 <template>
   <div class="w-100">
-    <div class="card-grid">
+    <div class="d-flex align-center ga-2 mb-5">
+      <v-tabs v-model="tab" color="primary" data-tour="spaces">
+        <v-tab value="structures">{{ $t('home.entities') }}</v-tab>
+        <v-tab value="assets">{{ $t('home.assets') }}</v-tab>
+      </v-tabs>
+      <slot name="tour" />
+    </div>
+    <slot name="intro" :size="loaded ? condos.length : null" />
+    <v-progress-linear v-if="!loaded && !failed" indeterminate />
+    <v-alert v-if="failed" type="warning">{{ $t('error.dataloading') }}</v-alert>
+    <UserProperties v-if="tab === 'assets' && loaded" :structures="condos" :managed="!!hoaid" />
+    <div v-show="tab === 'structures'" class="card-grid">
       <LinkCard v-for="condo in condos" :key="condo._id" :title="condo.name" :text="getEntityLabel($t, condo)" :icon="getIcon(condo)" :to="'/condominium/' + condo._id">
         <template v-if="condo.cover" v-slot:media="{ to }"><BuildingPicture :to="to" :condoid="condo._id" :target="condo.cover.target" :picture="condo.cover" :height="140" /></template>
       </LinkCard>
@@ -9,7 +20,7 @@
       <LinkCard data-tour="new-owner" v-if="isOwner || !hoaid" :title="$t('sci.owner.new.title')" :text="$t('sci.owner.new.description')" icon="mdi-plus" :to="(hoaid ? '/hoa/' + hoaid + '/create-owner' : '/user/create/owner')" :action="$t('form.create')" />
     </div>
 
-    <template v-if="archives.length > 0">
+    <template v-if="tab === 'structures' && archives.length > 0">
       <h4 class="text-headline-small mt-8 mb-2">{{ $t('books.archived') }}</h4>
       <v-list>
         <v-list-item v-for="condo in archives" :key="condo._id" :title="condo.name" :subtitle="getEntityLabel($t, condo)">
@@ -25,6 +36,7 @@
 
 <script>
 import BuildingPicture from '@/components/BuildingPicture.vue'
+import UserProperties from '@/components/UserProperties.vue'
 import LinkCard from '@/components/LinkCard.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
@@ -35,13 +47,16 @@ import { getEntityIcon, getEntityLabel } from '@/utils/sci'
 
 export default {
   components: {
+    UserProperties,
     BuildingPicture,
     LinkCard
   },
   name: 'Condominiums',
-  emits: ['portfolio'],
   props: { hoa: Object, personalEnabled: Boolean },
   data: () => ({
+    tab: 'structures',
+    loaded: false,
+    failed: false,
     condos: [],
     archives: []
   }),
@@ -77,27 +92,14 @@ export default {
       }
     }
   },
-  mounted: function () {
-    if (this.hoaid) {
-      this.loadArchives()
-      HOAService.getCondos(this.hoaid).then(
-        (condos) => {
-          this.condos = condos
-        },
-        error => {
-          UIService.showRestError(error, this.$t('error.dataloading'))
-        }
-      )
-    } else {
-      CondominiumService.getAll().then(
-        (condos) => {
-          this.condos = condos
-          this.$emit('portfolio', condos.length, condos)
-        },
-        error => {
-          UIService.showRestError(error, this.$t('error.dataloading'))
-        }
-      )
+  async mounted () {
+    if (this.hoaid) this.loadArchives()
+    try {
+      this.condos = await (this.hoaid ? HOAService.getCondos(this.hoaid) : CondominiumService.getAll())
+      this.loaded = true
+    } catch (error) {
+      this.failed = true
+      UIService.showRestError(error, this.$t('error.dataloading'))
     }
   }
 }

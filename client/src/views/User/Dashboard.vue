@@ -1,15 +1,11 @@
 <template>
   <div class="w-100">
-    <div class="d-flex align-center ga-2 mb-5">
-      <v-tabs v-model="tab" color="primary" data-tour="spaces">
-        <v-tab value="structures">{{ $t('home.entities') }}</v-tab>
-        <v-tab value="assets">{{ $t('home.assets') }}</v-tab>
-      </v-tabs>
-      <GuidedTour v-if="ready" tour="user" />
-    </div>
-    <UserFirstSteps v-if="ready" :portfolio-size="portfolioSize" :personal-enabled="personalEnabled" />
-    <Condominiums v-show="tab === 'structures'" :personal-enabled="personalEnabled" @portfolio="(size, list) => { portfolioSize = size; structures = list }" />
-    <UserProperties v-if="tab === 'assets' && portfolioSize !== null" :structures="structures" />
+    <Condominiums :personal-enabled="personalEnabled">
+      <template #tour><GuidedTour v-if="ready" tour="user" /></template>
+      <template #intro="{ size }">
+        <UserFirstSteps v-if="ready" :portfolio-size="size" :personal-enabled="personalEnabled" />
+      </template>
+    </Condominiums>
     <h3 class="text-headline-large mt-8 mb-5">{{ $t('hoa.title') }}</h3>
     <Hoas :hoas="hoas" />
     <OrganisationTransfer v-if="hoas.length" :organisations="hoas" />
@@ -29,7 +25,6 @@
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import GuidedTour from '@/components/GuidedTour.vue'
-import UserProperties from '@/components/UserProperties.vue'
 import UserFirstSteps from '@/components/UserFirstSteps.vue'
 import OrganisationTransfer from '@/components/OrganisationTransfer.vue'
 import LinkCard from '@/components/LinkCard.vue'
@@ -39,7 +34,7 @@ import Hoas from '../../components/HOAs.vue'
 import Condominiums from '../../components/Condominiums.vue'
 
 export default {
-  data: () => ({ tab: 'structures', structures: [], loaded: false, portfolioSize: null, hoas: [], personalEnabled: false }),
+  data: () => ({ loaded: false, hoas: [], personalEnabled: false }),
   computed: {
     ...mapStores(useAuthStore),
     ready () {
@@ -58,7 +53,6 @@ export default {
   },
   components: {
     GuidedTour,
-    UserProperties,
     UserFirstSteps,
     OrganisationTransfer,
     LinkCard,

@@ -2409,6 +2409,12 @@ try {
     await user.expect('Appartement 20');
     const attached = (await call('GET', root + '/sci/properties')).filter(p => p.building === created._id);
     if (attached.some(p => p.address.street !== p.area + ' rue du Test')) throw new Error('Property address changed');
+    await user.go('/hoa/' + company.hoa + '/dashboard');
+    await page.click('[data-tour="spaces"] [role="tab"]:last-of-type');
+    await page.waitForSelector('a[href="' + path + '"]', { visible: true });
+    await page.waitForSelector('a[href*="/estateset/"], a[href*="/estate/"]', { visible: true });
+    await page.click('[data-tour="spaces"] [role="tab"]:first-of-type');
+    await page.waitForSelector('a[href="' + root + '"]', { visible: true });
     if (attached.length !== 3 || !flats.every(flat => attached.some(p => p._id === flat._id && p.share === flat.area * 10))) throw new Error('Incorrect building shares or properties');
   } else if (only === 'guides') {
     await captureGuides();

@@ -1,8 +1,8 @@
 <template>
   <v-progress-linear v-if="loading" indeterminate />
-  <template v-else>
+  <template v-if="!loading || items.length || failures.length">
     <v-alert v-for="name in failures" :key="name" type="warning">{{ name }} · {{ $t('error.dataloading') }}</v-alert>
-    <p v-if="!items.length && !failures.length">{{ $t('home.noAssets') }}</p>
+    <p v-if="!loading && !items.length && !failures.length">{{ $t('home.noAssets') }}</p>
     <div class="card-grid">
       <v-card v-for="item in items" :key="item.id">
         <v-card-title class="text-wrap"><v-icon v-if="item.members" class="me-2" icon="mdi-office-building" />{{ item.title }}</v-card-title>
@@ -33,7 +33,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/store/auth'
 import SCIService from '@/services/SCIService'
@@ -41,7 +41,7 @@ import CondominiumService from '@/services/CondominiumService'
 import { getTenantName } from '@/utils/sci'
 import { groupProperties } from '@/utils/portfolio'
 
-const props = defineProps({ structures: Array })
+const props = defineProps({ structures: Array, managed: Boolean })
 const { t } = useI18n()
 const user = useAuthStore().user._id
 const loading = ref(true)
@@ -77,11 +77,14 @@ async function list ({ _id, name, type }) {
     })
   }
   if (type !== 'condominium' && type) return []
-  const lots = await CondominiumService.getEstates(_id, undefined, false, user, true)
+  const lots = props.managed
+    ? await CondominiumService.getEstates(_id)
+    : await CondominiumService.getEstates(_id, undefined, false, user, true)
   const units = lots.map(({ _id: id, num, refs, estateset }) => {
     const account = refs?.account
     const links = (refs?.rentals || []).map(r => ({ to: '/condominium/' + r._id, label: r.name }))
     if (account?.exercise && account._id) links.unshift({ to: base + '/accounting/exercise/' + account.exercise + '/account/' + account._id, label: t('accounting.balance.title') })
+    if (props.managed) links.unshift({ to: base + '/estate/' + id, label: t('estate.title') })
     return { base, id, building: estateset, structure: name, title: t('estate.numbered', { numbers: String(num) }, 1), links }
   })
   if (units.length < 2) return units
@@ -89,12 +92,20 @@ async function list ({ _id, name, type }) {
   return groupProperties(units, sets.filter(set => set.type === 'building'), set => card(set, base + '/estateset/' + set._id))
 }
 
+let stopped = false
+onUnmounted(() => { stopped = true })
 onMounted(async () => {
-  const results = await Promise.allSettled(props.structures.map(list))
-  results.forEach((result, index) => {
-    if (result.status === 'fulfilled') items.value.push(...result.value)
-    else failures.value.push(props.structures[index].name)
-  })
+  // Keep the structure order without requesting a whole office's portfolio at once.
+  const batchSize = 4
+  for (let i = 0; i < props.structures.length; i += batchSize) {
+    const batch = props.structures.slice(i, i + batchSize)
+    const results = await Promise.allSettled(batch.map(list))
+    if (stopped) return
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled') items.value.push(...result.value)
+      else failures.value.push(batch[index].name)
+    })
+  }
   loading.value = false
 })
 </script>
