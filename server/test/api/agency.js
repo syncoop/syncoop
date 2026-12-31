@@ -25,6 +25,19 @@ describe('Agency', () => {
     mandate = (await call()).data.rows.find(r => r.kind === 'mandate')._id;
   });
 
+  it('bills a managed property once and only during the mandate', async () => {
+    const { default: config } = await import('../../config.js');
+    const { default: container } = await import('../../container.js');
+    const before = config.plan;
+    try {
+      config.plan = { pro: { name: 'Pro', price: 100, extras: { rental: 2, management: 15, letting: 5, syndic: 30 } }, vat: 20 };
+      const quote = () => container.get('plan').getQuote({ type: 'hoa', professional: true, _id: new ObjectId(c.hoa._id) });
+      expect(await quote()).to.include({ price: 122, total: 146.4 });
+      await context.db.collection('agencyrecords').updateOne({ _id: new ObjectId(mandate) }, { $set: { end: '2021-01-01' } });
+      expect((await quote()).price).to.equal(120);
+    } finally { config.plan = before; }
+  });
+
   it('reserves once, records only confirmed payments and exposes restricted MCP totals', async () => {
     await post('receipt', { mandate, date: '2024-01-01', amount: 95000, charges: 10000, label: 'BANK1' });
     await post('expense', { mandate, date: '2024-01-02', amount: 12000, label: 'BANK2' });
@@ -77,6 +90,8 @@ describe('Agency', () => {
     await api('POST', root + '/manager', { token, body: { email: manager.email } });
     const set = entities => api('PUT', root + '/office/portfolio', { token, body: { user: manager._id, job: 'standard', all: false, entities, cover: [] } });
     await set([]);
+    const task = { kind: 'task', data: { condo, label: 'Call', person: manager._id, date: '2026-02-01' } };
+    expect((await call([task])).status).to.equal(400);
     expect((await call(undefined, '', manager.token)).data.rows).to.eql([]);
     expect((await call(undefined, '/' + mandate + '/report', manager.token)).status).to.equal(400);
     await set([condo]);

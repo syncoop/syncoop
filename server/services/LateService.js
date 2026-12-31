@@ -88,14 +88,39 @@ export default class LateService {
     const charged = await latefees.getAll(condo._id);
     const fees = new Set(charged.map(({ entry }) => String(entry)));
     const list = [];
-    for (const estate of (await this.container.get('condominium').getAllEstates(condo._id)).filter(isWanted).sort((a, b) => a.num - b.num)) {
+    const estates = (await this.container.get('condominium').getAllEstates(condo._id)).filter(isWanted).sort((a, b) => a.num - b.num);
+    // For portfolio totals read each year once, preserving the order of entries within each account.
+    const accounts = new Map();
+    const byYear = new Map();
+    if (summaryDate && estates.length) {
+      const parent = await accounting.findAccountingNumber(condo.region, 'thirdparty', '450');
+      const numbers = await accounting.getAllAccountingNumbers(parent.region, parent.nclass, parent._id, condo._id);
+      for (const number of numbers.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))) {
+        if (!accounts.has(String(number.estate))) accounts.set(String(number.estate), number);
+      }
+    }
+    const entriesFor = async (year, number) => {
+      if (!summaryDate) return accounting.getAllEntriesOnExercise(condo._id, year._id, number._id);
+      if (!byYear.has(year)) {
+        const index = new Map();
+        for (const entry of await accounting.getAllEntriesOnExercise(condo._id, year._id)) {
+          for (const key of new Set(entry.splits.map(s => String(s.accountnumber)))) {
+            if (!index.has(key)) index.set(key, []);
+            index.get(key).push(entry);
+          }
+        }
+        byYear.set(year, index);
+      }
+      return byYear.get(year).get(String(number._id)) || [];
+    };
+    for (const estate of estates) {
       const owner = currentOwner(estate);
       if (userid && !getPeople(owner).some(person => person.user && isSame(person.user, userid))) continue;
       const { contact } = (!summaryDate && owner && (owner.user ? await this.container.get('user').getPerson(owner.user, condo._id) : await this.container.get('guest').getById(owner.guest))) || {};
-      const number = await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
+      const number = accounts.get(String(estate._id)) || await accounting.findAccountingNumberCondoChild(condo.region, 'thirdparty', '450', condo._id, estate._id);
       let called = false;
       const read = async (year) => {
-        const entries = (await accounting.getAllEntriesOnExercise(condo._id, year._id, number._id)).filter(({ state }) => state !== 'canceled');
+        const entries = (await entriesFor(year, number)).filter(({ state }) => state !== 'canceled');
         // With calls for funds, the expenses are only charged once the accounts of the year are closed or the works finished, against the calls which are given back
         called ||= entries.some(({ type }) => type === 'fundraising');
         const isWaiting = ({ _id, type, expense, settled = [] }) => (type === 'detail' && !works.has(String(expense)) && !settled.some((item) => isSame(item, number._id))) || (type === 'closing' && refunds.has(_id.toString()));
@@ -116,7 +141,7 @@ export default class LateService {
         return fee > 0 ? [{ ...item, amount: roundAmount(item.amount - fee) }, { ...item, amount: fee, fee: true }].filter(({ amount }) => amount > 0) : [item];
       });
       const own = charged.filter(({ target, entry }) => entry && isSame(target, estate._id)).map(({ date }) => date);
-      for (const year of closed.filter(({ todate }) => own.some((date) => date <= todate))) {
+      for (const year of closed.filter(({ todate }) => own.some((date) => toDay(date) <= toDay(todate)))) {
         const known = split(await read(year)).filter(({ state }) => state === 'confirmed');
         carried = sum(settle(known.filter(({ amount }) => amount > 0), -sum(known.filter(({ amount }) => amount < 0).map(({ amount }) => amount))).filter(({ fee }) => fee).map(({ remaining }) => remaining));
       }

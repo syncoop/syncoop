@@ -7,7 +7,8 @@
     <template v-if="data">
       <v-alert v-if="!office.entities.length" variant="tonal">{{ tr('Ajoutez un premier dossier dans votre organisation.', 'Add a first entity to your organisation.') }}</v-alert>
       <v-autocomplete v-model="condo" class="mt-3" :items="office.entities" item-value="id" item-title="name" clearable :label="tr('Dossier du portefeuille', 'Portfolio entity')" />
-      <div v-if="alerts.length" class="d-flex flex-wrap ga-2 mb-3">
+      <div v-if="alerts.length || onlyOpen" class="d-flex flex-wrap ga-2 mb-3">
+        <v-chip v-if="onlyOpen" closable @click:close="onlyOpen = false">{{ tr('Tâches ouvertes', 'Open tasks') }}</v-chip>
         <v-chip v-for="item in alerts" :key="item.kind" color="warning" :variant="alertKind === item.kind ? 'flat' : 'tonal'" @click="focus(item.kind)">{{ item.title }} · {{ item.count }}</v-chip>
       </div>
       <v-tabs v-model="tab" show-arrows color="primary">
@@ -59,6 +60,7 @@
 </template>
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import api from '@/services/HOAService'
 import { useAgency, statement } from './agency'
 import { today } from './officeText'
@@ -71,7 +73,9 @@ const active = key => props.office.agency.activities.includes(key)
 const busy = ref(false)
 const error = ref('')
 const tab = ref(props.office.example ? 'mandate' : 'task')
-const condo = ref(props.office.entities.length === 1 ? props.office.entities[0].id : null)
+const { query } = useRoute()
+const onlyOpen = ref(query.tasks === 'open')
+const condo = ref(props.office.entities.find(c => c.id === query.condo)?.id || (props.office.entities.length === 1 ? props.office.entities[0].id : null))
 const data = ref()
 const form = ref()
 const search = ref('')
@@ -81,7 +85,7 @@ const importing = ref(false)
 const canImport = computed(() => condo.value && ((tab.value === 'contact' && props.office.write) || (tab.value === 'mandate' && props.office.owner)))
 const importKind = computed(() => tab.value === 'contact' ? 'contact' : 'receipt')
 const valid = computed(() => lines.value.filter(l => !l.error).map(l => ({ kind: importKind.value, data: l.data })))
-const person = ref()
+const person = ref(props.office.members.find(m => m.id === query.person)?.id)
 const alertKind = ref()
 const deadline = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10)
 const priority = {
@@ -114,6 +118,7 @@ function describe (r) {
     r.kind === 'message' && (r.incoming ? '←' : '→')].filter(Boolean).join(' · ')
 }
 const shown = computed(() => byKind(tab.value)
+  .filter(r => !onlyOpen.value || r.kind !== 'task' || r.stage === 'open')
   .filter(r => (!person.value || tab.value !== 'task' || r.person === person.value) && (alertKind.value !== r.kind || priority[r.kind](r)))
   .filter(r => [r.label, describe(r), r.note].join(' ').toLowerCase().includes(search.value?.toLowerCase() || ''))
   .sort((a, b) => tab.value === 'task' ? (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')) : b.at.localeCompare(a.at)))
@@ -171,6 +176,7 @@ function invite (r, revoke) {
   })
 }
 watch([tab, condo], ([kind, entity], [, previous]) => {
+  if (kind !== 'task') onlyOpen.value = false
   importing.value = false
   if (entity !== previous || kind !== alertKind.value) alertKind.value = null
   lines.value = []

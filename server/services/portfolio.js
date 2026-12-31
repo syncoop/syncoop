@@ -8,7 +8,14 @@ export function allows(profile, condo, day = new Date().toISOString().slice(0, 1
     (profile.from <= day && day <= profile.until && profile.cover.includes(String(condo)));
 }
 
-export const specialist = profile => ['technical', 'litigation', 'assistant'].includes(profile?.job);
+export const permissions = { technical: ['visit'], litigation: ['dispute'], assistant: ['visit', 'dispute'] };
+export const specialist = profile => Object.hasOwn(permissions, profile?.job);
+
+export function canAssign(ctx, person, condo, kind) {
+  const profile = ctx.profiles.find(p => p.user === person);
+  return ctx.members.some(m => String(m._id) === person) && allows(profile, condo) &&
+    (!specialist(profile) || permissions[profile.job].includes(kind));
+}
 
 export async function visible(hoa, user, entities) {
   if (!user || String(hoa.owner) === String(user)) return entities;

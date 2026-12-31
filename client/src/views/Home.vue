@@ -30,6 +30,7 @@
           <ul class="features">
             <li v-for="(feature, index) in $tm('home.' + kind + '.features')" :key="index"><v-icon color="primary" size="20" icon="mdi-check"></v-icon><span>{{ $rt(feature) }}</span></li>
           </ul>
+          <router-link v-if="kind === 'agency'" class="d-inline-block mt-4 mr-4" to="/tarifs">{{ $t('plan.pricing') }}</router-link>
           <a v-if="kind === 'agency' && $i18n.locale.startsWith('fr')" class="d-inline-block mt-4" href="/fr/#agence">{{ $t('home.explore') }}</a>
         </v-card-text>
       </v-card>

@@ -1,7 +1,7 @@
 import db, { id } from '../db/connection.js';
 import { leases } from '../db/sci.js';
 import { randomBytes, createHash } from 'node:crypto';
-import { specialist } from './portfolio.js';
+import { canAssign, specialist } from './portfolio.js';
 import { ensure, validate, schemas, settings, posting, totals } from './agencyRules.js';
 import { readRows } from './spreadsheet.js';
 import { parseNumber } from './bankformats.js';
@@ -35,6 +35,10 @@ function scope(ctx) {
 
 async function entries(hoa, mandate) {
   return journal.find({ hoa, mandate }, { sort: { sequence: 1 } });
+}
+
+export function openTasks(ctx) {
+  return records.find({ ...scope(ctx), kind: 'task', stage: 'open' }, { projection: { condo: 1, person: 1, date: 1 } });
 }
 
 export async function workspace(ctx, summary = false) {
@@ -118,7 +122,7 @@ async function save(ctx, query, activities, kind, input) {
     ensure(lease?.tenants.some(t => t.email && key(t.email) === contact.email));
     ensure(!await records.findOne({ ...local, kind, contact: data.contact, lease: data.lease }));
   }
-  if (data.person) ensure(ctx.members.some(m => String(m._id) === data.person));
+  if (data.person) ensure(canAssign(ctx, data.person, data.condo, kind));
   if (data.property) {
     ensure(await db.get('sciproperties').findOne({ _id: id(data.property), condo: id(data.condo) }));
     const filter = { ...local, kind, property: data.property };

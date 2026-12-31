@@ -132,7 +132,11 @@ describe('Expenses', () => {
     it('Should include the last evening of the exercise for a ' + type + ' expense', async () => {
       const last = day(exercise.todate);
       await create({ fromdate: last + 'T20:00:00.000Z', todate: last + 'T23:59:59.999Z', frequency: { type, factor: 1 } });
-      expect(summary(await entries('invoice'))).to.deep.equal([[last, 100]]);
+      const invoices = await entries('invoice');
+      expect(summary(invoices)).to.deep.equal([[last, 100]]);
+      const url = c.base + '/accounting/exercise/' + exercise._id + '/number/' + invoices[0].splits[0].accountnumber + '/entries?type=invoice&fromdate=' + last + '&todate=' + last;
+      expect(summary((await api('GET', url, { token })).data)).to.deep.equal([[last, 100]]);
+      expect((await api('GET', url + 'T19:59:59.999Z', { token })).data).to.eql([]);
     });
   }
 

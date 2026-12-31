@@ -34,7 +34,7 @@ try {
   const page = await browser.newPage();
   await page.setJavaScriptEnabled(false);
   const urls = [...(await (await fetch(root + '/sitemap.xml')).text()).matchAll(/<loc>https:\/\/syncoop\.org([^<]+)<\/loc>/g)].map(match => match[1]);
-  for (const url of ['/', '/about', '/help', '/fr/']) assert.ok(urls.includes(url));
+  for (const url of ['/', '/about', '/help', '/tarifs', '/fr/']) assert.ok(urls.includes(url));
   for (const url of [...urls, '/home']) {
     await page.goto(root + url);
     assert.equal(await page.$$eval('h1', nodes => nodes.length), 1, url);

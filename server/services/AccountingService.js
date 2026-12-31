@@ -526,7 +526,10 @@ export default class AccountingService {
       fromdate = new Date(fromdate);
     }
     if (todate) {
+      // The end of a calendar range includes the evening. Keep explicit timestamp filters precise.
+      const wholeDay = typeof todate === 'string' && /^\d{4}-\d\d-\d\d$/.test(todate);
       todate = new Date(todate);
+      if (wholeDay) todate.setUTCHours(23, 59, 59, 999);
     }
     return accountingentries.getAllByCondo(condoid, exerciseid, numberid, fromdate, todate, state, type);
   }

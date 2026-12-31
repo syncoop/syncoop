@@ -41,7 +41,8 @@ class HOAService extends BaseService {
   }
 
   office (hoa, path = '', data, condo) {
-    return this.api({ url: officeUrl(hoa, condo) + path, method: !data ? 'get' : path === '/portfolio' ? 'put' : 'post', data }).then(this.returnResponse)
+    const headers = data instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : {}
+    return this.api({ url: officeUrl(hoa, condo) + path, method: !data ? 'get' : path === '/portfolio' ? 'put' : 'post', data, headers }).then(this.returnResponse)
   }
 
   openSupport (hoa, reason, proof = {}) {

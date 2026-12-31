@@ -1,6 +1,6 @@
 import { receiveFile } from './condominium/route.js';
 import { contract } from '../services/syndic/contract.js';
-import { officeContext, office, officeNavigation, assign, search, saveRecord, history, incident, issue, propose, attachment, report } from '../services/office.js';
+import { officeContext, office, officeNavigation, officeSummary, assign, batch, previewMandates, search, saveRecord, history, incident, issue, propose, attachment, report } from '../services/office.js';
 import { sendError } from './errors.js';
 import { changeAgency, invite, leaseDraft, portal, preview, statement, workspace } from '../services/agency.js';
 
@@ -51,7 +51,7 @@ export function officeRoutes(app, container) {
   route('get', '/navigation', ctx => officeNavigation(ctx));
   route('get', '/agency', ctx => workspace(ctx));
   route('get', '/agency/candidate/:key', leaseDraft);
-  route('get', '/agency/summary', ctx => ctx.types.includes('mandate') ? workspace(ctx, true) : {});
+  route('get', '/agency/summary', officeSummary);
   route('post', '/agency', changeAgency);
   route('post', '/agency/invite', invite, true);
   route('post', '/agency/preview', preview, false, true);
@@ -60,6 +60,8 @@ export function officeRoutes(app, container) {
   route('post', '/search', search);
   route('put', '/portfolio', assign, true);
   route('post', '/record', saveRecord);
+  route('post', '/batch', batch);
+  route('post', '/preview', previewMandates, false, true);
   route('get', '/record/:key/contract', (ctx, body, params) => contract(ctx, params.key));
   route('post', '/record/:key/contract', (ctx, body, params) => contract(ctx, params.key, body || {}));
   route('post', '/record/:key/signed', (ctx, body, params, file) => contract(ctx, params.key, body, file), false, true);

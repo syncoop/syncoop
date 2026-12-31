@@ -26,6 +26,7 @@ const [DB_PORT, API_PORT, WEB_PORT, MAIL_PORT] = [27317, 4300, 8380, 2525];
 const API = 'http://localhost:' + API_PORT;
 const WEB = 'http://localhost:' + WEB_PORT;
 const env = {
+  ...(only === 'agency' && { PLAN_PRO_PRICE_LOT: '2', PLAN_PRO_PRICE_SYNDIC: '10', PLAN_PRO_TRIAL_DAYS: '14' }),
   ...process.env, NODE_ENV: 'test', TIME_ZONE: 'UTC', PORT: String(API_PORT), TOKEN_SECRET: 'only-for-this-test', MONGODB_URI: 'mongodb://127.0.0.1:' + DB_PORT + '/syncoop', WEBSITE_ROOT: WEB, PDF_ROOT: WEB, UPLOAD_DIRECTORY: path.join(data, 'uploads'),
   VITE_API_BASE: API, SMTP_HOST: '127.0.0.1', SMTP_PORT: String(MAIL_PORT), SMTP_USER: '', EMAIL_FROM: 'syncoop@example.com', LIMIT_ATTEMPTS: 'false',
   MCP: 'true', RENT_INDEXES: 'false', CHARGE_PAYMENTS: 'true', PLAN_PRICE: '100', PLAN_PRICE_PERSON: '15', PLAN_PRO_PRICE: '200', PLAN_PRO_PRICE_ENTITY: '20', PLAN_MAIL_PROVIDER: 'mysendingbox', PLAN_MAIL_KEY: 'test_1', PLAN_LETTER_PRICE: '10', PLAN_SIGN_PROVIDER: 'yousign', PLAN_SIGN_KEY: 'test_1', PLAN_SIGN_TEST: 'true', PLAN_IBAN: 'FR7630006000011234567890189', PLAN_SELLER_NAME: 'Exploitant du Test', PLAN_SELLER_ADDRESS: '1 rue du Test\n67000 Strasbourg', PLAN_SELLER_SIREN: '552100554', PLAN_SELLER_VAT: 'FR96552100554'
@@ -2409,6 +2410,33 @@ try {
       await user.press('Visites');
       await user.expect('Contrôle des accès aux trois bâtiments');
       await user.shot('large-office');
+      const cabinet = '/hoa/' + condo.hoa;
+      const second = await call('POST', cabinet + '/condominium', { condo: { name: 'Grand Lac', region: 'fr', unit_surface: 'meter', unit_money: 'euro' },
+        estatesets: [{ type: 'building', address }], nbestates: size, exercise: { fromdate: YEAR + '-01-01' } });
+      const start = Date.now();
+      const overview = await call('GET', cabinet + '/office');
+      if (overview.lots.length !== size * 2) throw new Error('Incomplete office portfolio');
+      console.log('Office overview for two buildings of ' + size + ' lots in ' + (Date.now() - start) + ' ms');
+      await user.go(cabinet + '/dashboard');
+      await user.press('Mandats');
+      await user.press('Importer');
+      const file = path.join(data, 'mandates.csv');
+      writeFileSync(file, 'Structure;Mandat;Début;Fin;Forfait;TVA;Mois;Visites\n' + second._id + ';Contrat Grand Lac;' + YEAR + '-01-01;' + YEAR + '-12-31;17500;20;3;4');
+      await user.upload('CSV / Excel', file);
+      await user.expect('Importer (1)');
+      await user.press('Importer (1)');
+      await user.page.waitForSelector('.v-dialog', { hidden: true });
+      await user.expect('Contrat Grand Lac');
+      await user.press('Suivi du cabinet');
+      await user.expect('600');
+      await user.page.evaluate(() => [...document.querySelectorAll('main .v-card')].find(card => card.innerText.trim().match(/^Lots\s+600$/))?.click());
+      await user.expect('Tout sélectionner');
+      await user.page.$eval('main .v-list-item input[type=checkbox]', box => box.click());
+      await user.expect('Planifier les visites (1)');
+      await user.fill('Intitulé', 'Contrôle compteur');
+      await user.press('Planifier les visites (1)');
+      await user.press('Visites');
+      await user.expect('Contrôle compteur');
     }
     await user.go(base + '/dashboard');
     await user.press('Mes biens');
@@ -2430,6 +2458,13 @@ try {
     await user.go(sci + '/details?tab=properties&property=' + properties.at(-1)._id);
     await user.page.waitForSelector('#property-' + properties.at(-1)._id);
   } else if (only === 'agency') {
+    const visitor = await openPage();
+    await visitor.go('/tarifs');
+    await visitor.expect('Essai de 14 jours');
+    await visitor.fill('Lots de copropriété', '5');
+    await visitor.expect('288,00');
+    await visitor.shot('pricing');
+    await visitor.page.browserContext().close();
     const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
     const user = await openPage(JSON.stringify(session));
     const call = api(session.accessToken);

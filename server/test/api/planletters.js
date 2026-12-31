@@ -59,10 +59,40 @@ describe('Letters and levels of the plans', () => {
   const left = async (base) => (await plan(base)).mail.left;
   const hoa = () => '/hoa/' + c.hoa._id;
 
+  it('starts a trial only at creation and matches public estimates with actual quantities', async () => {
+    const { default: container } = await import('../../container.js');
+    const { getOrganisation } = await import('../../services/PlanService.js');
+    const service = container.get('plan');
+    const original = config.plan;
+    try {
+      config.plan = { ...PLAN, pro: { ...PLAN.pro, trialDays: 14, extras: { lot: 1.25, collaborator: 10, syndic: 25, letting: 40 } } };
+      const { data: offer } = await api('GET', '/plan/pricing');
+      expect(offer).to.include({ enabled: true, trialDays: 14 });
+      expect(offer).not.to.have.any.keys('providers', 'seller', 'iban');
+      const created = await api('POST', '/hoa', { token, body: { name: 'Test trial', profile: 'professional', siren: '732829320', address, processing: config.legal.processing } });
+      expect(created.status, JSON.stringify(created.data)).to.equal(200);
+      const state = await api('GET', '/hoa/' + created.data._id + '/plan', { token });
+      expect(Date.parse(state.data.trial) - Date.now()).to.be.within(13 * 86400000, 14 * 86400000);
+      const target = getOrganisation({ _id: new ObjectId(c.hoa._id), profile: 'professional', users: [new ObjectId()] });
+      const quote = await service.getQuote(target);
+      const body = { activities: ['syndic'], people: quote.people, entities: 1, lot: 2, collaborator: 1 };
+      const estimate = values => api('POST', '/plan/estimate', { body: values });
+      expect((await estimate(body)).data).to.eql(quote);
+      expect(quote.price).to.equal(200 + 20 + 8 * quote.people + 2.5 + 10 + 25);
+      expect((await estimate({ ...body, lot: -1 })).status).to.equal(400);
+      expect((await estimate({ ...body, price: 1 })).status).to.equal(400);
+      expect((await service.getQuote(target, 'letters', 2)).price).to.equal(18);
+    } finally { config.plan = original; }
+  });
+
   it('Should check the configuration', async () => {
     const { getPlan } = await import('../../config.js');
     const env = { PLAN_PRICE: '50', PLAN_SELLER_NAME: 'a', PLAN_SELLER_ADDRESS: 'b', PLAN_SELLER_SIREN: 'c', PLAN_SELLER_VAT: 'd', PLAN_IBAN: 'x' };
     expect(getPlan(env)).to.deep.include({ person: 0, letters: undefined, pro: undefined });
+    const pro = { ...env, PLAN_PRO_PRICE: '250', PLAN_PRO_PRICE_LOT: '1.25', PLAN_PRO_TRIAL_DAYS: '14' };
+    expect(getPlan(pro).pro).to.deep.include({ extras: { lot: 1.25 }, trialDays: 14 });
+    expect(() => getPlan({ ...pro, PLAN_PRO_TRIAL_DAYS: '-1' })).to.throw(/TRIAL/);
+    expect(() => getPlan({ ...pro, PLAN_PRO_PRICE_LOT: '0.001' })).to.throw(/PRICE_LOT/);
     const letters = { PLAN_MAIL_PROVIDER: 'mysendingbox', PLAN_MAIL_KEY: 'test_1' };
     // The operator would lose money with the large condominiums
     expect(() => getPlan({ ...env, ...letters })).to.throw(/PLAN_PRICE_PERSON/);
@@ -130,8 +160,19 @@ describe('Letters and levels of the plans', () => {
     expect(pro).to.deep.include({ level: 'pro', people: 2, entities: 2, letters: 3, price: 256, orders: [] });
     expectCode(await order({ siren: '12' }, hoa()), 'plan_siren');
     expect((await order({ category: 'x' }, hoa())).status).to.equal(400);
-    const orderid = await receive({ siren: '552 100 554' }, hoa());
+    config.plan = { ...PLAN, pro: { ...PLAN.pro, extras: { lot: 1.25 } } };
+    expectCode(await order({ total: pro.total }, hoa()), 'plan_price');
+    const orderid = await receive({ siren: '552 100 554', total: 310.2 }, hoa());
+    config.plan = PLAN;
+    const { default: container } = await import('../../container.js');
+    const coverage = () => container.get('plan').portfolio({ _id: new ObjectId(c.hoa._id) }, [{ _id: new ObjectId(c.condo._id) }]);
+    const portfolio = await coverage();
+    expect(portfolio.pro).to.equal(true);
+    expect(portfolio.shared).to.be.a('date');
+    expect(portfolio).not.to.have.property('orders');
     const state = await plan(hoa());
+    expect(state.orders[0].extras).to.eql([{ key: 'lot', count: 2, unit: 1.25 }]);
+    expect(state.orders[0]).to.include({ price: 258.5, vat: 51.7, total: 310.2 });
     expect(state.orders[0]).to.deep.include({ level: 'pro', state: 'paid' });
     expect(state.orders[0].buyer).to.include({ siren: '552100554' });
     expect((await plan(base)).shared).to.equal(state.until);
@@ -143,6 +184,7 @@ describe('Letters and levels of the plans', () => {
     expect((await api('GET', hoa() + '/plan', { token: (await createUser()).token })).status).to.equal(401);
     expect(await context.db.collection('notifications').countDocuments({ route: hoa() + '/plan', title: 'notif.plan_paid' })).to.equal(1);
     expect((await api('PUT', '/plan/order/' + orderid + '/refund', { token })).status).to.equal(200);
+    expect((await coverage()).shared).to.equal(undefined);
     expect((await api('GET', base + '/bank/sync', { token })).data.allowed).to.equal(false);
   }).timeout(60000);
 });

@@ -14,6 +14,58 @@ describe('Professional office', () => {
     mandate = { kind: 'mandate', condo: c.condo._id, title: 'Mandate', date: '2025-01-01', end: '2025-12-31', annual: 1000, rate: 20, interval: 3, visits: 4 };
   });
 
+  it('groups selected lots by building and refuses lots outside the portfolio', async () => {
+    const lots = c.estates.map(e => e._id);
+    const body = { lots, title: 'Water', date: '2026-12-31' };
+    const other = await createCondominium();
+    expect((await call('/batch', { ...body, lots: [...lots, other.estates[0]._id] })).status).to.equal(400);
+    expect((await call('/batch', { ...body, lots: undefined, buildings: [mandate.condo, other.condo._id] })).status).to.equal(400);
+    expect((await call()).data.items).to.eql([]);
+    expect((await call('/batch', body)).data).to.eql({ saved: 1 });
+    const [visit] = (await call()).data.items;
+    expect(visit).to.include({ kind: 'visit', done: false, condo: mandate.condo });
+    expect(visit.notes).to.include('1, 2');
+  });
+
+  it('previews mandates and rolls back a conflicting batch without approving fees', async () => {
+    const file = new FormData();
+    const row = mandate.condo + ';Contract;2025-01-01;2025-12-31;1200,50;20;3;2';
+    file.append('file', new Blob(['Structure;Mandat;Début;Fin;Forfait;TVA;Mois;Visites\n' + row + '\n' + row + '\nUnknown;Other']), 'office.csv');
+    const preview = await call('/preview', file);
+    expect(preview.status, JSON.stringify(preview.data)).to.equal(200);
+    const [first, duplicate, unknown] = preview.data;
+    expect(first.data.annual).to.equal(1200.5);
+    expect(duplicate.error).to.equal('overlap');
+    expect(unknown.error).to.equal('structure');
+    expect((await call('/batch', { rows: [first.data, mandate] })).status).to.equal(400);
+    expect((await call()).data.items).to.eql([]);
+    expect((await call('/batch', { rows: [first.data] })).status).to.equal(200);
+    expect((await call()).data.fees.every(f => !f.approved)).to.equal(true);
+  });
+
+  it('checks scope, versions and specialist assignments, including the MCP summary', async () => {
+    const { tools } = await import('../../services/assistant/tools.js');
+    const user = await createUser();
+    await api('POST', root + '/manager', { token: c.admin.token, body: { email: user.email } });
+    const profile = { user: user._id, job: 'standard', all: false, entities: [], cover: [] };
+    const summary = () => tools.find(t => t.name === 'agency_summary').run({}, { get: async path => (await api('GET', path, { token: user.token })).data });
+    const { data: { _id } } = await call('/record', { ...mandate, termination: '2025-10-01', notes: 'private' });
+    const body = { person: user._id, rows: [{ _id, version: 1 }] };
+    await call('/portfolio', profile);
+    expect((await call('/batch', body)).status).to.equal(400);
+    expect((await summary())[0]).not.to.have.property('syndic');
+    await call('/portfolio', { ...profile, all: true, job: 'technical' });
+    expect(await summary()).to.eql([]);
+    expect((await call('/batch', body)).status).to.equal(400);
+    await call('/portfolio', { ...profile, all: true });
+    expect((await summary())[0].syndic).to.eql([{ _id, end: '2025-10-01' }]);
+    expect((await call('/batch', body)).status).to.equal(200);
+    expect((await call('/batch', body)).status).to.equal(400);
+    const view = (await call('', undefined, user.token)).data;
+    expect(view.plan).to.equal(undefined);
+    expect(view.items[0]).to.include({ version: 2, person: user._id });
+  });
+
   it('reports the building figures and limits them to managers and accountants', async () => {
     const user = await createUser();
     const token = c.admin.token;
@@ -130,7 +182,12 @@ describe('Professional office', () => {
     expect((await call()).data.fees[0].approved).to.equal(false);
     await vote('voted');
     expect((await call()).data.fees[0].approved).to.equal(true);
-    expect((await call('/record', { ...mandate, _id: m._id, version: 2, annual: 1300 })).status).to.equal(200);
+    const person = (await call()).data.members.find(member => member.owner).id;
+    expect((await call('/batch', { person, rows: [{ _id: m._id, version: 2 }] })).status).to.equal(200);
+    const history = (await call('/record/' + m._id)).data;
+    expect(history.at(-1).data).to.include({ person, annual: mandate.annual, title: mandate.title });
+    expect((await call()).data.fees[0].approved).to.equal(true);
+    expect((await call('/record', { ...mandate, _id: m._id, version: 3, annual: 1300 })).status).to.equal(200);
     expect((await call()).data.fees[0].approved).to.equal(false);
   });
 

@@ -1,21 +1,23 @@
 import { officeReport } from './officeReport.js';
 import { terms } from './syndic/contract.js';
-import { configuration } from './agency.js';
+import { configuration, openTasks, workspace } from './agency.js';
+import { readRows } from './spreadsheet.js';
 import { MIME, prepareFile } from './files.js';
 import { resolutions } from './worksfund.js';
 import Joi from 'joi';
 import db, { id } from '../db/connection.js';
 import { currentOwner, getPeople } from './owners.js';
-import { allows, specialist, portfolios } from './portfolio.js';
+import { allows, canAssign, permissions, specialist, portfolios } from './portfolio.js';
 import { InvalidRequestError } from './errors.js';
 import { runAlone } from './lock.js';
+import { getToday } from './scirules.js';
 
 const records = db.get('officerecords');
 records.createIndex({ condo: 1, kind: 1 });
 const bills = db.get('officebills');
 bills.createIndex({ hoa: 1, key: 1 }, { unique: true });
 const day = date => date.toISOString().slice(0, 10);
-const today = () => day(new Date());
+const today = () => day(getToday());
 const valid = (schema, input) => Joi.attempt(input, schema.required(), { convert: false });
 const text = (size = 200) => Joi.string().trim().max(size);
 const ref = Joi.string().hex().length(24).lowercase();
@@ -35,7 +37,33 @@ const kinds = {
 };
 const check = ok => { if (!ok) throw new InvalidRequestError('Invalid portfolio, reference or period.'); };
 const endOf = m => m.termination || m.end;
-const permissions = { technical: ['visit'], litigation: ['dispute'], assistant: ['visit', 'dispute'] };
+const overlaps = (a, b) => a.date <= endOf(b) && b.date <= endOf(a);
+const validPeriod = m => m.end >= m.date && +new Date(m.end) - new Date(m.date) <= 3660 * 86400000 && endOf(m) >= m.date && endOf(m) <= m.end;
+const importedMandate = Joi.object({ condo: base.condo, title: base.title, date: base.date, kind: Joi.valid('mandate').required(),
+  ...Object.fromEntries(['end', 'annual', 'rate', 'interval', 'visits'].map(key => [key, kinds.mandate[key]])) });
+
+export async function previewMandates(ctx, body, params, file) {
+  check(ctx.write && ctx.types.includes('mandate') && file?.buffer?.length <= 2000000);
+  const [header, ...rows] = await readRows(file.buffer);
+  check(rows.length && rows.length <= 500);
+  const fields = header.map(normalize);
+  const columns = ['structure', 'mandat', 'debut', 'fin', 'forfait', 'tva', 'mois', 'visites'].map(key => fields.indexOf(key));
+  check(columns.every(i => i >= 0) && new Set(fields).size === fields.length);
+  const periods = await records.find({ ...ctx.scope, kind: 'mandate' }, { projection: { condo: 1, date: 1, end: 1, termination: 1 } });
+  const number = v => /^\d+([.,]\d+)?$/.test(v) ? Number(v.replace(',', '.')) : NaN;
+  return rows.map((row, i) => {
+    const [structure, title, date, end, annual, rate, interval, visits] = columns.map(index => row[index]?.trim());
+    const matches = ctx.condos.filter(c => String(c._id) === structure || (normalize(structure) && normalize(c.name) === normalize(structure)));
+    const line = { line: i + 2, structure, title };
+    if (matches.length !== 1) return { ...line, error: 'structure' };
+    const condo = String(matches[0]._id);
+    const data = { kind: 'mandate', condo, title, date, end, annual: number(annual), rate: number(rate), interval: number(interval), visits: number(visits) };
+    if (importedMandate.validate(data, { convert: false }).error || !validPeriod(data)) return { ...line, error: 'values' };
+    if (periods.some(m => String(m.condo) === condo && overlaps(m, data))) return { ...line, error: 'overlap' };
+    periods.push(data);
+    return { ...line, structure: matches[0].name, data };
+  });
+}
 
 export async function officeContext(container, hoa, actor) {
   const owner = String(hoa.owner) === String(actor);
@@ -93,6 +121,16 @@ function lines(items) {
   })));
 }
 
+export async function officeSummary(ctx) {
+  if (!ctx.types.includes('mandate')) return {};
+  const summary = await workspace(ctx, true);
+  if (summary.activities.includes('syndic')) {
+    const list = await records.find({ ...ctx.scope, kind: 'mandate' }, { projection: { end: 1, termination: 1 } });
+    if (list.length) summary.syndic = list.map(m => ({ _id: m._id, end: endOf(m) })).sort((a, b) => a.end.localeCompare(b.end));
+  }
+  return summary;
+}
+
 export async function officeNavigation(ctx) {
   const full = !specialist(ctx.profile);
   const agency = full && !ctx.visitsOnly ? await configuration(ctx) : undefined;
@@ -133,7 +171,9 @@ export async function office(ctx, includeCounts = true) {
     for (const row of incoming) processing.push({ condo: row.condo, _id: row._id, title: row.number });
   }
   const reserved = new Map(invoices.map(b => [b.key, b]));
-  return { ...navigation, write, decisions, arrears, processing, items, lots, matters, assemblies, docs, invoices,
+  const plan = cabinet && owner && includeCounts ? await ctx.container.get('plan').portfolio(hoa, entities) : undefined;
+  const tasks = cabinet && includeCounts && navigation.agency.activities.includes('syndic') ? await openTasks(ctx) : undefined;
+  return { ...navigation, write, decisions, arrears, processing, items, lots, matters, assemblies, docs, invoices, plan, tasks,
     fees: lines(items).filter(line => !reserved.has(line.key)).map(line => {
       const row = items.find(m => String(m._id) === line.key.split(':')[0]);
       const mandate = row.kind === 'extra' ? items.find(m => String(m._id) === row.mandate) : row;
@@ -146,11 +186,15 @@ export async function office(ctx, includeCounts = true) {
 }
 
 export async function saveRecord(ctx, body) {
+  return runAlone('office:' + ctx.hoa._id, () => storeRecord(ctx, body));
+}
+
+async function storeRecord(ctx, body) {
   check(ctx.write && ctx.types.includes(body?.kind));
   const value = valid(Joi.object({ ...base, ...kinds[body.kind], kind: text().required(), _id: ref, version: Joi.number().integer().min(1) }), body);
   const { _id, version, ...data } = value;
   const condo = ctx.condos.find(c => String(c._id) === data.condo);
-  check(condo && (!data.person || ctx.members.some(m => String(m._id) === data.person && allows(ctx.profiles.find(p => p.user === data.person), condo._id))));
+  check(condo && (!data.person || canAssign(ctx, data.person, condo._id, data.kind)));
   data.condo = condo._id;
   if (data.documents?.length) {
     check(!specialist(ctx.profile) && await db.get('documents').count({ condo: condo._id, tags: { $ne: 'syndic_project' }, _id: { $in: data.documents.map(v => id(v)) } }) === data.documents.length);
@@ -162,36 +206,89 @@ export async function saveRecord(ctx, body) {
     data.approval = decision;
   }
   if (data.prior) check(data.documents?.length);
-  return runAlone('office:' + ctx.hoa._id, async () => {
-    const old = _id && await records.findOne({ _id: id(_id), condo: condo._id, kind: data.kind, version });
-    check(!_id || old);
-    const event = { actor: ctx.actor, at: new Date(), data };
-    if (data.kind === 'mandate') {
-      check(data.end >= data.date && +new Date(data.end) - new Date(data.date) <= 3660 * 86400000 && endOf(data) >= data.date && endOf(data) <= data.end);
-      check(data.revision ? data.revision >= data.date && data.revision <= data.end && data.revised != null : data.revised == null);
-      const others = await records.find({ condo: condo._id, kind: 'mandate' });
-      check(!others.some(m => String(m._id) !== _id && m.date <= endOf(data) && data.date <= endOf(m)));
-      if (old) check(!(await records.find({ mandate: _id, condo: condo._id })).some(e => e.date < data.date || e.date > endOf(data)));
+  const old = _id && await records.findOne({ _id: id(_id), condo: condo._id, kind: data.kind, version });
+  check(!_id || old);
+  const event = { actor: ctx.actor, at: new Date(), data };
+  if (data.kind === 'mandate') {
+    check(validPeriod(data));
+    check(data.revision ? data.revision >= data.date && data.revision <= data.end && data.revised != null : data.revised == null);
+    const others = await records.find({ condo: condo._id, kind: 'mandate' });
+    check(!others.some(m => String(m._id) !== _id && overlaps(m, data)));
+    if (old) check(!(await records.find({ mandate: _id, condo: condo._id })).some(e => e.date < data.date || e.date > endOf(data)));
+  }
+  if (data.kind === 'extra') {
+    const m = await records.findOne({ condo: condo._id, kind: 'mandate', _id: id(data.mandate) });
+    check(m && m.date <= data.date && data.date <= endOf(m));
+  }
+  if (old && ['mandate', 'extra'].includes(data.kind)) {
+    const issued = await bills.find({ hoa: ctx.hoa._id, record: _id });
+    const next = lines([{ ...data, _id }]);
+    if (issued.length && old.proposal) check(terms(data) === terms(old));
+    if (issued.length) check(old.decision === data.decision && old.prior === data.prior && old.mandate === data.mandate);
+    check(issued.every(b => next.some(r => r.key === b.key && r.to === b.to && r.amount === b.amount && r.rate === b.rate)));
+  }
+  if (!old) {
+    const created = await records.insert({ ...data, version: 1, history: [event] });
+    return { _id: created._id };
+  }
+  const unset = Object.fromEntries(['approval', ...Object.keys(base), ...Object.keys(kinds[data.kind])].filter(key => !(key in data)).map(key => [key, '']));
+  await records.update({ _id: old._id }, { $set: data, ...(Object.keys(unset).length && { $unset: unset }), $inc: { version: 1 }, $push: { history: event } });
+  return { _id };
+}
+
+// One inspection per building. The list of lots is a snapshot for the inspector,
+// not a collection of separate visits counted against the mandate.
+async function scheduleVisits(ctx, body) {
+  const { title, date, person, buildings, lots } = valid(Joi.object({
+    title: base.title, date: base.date, person: ref,
+    buildings: Joi.array().items(ref).unique().min(1).max(500),
+    lots: Joi.array().items(ref).unique().min(1).max(5000)
+  }).xor('buildings', 'lots'), body);
+  check(ctx.types.includes('visit'));
+  const groups = new Map();
+  if (lots) {
+    const selected = await db.get('estates').find({ condo: ctx.scope.condo, _id: { $in: lots.map(key => id(key)) } }, { projection: { condo: 1, num: 1 } });
+    check(selected.length === lots.length);
+    for (const lot of selected) {
+      const key = String(lot.condo);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(lot.num);
     }
-    if (data.kind === 'extra') {
-      const m = await records.findOne({ condo: condo._id, kind: 'mandate', _id: id(data.mandate) });
-      check(m && m.date <= data.date && data.date <= endOf(m));
+  } else {
+    for (const key of buildings) groups.set(key, []);
+  }
+  check(groups.size <= 500);
+  for (const [condo, nums] of groups) {
+    const notes = nums.length ? 'Lots : ' + nums.sort((a, b) => a - b).join(', ') : undefined;
+    await storeRecord(ctx, { kind: 'visit', condo, title, date, done: false, ...(person && { person }), ...(notes && { notes }) });
+  }
+  return { saved: groups.size };
+}
+
+// A batch never changes ownership, access rights or accounting entries.
+export async function batch(ctx, body) {
+  check(ctx.write && !ctx.visitsOnly);
+  if (body?.lots || body?.buildings) return runAlone('office:' + ctx.hoa._id, () => db.transaction(() => scheduleVisits(ctx, body)));
+  const assignment = Joi.object({ _id: ref.required(), version: Joi.number().integer().positive().required() });
+  const { rows, person } = valid(Joi.object({
+    person: ref, rows: Joi.array().items(body?.person ? assignment : importedMandate).min(1).max(500).required()
+  }), body);
+  return runAlone('office:' + ctx.hoa._id, () => db.transaction(async () => {
+    for (const row of rows) {
+      if (!person) {
+        await storeRecord(ctx, row);
+        continue;
+      }
+      const query = { ...ctx.scope, _id: id(row._id), version: row.version };
+      const old = await records.findOne(query);
+      check(old && canAssign(ctx, person, old.condo, old.kind));
+      // An agenda proposal appends a partial event, not a new record snapshot.
+      const snapshot = old.history.findLast(event => event.data.kind === old.kind);
+      const event = { actor: ctx.actor, at: new Date(), data: { ...snapshot.data, person } };
+      await records.update(query, { $set: { person }, $inc: { version: 1 }, $push: { history: event } });
     }
-    if (old && ['mandate', 'extra'].includes(data.kind)) {
-      const issued = await bills.find({ hoa: ctx.hoa._id, record: _id });
-      const next = lines([{ ...data, _id }]);
-      if (issued.length && old.proposal) check(terms(data) === terms(old));
-      if (issued.length) check(old.decision === data.decision && old.prior === data.prior && old.mandate === data.mandate);
-      check(issued.every(b => next.some(r => r.key === b.key && r.to === b.to && r.amount === b.amount && r.rate === b.rate)));
-    }
-    if (!old) {
-      const created = await records.insert({ ...data, version: 1, history: [event] });
-      return { _id: created._id };
-    }
-    const unset = Object.fromEntries(['approval', ...Object.keys(base), ...Object.keys(kinds[data.kind])].filter(key => !(key in data)).map(key => [key, '']));
-    await records.update({ _id: old._id }, { $set: data, ...(Object.keys(unset).length && { $unset: unset }), $inc: { version: 1 }, $push: { history: event } });
-    return { _id };
-  });
+    return { saved: rows.length };
+  }));
 }
 
 export async function history(ctx, key) {

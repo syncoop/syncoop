@@ -99,7 +99,8 @@ export default {
       const { base, entity, entities, person, people } = this.plan
       return [
         this.$t('plan.detail.base', { price: formatAmount(base) }), ...(entity > 0 ? [this.$t('plan.detail.entity', { count: entities, price: formatAmount(entity) })] : []),
-        ...(person > 0 ? [this.$t('plan.detail.person', { count: people, price: formatAmount(person) })] : [])
+        ...(person > 0 ? [this.$t('plan.detail.person', { count: people, price: formatAmount(person) })] : []),
+        ...(this.plan.extras || []).map(line => this.$t('plan.units.' + line.key) + ' · ' + line.count + ' × ' + formatAmount(line.unit) + ' €')
       ]
     },
     waiting () {

@@ -46,7 +46,7 @@ const showExercise = ({ _id, label, fromdate, todate, state }) => ({ _id, label,
 export const tools = [
   {
     name: 'agency_summary', title: 'Agency portfolio',
-    description: 'Read professional portfolio counts and management balances in EUR cents. Pending transfers have not been paid.',
+    description: 'Read professional portfolio counts, syndic mandate end dates (including early terminations) and management balances in EUR cents. Pending transfers have not been paid.',
     async run(args, api) {
       const results = [];
       for (const org of await api.get('/hoa/list')) {

@@ -165,6 +165,18 @@ Conso API belongs to an individual and has no commitment. Its rule is one call a
 | Adds | Reading of the bank, registered letters, signatures with a provider | The same, for all of them. The letters and the signatures are shared |
 | Invoice | In the documents and the books of the customer | On the page of the plan: an organisation has no books |
 
+The public estimator at `/tarifs` uses the server's Pro pricing rules. Set `PLAN_PRICE` and `PLAN_PRO_PRICE` to offer Pro. Optional supplements default to zero and add up with the existing base, entity and person rates. Set unused rates to zero. Enter amounts in euros excluding VAT per `PLAN_MONTHS` period with a decimal point and at most two decimals.
+
+| Variable | Quantity used at checkout |
+|---|---|
+| `PLAN_PRO_PRICE_LOT` | All lots of unarchived condominiums, including parking spaces and cellars |
+| `PLAN_PRO_PRICE_RENTAL` | Distinct properties under an active rental management mandate, including vacant ones, when management is enabled |
+| `PLAN_PRO_PRICE_COLLABORATOR` | Managers and accountants, excluding the organisation owner |
+| `PLAN_PRO_PRICE_SYNDIC`, `PLAN_PRO_PRICE_MANAGEMENT`, `PLAN_PRO_PRICE_LETTING` | Once per enabled professional activity |
+| `PLAN_PRO_TRIAL_DAYS` | Free trial in days on creation of a professional organisation. Zero disables it. No payment is triggered at expiry. |
+
+Changes to the portfolio affect the next quote. Paid orders retain their quantities and prices. Automatic renewal stops when the supplement breakdown changes. A trial grants access to plan features without creating paid letter or signature credits.
+
 The registered letters are sent on paper with **your** account ([MySendingBox](https://www.mysendingbox.fr) or [Maileva](https://www.maileva.com), `PLAN_MAIL_PROVIDER`), and you pay them. Check first that its contract allows you to send for your customers. Each plan includes `PLAN_LETTERS_PERSON` letters for each person (1.5 by default), and `PLAN_LETTER_PRICE` sells more of them. A letter over `PLAN_LETTER_PAGES` pages counts for several ones. Nothing is sent beyond what is paid, a letter which fails before it leaves is given back, and "Administration" compares what the letters of each order cost you. The server refuses to start with included letters but no price for each person: a large condominium would make you lose money.
 
 The electronic signatures work the same way with **your** account (`PLAN_SIGN_PROVIDER` is `yousign`, `docage` or `docusign`): `PLAN_SIGNATURES` documents for each condominium or SCI. When none is left, the signature made by this server and the own account of an organisation still work.
@@ -309,6 +321,10 @@ MongoDB doesn't need to be installed. The data and uploaded files are kept in `s
 `.\dev.ps1 -Demo` adds a condominium with a closed financial year, an SCI that declares VAT and furnished and unfurnished rentals to an empty development database. The example accounts are `alice`, `bruno` and `chloe`, with the password `demo`.
 
 Sign in as `admin` and open **Cabinet du Parc → Grand Parc** to explore 300 lots in three buildings with 200 owners. The script also adds this professional organisation to the existing **Syndic de démonstration** example. Subsequent runs keep the data. To seed your own development database, run `npm run seed -- --demo --large` in `server`. Omit `--large` for the smaller examples. Seeding is disabled with `NODE_ENV=production`.
+
+In **Suivi du cabinet**, select **Copropriétés** or **Lots** to export a selection or schedule one inspection per condominium. For a transfer of management, open **Mandats → Importer** and download the portfolio CSV template. Keep the structure IDs, remove unused lines and fill in the annual fee excluding VAT, VAT percentage, billing interval (1 or 3 months) and visits. The preview accepts CSV or XLSX with up to 500 mandates for existing structures. Confirming imports the entire batch together. It does not approve fees, issue invoices or create accounting entries.
+
+The organisation owner can see configured structure and collaborator limits, the trial period and paid plan expiry dates. An organisation-wide Pro subscription and individual Premium subscriptions retain their existing eligibility rules. The read-only MCP tool `agency_summary` includes the end dates of visible syndic mandates when available.
 
 The sections below describe the manual setup.
 

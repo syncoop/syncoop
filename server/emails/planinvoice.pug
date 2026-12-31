@@ -49,6 +49,9 @@ html(lang=language)
             if order.people && order.kind === 'plan'
               span.small= t('planinvoice_people') + ' ' + order.people
               br
+            each line in order.extras || []
+              span.small= t('planinvoice_' + line.key) + ' ' + line.count + ' × ' + money(line.unit)
+              br
             if order.letters
               span.small= t('planinvoice_included') + ' ' + order.letters
               br

@@ -1,7 +1,7 @@
 import { visible, portfolios } from './portfolio.js';
 import { settings as agencySettings, validate } from './agencyRules.js';
 import * as estates from '../db/estates.js';
-import { allocate } from './subscriptions.js';
+import { allocate, startTrial } from './subscriptions.js';
 import { supportRead } from './audit.js';
 import db, { id } from '../db/connection.js';
 import * as hoas from '../db/hoas.js';
@@ -141,12 +141,14 @@ export default class HOAService {
     delete hoa.look;
 
     this.logger.info('Creating new HOA for user #' + userid);
-    if (hoa.profile === 'professional' && hoa.activities !== undefined) {
-      const settings = validate(agencySettings, { brand: hoa.name, activities: hoa.activities });
+    const days = config.plan?.pro?.trialDays;
+    if (hoa.profile === 'professional' && (hoa.activities !== undefined || days)) {
+      const settings = validate(agencySettings, { brand: hoa.name, activities: hoa.activities ?? ['syndic'] });
       delete hoa.activities;
       return db.transaction(async () => {
         const created = await hoas.create(id(userid.toString()), { ...hoa });
         await db.get('agencysettings').insert({ _id: created._id, settings, version: 1 });
+        if (days) await startTrial(created, days);
         return created;
       });
     }

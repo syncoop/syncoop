@@ -119,9 +119,13 @@ function landingPages () {
   return [
     ['/', 'Logiciel libre de gestion immobilière pour copropriétés, SCI, bailleurs et agences', home.catchMsg,
       `<h1>${home.title}</h1><p class="lead">${home.catchMsg}</p><a class="cta" href="/fr/">${home.explore}</a>
-       <div class="grid profiles">${profiles}</div><h2>${home.both_title}</h2><div class="grid">${cards(home.both)}</div>
+       <div class="grid profiles">${profiles}</div><a href="/tarifs">Tarifs Pro</a><h2>${home.both_title}</h2><div class="grid">${cards(home.both)}</div>
        <p>${home.optional}</p><h2>${home.values_title}</h2><div class="grid profiles">${cards(home.values)}</div>
        <h2>${home.start_title}</h2><p>${home.start_text}</p><a href="/register">${home.action_button}</a> · <a href="/login">${home.login_button}</a>`],
+    ['/tarifs', 'Tarifs Pro pour les agences immobilières', 'Estimez le coût du portefeuille de votre agence avant inscription.',
+      `<h1>Tarifs Pro</h1><p>Une organisation peut souscrire pour ses copropriétés et SCI avec une facture unique, lorsque l’offre Pro est disponible.</p>
+       <p>Le tarif dépend des options proposées par l’exploitant. Il peut inclure les structures, les lots, les biens sous mandat de gestion, les personnes et les collaborateurs, ainsi que les activités de syndic, de gestion locative et de mise en location.</p>
+       <p>Activez JavaScript pour calculer une estimation avec les tarifs en vigueur. Le prix définitif est calculé à la commande.</p><a href="/fr/">Découvrir les fonctionnalités</a>`],
     ['/about', 'À propos de Syncoop', about.text,
       `<h1>Syncoop</h1><p>${about.text}</p><p>${about.license} <a href="${repo}">Code source</a></p><p>${about.limits}</p>
        <h2>${name.title}</h2><em>${name.word}</em><ol><li>${name.faint}</li><li>${name.letters}</li><li>${name.saint}</li></ol><p>Syncoop ${name.cure}</p>`],

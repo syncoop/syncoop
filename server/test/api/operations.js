@@ -62,6 +62,9 @@ describe('Operator tools', function () {
       for (const [trial, suspended, expected] of [['2099-01-01', false, true], ['2099-01-01', true, false], ['2020-01-01', false, false]]) {
         expect((await call('PUT', '/operations/subscription/' + key, { trial, suspended })).status).to.equal(200);
         expect(await plan.isActive(condo)).to.equal(expected);
+        const coverage = await plan.portfolio({ _id: new ObjectId(key) }, [condo]);
+        expect(coverage).to.include({ enabled: true, pro: false, suspended, limit: 1, collaborators: 0 });
+        expect(!coverage.suspended && !!coverage.trial).to.equal(expected);
       }
     } finally { config.plan = before; }
   });
@@ -80,9 +83,13 @@ describe('Operator tools', function () {
       await writeFile(file, 'snapshot');
       expect((await call('GET', '/operations/storage')).data.organisations[a.hoa._id]).to.equal(8);
       await context.db.collection('documents').insertOne({ _id: doc, condo: new ObjectId(a.condo._id), name: 'test', filetype: 'pdf' });
-      const { data: { name } } = await call('POST', '/operations/backups');
+      const backup = await call('POST', '/operations/backups');
+      expect(backup.status, JSON.stringify(backup.data)).to.equal(200);
+      const { name } = backup.data;
       const url = '/operations/backups/' + name;
-      expect((await call('GET', url)).data.map(row => row._id)).to.include(a.hoa._id);
+      const contents = await call('GET', url);
+      expect(contents.status, JSON.stringify(contents.data)).to.equal(200);
+      expect(contents.data.map(row => row._id)).to.include(a.hoa._id);
       for (const c of [a, b]) expect((await call('DELETE', c.base, {}, c.admin)).status).to.equal(200);
       expect((await call('DELETE', '/hoa/' + a.hoa._id, {}, a.admin)).status).to.equal(200);
       const base = url + '/' + a.hoa._id;

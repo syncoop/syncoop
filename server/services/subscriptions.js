@@ -6,6 +6,11 @@ import { RuleError, InvalidRequestError } from './errors.js';
 const policies = db.get('organisationPolicies');
 const entities = db.get('condominiums');
 const hoas = db.get('hoas');
+export async function startTrial(hoa, days) {
+  const trial = new Date(Date.now() + days * 86400000);
+  await policies.insert({ _id: hoa._id, trial });
+}
+
 export async function policy(target) {
   return await policies.findOne({ _id: id(target.hoa || target._id) }) || {};
 }

@@ -52,6 +52,10 @@ export const orders = new Store('planorders', {
   kind: Joi.string().valid('plan', 'letters').required(), // `letters`: only more letters, until the end of the plan
   people: Joi.number().integer(), // What the price depends on, on the day of the order
   entities: Joi.number().integer(),
+  extras: Joi.array().items(Joi.object({
+    key: Joi.string().valid('lot', 'rental', 'collaborator', 'syndic', 'management', 'letting').required(),
+    count: Joi.number().integer().min(0).required(), unit: Joi.number().positive().required()
+  })),
   letters: Joi.number().integer().min(0).required(), // Registered letters included, with the ones added
   signatures: Joi.number().integer().min(0), // Documents to sign included
   name: text(100).required(),

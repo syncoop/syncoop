@@ -27,7 +27,8 @@ const INCLUDED = {
 const isSame = (a, b) => String(a) === String(b);
 
 /** Buyer of the `pro` level: an organisation, for everything it manages. It has no documents and no books here. */
-export const getOrganisation = (hoa) => ({ _id: hoa._id, type: 'hoa', name: hoa.name, address: hoa.address });
+export const getOrganisation = (hoa) => ({ _id: hoa._id, type: 'hoa', name: hoa.name, address: hoa.address,
+  professional: hoa.profile === 'professional', collaborators: (hoa.users?.length || 0) + (hoa.accountants?.length || 0) });
 
 /**
  * Paid plans of the service, only when the operator sets a price. A condominium or an SCI orders `premium` for itself, an organisation orders `pro`
@@ -63,19 +64,43 @@ export default class PlanService {
   async count(target) {
     const list = target.type === 'hoa' ? await this.container.get('hoa').getAllCondominiums(target._id) : [target];
     const people = await Promise.all(list.map(async (condo) => (await this.container.get('mail').getPeople(condo)).filter(({ ended }) => !ended).length));
-    return { people: people.reduce((total, value) => total + value, 0), ...(target.type === 'hoa' && { entities: list.length }) };
+    const counts = { people: people.reduce((total, value) => total + value, 0) };
+    if (target.type !== 'hoa') return counts;
+    counts.entities = list.length;
+    const rates = config.plan?.pro?.extras;
+    if (!rates) return counts;
+    counts.collaborator = target.collaborators;
+    if (rates.lot) counts.lot = await db.get('estates').count({ condo: { $in: list.filter(c => c.type !== 'sci').map(c => c._id) } });
+    if (target.professional) {
+      const settings = await db.get('agencysettings').findOne({ _id: target._id });
+      counts.activities = settings?.settings.activities || ['syndic'];
+      if (rates.rental && counts.activities.includes('management')) {
+        const day = getToday().toISOString().slice(0, 10);
+        const mandates = await db.get('agencyrecords').find({ hoa: target._id, condo: { $in: list.map(c => c._id) },
+          kind: 'mandate', date: { $lte: day }, end: { $gte: day } }, { projection: { property: 1 } });
+        counts.rental = new Set(mandates.map(m => String(m.property))).size;
+      }
+    }
+    return counts;
   }
 
   /** What an order costs, `added` being the letters bought on top of the included ones. */
   async getQuote(target, kind = 'plan', added = 0) {
+    return this.quote(this.getOffer(target), await this.count(target), kind, added);
+  }
+
+  quote({ level, name, price: base, person = 0, entity = 0, extras: rates }, counts, kind = 'plan', added = 0) {
     const { vat: rate, letters, signatures: signing } = this.getPlan();
-    const { level, name, price: base, person, entity } = this.getOffer(target);
-    const { people, entities = 0 } = await this.count(target);
+    const { people = 0, entities = 0, activities = [] } = counts;
     const only = kind === 'letters';
     const included = only ? 0 : Math.ceil((letters?.person || 0) * people);
-    const price = roundAmount((only ? 0 : base + person * people + entity * entities) + added * (letters?.price || 0));
+    const extras = only ? [] : Object.entries(rates || {}).map(([key, unit]) => ({
+      key, unit, count: counts[key] ?? Number(activities.includes(key))
+    })).filter(line => line.count > 0);
+    const supplements = extras.reduce((sum, line) => sum + line.count * line.unit, 0);
+    const price = roundAmount((only ? 0 : base + person * people + entity * entities + supplements) + added * (letters?.price || 0));
     const vat = roundAmount(price * rate / 100);
-    return { level, kind, name, people, ...(level === 'pro' && { entities }), letters: included + added, signatures: only || !signing ? 0 : signing.count * (level === 'pro' ? entities : 1), price, rate, vat, total: roundAmount(price + vat) };
+    return { level, kind, name, people, ...(extras.length && { extras }), ...(level === 'pro' && { entities }), letters: included + added, signatures: only || !signing ? 0 : signing.count * (level === 'pro' ? entities : 1), price, rate, vat, total: roundAmount(price + vat) };
   }
 
   async getProviders() {
@@ -104,6 +129,23 @@ export default class PlanService {
   async getEnd(buyerid, now = getToday()) {
     const [last] = await orders.getAll(buyerid, { kind: 'plan', state: 'paid', to: { $gt: now } }, { to: -1 });
     return last?.to;
+  }
+
+  /** Portfolio view for its owner. No payment, provider or invoice details. */
+  async portfolio(hoa, entities) {
+    const { trial, suspended, entities: limit, collaborators } = await policy(hoa);
+    const quotas = { limit, collaborators, used: (hoa.users?.length || 0) + (hoa.accountants?.length || 0) };
+    if (!config.plan) return { ...quotas, enabled: false };
+    const ids = [hoa._id, ...entities.map(c => c._id)];
+    const paid = await orders.collection.find({ condo: { $in: ids }, kind: 'plan', state: 'paid', to: { $gt: getToday() } },
+      { sort: { to: -1 }, projection: { condo: 1, to: 1 } });
+    const ends = new Map();
+    for (const order of paid) {
+      const key = String(order.condo);
+      if (!ends.has(key)) ends.set(key, order.to);
+    }
+    return { ...quotas, enabled: true, pro: !!config.plan.pro, suspended, trial: trial > new Date() ? trial : undefined,
+      shared: ends.get(String(hoa._id)), individual: entities.filter(c => ends.has(String(c._id))).map(c => ({ id: c._id, until: ends.get(String(c._id)) })) };
   }
 
   /** Everything is included when the operator has no plan. */
@@ -568,7 +610,8 @@ export default class PlanService {
           const source = await payments.getById(condo, old.payment);
           const original = source?.sourcePayment ? await payments.getById(condo, source.sourcePayment) : source;
           if (!original?.recurring || original.provider !== provider || source.provider !== provider || source.test || source.state !== 'paid' || original.kind !== 'plan' || source.kind !== 'plan' || !isSame(source.target, _id) || original.test || original.state !== 'paid' || original.refunded || source.refunded ||
-              old.seller?.siren !== config.plan.seller.siren || old.months !== config.plan.months || ['name', 'total', 'rate', 'letters', 'signatures'].some(k => quote[k] !== old[k])) {
+              old.seller?.siren !== config.plan.seller.siren || old.months !== config.plan.months || JSON.stringify(old.extras) !== JSON.stringify(quote.extras) ||
+              ['name', 'total', 'rate', 'letters', 'signatures'].some(k => quote[k] !== old[k])) {
             await stop();
             return this.notifyManagers(old, 'plan_end');
           }

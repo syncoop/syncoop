@@ -27,7 +27,7 @@
 	redir @oldDemo /fr/ 301
 	@home path /home /home/
 	rewrite @home /index.html
-	@info path /about /help
+	@info path /about /help /tarifs
 	rewrite @info {path}.html
 	@french path /fr /fr/*
 	handle @french {

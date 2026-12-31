@@ -121,6 +121,12 @@ const routes = [
         component: () => import('../views/Delivery.vue')
       },
       {
+        path: 'tarifs',
+        name: 'Pricing',
+        meta: { breadCrumb: 'plan.pricing' },
+        component: () => import('../views/Pricing.vue')
+      },
+      {
         path: 'about',
         name: 'About',
         meta: { breadCrumb: 'menu.about' },
