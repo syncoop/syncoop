@@ -4,11 +4,15 @@
       {{ $t('menu.home') }}
     </v-btn>
 
-    <v-btn @click="$router.push('/login')" variant="text">
+    <v-btn v-if="catalog?.enabled" to="/tarifs" variant="text" class="px-2">
+      {{ $t('plan.pricing') }}
+    </v-btn>
+
+    <v-btn @click="$router.push('/login')" variant="text" class="px-2">
       {{ $t('menu.login') }}
     </v-btn>
 
-    <v-btn @click="$router.push('/register')" variant="text">
+    <v-btn @click="$router.push('/register')" variant="text" class="px-2">
       {{ $t('menu.register') }}
     </v-btn>
 
@@ -16,25 +20,9 @@
   </div>
 </template>
 
-<script>
-import { mapStores } from 'pinia'
-import { useAuthStore } from '@/store/auth'
+<script setup>
 import LocalChanger from '@/components/LocalChanger.vue'
+import { usePricing } from '@/services/pricing'
 
-export default {
-  computed: {
-    ...mapStores(useAuthStore)
-  },
-  methods: {
-    logOut () {
-      this.authStore.logout()
-      this.$router.push('/login')
-    }
-  },
-  components: {
-    LocalChanger
-  }
-}
+const { catalog } = usePricing()
 </script>
-
-<style lang="css"></style>

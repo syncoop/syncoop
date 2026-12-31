@@ -59,6 +59,31 @@ describe('Letters and levels of the plans', () => {
   const left = async (base) => (await plan(base)).mail.left;
   const hoa = () => '/hoa/' + c.hoa._id;
 
+  it('distinguishes self-hosting from Premium SaaS and estimates one entity without authentication', async () => {
+    const original = config.plan;
+    const pricing = () => api('GET', '/plan/pricing');
+    const estimate = body => api('POST', '/plan/estimate', { body });
+    try {
+      delete config.plan;
+      expect((await pricing()).data).to.eql({ enabled: false, hosting: 'self-hosted' });
+      expect((await estimate({ level: 'premium' })).status).to.equal(404);
+      const { default: container } = await import('../../container.js');
+      expect(await container.get('plan').isActive(c.condo)).to.equal(true);
+      config.plan = { ...PLAN, pro: undefined, trialDays: 7 };
+      const { data } = await pricing();
+      expect(data.hosting).to.equal('saas');
+      expect(data.offers.map(o => o.level)).to.eql(['premium']);
+      expect(data.offers[0].trialDays).to.equal(7);
+      expect(JSON.stringify(data)).not.to.include('test_1');
+      expect((await estimate({ level: 'premium', people: 2 })).data).to.include({ price: 70, vat: 14, total: 84, letters: 3 });
+      expect((await estimate({ level: 'premium', entities: 20 })).status).to.equal(400);
+      expect((await estimate({ level: 'pro', activities: ['syndic'] })).status).to.equal(404);
+      const created = await api('POST', '/hoa', { token, body: { name: 'New trial', address, processing: config.legal.processing } });
+      const trial = await context.db.collection('organisationPolicies').findOne({ _id: new ObjectId(created.data._id) });
+      expect(trial.trial - Date.now()).to.be.within(6 * 86400000, 7 * 86400000);
+    } finally { config.plan = original; }
+  });
+
   it('starts a trial only at creation and matches public estimates with actual quantities', async () => {
     const { default: container } = await import('../../container.js');
     const { getOrganisation } = await import('../../services/PlanService.js');
@@ -68,6 +93,7 @@ describe('Letters and levels of the plans', () => {
       config.plan = { ...PLAN, pro: { ...PLAN.pro, trialDays: 14, extras: { lot: 1.25, collaborator: 10, syndic: 25, letting: 40 } } };
       const { data: offer } = await api('GET', '/plan/pricing');
       expect(offer).to.include({ enabled: true, trialDays: 14 });
+      expect(offer.offers.map(o => o.level)).to.eql(['premium', 'pro']);
       expect(offer).not.to.have.any.keys('providers', 'seller', 'iban');
       const created = await api('POST', '/hoa', { token, body: { name: 'Test trial', profile: 'professional', siren: '732829320', address, processing: config.legal.processing } });
       expect(created.status, JSON.stringify(created.data)).to.equal(200);
@@ -78,6 +104,8 @@ describe('Letters and levels of the plans', () => {
       const body = { activities: ['syndic'], people: quote.people, entities: 1, lot: 2, collaborator: 1 };
       const estimate = values => api('POST', '/plan/estimate', { body: values });
       expect((await estimate(body)).data).to.eql(quote);
+      expect((await estimate({ ...body, level: 'pro' })).data).to.eql(quote);
+      expect((await estimate({ level: 'premium', people: 2 })).data.total).to.equal(84);
       expect(quote.price).to.equal(200 + 20 + 8 * quote.people + 2.5 + 10 + 25);
       expect((await estimate({ ...body, lot: -1 })).status).to.equal(400);
       expect((await estimate({ ...body, price: 1 })).status).to.equal(400);

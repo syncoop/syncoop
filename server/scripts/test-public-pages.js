@@ -47,6 +47,25 @@ try {
   assert.ok(await page.$('meta[name=robots][content=noindex]'));
   assert.equal(await page.$('link[rel=canonical]'), null);
   await page.setJavaScriptEnabled(true);
+  // This static preview has no API. Exercise self-hosting and Premium-only hosting.
+  let pricing = { enabled: false, hosting: 'self-hosted' };
+  await page.setRequestInterception(true);
+  page.on('request', request => {
+    const url = new URL(request.url());
+    const reply = data => request.respond({ contentType: 'application/json', body: JSON.stringify(data) });
+    if (url.pathname.endsWith('/plan/pricing')) return reply(pricing);
+    if (url.pathname.endsWith('/plan/estimate')) return reply({ price: 100, rate: 20, vat: 20, total: 120 });
+    return request.continue();
+  });
+  await page.goto(root + '/tarifs');
+  await page.waitForSelector('.v-application main h2');
+  assert.equal(await page.$('.v-app-bar a[href="/tarifs"]'), null);
+  assert.equal(await page.$('main [aria-pressed]'), null);
+  pricing = { enabled: true, hosting: 'saas', months: 12, offers: [{ name: 'Premium', level: 'premium', price: 100 }] };
+  await page.goto(root + '/tarifs');
+  await page.waitForSelector('.v-app-bar a[href="/tarifs"]');
+  await page.waitForFunction(() => document.querySelector('main').innerText.includes('120'));
+  assert.equal(await page.$$eval('main h3', nodes => nodes.length), 1);
   for (const path of ['/', '/home', '/help', '/about']) {
     await page.goto(root + path);
     await page.waitForSelector('.v-application h1');
@@ -57,6 +76,11 @@ try {
   page.on('response', r => { if (r.status() >= 400) errors.push(r.url()); });
   for (const width of [375, 1440]) {
     await page.setViewport({ width, height: 900 });
+    await page.goto(root + '/tarifs');
+    await page.waitForSelector('.v-app-bar a[href="/tarifs"]');
+    await page.waitForFunction(() => document.querySelector('main').innerText.includes('120'));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+      [...document.querySelectorAll('.v-app-bar .v-btn')].every(button => button.getBoundingClientRect().right <= innerWidth + 1)), 'Pricing layout at ' + width);
     const used = new Set();
     for (const key of generate().keys()) {
       if (!key.startsWith('fr/') || !key.endsWith('html')) continue;

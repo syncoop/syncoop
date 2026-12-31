@@ -141,13 +141,14 @@ export default class HOAService {
     delete hoa.look;
 
     this.logger.info('Creating new HOA for user #' + userid);
-    const days = config.plan?.pro?.trialDays;
-    if (hoa.profile === 'professional' && (hoa.activities !== undefined || days)) {
-      const settings = validate(agencySettings, { brand: hoa.name, activities: hoa.activities ?? ['syndic'] });
-      delete hoa.activities;
+    const professional = hoa.profile === 'professional';
+    const days = professional && config.plan?.pro ? config.plan.pro.trialDays : config.plan?.trialDays;
+    const settings = professional && hoa.activities !== undefined && validate(agencySettings, { brand: hoa.name, activities: hoa.activities });
+    if (days || settings) {
+      if (settings) delete hoa.activities;
       return db.transaction(async () => {
         const created = await hoas.create(id(userid.toString()), { ...hoa });
-        await db.get('agencysettings').insert({ _id: created._id, settings, version: 1 });
+        if (settings) await db.get('agencysettings').insert({ _id: created._id, settings, version: 1 });
         if (days) await startTrial(created, days);
         return created;
       });

@@ -9,20 +9,25 @@ export default function (app, container) {
 
   // Public estimator. No organisation IDs, buyer details or provider configuration.
   const count = Joi.number().integer().min(0).max(1000000).default(0);
-  const estimate = Joi.object({
+  const premium = Joi.object({ level: Joi.valid('premium').required(), people: count }).required();
+  const pro = Joi.object({
+    level: Joi.valid('pro'),
     people: count, entities: count, lot: count, rental: count, collaborator: count,
     activities: Joi.array().items(Joi.string().valid('syndic', 'management', 'letting')).unique().min(1).max(3).required()
   }).required();
-  app.get('/plan/pricing', (req, res) => {
-    if (!config.plan?.pro) return res.json({ enabled: false });
-    const { name, price, person, entity, extras, trialDays } = config.plan.pro;
-    res.json({ enabled: true, name, price, person, entity, extras, trialDays, months: config.plan.months, vat: config.plan.vat });
+  app.get('/plan/pricing', async (req, res) => {
+    try {
+      res.json(await plan.publicPricing());
+    } catch (error) {
+      sendError(res, error);
+    }
   });
   app.post('/plan/estimate', (req, res) => {
-    if (!config.plan?.pro) return res.sendStatus(404);
-    const { error, value } = estimate.validate(req.body, { convert: false });
+    const single = req.body?.level === 'premium';
+    if (!config.plan || (!single && !config.plan.pro)) return res.sendStatus(404);
+    const { error, value } = (single ? premium : pro).validate(req.body, { convert: false });
     if (error || (value.rental && !value.activities.includes('management'))) return res.sendStatus(400);
-    res.json(plan.quote(plan.getOffer({ type: 'hoa' }), value));
+    res.json(plan.quote(plan.getOffer(single ? {} : { type: 'hoa' }), value));
   });
 
   const route = (method, path, task) => app[method]('/plan' + path, authService.authenticateAccessToken, authService.checkIsAdmin, async (req, res) => {

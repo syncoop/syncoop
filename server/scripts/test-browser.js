@@ -2459,7 +2459,12 @@ try {
     await user.page.waitForSelector('#property-' + properties.at(-1)._id);
   } else if (only === 'agency') {
     const visitor = await openPage();
-    await visitor.go('/tarifs');
+    await visitor.go('/home');
+    await visitor.page.waitForSelector('.v-app-bar a[href="/tarifs"]');
+    await visitor.page.click('.v-app-bar a[href="/tarifs"]');
+    await visitor.expect('Auto-hébergement');
+    await visitor.expect('120,00');
+    await visitor.page.evaluate(() => [...document.querySelectorAll('main h3')].find(el => el.innerText === 'Pro').click());
     await visitor.expect('Essai de 14 jours');
     await visitor.fill('Lots de copropriété', '5');
     await visitor.expect('288,00');

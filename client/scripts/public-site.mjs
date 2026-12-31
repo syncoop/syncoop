@@ -119,11 +119,12 @@ function landingPages () {
   return [
     ['/', 'Logiciel libre de gestion immobilière pour copropriétés, SCI, bailleurs et agences', home.catchMsg,
       `<h1>${home.title}</h1><p class="lead">${home.catchMsg}</p><a class="cta" href="/fr/">${home.explore}</a>
-       <div class="grid profiles">${profiles}</div><a href="/tarifs">Tarifs Pro</a><h2>${home.both_title}</h2><div class="grid">${cards(home.both)}</div>
+       <div class="grid profiles">${profiles}</div><h2>${home.both_title}</h2><div class="grid">${cards(home.both)}</div>
        <p>${home.optional}</p><h2>${home.values_title}</h2><div class="grid profiles">${cards(home.values)}</div>
        <h2>${home.start_title}</h2><p>${home.start_text}</p><a href="/register">${home.action_button}</a> · <a href="/login">${home.login_button}</a>`],
-    ['/tarifs', 'Tarifs Pro pour les agences immobilières', 'Estimez le coût du portefeuille de votre agence avant inscription.',
-      `<h1>Tarifs Pro</h1><p>Une organisation peut souscrire pour ses copropriétés et SCI avec une facture unique, lorsque l’offre Pro est disponible.</p>
+    ['/tarifs', 'Tarifs Syncoop · Auto-hébergement gratuit et offres SaaS', 'Comparez l’auto-hébergement gratuit et les offres hébergées Premium et Pro.',
+      `<h1>Tarifs</h1><h2>Auto-hébergement gratuit</h2><p>Sur votre serveur, toutes les fonctionnalités Syncoop, y compris Premium et Pro, sont gratuites. L’hébergement et les prestataires externes restent à votre charge.</p>
+       <h2>Syncoop hébergé · SaaS</h2><p>Selon les offres activées, Premium couvre une structure et Pro couvre les copropriétés et SCI d’une organisation sur une facture unique.</p>
        <p>Le tarif dépend des options proposées par l’exploitant. Il peut inclure les structures, les lots, les biens sous mandat de gestion, les personnes et les collaborateurs, ainsi que les activités de syndic, de gestion locative et de mise en location.</p>
        <p>Activez JavaScript pour calculer une estimation avec les tarifs en vigueur. Le prix définitif est calculé à la commande.</p><a href="/fr/">Découvrir les fonctionnalités</a>`],
     ['/about', 'À propos de Syncoop', about.text,

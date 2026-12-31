@@ -30,7 +30,6 @@
           <ul class="features">
             <li v-for="(feature, index) in $tm('home.' + kind + '.features')" :key="index"><v-icon color="primary" size="20" icon="mdi-check"></v-icon><span>{{ $rt(feature) }}</span></li>
           </ul>
-          <router-link v-if="kind === 'agency'" class="d-inline-block mt-4 mr-4" to="/tarifs">{{ $t('plan.pricing') }}</router-link>
           <a v-if="kind === 'agency' && $i18n.locale.startsWith('fr')" class="d-inline-block mt-4" href="/fr/#agence">{{ $t('home.explore') }}</a>
         </v-card-text>
       </v-card>
@@ -40,7 +39,7 @@
     <div class="card-grid both">
       <v-card v-for="(icon, key) in both" :key="key" :prepend-icon="icon" :title="$t('home.both.' + key + '.title')" :text="$t('home.both.' + key + '.text')"></v-card>
     </div>
-    <p class="text-medium-emphasis">{{ $t('home.optional') }}</p>
+    <p class="text-medium-emphasis">{{ $t('home.optional') }} <router-link v-if="catalog?.enabled" to="/tarifs">{{ $t('plan.pricing') }}</router-link></p>
 
     <h2 class="text-headline-medium">{{ $t('home.values_title') }}</h2>
     <div class="card-grid">
@@ -68,12 +67,14 @@
 import { defineAsyncComponent } from 'vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
+import { usePricing } from '@/services/pricing'
 
 const BROKEN = 5 // Bricks before the hidden game
 const BLINK_DELAY = 15000 // After the opening of the page, or the last broken brick
 
 export default {
   name: 'Home',
+  setup: usePricing,
   components: {
     WallGame: defineAsyncComponent(() => import('@/components/WallGame.vue'))
   },

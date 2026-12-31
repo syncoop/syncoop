@@ -11,7 +11,7 @@
   .\dev.ps1 -MongoUri mongodb://localhost/syncoop
 #>
 param(
-  # Include the professional office with 300 lots alongside the small examples
+  # Include the professional office with 300 lots and sample Premium and Pro prices
   [switch]$Demo,
   [int]$ApiPort = 4000,
   [int]$ClientPort = 8080,
@@ -76,6 +76,28 @@ $settings = @{
   UPLOAD_DIRECTORY = Join-Path $dataDir 'uploads'
   VITE_API_BASE    = "http://localhost:$ApiPort"
 }
+if ($Demo) {
+  # Sample prices in euros excluding VAT. Use a dummy transfer, no payment provider.
+  $planDefaults = @{
+    PLAN_PRICE                  = '100'
+    PLAN_PRICE_PERSON           = '1'
+    PLAN_PRO_PRICE              = '228'
+    PLAN_PRO_PRICE_PERSON       = '0'
+    PLAN_PRO_PRICE_LOT          = '2.40'
+    PLAN_PRO_PRICE_RENTAL       = '9.60'
+    PLAN_PRO_PRICE_COLLABORATOR = '60'
+    PLAN_SELLER_NAME            = 'Syncoop Demo'
+    PLAN_SELLER_ADDRESS         = '1 rue de la Demo, 67000 Strasbourg'
+    PLAN_SELLER_SIREN           = '000000000'
+    PLAN_SELLER_VAT             = 'FR00000000000'
+    PLAN_IBAN                   = 'FR0000000000000000000000000'
+  }
+  foreach ($name in $planDefaults.Keys) {
+    if (-not [Environment]::GetEnvironmentVariable($name)) {
+      $settings[$name] = $planDefaults[$name]
+    }
+  }
+}
 $previous = @{}
 
 try {
@@ -106,6 +128,7 @@ try {
   Write-Host ''
   Write-Host "Syncoop is ready on http://localhost:$ClientPort (API on http://localhost:$ApiPort)" -ForegroundColor Green
   if (-not $MongoUri) { Write-Host 'First login: admin / admin' -ForegroundColor Green }
+  if ($Demo) { Write-Host "Demo plans: http://localhost:$ClientPort/tarifs (Premium and Pro)" -ForegroundColor Green }
   Write-Host 'Press Ctrl+C to stop.' -ForegroundColor Green
 
   while (-not ($processes | Where-Object { $_.HasExited })) { Start-Sleep -Milliseconds 500 }

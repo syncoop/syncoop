@@ -156,7 +156,9 @@ Conso API belongs to an individual and has no commitment. Its rule is one call a
 
 **Payment of the charges**: each co-owner or tenant has a page with the amount due, the IBAN and the reference of the bank transfer. The payment by card is off by default, as the fees of the providers cannot be charged to the payer. With `CHARGE_PAYMENTS=true`, each condominium or SCI can connect its own [Stripe](https://stripe.com), [Mollie](https://www.mollie.com) or [PayPal](https://www.paypal.com) account, and the money goes directly to it.
 
-**Paid plans**: off by default, everything is free. There are two of them, see `.env.example` for all their settings:
+**Self-hosting** is free. Leave `PLAN_PRICE` empty to use all Syncoop features, including Premium and Pro, without a subscription or a trial. Hosting and third-party services such as registered mail and electronic signatures may still cost money. You supply your own provider accounts.
+
+**Hosted service (SaaS)** operators can set `PLAN_PRICE` to offer Premium and optionally `PLAN_PRO_PRICE` to add Pro. This enables the public pricing link. The free tier includes accounting, votes and data export. See `.env.example` for the available settings.
 
 | | Premium (`PLAN_PRICE`) | Pro (`PLAN_PRO_PRICE`, optional) |
 |---|---|---|
@@ -165,7 +167,9 @@ Conso API belongs to an individual and has no commitment. Its rule is one call a
 | Adds | Reading of the bank, registered letters, signatures with a provider | The same, for all of them. The letters and the signatures are shared |
 | Invoice | In the documents and the books of the customer | On the page of the plan: an organisation has no books |
 
-The public estimator at `/tarifs` uses the server's Pro pricing rules. Set `PLAN_PRICE` and `PLAN_PRO_PRICE` to offer Pro. Optional supplements default to zero and add up with the existing base, entity and person rates. Set unused rates to zero. Enter amounts in euros excluding VAT per `PLAN_MONTHS` period with a decimal point and at most two decimals.
+The public estimator at `/tarifs` uses the same server calculation as Premium and Pro orders. The monthly equivalent is indicative. The full `PLAN_MONTHS` period is billed at once. Set `PLAN_TRIAL_DAYS` for a trial on creation of an organisation. When Pro is available, new professional organisations use `PLAN_PRO_TRIAL_DAYS` instead. Both default to zero and apply only to new organisations.
+
+Optional Pro supplements default to zero and add up with the existing base, entity and person rates. Set unused rates to zero. Enter amounts in euros excluding VAT per period with a decimal point and at most two decimals.
 
 | Variable | Quantity used at checkout |
 |---|---|
@@ -319,6 +323,8 @@ This installs the dependencies if needed, then runs a database, the server and t
 MongoDB doesn't need to be installed. The data and uploaded files are kept in `server/.dev`: delete this folder to start again from scratch. Use `-ApiPort` and `-ClientPort` to change the ports, or `-MongoUri` to use your own database, which must be a replica set too.
 
 `.\dev.ps1 -Demo` adds a condominium with a closed financial year, an SCI that declares VAT and furnished and unfurnished rentals to an empty development database. The example accounts are `alice`, `bruno` and `chloe`, with the password `demo`.
+
+With `-Demo`, open `/tarifs` to test Premium and Pro with sample prices and a fictitious bank transfer. Existing `PLAN_*` environment variables take precedence. No order or payment is created at startup. Running `.\dev.ps1` without `-Demo` leaves plan settings unchanged.
 
 Sign in as `admin` and open **Cabinet du Parc → Grand Parc** to explore 300 lots in three buildings with 200 owners. The script also adds this professional organisation to the existing **Syndic de démonstration** example. Subsequent runs keep the data. To seed your own development database, run `npm run seed -- --demo --large` in `server`. Omit `--large` for the smaller examples. Seeding is disabled with `NODE_ENV=production`.
 

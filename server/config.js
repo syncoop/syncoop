@@ -87,6 +87,13 @@ export function getPlan(env) {
   plan.letters = getPlanLetters(env);
   plan.signatures = getPlanSignatures(env);
   plan.pro = env.PLAN_PRO_PRICE ? { name: env.PLAN_PRO_NAME || 'Pro', price: Number(env.PLAN_PRO_PRICE), entity: getNumber(env.PLAN_PRO_PRICE_ENTITY), person: getNumber(env.PLAN_PRO_PRICE_PERSON, plan.person) } : undefined;
+  const trialDays = key => {
+    const days = getNumber(env[key]);
+    if (!Number.isInteger(days) || days < 0 || days > 3650) throw new Error('Invalid ' + key);
+    return days;
+  };
+  const premiumDays = trialDays('PLAN_TRIAL_DAYS');
+  if (premiumDays) plan.trialDays = premiumDays;
   if (plan.pro) {
     const extras = {};
     for (const key of ['lot', 'rental', 'collaborator', 'syndic', 'management', 'letting']) {
@@ -97,8 +104,7 @@ export function getPlan(env) {
       if (Number(value)) extras[key] = Number(value);
     }
     if (Object.keys(extras).length) plan.pro.extras = extras;
-    const days = getNumber(env.PLAN_PRO_TRIAL_DAYS);
-    if (!Number.isInteger(days) || days < 0 || days > 3650) throw new Error('Invalid PLAN_PRO_TRIAL_DAYS');
+    const days = trialDays('PLAN_PRO_TRIAL_DAYS');
     if (days) plan.pro.trialDays = days;
   }
   if (!(plan.person >= 0) || (plan.pro && !(plan.pro.price > 0 && plan.pro.entity >= 0 && plan.pro.person >= 0))) {

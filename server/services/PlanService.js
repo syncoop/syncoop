@@ -60,6 +60,19 @@ export default class PlanService {
     return { level: 'pro', ...pro };
   }
 
+  async publicPricing() {
+    if (!config.plan) return { enabled: false, hosting: 'self-hosted' };
+    const { months, vat, letters, signatures, trialDays, pro } = config.plan;
+    const premium = { ...this.getOffer({}), trialDays };
+    const offers = [premium];
+    if (pro) offers.push(this.getOffer({ type: 'hoa' }));
+    // Keep the original Pro fields for clients using the first version of the simulator.
+    const { name, price, person, entity, extras, trialDays: trial } = pro || premium;
+    return { enabled: true, hosting: 'saas', months, vat, offers, name, price, person, entity, extras, trialDays: trial,
+      bank: !!await this.container.get('bank').getReader(), lettersPerPerson: letters?.person || 0,
+      signaturesPerEntity: signatures?.count || 0 };
+  }
+
   /** Who the letters are for: the co-owners, or the associates and the tenants. */
   async count(target) {
     const list = target.type === 'hoa' ? await this.container.get('hoa').getAllCondominiums(target._id) : [target];
