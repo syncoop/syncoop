@@ -83,6 +83,13 @@ describe('Operator tools', function () {
       await writeFile(file, 'snapshot');
       expect((await call('GET', '/operations/storage')).data.organisations[a.hoa._id]).to.equal(8);
       await context.db.collection('documents').insertOne({ _id: doc, condo: new ObjectId(a.condo._id), name: 'test', filetype: 'pdf' });
+      const billing = context.db.collection('agencybills');
+      const reservation = { _id: new ObjectId(), hoa: new ObjectId(a.hoa._id), condo: new ObjectId(a.condo._id),
+        mandate: String(new ObjectId()), invoice: new ObjectId(), month: '2024-01', fees: 12000, matches: [] };
+      await billing.insertOne(reservation);
+      const agency = context.db.collection('agencyrecords');
+      const listing = { _id: new ObjectId(), hoa: reservation.hoa, condo: reservation.condo, kind: 'listing', bookingToken: 'old-link' };
+      await agency.insertOne(listing);
       const backup = await call('POST', '/operations/backups');
       expect(backup.status, JSON.stringify(backup.data)).to.equal(200);
       const { name } = backup.data;
@@ -92,6 +99,8 @@ describe('Operator tools', function () {
       expect(contents.data.map(row => row._id)).to.include(a.hoa._id);
       for (const c of [a, b]) expect((await call('DELETE', c.base, {}, c.admin)).status).to.equal(200);
       expect((await call('DELETE', '/hoa/' + a.hoa._id, {}, a.admin)).status).to.equal(200);
+      await billing.deleteOne({ _id: reservation._id });
+      await agency.deleteOne({ _id: listing._id });
       const base = url + '/' + a.hoa._id;
       const preview = await call('POST', base + '/preview');
       expect(preview.data).to.include({ files: 1, organisation: true });
@@ -99,6 +108,10 @@ describe('Operator tools', function () {
       expect((await call('POST', base + '/restore', { confirm, digest: 'stale' })).status).to.equal(422);
       expect((await call('POST', base + '/restore', { confirm, digest: preview.data.digest })).status).to.equal(200);
       expect(await readFile(file, 'utf8')).to.equal('snapshot');
+      expect(await billing.findOne({ _id: reservation._id })).to.eql(reservation);
+      const restored = await agency.findOne({ _id: listing._id });
+      expect(restored.kind).to.equal('listing');
+      expect(restored).not.to.have.property('bookingToken');
       expect((await call('GET', a.base + '/properties', undefined, a.admin)).data.archived).to.exist;
       expect((await call('GET', b.base + '/properties', undefined, b.admin)).status).to.equal(404);
       await unlink(file);

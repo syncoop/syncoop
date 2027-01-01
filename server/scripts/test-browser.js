@@ -2461,6 +2461,27 @@ try {
   } else if (only === 'agency') {
     const visitor = await openPage();
     await visitor.go('/home');
+    await visitor.expect('Pour les mandataires immobiliers');
+    await visitor.page.waitForFunction(() => {
+      const cards = [...document.querySelectorAll('.kinds > *')];
+      const agent = cards.at(-2);
+      const agency = cards.at(-1);
+      return !document.querySelector('.kinds a') && agent?.innerText.includes('mandataires immobiliers') && agency.innerText.includes('Pour les agences') &&
+        agent.offsetTop === agency.offsetTop && agent.offsetLeft < agency.offsetLeft;
+    });
+    const showAgents = () => visitor.page.$eval('.kinds > :nth-last-child(2)', card => card.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await showAgents();
+    await visitor.shot('home-agents');
+    await visitor.page.setViewport({ width: 390, height: 844 });
+    await visitor.page.waitForFunction(() => {
+      const [agent, agency] = [...document.querySelectorAll('.kinds > *')].slice(-2);
+      return !document.querySelector('.kinds a') && agent.offsetTop < agency.offsetTop && agent.offsetLeft === agency.offsetLeft &&
+        agent.scrollWidth <= agent.clientWidth + 1;
+    });
+    await showAgents();
+    await visitor.shot('home-agents-mobile');
+    await visitor.page.setViewport({ width: 1400, height: 1000 });
+    await visitor.page.evaluate(() => window.scrollTo(0, 0));
     await visitor.page.waitForSelector('.v-app-bar a[href="/tarifs"]');
     await visitor.page.click('.v-app-bar a[href="/tarifs"]');
     await visitor.expect('Auto-hébergement');
@@ -2494,7 +2515,7 @@ try {
     await user.expect('camille@example.org');
     const endpoint = base + '/office/agency';
     const contact = (await call('GET', endpoint)).rows[0]._id;
-    await call('POST', endpoint, [{ kind: 'mandate', data: { condo: created._id, property: property._id, contact, label: 'G-100', date: '2020-01-01', end: '2099-12-31', basisPoints: 700 } }]);
+    await call('POST', endpoint, [{ kind: 'mandate', data: { condo: created._id, property: property._id, contact, label: 'G-100', date: '2020-01-01', end: '2099-12-31', basisPoints: 700, vatRate: 2000 } }]);
     await user.page.reload({ waitUntil: 'networkidle0' });
     await user.press('Mandats locatifs · 1');
     await user.page.click('.v-expansion-panel-title');
@@ -2502,9 +2523,67 @@ try {
     await user.fill('Référence bancaire unique', 'BANK-001');
     await user.fill('Montant (€)', '950');
     await user.fill('Dont charges (€)', '100');
+    const setPeriod = (selector, value) => user.page.$eval(selector, (el, date) => {
+      el.value = date;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, value);
+    await setPeriod('.v-dialog input[type=date]', '2024-01-15');
     await user.press('Enregistrer');
     await user.expect('890,50');
     await user.shot('agency-mandates');
+    const mandate = (await call('GET', endpoint)).rows.find(r => r.kind === 'mandate')._id;
+    await call('POST', endpoint, [{ kind: 'close', data: { mandate, month: '2024-01', sequence: 1, bank: 95000 } }]);
+    await setPeriod('input[type=month]', '2024-01');
+    await user.press('Préparer les honoraires');
+    await user.expect('49,58');
+    await user.press('Facturer');
+    await user.expect('SIREN du client');
+    await user.expect('Envoyer la facture');
+    await user.shot('agency-fees');
+    await user.press('Annuler');
+    await user.press('Particulier · PDF');
+    await user.expect('Émettre le PDF');
+    const issued = await call('POST', endpoint + '/fees/2024-01/' + mandate, {
+      individual: true, number: 'AG-TEST-1', name: 'Camille Test', duedate: day(7), address, fees: 5950
+    });
+    const file = await fetch(API + base + '/einvoices/' + issued.invoice + '/file', { headers: { Authorization: 'Bearer ' + session.accessToken } });
+    if (issued.state !== 'issued' || !file.ok || !Buffer.from(await file.arrayBuffer()).subarray(0, 5).equals(Buffer.from('%PDF-'))) {
+      throw new Error('Missing local management invoice');
+    }
+    await call('POST', endpoint, [{ kind: 'listing', data: { condo: created._id, property: property._id, label: 'Appartement du Parc', rent: 95000 } }]);
+    const listing = async () => (await call('GET', endpoint)).rows.find(r => r.kind === 'listing');
+    const person = (await call('GET', base + '/office')).members.find(m => m.owner).id;
+    await call('POST', endpoint, [{ kind: 'openSlot', data: { listing: (await listing())._id, person, date: day(7), time: '10:30' } }]);
+    await call('PUT', '/modules/listingexport', { active: true });
+    await call('PUT', '/modules/socialshare', { active: true });
+    await user.page.reload({ waitUntil: 'networkidle0' });
+    await user.press('Annonces · 1');
+    await user.press('Ajouter une destination');
+    await user.fill('Nom de la destination', 'Partenaire test');
+    await user.press('Créer');
+    await user.expect('Partenaire test');
+    user.page.once('dialog', dialog => dialog.accept());
+    await user.press('Suspendre');
+    await user.expect('Reprendre');
+    user.page.once('dialog', dialog => dialog.accept());
+    await user.press('Reprendre');
+    await user.shot('agency-distribution');
+    await user.press('Diffusion');
+    await user.fill('Texte public', 'Visites sur rendez-vous');
+    await user.pick('Compte de publication', 'Partage manuel');
+    await user.page.waitForFunction(() => [...document.querySelectorAll('.v-dialog textarea')].some(t => t.value.includes('Appartement du Parc') && t.value.includes('Visites sur rendez-vous')));
+    await user.shot('agency-social');
+    await user.press('Fermer');
+    const guest = await openPage();
+    await guest.go(new URL((await listing()).bookingUrl).pathname);
+    await guest.expect('10:30');
+    await guest.page.click('.v-radio input');
+    await guest.fill('Nom', 'Visiteur Test');
+    await guest.fill('Email', 'visit@example.org');
+    await guest.shot('agency-booking');
+    await guest.press('Réserver ce créneau');
+    await guest.expect('Créneau réservé');
+    await guest.page.browserContext().close();
   } else if (only === 'tours') {
     const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
     const user = await openPage(JSON.stringify(session));

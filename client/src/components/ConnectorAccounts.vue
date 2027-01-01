@@ -61,7 +61,8 @@ export default {
       return this.$i18n.locale
     },
     path () {
-      if (['listingfeed', 'aiprovider'].includes(this.kind)) return '/office/agency/' + this.kind
+      if (this.kind === 'listingfeed') return '/office/agency/listingfeed'
+      if (this.kind === 'aiprovider') return '/aiprovider'
       return { mail: '/mail', sign: '/signature', pdfsign: '/pdfsign', online: '/payments/accounts', einvoice: '/einvoices/accounts', register: '/register/accounts', drive: '/drive', agenda: '/calendar', sms: '/sms', bankaccount: '/bank/providers' }[this.kind]
     }
   },

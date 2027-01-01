@@ -37,6 +37,7 @@
         <ConnectorAccounts :hoaid="$route.params.hoaid" kind="sms" />
         <h4 class="text-title-large mt-6">{{ $t('drive.title') }}</h4>
         <ConnectorAccounts :hoaid="$route.params.hoaid" kind="drive" />
+        <ConnectorAccounts v-if="owner" :hoaid="$route.params.hoaid" kind="aiprovider" />
       </v-tabs-window-item>
     </v-tabs-window>
   </div>

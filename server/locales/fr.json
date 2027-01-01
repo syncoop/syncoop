@@ -123,6 +123,7 @@
   "delivery_notice": "Ce service n'est pas une lettre recommandée électronique, et son exploitant n'est pas un prestataire qualifié.",
   "delivery_footer": "Vous recevez cet e-mail car un utilisateur de Syncoop vous a envoyé un document.",
   "deliverycode": "Votre code",
+  "visitcode_text": "Saisissez ce code pour réserver votre visite et la rattacher à votre éventuel compte Syncoop. Il est valable 15 minutes.",
   "deliverycode_text": "Saisissez ce code pour confirmer votre réponse. Il est valable 15 minutes.",
   "deliverycode_ignore": "Si vous ne l'avez pas demandé, ignorez cet e-mail.",
   "proof_deposit": "Preuve de dépôt",

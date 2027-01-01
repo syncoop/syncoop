@@ -20,6 +20,10 @@ class HOAService extends BaseService {
     return this.api.get(url, { responseType: 'blob' }).then(this.returnResponse)
   }
 
+  agencyFeed (hoa, provider, format = 'xml') {
+    return this.api.get(officeUrl(hoa) + '/agency/export/' + provider + '/' + format, { responseType: 'blob' }).then(this.returnResponse)
+  }
+
   agencyTransfers (hoa, data) {
     return this.api.post(officeUrl(hoa) + '/agency/transfers', data, { responseType: 'blob' }).then(this.returnResponse)
   }
@@ -29,7 +33,8 @@ class HOAService extends BaseService {
   }
 
   agencyPortal (data) {
-    return this.api({ url: config.VITE_API_BASE + '/agency-portal', method: data ? 'post' : 'get', data }).then(this.returnResponse)
+    const headers = data instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : {}
+    return this.api({ url: config.VITE_API_BASE + '/agency-portal', headers, method: data ? 'post' : 'get', data }).then(this.returnResponse)
   }
 
   agencyPreview (hoa, condo, file, kind) {

@@ -124,7 +124,7 @@ export default class EInvoiceService {
     });
   }
 
-  async sendFee(hoa, body, reserve) {
+  async sendFee(hoa, body, reserve, individual = false) {
     const { error, value } = Joi.object({
       number: Joi.string().trim().max(80).required(),
       label: Joi.string().trim().max(200).required(),
@@ -132,22 +132,41 @@ export default class EInvoiceService {
       duedate: Joi.date().iso().min(getToday()).required(),
       amount: Joi.number().positive().max(1e9).precision(2).required(),
       rate: Joi.number().positive().max(100).precision(2).required(),
-      name: Joi.string().trim().max(200).required(), siren: Joi.string().pattern(/^\d{9}$/).required(),
+      name: Joi.string().trim().max(200).required(), siren: individual ? Joi.forbidden() : Joi.string().pattern(/^\d{9}$/).required(),
       address: models.address.required()
     }).validate(body);
-    if (error || !hoa.address || hoa.address.country !== 'FR' || value.address.country !== 'FR' || !isSiren(value.siren) || value.siren === hoa.siren || !hoa.siren || hoa.profile !== 'professional') {
+    if (error || !hoa.address || hoa.address.country !== 'FR' || value.address.country !== 'FR' || (!individual && !isSiren(value.siren)) || value.siren === hoa.siren || !hoa.siren || hoa.profile !== 'professional') {
       throw new InvalidRequestError('Invalid fee invoice or missing French billing address.');
     }
     const { name, siren, address, label, amount, number, from, to, duedate, rate } = value;
     const invoice = {
       number, from, to, duedate, date: getToday(), rate, vat: roundAmount(amount * rate / 100),
-      seller: { name: hoa.name, siren: hoa.siren, address: hoa.address }, buyer: { name, siren, address },
+      seller: { name: hoa.name, siren: hoa.siren, address: hoa.address }, buyer: { name, ...(siren && { siren }), address },
       lines: [{ label, amount }]
     };
     return runAlone('fee' + hoa._id, async () => {
+      if (individual) {
+        const source = { fee: number, test: false };
+        if (await einvoices.count(hoa._id, source)) throw new RuleError('einvoice_sent', 'This number is already reserved.');
+        const pdf = await this.container.get('document').renderPDF(renderInvoice(invoice));
+        return db.transaction(async () => {
+          const row = await this.saveOutgoing(hoa, { provider: 'local', test: false }, invoice, source, { billing: invoice }, 'issued');
+          await db.get('feepdfs').insert({ _id: row._id, hoa: hoa._id, file: pdf.toString('base64') });
+          await reserve(row);
+          return row;
+        });
+      }
       const platform = await this.getPlatform(hoa._id);
       if (!platform) throw new RuleError('connector_missing', 'This provider is not connected.');
       return this.submit(hoa, platform, invoice, { fee: number, test: platform.test }, { billing: invoice }, reserve);
+    });
+  }
+
+  saveOutgoing(condo, platform, invoice, source, details, state = 'sending') {
+    const { total, tax, isCredit } = getAmounts(invoice);
+    return einvoices.create({
+      condo: condo._id, direction: 'out', provider: platform.provider, test: platform.test, state, events: [], number: invoice.number, date: invoice.date, duedate: invoice.duedate, credit: isCredit,
+      partner: { name: invoice.buyer.name, siren: invoice.buyer.siren }, total, vat: tax, ...source, ...details, collected: 0, checked: new Date()
     });
   }
 
@@ -163,13 +182,8 @@ export default class EInvoiceService {
     if (known) {
       invoice.date = known.date;
     }
-    const { date } = invoice;
     if (previous) await einvoices.remove(condo._id, source);
-    const { total, tax, isCredit } = getAmounts(invoice);
-    const save = () => einvoices.create({
-      condo: condo._id, direction: 'out', provider: platform.provider, test: platform.test, state: 'sending', events: [], number: invoice.number, date, duedate: invoice.duedate, credit: isCredit,
-      partner: { name: invoice.buyer.name, siren: invoice.buyer.siren }, total, vat: tax, ...source, ...details, collected: 0, checked: new Date()
-    });
+    const save = () => this.saveOutgoing(condo, platform, invoice, source, details);
     const created = reserve && !platform.test ? await db.transaction(async () => {
       const row = await save();
       await reserve(row);
@@ -284,6 +298,10 @@ export default class EInvoiceService {
 
   async readFile(condo, einvoiceid) {
     const { document, provider, reference, direction } = await this.getOne(condo, einvoiceid);
+    if (provider === 'local') {
+      const row = await db.get('feepdfs').findOne({ _id: id(einvoiceid.toString()), hoa: condo._id });
+      return row && Buffer.from(row.file, 'base64');
+    }
     const documents = this.container.get('document');
     if (document && await documents.getById(condo._id, document, { manager: true })) {
       return documents.readFile(condo._id, document);

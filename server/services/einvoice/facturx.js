@@ -19,7 +19,7 @@ const formatDay = (date) => new Intl.DateTimeFormat('fr', { dateStyle: 'long', t
 
 /** Always in French, for the French platforms: the amounts are the ones of the electronic invoice. */
 export function renderInvoice(invoice) {
-  return render({ ...invoice, ...getAmounts(invoice), notes: Object.values(NOTES), vatnumber: getVatNumber(invoice.seller.siren), money, formatDay });
+  return render({ ...invoice, ...getAmounts(invoice), notes: invoice.buyer.siren ? Object.values(NOTES) : [], vatnumber: getVatNumber(invoice.seller.siren), money, formatDay });
 }
 
 const getMetadata = ({ title, author, date }) => `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>

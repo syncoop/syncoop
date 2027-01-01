@@ -1,21 +1,36 @@
+import { socialAction, socialPosts, stageSocial, retireListing, socialTargets, publishStaged } from './agencySocial.js';
+import { createCode, checkCode } from './mail/code.js';
+import config from '../config.js';
+import { subscribed } from './subscriptions.js';
 import db, { id } from '../db/connection.js';
 import { leases, operations } from '../db/sci.js';
 import { change, runAlone } from './lock.js';
 import { getMonthEnd, getToday } from './scirules.js';
-import { providers, useListingProvider } from './agencyProviders.js';
+import { providers, useListingProvider, publicationAccounts, configureDestination, delivery, rentalListing } from './agencyProviders.js';
 import { sales } from './agencySales.js';
 import { transferFile, transferRequest } from './agencyTransfers.js';
 import { randomBytes, createHash } from 'node:crypto';
 import { canAssign, specialist } from './portfolio.js';
-import { ensure, validate, schemas, settings, posting, totals, transferable, feeSummary } from './agencyRules.js';
+import { ensure, validate, schemas, codeRequest, booking, settings, posting, totals, transferable, feeSummary } from './agencyRules.js';
 import { readRows } from './spreadsheet.js';
 import { parseNumber } from './bankformats.js';
+import { prepareFile } from './files.js';
 import { officePdf } from './officeReport.js';
 
+const codes = db.get('agencyvisitcodes');
+codes.createIndex({ expires: 1 }, { expireAfterSeconds: 0 });
 const configs = db.get('agencysettings');
 const records = db.get('agencyrecords');
+records.createIndex({ bookedBy: 1 }, { sparse: true });
+const feeds = db.get('agencyfeeds');
+feeds.createIndex({ hoa: 1, provider: 1 }, { unique: true });
+feeds.createIndex({ digest: 1 }, { unique: true });
 const journal = db.get('agencyjournal');
+const bills = db.get('agencybills');
+bills.createIndex({ hoa: 1, mandate: 1, month: 1 }, { unique: true });
 records.createIndex({ hoa: 1, condo: 1, kind: 1 });
+records.createIndex({ hoa: 1, automationKey: 1 }, { unique: true, partialFilterExpression: { automationKey: { $exists: true } } });
+records.createIndex({ bookingToken: 1 }, { sparse: true, unique: true });
 records.createIndex({ reader: 1 }, { sparse: true });
 records.createIndex({ hoa: 1, number: 1 }, { unique: true, partialFilterExpression: { kind: 'mandate' } });
 records.createIndex({ hoa: 1, condo: 1, email: 1 }, { unique: true, partialFilterExpression: { kind: 'contact' } });
@@ -65,8 +80,14 @@ async function ledger(query, mandates, summary) {
 export async function workspace(ctx, summary = false) {
   const query = scope(ctx);
   const { activities } = await configuration(ctx);
-  const projection = summary ? { kind: 1, stage: 1, end: 1, retention: 1 } : { secret: 0, clauses: 0 };
+  const projection = summary ? { kind: 1, stage: 1, end: 1, retention: 1 } : { secret: 0, clauses: 0, exports: 0 };
   const rows = (await records.find(query, { projection })).filter(r => !activity[r.kind] || activities.includes(activity[r.kind]));
+  for (const row of rows) {
+    if (row.bookingToken && ctx.owner) row.bookingUrl = config.websiteRoot + '/visit/' + row.bookingToken;
+    delete row.bookingToken;
+    if (row.bookedBy) row.accountLinked = true;
+    delete row.bookedBy;
+  }
   const properties = activities.some(a => a !== 'syndic') ? await db.get('sciproperties').find({
     condo: { $in: ctx.entities.filter(e => e.type === 'sci').map(e => e._id) }
   }, { projection: { label: 1, condo: 1 } }) : [];
@@ -86,21 +107,149 @@ export async function workspace(ctx, summary = false) {
   }, { projection: { condo: 1, property: 1, startdate: 1, 'tenants.email': 1 } }) : [];
   const enabled = Object.fromEntries(Object.entries(stages).filter(([kind]) => !activity[kind] || activities.includes(activity[kind])));
   const channels = ctx.owner && activities.includes('letting') ? await providers(ctx) : [];
+  if (ctx.owner && !summary && activities.includes('letting')) {
+    const byId = new Map(rows.filter(r => r.kind === 'listing').map(r => [String(r._id), r]));
+    if (byId.size) for (const post of await socialPosts(query)) {
+      const listing = byId.get(String(post.listing));
+      if (listing) (listing.social ||= []).push(post);
+    }
+  }
+  if (channels.some(c => c.exportFeed)) {
+    const shared = await feeds.find({ hoa: ctx.hoa._id }, { projection: { provider: 1, format: 1 } });
+    for (const channel of channels) if (channel.exportFeed) {
+      const link = shared.find(f => f.provider === channel.id);
+      channel.shared = !!link;
+      if (link) channel.sharedFormat = link.format || 'xml';
+    }
+  }
   return { rows, properties, movements, rentals, stages: enabled, channels };
 }
 
+function isPublished(listing, provider) {
+  const states = new Map((listing.publications || []).map(event => [event.provider, event.published]));
+  return provider ? states.get(provider) : [...states.values()].some(Boolean);
+}
+
+const withListings = (ctx, fn) => runAlone('listings:' + ctx.hoa._id, fn);
+
+async function checkWithdrawn(ctx, provider) {
+  const listings = await records.find({ hoa: ctx.hoa._id, kind: 'listing', 'publications.0': { $exists: true } }, { projection: { publications: 1 } });
+  ensure(!listings.some(listing => isPublished(listing, provider)), 'Retirez d’abord les publications actives.');
+}
+
+export function changeProvider(ctx, kind, provider, change) {
+  if (kind !== 'listingfeed') return change();
+  return withListings(ctx, async () => {
+    await checkWithdrawn(ctx, provider);
+    const result = await change();
+    await feeds.remove({ hoa: ctx.hoa._id, provider });
+    return result;
+  });
+}
+
+export async function destinationAction(ctx, body) {
+  ensure(ctx.owner && ctx.write);
+  return withListings(ctx, async () => {
+    ensure((await configuration(ctx)).activities.includes('letting'));
+    return configureDestination(ctx, body, async provider => {
+      await checkWithdrawn(ctx, provider);
+      await feeds.remove({ hoa: ctx.hoa._id, provider });
+    });
+  });
+}
+
+export async function socialPublication(ctx, body, { key }) {
+  ensure(ctx.owner && ctx.write && /^[a-f0-9]{24}$/.test(key));
+  return withListings(ctx, async () => {
+    ensure((await configuration(ctx)).activities.includes('letting'));
+    return socialAction(ctx, await linked(scope(ctx), key, 'listing'), body);
+  });
+}
+
 export async function listingAction(ctx, body, { key }) {
-  ensure(ctx.owner && body && (await configuration(ctx)).activities.includes('letting'));
+  ensure(ctx.owner && ctx.write && body && /^[a-f0-9]{24}$/.test(key));
   const query = scope(ctx);
-  return runAlone('listing:' + key, async () => {
+  return withListings(ctx, async () => {
+    ensure((await configuration(ctx)).activities.includes('letting'));
     const listing = await linked(query, key, 'listing');
     const result = await useListingProvider(ctx, listing, body);
     if (result.published !== undefined) {
-      const event = { provider: body.provider, global: body.global, test: body.test, published: result.published, actor: ctx.actor, at: new Date() };
-      await records.update({ _id: listing._id }, { $push: { publications: event } });
+      const { advert, keepEmpty, ...status } = result;
+      const event = { provider: body.provider, global: body.global, test: body.test, ...status, actor: ctx.actor, at: new Date() };
+      const path = 'exports.' + body.provider;
+      const save = () => records.update({ _id: listing._id }, { $push: { publications: event },
+        ...(advert ? { $set: { [path]: advert } } : !result.published ? { $unset: { [path]: '' } } : {}) });
+      if (body.provider === 'listingexport') {
+        const targets = advert ? await socialTargets(ctx) : [];
+        const immediate = await db.transaction(async () => {
+          await save();
+          if (advert) return stageSocial(ctx, listing, advert.source, targets);
+          await retireListing(listing, false);
+          return [];
+        });
+        await publishStaged(immediate);
+      } else await save();
+      if (!result.published && !keepEmpty && !await records.findOne({ hoa: ctx.hoa._id, kind: 'listing', [path]: { $exists: true } })) {
+        await feeds.remove({ hoa: ctx.hoa._id, provider: body.provider });
+      }
+      return status;
     }
     return result;
   });
+}
+
+export function shareFeed(ctx, body, { provider }) {
+  ensure(ctx.owner && ctx.write && /^[a-z][a-z0-9]*$/.test(provider));
+  return withListings(ctx, async () => {
+    const query = { hoa: ctx.hoa._id, provider };
+    if (body?.revoke === true) {
+      await feeds.remove(query);
+      return { revoked: true };
+    }
+    ensure(body?.share === true);
+    const { format = 'xml' } = body;
+    await exportListings(ctx, null, { provider, format });
+    const token = randomBytes(32).toString('hex');
+    await feeds.update(query, { $set: { digest: digest(token), format, at: new Date(), actor: ctx.actor } }, { upsert: true });
+    return { path: '/listing-feeds/' + token + '.' + format };
+  });
+}
+
+export async function sharedFeed(container, token) {
+  ensure(/^[a-f0-9]{64}\.(xml|json)$/.test(token));
+  const [secret, format] = token.split('.');
+  const link = await feeds.findOne({ digest: digest(secret) });
+  ensure(link && (link.format || 'xml') === format);
+  const hoa = await db.get('hoas').findOne({ _id: link.hoa, profile: 'professional' });
+  ensure(hoa && await subscribed(hoa._id, true));
+  const entities = await container.get('hoa').getAllCondominiums(hoa._id);
+  const ctx = { owner: true, container, hoa, entities };
+  return delivery(ctx, link.provider, () => exportListings(ctx, null, { provider: link.provider, format }));
+}
+
+export async function exportListings(ctx, body, { provider, format = 'xml' }) {
+  ensure(ctx.owner && (await configuration(ctx)).activities.includes('letting'));
+  const accounts = await publicationAccounts(ctx);
+  const target = accounts.find(a => a.module.id === provider && a.module.exportFeed);
+  ensure(target && !target.status?.paused && (target.module.formats || ['xml']).includes(format));
+  const source = target.all ? 'listingexport' : provider;
+  const listings = await records.find({ hoa: ctx.hoa._id, kind: 'listing', ['exports.' + source]: { $exists: true } }, { sort: { _id: 1 } });
+  const allowed = new Set(ctx.entities.map(e => String(e._id)));
+  ensure((target.module.localAccount || listings.length) && listings.every(l => rentalListing(l) && l.stage === 'open' && allowed.has(String(l.condo))), 'Vérifiez les annonces sélectionnées et les dossiers archivés.');
+  const credentials = await target.credentials();
+  const adverts = listings.map(listing => {
+    const advert = listing.exports[source];
+    // Legacy Syncoop feeds predate the explicit rent marker. Only recognise the old monthly rent schema.
+    if (source === 'listingexport' && listing.transaction === undefined && advert.item?.transaction === undefined &&
+        advert.item?.price?.monthlyRentCents === listing.rent && advert.item.reference === String(listing._id)) {
+      advert.item.transaction = 'rent';
+    }
+    if (!target.all) return advert;
+    ensure(advert.source?.transaction === 'rent', 'Actualisez les annonces du flux principal avant de les diffuser.');
+    return target.module.publish(credentials, advert.source);
+  });
+  const content = await target.module.exportFeed(credentials, adverts, format);
+  return { type: 'application/' + format, content: Buffer.from(content) };
 }
 
 async function linked(query, value, kind) {
@@ -131,16 +280,79 @@ function checkMonth(month) {
   ensure(/^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month <= today().slice(0, 7));
 }
 
-export async function monthlyFees(ctx, body, { month }) {
+const matchableStates = ['issued', 'sent', 'delivered', 'accepted'];
+const unmatched = bill => bill.fees - bill.matches.reduce((sum, m) => sum + m.amount, 0);
+
+export async function monthlyFees(ctx, body, { month, mandate }) {
   checkMonth(month);
   const query = scope(ctx);
   ensure((await configuration(ctx)).activities.includes('management'));
   const end = monthEnd(month);
-  const mandates = await records.find({ ...query, kind: 'mandate', date: { $lte: end } },
+  const mandates = await records.find({ ...query, ...(mandate && { _id: id(mandate) }), kind: 'mandate', date: { $lte: end } },
     { projection: { condo: 1, vatRate: 1, closed: 1 } });
   const { history } = await ledger({ ...query, date: { $lte: end } }, mandates, false);
-  return mandates.map(m => ({ mandate: m._id, entity: m.condo, month, closed: !!m.closed && m.closed >= month,
-    vatRate: m.vatRate, ...feeSummary(history(m), month) }));
+  const issued = await bills.find({ ...query, month, ...(mandate && { mandate }) });
+  const invoices = await db.get('einvoices').find({ condo: query.hoa, _id: { $in: issued.map(b => b.invoice) } },
+    { projection: { state: 1, number: 1 } });
+  const states = new Map(invoices.map(i => [String(i._id), i]));
+  const byMandate = new Map(issued.map(b => [b.mandate, b]));
+  // A later withdrawal may settle an earlier month. Keep this separate from the month-end balance.
+  const available = new Map();
+  if (ctx.owner && !mandate && issued.length) {
+    const filter = { ...query, mandate: { $in: [...byMandate.keys()] } };
+    const [payments, linked] = await Promise.all([
+      journal.find({ ...filter, kind: { $in: ['collect', 'reverse'] } }, { projection: { mandate: 1, kind: 1, amount: 1, original: 1 } }),
+      bills.find(filter, { projection: { matches: 1 } })
+    ]);
+    const used = new Set(linked.flatMap(b => b.matches.map(m => m.collection)));
+    for (const p of payments) if (p.original) used.add(p.original);
+    for (const bill of issued) available.set(bill.mandate, []);
+    const remaining = new Map(issued.filter(b => matchableStates.includes(states.get(String(b.invoice))?.state)).map(b => [b.mandate, unmatched(b)]));
+    for (const p of payments) {
+      if (p.kind === 'collect' && !used.has(String(p._id)) && p.amount <= remaining.get(p.mandate)) available.get(p.mandate).push(p._id);
+    }
+  }
+  return mandates.map(m => {
+    const bill = byMandate.get(String(m._id));
+    const summary = feeSummary(history(m), month);
+    const closed = !!m.closed && m.closed >= month;
+    const eligible = closed && summary.net > 0 && m.vatRate > 0 && Math.round(summary.net * m.vatRate / 10000) === summary.vat;
+    return { mandate: m._id, entity: m.condo, month, closed, vatRate: m.vatRate, ...summary,
+      billable: !!eligible && !bill, ...(bill && { available: available.get(bill.mandate), invoice: { ...(states.get(String(bill.invoice)) || { _id: bill.invoice, state: 'missing' }), matches: bill.matches } }) };
+  });
+}
+
+export async function issueAgencyFee(ctx, body, { month, mandate }) {
+  ensure(ctx.owner && ctx.write && /^[a-f0-9]{24}$/.test(mandate));
+  return runAlone('agencyfee:' + mandate, async () => {
+    const [summary] = await monthlyFees(ctx, null, { month, mandate });
+    ensure(summary?.billable && body?.fees === summary.fees, 'Vérifiez la clôture, la TVA et les honoraires déjà facturés.');
+    const { number, name, siren, address, duedate, individual = false } = body;
+    ensure(typeof individual === 'boolean' && !(individual && siren));
+    const record = await records.findOne({ _id: id(mandate), hoa: ctx.hoa._id });
+    const invoice = { number, name, siren, address, duedate, label: 'Honoraires de gestion · ' + record.label + ' · ' + month,
+      from: month + '-01', to: monthEnd(month), amount: summary.net / 100, rate: summary.vatRate / 100 };
+    const result = await ctx.container.get('einvoice').sendFee(ctx.hoa, invoice, row => {
+      ensure(Math.round(row.total * 100) === summary.fees && Math.round(row.vat * 100) === summary.vat);
+      return bills.insert({ hoa: ctx.hoa._id, condo: record.condo, mandate, month, invoice: row._id,
+        fees: summary.fees, matches: [], actor: ctx.actor, created: new Date() });
+    }, individual);
+    return { number: result.number, state: result.state, test: result.test, invoice: result._id };
+  });
+}
+
+async function matchFee(hoa, history, { invoice, mandate, collection, action }, meta) {
+  const bill = await bills.findOne({ hoa, mandate, invoice: id(invoice) });
+  const entry = history.find(e => String(e._id) === collection && e.kind === 'collect');
+  ensure(bill && entry);
+  const match = { collection, amount: entry.amount };
+  if (action === 'link') {
+    ensure(!history.some(e => e.original === collection) && !await bills.findOne({ hoa, mandate, 'matches.collection': collection }));
+    ensure(entry.amount <= unmatched(bill));
+    ensure(await db.get('einvoices').findOne({ _id: bill.invoice, condo: hoa, state: { $in: matchableStates } }));
+  } else ensure(bill.matches.some(m => m.collection === collection));
+  const matches = action === 'link' ? [...bill.matches, match] : bill.matches.filter(m => m.collection !== collection);
+  await bills.update({ _id: bill._id }, { $set: { matches }, $push: { history: { ...meta, action, collection } } });
 }
 
 export async function monthlyRentals(ctx, body, { entity, month }) {
@@ -159,6 +371,66 @@ export async function monthlyRentals(ctx, body, { entity, month }) {
         receipt: !!c.receipt, ready: !c.receipt && rental.canReceipt(c), notices: !!lease.emails?.notices, receipts: !!lease.emails?.receipts }] : [];
     }));
   return batches.flat();
+}
+
+function configureOption(activity, field, input) {
+  return async (ctx, body) => {
+    ensure(ctx.owner && ctx.write && body?.[input] !== undefined);
+    return db.transaction(async () => {
+      const current = await configuration(ctx);
+      ensure(current.activities.includes(activity));
+      const value = validate(settings, { ...current, [field]: body[input] })[field];
+      await configs.update({ _id: ctx.hoa._id }, { $set: { ['settings.' + field]: value }, $inc: { version: 1 } });
+      return { [input]: value };
+    });
+  };
+}
+
+export const configureRoutines = configureOption('management', 'automation', 'enabled');
+export const configureVisits = configureOption('letting', 'visits', 'visits');
+
+export async function automateMonth(ctx, body, { month }) {
+  ensure(ctx.owner && ctx.write);
+  checkMonth(month);
+  const { activities, automation = [] } = await configuration(ctx);
+  ensure(activities.includes('management'));
+  const counts = { receipts: 0, reports: 0, renewals: 0, arrears: 0 };
+  if (!automation.length) return counts;
+  const mandates = await records.find({ ...scope(ctx), kind: 'mandate', date: { $lte: monthEnd(month) }, end: { $gte: month + '-01' } });
+  const put = async (m, type, key, values) => {
+    const filter = { hoa: ctx.hoa._id, automationKey: type + ':' + key };
+    const result = await records.insertIfMissing(filter, { ...filter, condo: m.condo,
+      at: new Date(), actor: ctx.actor, ...(type !== 'reports' && { kind: 'task', person: String(ctx.actor), stage: 'open', date: today() }), ...values });
+    counts[type] += result.inserted;
+  };
+  const horizon = new Date(getToday().getTime() + 60 * 86400000).toISOString().slice(0, 10);
+  for (const m of mandates) {
+    if (automation.includes('renewals') && m.end >= today() && m.end <= horizon) {
+      await put(m, 'renewals', m._id + ':' + m.end, { label: 'Échéance du mandat ' + m.label, date: m.end });
+    }
+    if (automation.includes('reports') && m.closed >= month && await records.findOne({
+      _id: id(m.contact), kind: 'contact', hoa: m.hoa, condo: m.condo, reader: { $exists: true }
+    })) {
+      await put(m, 'reports', m._id + ':' + month, { kind: 'message', contact: m.contact, report: String(m._id), month,
+        label: 'Compte rendu · ' + m.label + ' · ' + month, note: 'Votre compte rendu mensuel est disponible sur le portail.' });
+    }
+  }
+  if (!automation.includes('receipts') && !automation.includes('arrears')) return counts;
+  const byId = new Map(mandates.map(m => [String(m._id), m]));
+  const entities = new Set(mandates.map(m => String(m.condo)));
+  for (const condo of ctx.entities.filter(e => entities.has(String(e._id)))) {
+    const rows = await monthlyRentals(ctx, null, { entity: String(condo._id), month });
+    for (const row of rows) {
+      const m = byId.get(String(row.mandate));
+      if (!m) continue;
+      if (automation.includes('arrears') && row.late && row.remaining > 0) {
+        await put(m, 'arrears', row.call, { label: 'Vérifier le retard de loyer · ' + m.label + ' · ' + month });
+      }
+      // The lease's email workflow must generate its own receipt to keep its delivery state.
+      if (automation.includes('receipts') && row.ready && !row.receipts && await ctx.container.get('rental').generateReceipt(condo, row.call)) counts.receipts++;
+    }
+  }
+  return counts;
 }
 
 export async function unmatchedRents(ctx, body, { key }) {
@@ -208,23 +480,48 @@ async function checkTerm({ hoa, condo }, { date, end, property, _id }) {
 async function save(ctx, query, activities, kind, data, books) {
   const meta = { actor: ctx.actor, at: new Date() };
   const hoa = query.hoa;
+  if (kind === 'openSlot' || kind === 'revokeSlots') {
+    ensure(ctx.owner && activities.includes('letting'));
+    const listing = await linked(query, data.listing, 'listing');
+    if (kind === 'revokeSlots') return revokeSlots(listing);
+    ensure(listing.stage === 'open' && futureSlot(data) && canAssign(ctx, data.person, listing.condo, 'viewing'));
+    await checkViewing(query, data);
+    if (!listing.bookingToken) await records.update({ _id: listing._id }, { $set: { bookingToken: randomBytes(24).toString('hex') } });
+    await records.insert({ ...data, ...meta, kind: 'viewing', hoa, condo: listing.condo, label: listing.label, stage: 'available' });
+    return;
+  }
+  if (kind === 'saleTerms') {
+    ensure(activities.includes('sales'));
+    const sale = await linked(query, data.record, 'sale');
+    const changes = sales.revise(sale, data, meta, ensure);
+    await records.update({ _id: sale._id }, changes);
+    return;
+  }
   if (kind === 'stage') {
     const row = await records.findOne({ ...query, _id: id(data.record) });
     ensure(row && stages[row.kind]?.includes(data.stage) && row.stage === data.previous);
     ensure(!activity[row.kind] || activities.includes(activity[row.kind]));
     ensure(row.stage !== data.stage);
+    if (row.kind === 'listing' && data.stage === 'closed') ensure(!isPublished(row), 'Retirez d’abord les publications actives.');
+    if (row.kind === 'listing' && data.stage === 'closed') {
+      await retireListing(row, true);
+      await revokeSlots(row);
+    }
+    if (row.stage === 'available') ensure(data.stage === 'cancelled');
     if (row.kind === 'viewing' && ['scheduled', 'confirmed'].includes(data.stage)) {
       ensure((await linked(query, row.listing, 'listing')).stage === 'open');
       await checkViewing(query, row);
     }
-    await records.update({ _id: row._id }, { $set: { stage: data.stage, ...meta },
-      $push: { transitions: { from: row.stage, to: data.stage, ...meta } } });
+    await transition(row, data.stage, meta);
     return;
   }
   if (data.mandate) {
     ensure(ctx.owner && activities.includes('management'));
     const mandate = await linked(query, data.mandate, 'mandate');
     const history = await entries(hoa, data.mandate);
+    if (kind === 'matchFee') return matchFee(hoa, history, data, meta);
+    if (kind === 'reverse') ensure(!await bills.findOne({ hoa, mandate: data.mandate, 'matches.collection': data.original }),
+      'Détachez d’abord ce prélèvement de la facture.');
     if (kind === 'term') {
       ensure(data.previous === mandate.end && data.end !== mandate.end, 'Échéance modifiée, actualisez le mandat.');
       ensure(!mandate.closed || [data.end, mandate.end].every(d => d.slice(0, 7) > mandate.closed), 'Période clôturée.');
@@ -301,9 +598,95 @@ async function save(ctx, query, activities, kind, data, books) {
   await records.insert({ hoa, ...data, ...meta, kind });
 }
 
+async function transition(row, stage, meta) {
+  const result = await records.update({ _id: row._id, stage: row.stage }, { $set: { stage, ...meta },
+    $push: { transitions: { from: row.stage, to: stage, ...meta } } });
+  ensure(result.matched);
+}
+
+const clock = new Intl.DateTimeFormat('fr-FR', { timeZone: config.timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
+function futureSlot(slot, hours = 0) {
+  const cutoff = new Date(Date.now() + hours * 3600000);
+  return slot.date + 'T' + slot.time > getToday(cutoff).toISOString().slice(0, 10) + 'T' + clock.format(cutoff);
+}
+
+async function revokeSlots(listing) {
+  await records.update({ _id: listing._id }, { $unset: { bookingToken: '' } });
+  await records.updateAll({ hoa: listing.hoa, kind: 'viewing', listing: String(listing._id), stage: 'available' }, { $set: { stage: 'cancelled', at: new Date() } });
+}
+
+export async function publicVisit(container, user, token, body, sendCode) {
+  ensure(/^[a-f0-9]{48}$/.test(token));
+  const listing = await records.findOne({ bookingToken: token, kind: 'listing', stage: 'open' });
+  ensure(listing);
+  const { hoa, condo } = listing;
+  ensure(await db.get('hoas').findOne({ _id: hoa, profile: 'professional' }) && await subscribed(hoa, true));
+  ensure(await db.get('condominiums').findOne({ _id: condo, hoa, archived: { $exists: false } }));
+  const { brand, activities, visits = {} } = await configuration({ hoa: { _id: hoa } });
+  ensure(activities.includes('letting'));
+  const query = { hoa, condo, kind: 'viewing', listing: String(listing._id), stage: 'available' };
+  const users = container.get('user');
+  const account = user && await users.getById(user._id);
+  const profile = account?.state === 'active' ? account.contact : null;
+  if (body === undefined) {
+    const slots = await records.find({ ...query, date: { $gte: today() } }, { sort: { date: 1, time: 1 }, projection: { date: 1, time: 1, duration: 1 } });
+    return { brand, title: listing.label, timeZone: config.timeZone, visits,
+      profile: profile && { firstname: profile.firstname, name: profile.lastname, email: profile.email, ...(visits.phone && { phone: profile.mobile }) },
+      slots: slots.filter(slot => futureSlot(slot, visits.leadHours)) };
+  }
+  const data = validate(sendCode ? codeRequest : booking(visits), body);
+  const visitor = key(data.email);
+  const target = { ...query, _id: id(data.slot) };
+  const binding = { listing: query.listing, slot: data.slot, email: visitor };
+  if (sendCode) {
+    const slot = await records.findOne(target);
+    ensure(slot && futureSlot(slot, visits.leadHours));
+    const { _id } = await codes.insert({ ...binding, expires: new Date(Date.now() + 900000) });
+    const code = await createCode(codes, { _id }, 'code');
+    ensure(code && await container.get('externalcontact').sendVisitCode(visitor, code, data.language || 'fr'));
+    return { challenge: _id };
+  }
+  const proof = data.challenge && { ...binding, _id: id(data.challenge) };
+  // Count failed attempts outside the transaction. Only consume a code on successful booking.
+  if (proof) ensure(await checkCode(codes, proof, 'code', data.code));
+  const signedIn = profile?.email && key(profile.email) === visitor;
+  ensure(!visits.verify || proof || signedIn);
+  const owner = signedIn ? account : proof && await users.getByEmail(visitor);
+  const note = [...(data.answers || []).map((answer, i) => visits.questions[i] + ' — ' + answer), data.message].filter(Boolean).join('\n');
+  return db.transaction(async () => {
+    await configs.update({ _id: hoa }, { $inc: { version: 1 } });
+    const current = await configuration({ hoa: { _id: hoa } });
+    ensure(current.activities.includes('letting') && JSON.stringify(current.visits || {}) === JSON.stringify(visits));
+    ensure(await records.findOne({ _id: listing._id, bookingToken: token, stage: 'open' }));
+    const visit = await records.findOne(target);
+    ensure(visit && futureSlot(visit, visits.leadHours));
+    ensure(!await records.findOne({ hoa, listing: query.listing, email: visitor, kind: 'viewing',
+      date: { $gte: today() }, stage: { $in: ['scheduled', 'confirmed'] } }));
+    if (proof) ensure((await codes.remove(proof)).deleted === 1);
+    const result = await records.update(target, { $set: {
+      label: [data.firstname, data.name].filter(Boolean).join(' '), email: visitor,
+      ...(data.firstname && { firstname: data.firstname, lastname: data.name }), ...(data.phone && { phone: data.phone }),
+      ...(note && { note }), ...(owner && { bookedBy: String(owner._id) }), emailVerified: !!(proof || signedIn),
+      stage: visits.automatic ? 'confirmed' : 'scheduled', at: new Date(), publicBooking: true
+    } });
+    ensure(result.matched);
+    return { booked: true, date: visit.date, time: visit.time };
+  });
+}
+
+function minutes(time) {
+  const [hours, mins] = time.split(':').map(Number);
+  return hours * 60 + mins;
+}
+
 async function checkViewing(query, row) {
-  ensure(!await records.findOne({ hoa: query.hoa, kind: 'viewing', person: row.person, date: row.date, time: row.time,
-    stage: { $in: ['scheduled', 'confirmed'] }, ...(row._id && { _id: { $ne: row._id } }) }), 'Créneau déjà réservé.');
+  if (!row._id) row.duration = (await configuration({ hoa: { _id: query.hoa } })).visits?.duration || 30;
+  const start = minutes(row.time);
+  const end = start + (row.duration || 30);
+  ensure(end <= 1440);
+  const others = await records.find({ hoa: query.hoa, kind: 'viewing', person: row.person, date: row.date,
+    stage: { $in: ['available', 'scheduled', 'confirmed'] }, ...(row._id && { _id: { $ne: row._id } }) });
+  ensure(!others.some(other => minutes(other.time) < end && minutes(other.time) + (other.duration || 30) > start), 'Créneau déjà réservé.');
 }
 
 export async function changeAgency(ctx, body) {
@@ -325,6 +708,10 @@ export async function changeAgency(ctx, body) {
     for (const { kind, data } of actions) {
       if (kind === 'settings') {
         ensure(ctx.owner && body.length === 1);
+        if (activities.includes('letting') && !data.activities.includes('letting')) {
+          ensure(!await records.findOne({ hoa: query.hoa, bookingToken: { $exists: true } }), 'Révoquez les liens de visite avant de désactiver la mise en location.');
+          await checkWithdrawn(ctx);
+        }
         if (!data.activities.includes('management')) {
           ensure(!await records.findOne({ hoa: query.hoa, kind: 'mandate' }), 'Des mandats existent encore.');
         }
@@ -333,7 +720,8 @@ export async function changeAgency(ctx, body) {
     }
     return { count: body.length };
   };
-  return books ? change(books, commit) : db.transaction(commit);
+  const apply = () => books ? change(books, commit) : db.transaction(commit);
+  return actions.some(a => a.kind === 'settings' || a.kind === 'stage') ? withListings(ctx, apply) : apply();
 }
 
 export async function exportTransfers(ctx, body) {
@@ -426,6 +814,34 @@ export async function mandateDraft(ctx, body, { key }) {
   return { type: 'application/pdf', content };
 }
 
+// The file and its source reference are committed together, with manager-only access.
+async function archiveFile(container, record, actor, file, signed) {
+  ensure(file?.buffer);
+  const { content, filetype } = await prepareFile(file.buffer, signed ? ['pdf'] : ['pdf', 'jpg']);
+  const digest = createHash('sha256').update(content).digest('hex');
+  const service = container.get('document');
+  const document = await service.writeFile(record.condo, content, filetype);
+  const name = (signed ? 'Mandat signé · ' : 'Justificatif · ') + record.label;
+  const item = { document, digest, actor, at: new Date() };
+  try {
+    await service.create(record.condo, document, { name, filetype, category: signed ? 'contracts' : 'rentals', forusers: [] }, async () => {
+      const updated = signed
+        ? await records.update({ _id: record._id, 'signed.digest': { $ne: digest } }, { $push: { signed: item } })
+        : await records.update({ _id: record._id, requestFile: true, upload: { $exists: false } }, { $set: { upload: item } });
+      ensure(updated.matched, 'Ce fichier est déjà enregistré ou la demande est terminée.');
+    });
+    return { saved: true };
+  } catch (error) {
+    if (!await db.get('documents').findOne({ _id: document })) await service.removeFile(record.condo, document, filetype);
+    throw error;
+  }
+}
+
+export async function signedMandate(ctx, body, { key }, file) {
+  ensure(ctx.owner && ctx.write && (await configuration(ctx)).activities.includes('management'));
+  return archiveFile(ctx.container, await linked(scope(ctx), key, 'mandate'), ctx.actor, file, true);
+}
+
 export async function statement(ctx, body, { key, month }) {
   const query = scope(ctx);
   const ids = key.split(',');
@@ -483,9 +899,9 @@ export async function invite(ctx, body) {
 }
 
 // A portal user never inherits a manager's scope, even when also employed by the agency.
-export async function portal(container, user, body, report, month) {
+export async function portal(container, user, body, report, month, file) {
   const reader = String(user._id);
-  if (body?.token) {
+  if (!file && body?.token) {
     ensure(typeof body.token === 'string' && /^[a-f0-9]{48}$/.test(body.token));
     const result = await records.update({ kind: 'contact', secret: digest(body.token), expires: { $gt: new Date() } },
       { $set: { reader }, $unset: { secret: '', expires: '' } });
@@ -493,21 +909,62 @@ export async function portal(container, user, body, report, month) {
     return { linked: true };
   }
   const cards = [];
+  if (!report && !file && (!body || body.cancelBooking)) {
+    const personal = await records.find({ bookedBy: reader, kind: 'viewing', date: { $gte: today() },
+      stage: { $in: ['scheduled', 'confirmed'] } }, { sort: { date: 1, time: 1 } });
+    for (const visit of personal) {
+      if (!futureSlot(visit)) continue;
+      const { hoa, condo, _id, kind, date, time, stage, duration } = visit;
+      if (!await db.get('hoas').findOne({ _id: hoa, profile: 'professional' }) ||
+          !await db.get('condominiums').findOne({ _id: condo, hoa, archived: { $exists: false } })) continue;
+      const { brand, color, email, activities } = await configuration({ hoa: { _id: hoa } });
+      if (!activities.includes('letting')) continue;
+      if (body?.cancelBooking === String(_id)) {
+        await transition(visit, 'cancelled', { actor: user._id, at: new Date() });
+        return { stage: 'cancelled' };
+      }
+      const listing = await records.findOne({ _id: id(visit.listing), hoa, condo, kind: 'listing' });
+      cards.push({ brand, color, email, personal: true, contact: 'visit-' + _id,
+        rows: [{ _id, kind, date, time, duration, stage, label: listing?.label }] });
+    }
+  }
   for (const contact of await records.find({ reader, kind: 'contact' })) {
     const hoa = await db.get('hoas').findOne({ _id: contact.hoa, profile: 'professional' });
     const entity = hoa && await db.get('condominiums').findOne({ _id: contact.condo, hoa: contact.hoa, archived: { $exists: false } });
     if (!entity) continue;
     const ctx = { hoa, entities: [entity], reader: String(contact._id) };
     const link = { hoa: contact.hoa, condo: contact.condo, contact: ctx.reader };
+    const { brand, color, email, activities } = await configuration(ctx);
     if (body?.contact === ctx.reader) {
+      if (body.viewing && !file) {
+        ensure(activities.includes('letting') && typeof body.viewing === 'string' && /^[a-f0-9]{24}$/.test(body.viewing));
+        const visit = await records.findOne({ ...link, kind: 'viewing', _id: id(body.viewing), date: { $gte: today() } });
+        ensure(visit && ['scheduled', 'confirmed'].includes(visit.stage));
+        ensure(body.stage === 'cancelled' || (body.stage === 'confirmed' && visit.stage === 'scheduled'));
+        if (body.stage === 'confirmed') ensure((await linked({ condo: entity._id, hoa: hoa._id }, visit.listing, 'listing')).stage === 'open');
+        await transition(visit, body.stage, { actor: user._id, at: new Date() });
+        return { stage: body.stage };
+      }
+      if (file) {
+        ensure(typeof body.request === 'string' && /^[a-f0-9]{24}$/.test(body.request));
+        const request = await records.findOne({ ...link, _id: id(body.request), kind: 'message', incoming: { $ne: true }, requestFile: true, upload: { $exists: false } });
+        ensure(request);
+        return archiveFile(container, request, user._id, file, false);
+      }
+      ensure(body.requestFile === undefined);
       const data = validate(schemas.message, { ...body, condo: String(contact.condo) });
       await records.insert({ ...data, ...link, kind: 'message', incoming: true, at: new Date(), actor: user._id });
       return { sent: true };
     }
     const rows = await records.find({ ...link, kind: { $in: ['mandate', 'message', 'candidate'] } },
-      { projection: { kind: 1, label: 1, note: 1, at: 1, incoming: 1, stage: 1, date: 1, end: 1 }, sort: { at: -1 } });
+      { projection: { kind: 1, label: 1, note: 1, at: 1, incoming: 1, requestFile: 1, 'upload.at': 1, report: 1, month: 1, stage: 1, date: 1, end: 1 }, sort: { at: -1 } });
     if (report && rows.some(r => r.kind === 'mandate' && String(r._id) === report)) return statement(ctx, null, { key: report, month });
-    const { brand, color, email, activities } = await configuration(ctx);
+    if (activities.includes('letting') && !report) {
+      // Internal notes, staff names and calendar metadata never leave the agency.
+      const visits = await records.find({ ...link, kind: 'viewing', date: { $gte: today() } },
+        { projection: { kind: 1, date: 1, time: 1, stage: 1 }, sort: { date: 1, time: 1 } });
+      rows.push(...visits);
+    }
     if (activities.includes('management')) {
       const mandates = rows.filter(r => r.kind === 'mandate');
       if (!report && mandates.length) {

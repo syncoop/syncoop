@@ -12,7 +12,19 @@
       <v-text-field v-if="card.rows.some(r => r.kind === 'mandate')" v-model="months[card.contact]" type="month" :max="today().slice(0, 7)" clearable
         :label="tr('Mois du PDF (vide pour tout)', 'PDF month (blank for all)')" density="compact" hide-details />
       <v-list max-height="360">
-        <v-list-item v-for="row in card.rows" :key="row._id" :title="[row.label || name(row.kind), when(row.date || row.at), name(row.stage)].filter(Boolean).join(' · ')" :subtitle="row.note">
+        <v-list-item v-for="row in card.rows" :key="row._id" :title="[row.label || name(row.kind), when(row.date || row.at), row.time, row.duration && row.duration + ' min', name(row.stage)].filter(Boolean).join(' · ')" :subtitle="row.note">
+          <template v-if="row.kind === 'viewing' && ['scheduled', 'confirmed'].includes(row.stage)">
+            <v-btn v-if="!card.personal && row.stage === 'scheduled'" :disabled="busy" @click="visit(card, row, 'confirmed')">{{ tr('Confirmer la visite', 'Confirm viewing') }}</v-btn>
+            <v-btn :disabled="busy" @click="visit(card, row, 'cancelled')">{{ tr('Annuler la visite', 'Cancel viewing') }}</v-btn>
+          </template>
+          <template v-if="row.requestFile">
+            <v-chip v-if="row.upload">{{ tr('Justificatif reçu', 'Document received') }}</v-chip>
+            <form v-else @submit.prevent="upload($event, card.contact, row._id)">
+              <input name="file" type="file" accept="application/pdf,image/jpeg,image/png" required />
+              <v-btn type="submit" :disabled="busy">{{ tr('Déposer le justificatif', 'Upload document') }}</v-btn>
+            </form>
+          </template>
+          <v-btn v-if="row.report" variant="text" @click="run(() => statement({ _id: row.report, label: row.label }, null, row.month))">{{ tr('Compte rendu PDF', 'PDF statement') }}</v-btn>
           <template v-if="row.kind === 'tenant'">
             <p>{{ tr('Reste dû', 'Balance due') }} {{ euro(row.remaining) }} · {{ tr('Dépôt versé', 'Deposit paid') }} {{ euro(row.depositpaid) }}</p>
             <v-btn v-for="receipt in row.receipts" :key="receipt._id" variant="text" @click="run(() => statement(receipt))">{{ tr('Quittance', 'Receipt') }} {{ receipt.label }}</v-btn>
@@ -24,7 +36,7 @@
           </template>
         </v-list-item>
       </v-list>
-      <v-btn variant="tonal" @click="draft = { contact: card.contact }">{{ tr('Écrire à l’agence', 'Contact agency') }}</v-btn>
+      <v-btn v-if="!card.personal" variant="tonal" @click="draft = { contact: card.contact }">{{ tr('Écrire à l’agence', 'Contact agency') }}</v-btn>
       <form v-if="draft?.contact === card.contact" class="mt-3" @submit.prevent="send(draft)">
         <v-text-field v-model.trim="draft.label" required maxlength="160" :label="tr('Objet', 'Subject')" />
         <v-textarea v-model.trim="draft.note" required maxlength="3000" label="Message" />
@@ -53,6 +65,15 @@ async function run (fn) {
 }
 async function load () {
   cards.value = await api.agencyPortal()
+}
+function visit (card, row, stage) {
+  if (window.confirm([name(stage), when(row.date), row.time].join(' · '))) send(card.personal ? { cancelBooking: row._id } : { contact: card.contact, viewing: row._id, stage })
+}
+function upload (event, contact, request) {
+  const data = new FormData(event.currentTarget)
+  data.append('contact', contact)
+  data.append('request', request)
+  send(data)
 }
 function send (data) {
   run(async () => {

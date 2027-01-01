@@ -14,6 +14,12 @@ const cents = Joi.number().integer().min(0).max(1e11);
 const email = Joi.string().trim().email().max(254);
 export const settings = Joi.object({
   activities: Joi.array().items(Joi.string().valid('syndic', 'management', 'letting', 'sales')).unique().min(1).required(),
+  automation: Joi.array().items(Joi.string().valid('receipts', 'reports', 'renewals', 'arrears')).unique(),
+  visits: Joi.object({
+    splitName: Joi.boolean(), phone: Joi.boolean(), verify: Joi.boolean(), message: Joi.boolean(), automatic: Joi.boolean(),
+    duration: Joi.number().integer().min(5).max(240), leadHours: Joi.number().integer().min(0).max(720),
+    questions: Joi.array().items(label.optional()).unique().max(5)
+  }),
   brand: label, email, color: Joi.string().pattern(/^#[0-9a-f]{6}$/i)
 });
 const common = { condo: ref, label };
@@ -22,7 +28,18 @@ const movement = { mandate: ref, date, label };
 const note = Joi.string().trim().max(3000);
 const assignment = { ...common, date, person: ref, note };
 const time = Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const codeRequest = Joi.object({ slot: ref, email: email.required(), language: Joi.string().valid('fr', 'en') });
+export const booking = options => codeRequest.keys({
+  name: label, ...(options.splitName && { firstname: label }),
+  ...(options.phone && { phone: Joi.string().pattern(/^[+]?[0-9 ().-]{7,30}$/).pattern(/^(?:[^0-9]*[0-9]){7}/).required() }),
+  ...(options.message && { message: note }),
+  ...(options.questions?.length && { answers: Joi.array().items(Joi.string().trim().max(500)).length(options.questions.length).required() }),
+  challenge: ref.optional(), code: Joi.string().pattern(/^[0-9]{6}$/)
+}).and('challenge', 'code');
 export const schemas = {
+  openSlot: Joi.object({ listing: ref, person: ref, date, time: time.required() }),
+  revokeSlots: Joi.object({ listing: ref }),
+  saleTerms: sales.terms({ ref, date, cents }),
   sale: sales.schema({ common, ref, date, cents, note }),
   prospect: Joi.object({ ...assignment, contact: ref, origin: label }),
   intervention: Joi.object({ ...assignment, property: ref, contact: ref }),
@@ -32,9 +49,9 @@ export const schemas = {
   mandate: Joi.object({ ...property, contact: ref, date, end: date, basisPoints: Joi.number().integer().min(0).max(10000).required(),
     retention: cents, vatRate: Joi.number().integer().min(0).max(10000), clauses: Joi.string().trim().max(30000) }),
   task: Joi.object({ ...assignment, time }),
-  listing: Joi.object({ ...property, rent: cents.positive().required(), note: Joi.string().trim().max(3000) }),
+  listing: Joi.object({ ...property, transaction: Joi.string().valid('rent').default('rent'), rent: cents.positive().required(), note: Joi.string().trim().max(3000) }),
   candidate: Joi.object({ listing: ref, contact: ref, date }),
-  message: Joi.object({ ...common, contact: ref, note: Joi.string().trim().max(3000).required() }),
+  message: Joi.object({ ...common, contact: ref, requestFile: Joi.boolean(), note: Joi.string().trim().max(3000).required() }),
   stage: Joi.object({ record: ref, stage: label, previous: label }),
   receipt: Joi.object({ ...movement, lease: ref.optional(), operation: ref.optional(), amount: cents.positive().required(), charges: cents.required() }).with('operation', 'lease'),
   opening: Joi.object({ ...movement, amount: cents.positive().required() }),
@@ -44,6 +61,7 @@ export const schemas = {
     bank: Joi.number().integer().min(0).max(Number.MAX_SAFE_INTEGER).required(), sequence: Joi.number().integer().min(0).required() }),
   expense: Joi.object({ ...movement, amount: cents.positive().required() }),
   cost: Joi.object({ ...movement, amount: cents.positive().required() }),
+  matchFee: Joi.object({ mandate: ref, invoice: ref, collection: ref, action: Joi.string().valid('link', 'unlink').required() }),
   collect: Joi.object({ ...movement, amount: cents.positive().required() }),
   reserve: Joi.object({ mandate: ref, amount: cents.positive().required() }),
   settle: Joi.object({ ...movement, reservation: ref }),

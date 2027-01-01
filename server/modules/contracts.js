@@ -3,7 +3,7 @@ import { validGenerators } from './documentGenerators.js';
 const TYPES = ['text', 'textarea', 'number', 'checkbox', 'url'];
 
 /** What the services can be told, for the administrators and the privacy policy. */
-export const DATA = ['identity', 'email', 'phone', 'address', 'letter', 'document', 'message', 'payment', 'invoice', 'bank', 'condominium', 'place', 'position', 'hash', 'meter'];
+export const DATA = ['identity', 'email', 'phone', 'address', 'letter', 'document', 'message', 'smsText', 'aiInput', 'listingData', 'postText', 'socialAccount', 'photoUrl', 'payment', 'invoice', 'bank', 'condominium', 'place', 'position', 'hash', 'meter'];
 
 /**
  * What a module of each kind gives. With `account`, a customer connects its own account: the module also describes the `fields` of this account
@@ -20,7 +20,7 @@ export const DATA = ['identity', 'email', 'phone', 'address', 'letter', 'documen
 export const CONTRACTS = {
   // generate(credentials, { system, input, maxTokens }) returns a string.
   aiprovider: { account: true, functions: ['generate'] },
-  listingfeed: { account: true, functions: ['publish', 'withdraw'] },
+  listingfeed: { account: true, functions: module => module.social ? (module.manual ? [] : ['publish']) : ['publish', 'withdraw'] },
   /**
    * `methods` (electronic, registered or simple), `send(credentials, letter)` which returns { reference, number, price, events, proofs, waiting },
    * `getStatus(credentials, reference)` which returns the same without reference, and `getProof(credentials, proof, reference)` which returns a PDF.
@@ -138,7 +138,7 @@ export function checkModule(module) {
     [Array.isArray(settings) && settings.every(({ key, type = 'text' }) => /^[a-z][a-zA-Z0-9]*$/.test(key) && TYPES.includes(type)), 'settings'],
     ...((typeof contract?.functions === 'function' ? contract.functions(module) : contract?.functions) || []).map((key) => [typeof module[key] === 'function', key]),
     ...(contract?.texts || []).map((key) => [typeof module[key] === 'string', key]),
-    ...(contract?.account ? [[Array.isArray(fields) && (fields.length > 0 || !!connect) && fields.every(({ key }) => key), 'fields'], [typeof module.check === 'function' || !!connect, 'check']] : [])
+    ...(contract?.account ? [[Array.isArray(fields) && (fields.length > 0 || !!connect || (kind === 'listingfeed' && typeof module.localAccount === 'function')) && fields.every(({ key }) => key), 'fields'], [typeof module.check === 'function' || !!connect, 'check']] : [])
   ].filter(([valid]) => !valid).map(([, key]) => key);
   if (errors.length > 0) {
     throw new Error('The module `' + id + '` is not valid: ' + errors.join(', ') + '. See modules/contracts.js.');

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "listings": [
+    {
+      "transaction": "rent",
+      "account": "demo",
+      "reference": "0123456789abcdef01234567",
+      "title": "Appartement deux pièces",
+      "description": "Exemple fictif pour validation du flux.",
+      "location": {
+        "country": "FR",
+        "postalCode": "06000",
+        "city": "Nice"
+      },
+      "property": {
+        "type": "apartment",
+        "areaM2": 42.5,
+        "rooms": 2,
+        "furnished": false,
+        "photo": "https://example.org/photo.jpg"
+      },
+      "price": {
+        "currency": "EUR",
+        "monthlyRentCents": 98575,
+        "chargesCents": 5500,
+        "included": true,
+        "feesCents": 29000,
+        "payer": 2,
+        "monthlyRentExcludingChargesCents": 93075,
+        "feesIncluded": true
+      }
+    }
+  ]
+}

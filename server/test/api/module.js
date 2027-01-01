@@ -1,5 +1,6 @@
 import { expect } from 'chai';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { readFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expectCode } from '../books.js';
@@ -92,6 +93,14 @@ describe('Modules', () => {
       expect(body.response_format.type).to.equal('json_schema');
       const file = body.messages[1].content[1];
       expect(id === 'openai' ? file.file.file_data : file.document_url).to.equal('data:application/pdf;base64,' + pdf.toString('base64'));
+      const url = '/hoa/' + c.hoa._id + '/aiprovider';
+      const bodyKey = { key: 'secret-local' };
+      expect((await api('PUT', url + '/' + id, { token: user.token, body: bodyKey })).status).not.to.equal(200);
+      expect((await api('PUT', url + '/' + id, { token: admin.token, body: bodyKey })).status).to.equal(200);
+      expect(JSON.stringify((await api('GET', url, { token: admin.token })).data)).not.to.include(bodyKey.key);
+      expect((await invoices.read(condo, pdf)).source).to.equal('external');
+      expect(mock.calls.at(-1).headers.Authorization).to.equal('Bearer secret-local');
+      expect((await api('DELETE', url + '/' + id, { token: admin.token })).status).to.equal(200);
       delete fields.total;
       expect((await invoices.read(condo, pdf)).notice).to.equal('failed');
       await turn(id, false);
@@ -100,6 +109,78 @@ describe('Modules', () => {
       mock.stop();
       await context.db.collection('quotas').deleteMany({ _id: / invoices( |$)/ });
     }
+  });
+
+  it('distinguishes social publications and other public data from the content of emails', async () => {
+    const data = id => modules.find(m => m.id === id).data;
+    for (const id of ['facebook', 'linkedin', 'instagram']) expect(data(id)).to.eql(['socialAccount', 'postText', 'photoUrl']);
+    expect(data('listingexport')).to.eql(['listingData']);
+    expect(data('openai')).to.include('aiInput');
+    expect(data('brevo')).to.include('smsText');
+    expect(data('smtp')).to.include('message');
+  });
+
+  it('keeps the external listing feed disabled by default and preserves fractional values', async () => {
+    const { default: feed } = await import('../../modules/listingexport/index.js');
+    expect(await find('listingexport')).to.include({ kind: 'listingfeed', active: false });
+    const account = feed.localAccount('agency1');
+    expect(account).not.to.eql(feed.localAccount('agency2'));
+    const ad = feed.publish(account, { transaction: 'rent', key: 'ref', rent: 98575, title: 'A & B', text: 'Public',
+      property: { city: 'Nice', postalCode: '06000', type: 'house', area: 85.5, rooms: 3, charges: 2500, fees: 0, payer: 0, furnished: false, included: true } });
+    const xml = feed.exportFeed(account, [ad]);
+    expect(xml).to.include('A &amp; B').and.include('<areaM2>85.5</areaM2>').and.include('<monthlyRentCents>98575</monthlyRentCents>');
+    const parse = content => {
+      expect(XMLValidator.validate(content)).to.equal(true);
+      return new XMLParser({ parseTagValue: false }).parse(content).syncoopRentals.listing;
+    };
+    const listing = parse(xml);
+    expect(listing.location.postalCode).to.equal('06000');
+    expect(listing.price).to.include({ monthlyRentExcludingChargesCents: '96075', feesIncluded: 'true' });
+    const example = parse(readFileSync(new URL('../../../docs/annonces-exemple.xml', import.meta.url), 'utf8'));
+    expect(example.price).to.eql({
+      currency: 'EUR', monthlyRentCents: '98575', monthlyRentExcludingChargesCents: '93075',
+      chargesCents: '5500', feesCents: '29000', payer: '2', included: 'true', feesIncluded: 'true'
+    });
+    expect(Object.keys(example.price)).to.have.members(Object.keys(listing.price));
+    expect(() => feed.exportFeed({ account: 'another' }, [ad])).to.throw();
+  });
+
+  it('formats a French monthly rental in Kyero XML v3', async () => {
+    const { default: kyero } = await import('../../modules/listingexport/kyero.js');
+    const credentials = { account: 'ag1' };
+    const ad = kyero.publish(credentials, { transaction: 'rent', key: 'id1', rent: 98500, text: 'Maison & jardin',
+      property: { photo: 'https://example.org/view.jpg', province: 'Bas-Rhin', city: 'Strasbourg', area: 85, type: 'house' } });
+    const output = kyero.exportFeed(credentials, [ad]);
+    expect(output).to.include('<feed_version>3</feed_version>').and.include('<price_freq>month</price_freq>')
+      .and.include('<price>985</price>').and.include('<country>France</country>').and.include('Maison &amp; jardin')
+      .and.include('<image id="1">');
+    expect(() => kyero.exportFeed({ account: 'another' }, [ad])).to.throw();
+    ad.item.price_freq = 'sale';
+    expect(() => kyero.exportFeed(credentials, [ad])).to.throw();
+    expect(() => kyero.publish(credentials, { transaction: 'sale', rent: 98500 })).to.throw();
+  });
+
+  it('publishes and withdraws a stable listing through the optional HTTPS gateway', async () => {
+    const { listingGateway } = await import('../../modules/listingexport/listingjson.js');
+    for (const name of ['listingjson', 'kyero', 'greenacres']) expect(await find(name)).to.equal(undefined);
+    const calls = [];
+    const gateway = listingGateway(async (url, options) => {
+      calls.push({ url, ...options });
+      return { status: options.method === 'DELETE' ? 404 : 204 };
+    });
+    const credentials = { url: 'https://feed.example.org/api/', key: 'private' };
+    const payload = { transaction: 'rent', key: '123', title: 'Studio', rent: 89000, text: 'À louer' };
+    await gateway.check(credentials);
+    await gateway.publish(credentials, payload);
+    await gateway.withdraw(credentials, payload);
+    expect(calls.map(c => c.method)).to.eql(['GET', 'PUT', 'DELETE']);
+    expect(calls[1].url).to.equal('https://feed.example.org/api/listings/123');
+    expect(calls[2].url).to.equal(calls[1].url);
+    expect(JSON.parse(calls[1].body)).to.eql(payload);
+    expect(calls[1].headers.Authorization).to.equal('Bearer private');
+    expect((await gateway.check({ ...credentials, url: 'http://example.org' }).catch(e => e)).code).to.equal('mail_provider');
+    expect(calls.length).to.equal(3);
+    for (const id of ['leboncoin', 'seloger', 'ubiflow']) expect(await find(id)).to.equal(undefined);
   });
 
   it('Should have a valid description of every module, in its own folder', () => {

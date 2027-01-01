@@ -36,6 +36,11 @@ export const en = {
     calm: 'All is well, breathe.',
     read_all: 'Mark all as read',
     title: 'Manage your property portfolio',
+    agent: {
+      title: 'For independent real estate agents',
+      text: 'Follow each property from the first conversation with its owner through to signing.',
+      features: ['Contacts and prospect follow-up', 'Mandates and sales milestones', 'Rental listing distribution', 'Online viewing bookings', 'Application and offer tracking']
+    },
     agency: {
       title: 'For property agencies',
       text: 'Choose condominium management, rental management or letting for your team.',
@@ -185,6 +190,11 @@ export const fr = {
     calm: 'Tout va bien, respirez.',
     read_all: 'Tout marquer comme lu',
     title: 'Gérez votre portefeuille immobilier',
+    agent: {
+      title: 'Pour les mandataires immobiliers',
+      text: 'Suivez chaque bien du premier échange avec le propriétaire jusqu’à la signature.',
+      features: ['Contacts et suivi des prospects', 'Mandats et étapes de la vente', 'Diffusion des annonces de location', 'Réservation de visites en ligne', 'Suivi des candidatures et des offres']
+    },
     agency: {
       title: 'Pour les agences',
       text: 'Activez les activités de votre équipe parmi le syndic, la gestion locative et la mise en location.',

@@ -200,11 +200,18 @@ describe('Assistants', () => {
     const args = { organisation, actions: [{ kind: 'contact', data }] };
     expect((await client.listTools()).tools.map(t => t.name)).not.to.include('agency_import');
     await api('POST', '/hoa/' + organisation + '/properties', { token: c.admin.token, body: { name: 'Agency', profile: 'professional', siren: '732829320' } });
-    expect((await client.listTools()).tools.map(t => t.name)).to.include('agency_import');
+    const listed = (await client.listTools()).tools;
+    expect(listed.map(t => t.name)).to.include('agency_import');
+    expect(listed.find(t => t.name === 'agency_issue_fee').annotations).to.include({ readOnlyHint: false, destructiveHint: true, openWorldHint: true });
     const rental = { organisation, name: 'Landlord', regime: 'bic', fromdate: YEAR + '-01-01' };
     expect((await call('create_rental_entity', rental)).error).to.be.a('string');
     await api('POST', '/hoa/' + organisation + '/office/agency', { token: c.admin.token,
-      body: [{ kind: 'settings', data: { brand: 'Agency', activities: ['management'] } }] });
+      body: [{ kind: 'settings', data: { brand: 'Agency', activities: ['management', 'letting'] } }] });
+    expect(await call('agency_routines', { organisation, enabled: ['renewals'] })).to.eql({ enabled: ['renewals'] });
+    const visits = { duration: 45, leadHours: 2, phone: true };
+    expect(await call('agency_visit_settings', { organisation, visits })).to.eql({ visits });
+    expect(await call('agency_visit_settings', { organisation })).to.eql({ visits });
+    expect(await call('agency_routines', { organisation })).to.eql({ enabled: ['renewals'] });
     expect((await call('create_rental_entity', rental))._id).to.match(/^[a-f0-9]{24}$/);
     expect(await call('agency_import', args)).to.eql({ count: 1 });
     const contacts = await call('agency_records', { organisation, kind: 'contact' });
@@ -214,6 +221,15 @@ describe('Assistants', () => {
     const entity = data.condo;
     expect(directory.items.map(r => r._id)).to.include(entity);
     const property = await call('create_rental_record', { entity, record: { kind: 'property', label: 'Flat B', type: 'dwelling' } });
+    const ad = { condo: entity, label: 'Rental', rent: 55000, property: property._id };
+    const act = (kind, data) => call('agency_import', { organisation, actions: [{ kind, data }] });
+    expect(await act('listing', ad)).to.eql({ count: 1 });
+    const listing = async () => (await call('agency_records', { organisation, kind: 'listing' })).items[0];
+    const key = (await listing())._id;
+    expect(await act('openSlot', { listing: key, person: c.admin._id, date: '2099-01-03', time: '11:00' })).to.eql({ count: 1 });
+    expect((await listing()).bookingUrl).to.match(/visit\/[a-f0-9]{48}$/);
+    expect(await act('revokeSlots', { listing: key })).to.eql({ count: 1 });
+    expect((await listing()).bookingUrl).to.equal(undefined);
     const record = { kind: 'lease', property: property._id, type: 'empty', startdate: YEAR + '-01-01', rent: 500, charges: 40, deposit: 500,
       tenants: [{ firstname: 'Jean', lastname: 'Test' }] };
     const lease = await call('create_rental_record', { entity, record });

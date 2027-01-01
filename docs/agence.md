@@ -28,35 +28,140 @@ Les alertes filtrent les tâches échues, les candidatures reçues et les mandat
 
 - **Gestion locative** donne accès aux prospects et aux interventions par bien. Sélectionner un contact, un responsable et une date. L’étape « Mandat gagné » ne crée pas de contrat.
 - **Mise en location** permet de planifier les visites d’une annonce ouverte. Deux visites actives du même responsable ne peuvent pas débuter à la même heure. Passer une candidature à **Acceptée** puis choisir **Préparer le bail**. Vérifier le nom, le prénom et les conditions du bail avant enregistrement.
-- **Transaction immobilière** ajoute le suivi des ventes de l’estimation à l’acte signé. Il est désactivé par défaut. Le montant reste commercial et ne génère aucune écriture. Désactiver cette activité masque les dossiers et conserve leur historique.
+- **Transaction immobilière** ajoute le suivi des ventes de l’estimation à l’acte signé. Il est désactivé par défaut. Le montant reste commercial et ne génère aucune écriture. **Réviser le prix et la commission** conserve les anciennes valeurs et la prochaine échéance. Le tableau totalise les prix et les commissions par étape pour les ventes filtrées. Un tiret indique une commission inconnue. Les dossiers perdus ou signés ne permettent plus de réviser le prix. Désactiver cette activité masque les dossiers et conserve leur historique.
 
 ### Traitements mensuels et gestion du mandat
 
-Lors de la création du mandat, le propriétaire peut saisir ses clauses. **Projet de mandat PDF** reprend les données actuelles de l’agence, du mandant, du bien et les conditions du mandat. Il s’agit d’un document de travail. La génération n’archive aucune version signée et ne lance aucune signature électronique.
+Lors de la création du mandat, le propriétaire peut saisir ses clauses. **Projet de mandat PDF** reprend les données actuelles de l’agence, du mandant, du bien et les conditions du mandat. Il s’agit d’un document de travail. Une fois la signature obtenue, **Archiver le mandat signé** conserve chaque exemplaire PDF distinct dans la GED du dossier, avec une empreinte et un lien depuis le mandat. Le dépôt ne vérifie pas la signature. Ces exemplaires restent réservés aux gestionnaires et auditeurs.
 
 Sélectionner un dossier locatif dans **Mandats locatifs**, puis **Traitements mensuels**. Le contrôle utilise les appels de loyer dont la date d’échéance est couverte par un mandat affiché. Il indique le reste dû, les retards, les réglages d’envoi du bail et les quittances manquantes. La génération groupée crée les documents admissibles dans la GED. Elle ne les envoie pas. En cas d’interruption, les documents déjà créés sont conservés. Rouvrir l’écran pour actualiser les résultats avant de reprendre.
 
 **Renouveler ou résilier** enregistre une nouvelle échéance et un motif. Le serveur vérifie les périodes clôturées, les encaissements et les autres mandats du bien. Les modifications restent visibles dans la fiche. Cette opération ne signe aucun document. Le registre CSV est un export chronologique de la sélection. Après le dernier jour du mandat, le montant proposé au reversement inclut le reliquat de réserve.
 
+### Automatiser les contrôles
+
+Dans les paramètres de l’agence, activer les traitements souhaités. Les quatre options sont indépendantes et désactivées par défaut. Le traitement planifié des locations (`jobs/sci.js`, toutes les 12 h avec la planification interne) examine le mois précédent et le mois en cours. **Traiter le portefeuille** permet au propriétaire de reprendre un mois antérieur pour tous les dossiers actifs, même lorsqu’un filtre est affiché.
+
+- Les quittances admissibles sont déposées dans la GED sans envoi. Les baux avec envoi automatique de quittances conservent leur propre circuit.
+- Les retards créent une tâche par appel impayé. Les échéances de mandat créent une tâche par date de fin dans les 60 jours précédents. Ces tâches sont affectées au propriétaire et restent à valider manuellement.
+- Pour chaque mois clôturé, un avis avec accès au compte rendu est déposé une seule fois sur le portail du mandant déjà invité et connecté. Si la clôture est tardive, relancer le mois concerné. Aucun courriel ne part de ce traitement.
+
+Aucune clôture, facture ou opération bancaire n’est déclenchée par le traitement planifié.
+
+### Réservation publique d’une visite
+
+Dans **Annonces → Visites publiques**, le propriétaire choisit le collaborateur, le jour et l’heure du serveur (Europe/Paris par défaut). Le premier créneau génère un lien par annonce. Vérifier le titre avant de partager ce lien. La page affiche le nom commercial, le titre et les horaires disponibles sans montrer les autres visiteurs, les notes ou les collaborateurs.
+
+Par défaut, le visiteur choisit un créneau et indique son nom et son adresse électronique. La visite reste à confirmer par l’agence. Dans les réglages de mise en location, ou via MCP avec `agency_visit_settings`, le responsable peut exiger un prénom distinct, un téléphone, une adresse vérifiée et jusqu’à cinq réponses, autoriser un message libre ou confirmer automatiquement. Le délai minimum est de 0 à 720 heures. La durée de 5 à 240 minutes (30 par défaut) s’applique aux nouvelles visites. Deux visites d’un même agent ne peuvent pas se chevaucher.
+
+Une session Syncoop active préremplit les coordonnées et rattache la visite si l’adresse correspond. Sinon, le visiteur peut demander un code par e-mail (SMTP requis, valable 15 minutes, cinq essais). Ce code est obligatoire si l’agence exige une adresse vérifiée. Après vérification, un compte actif correspondant retrouve la visite sur son tableau de bord et peut l’annuler. Une adresse déclarée seule ne crée aucun lien. La réservation ne donne aucun droit sur la fiche client. Un créneau peut être annulé depuis les visites. Révoquer le lien ou clôturer l’annonce retire les créneaux libres sans annuler les réservations prises.
+
+Avec MCP, utiliser `agency_import` avec `openSlot` et les champs `listing`, `person`, `date`, `time` (HH:mm), puis lire `bookingUrl` avec `agency_records` sur les annonces. L’action `revokeSlots` prend le champ `listing`.
+
 ### Prestataires d’annonces
 
-Les fournisseurs **Anthropic (Claude)**, **OpenAI** et **Mistral** sont désactivés par défaut. L’administrateur active chaque module et choisit son modèle. Avec une clé globale, les organisations sans clé locale peuvent utiliser le compte de l’exploitant. Sans clé globale, chaque organisation doit connecter son propre compte. Les appels peuvent être facturés par le fournisseur. Le module de lecture des factures conserve ses propres paramètres.
+Les fournisseurs **Anthropic (Claude)**, **OpenAI** et **Mistral** sont désactivés par défaut. L’administrateur active chaque module et choisit son modèle. Avec une clé globale, les organisations sans clé locale peuvent utiliser le compte de l’exploitant. Sans clé globale, le propriétaire connecte le compte dans les paramètres de l’organisation, onglet des prestataires. Ce réglage est disponible même sans activité d’agence dès qu’un fournisseur IA est activé. Les appels peuvent être facturés par le fournisseur. La lecture des factures nécessite une activation distincte. Choisir le lecteur du même fournisseur et régler ses quotas. Pour Claude, une clé dédiée existante reste prioritaire et réservée aux factures. Sans compte utilisable, la lecture reste locale.
 
 L’annonce reste interne jusqu’à une publication explicite. Sous **Annonces**, le propriétaire peut connecter un compte auprès d’un module actif. **Diffusion** affiche les prestataires disponibles et la portée du compte. Relire le texte avant toute transmission, y compris à une IA. Le brouillon proposé par l’IA reste dans la boîte de dialogue. Le retrait se fait séparément auprès de chaque passerelle, avant de clôturer l’annonce, de déconnecter le compte ou de désactiver la mise en location.
 
 Le type `aiprovider` fournit `generate(credentials, { system, input, maxTokens })` et renvoie du texte. Chaque fonctionnalité définit ses instructions et les données à transmettre. Pour la rédaction, seuls le titre, le loyer en euros et le texte saisi accompagnent les instructions. Le brouillon est limité à 3 000 caractères.
 
-Le type `listingfeed` fournit `publish(credentials, payload)` et `withdraw(credentials, { key })`. La passerelle doit utiliser la clé stable de l’annonce pour mettre à jour une publication existante. Les données transmises sont `key`, `title`, `rent` en centimes et `text`. Le module lève une erreur en cas d’échec.
+La passerelle facultative **Publication directe (API HTTPS)** accepte une adresse HTTPS publique de base et une clé globale ou, dans **Annonces**, une adresse et une clé par organisation. Le service distant doit accepter une authentification Bearer et répondre avec un statut 200, 201 ou 204. La vérification utilise `GET /account`, la publication `PUT /listings/{key}` avec le JSON ci-dessous et le retrait `DELETE /listings/{key}` (404 également accepté pour le retrait). Il faut déployer un récepteur compatible ou utiliser un module propre au diffuseur. Aucun portail commercial n’est préconfiguré. Retirer les annonces avant de changer de destination ou de désactiver le module.
+
+Le type `listingfeed` fournit `publish(credentials, payload)` et `withdraw(credentials, { key })`. La passerelle doit utiliser la clé stable de l’annonce pour mettre à jour une publication existante. Les données transmises sont `transaction` (valeur `rent`), `key`, `title`, `rent` en centimes et `text`. Le module lève une erreur en cas d’échec.
 
 Chaque module déclare ses champs de compte et sa fonction de vérification. Il peut aussi fournir `globalAccount(settings)` pour autoriser explicitement des identifiants globaux provenant des paramètres du serveur. Un compte connecté par l’agence est prioritaire. Une clé locale illisible désactive le prestataire pour cette agence. Aucun prestataire de diffusion ou de rédaction d’annonces n’est livré activé.
+
+### Portails commerciaux
+
+Pour les locations en France, saisir dans **Diffusion → Données publiques des portails** la commune, le code postal, le type (maison ou appartement), la surface, le nombre de pièces, les charges et les honoraires. Vérifier que le loyer est charges comprises. Les champs du formulaire sont en euros, ceux de l’API en centimes. Vérifier les photos et le texte avant toute transmission.
+
+### Diffusion externe des annonces
+
+Dans l’administration du serveur, ouvrir **Diffusion des annonces** et activer **Diffusion externe des annonces**. Chaque organisation professionnelle ayant activé la mise en location gère sa diffusion dans **Annonces**. Le flux principal Syncoop fonctionne sans saisir d’identifiant.
+
+**Location uniquement.** Les annonces portent `transaction=rent`. Les anciens enregistrements locatifs sans ce champ restent lisibles avec leur loyer mensuel. Les mandats de vente et les transactions de type vente sont exclus. Le XML Green-Acres exige `advert_type=rentals`, Kyero exige `price_freq=month`. Avant de proposer la vente, ajouter un schéma de prix de vente, des validations et des tests propres à chaque destination. Ne jamais déduire une vente de l’absence de loyer.
+
+**Ajouter une destination** permet de nommer plusieurs flux Syncoop XML/JSON, flux Green-Acres ou Kyero et passerelles HTTPS. Les profils appartiennent à l’organisation. Le module réutilise les comptes historiques des portails. Vérifier les liens existants lors de son activation.
+
+- **Sélection individuelle** permet de choisir les annonces destination par destination.
+- **Toutes les annonces du flux principal** reprend uniquement les annonces approuvées dans le flux principal, actuelles et futures. Pour une ancienne annonce sans copie des données publiques, actualiser la sélection du flux principal. Un format incompatible peut bloquer la mise à jour. Suspendre cette destination ou corriger les champs manquants.
+- La passerelle HTTPS vérifie le compte à la création. Chaque envoi est manuel. Les clés des destinations sont chiffrées et ne sont pas retournées au client.
+- **Suspendre** coupe l’accès à cette destination. **Reprendre** réactive le même lien. Les autres destinations, y compris les flux qui reprennent la sélection principale, restent indépendantes. Pour supprimer une destination, retirer ses publications individuelles. La dernière lecture ou transmission réussie et la date d’un éventuel échec concernent le transfert, sans garantie de mise en ligne.
+
+#### Partage du flux Syncoop
+
+1. Dans **Ajouter une destination**, choisir **Flux à récupérer (XML / JSON)** et son format. Pour le flux principal déjà présent, choisir XML (par défaut) ou JSON puis **Générer mon flux**. Le lien peut être créé avant la première annonce.
+2. Copier immédiatement l’URL privée. Toute personne qui la détient peut lire la sélection de tous les dossiers de cette organisation. Seule une empreinte du lien est conservée.
+3. Choisir **Inclure dans le flux** sur chaque annonce à partager. Vérifier le fichier téléchargé et faire confirmer le format Syncoop par l’intégrateur avant de lui transmettre le lien. [Exemple XML](annonces-exemple.xml) et [exemple JSON](annonces-exemple.json).
+4. **Remplacer le lien** invalide l’ancien et applique le format choisi. **Révoquer le lien** arrête le partage sans effacer la sélection. Après le retrait de la dernière annonce, le flux générique reste accessible avec une liste vide. Un import de remplacement peut retirer les annonces absentes.
+
+Le JSON contient `version` et un tableau `listings`. Il reprend les champs de chaque `listing` XML. Montants en centimes, surfaces en m². L’intégrateur lit ce flux par GET. La publication directe décrite plus haut envoie au contraire chaque modification vers un serveur distant.
+
+Via MCP, consulter `agency_channels`. L’outil `agency_destination` crée un flux nommé (`adapter=generic`, `kyero` ou `greenacres`, `all=true` pour reprendre la sélection principale), le suspend, le réactive ou le supprime. Saisir les clés HTTPS dans l’interface de l’agence. Préparer ou retirer les annonces avec `agency_listing` puis utiliser `agency_feed_link` avec l’identifiant fourni par `agency_channels` (`provider=listingexport` pour le flux principal), `action=share` et `format=xml` ou `json`. Utiliser `action=revoke` pour couper l’accès.
+
+### Réseaux sociaux
+
+Activer les modules souhaités dans **Diffusion des annonces**. Chaque module fonctionne indépendamment du flux principal. Les annonces internes ne sont jamais publiées par leur simple création.
+
+- **Partage manuel** propose la feuille de partage du navigateur si elle est disponible et la copie du texte. La personne choisit elle-même l’application et le destinataire.
+- **Facebook** publie un texte ou une [photo avec légende](https://developers.facebook.com/docs/graph-api/reference/page/photos/) sur une Page. Utiliser l’identifiant numérique de la Page et son jeton autorisé à publier. [Documentation Page Feed](https://developers.facebook.com/docs/graph-api/reference/page/feed/).
+- **Instagram** utilise un compte professionnel relié à une Page via Facebook Login. Renseigner l’identifiant Instagram et un jeton autorisé pour ce compte. La publication comprend le texte et une URL HTTPS publique donnant accès à une image JPEG. Meta récupère l’image. [Documentation Instagram de Meta](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api).
+- **LinkedIn** publie du texte sur une page d’organisation, avec une [image JPEG ou PNG](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/images-api) facultative pour les automatismes. Fournir l’identifiant numérique et un jeton qui permet de consulter l’organisation et d’y publier. [Documentation Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api).
+
+Dans **Annonces**, le propriétaire connecte un compte par réseau et par organisation. Les jetons sont fournis par l’organisation, chiffrés sur le serveur et à renouveler dans l’interface. Les modules ne lisent pas les e-mails. L’identifiant du compte désigne la destination. L’envoi manuel reprend l’aperçu et, pour Instagram, l’image choisie. Le modèle facultatif accepte `[[title]]` (intitulé), `[[rent]]` (loyer) et `[[text]]` (texte public saisi). Vérifier que le texte mentionne bien une location.
+
+Dans **Annonces → Régler la publication**, le propriétaire choisit le mode par compte. L’automatisme nécessite le module **Diffusion externe des annonces** et la mise en location. Il se déclenche sur **Diffusion → Flux principal → Inclure dans le flux**, même sans URL de flux partagée. Les annonces déjà incluses ne sont pas publiées rétroactivement.
+
+| Mode | À l’approbation du flux principal |
+|---|---|
+| Manuel (par défaut) | Aucun envoi ni proposition |
+| Avec validation | Le texte est enregistré pour relecture dans **Diffusion → Réseaux sociaux** |
+| Automatique | Envoi immédiat après enregistrement |
+| Planifié | Envoi au prochain créneau quotidien dans le fuseau affiché |
+
+Seules les locations sont admises. Le modèle du mode automatique a priorité sur celui du compte. L’option de visite ajoute le lien public existant au moment de l’approbation. Ouvrir les créneaux au préalable. Une photo publique est obligatoire pour Instagram. Les notes internes restent privées. Actualiser le flux ne republie pas une annonce déjà envoyée. Changer les règles annule les propositions et programmations automatiques en attente du réseau concerné. Reconnecter le compte impose de réactiver ses règles.
+
+Retirer l’annonce du flux principal annule ses automatismes en attente. La clôture de l’annonce annule également les programmations manuelles. Pour [Facebook](https://developers.facebook.com/docs/graph-api/reference/page-post/) et [LinkedIn](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api), le retrait à la clôture est une option séparée, désactivée par défaut. Il couvre aussi les envois manuels du compte. Le traitement planifié procède au retrait. Pour Instagram ou en cas d’échec, supprimer la publication sur le réseau puis confirmer le retrait manuel. L’historique des états est disponible par annonce et par réseau.
+
+Dans **Diffusion**, renseigner le texte public, choisir le compte, relire l’aperçu puis publier, programmer en heure locale ou enregistrer pour validation. Le propriétaire peut valider une proposition enregistrée immédiatement ou pour plus tard. Une seule publication par annonce et par réseau est suivie. Une publication existante n’est jamais remplacée automatiquement.
+
+Avec la planification interne, `jobs/social.js` examine les envois toutes les cinq minutes. En planification externe, prévoir la même exécution. Le traitement bloque l’envoi si le compte a été modifié, le module désactivé, le propriétaire changé, l’annonce clôturée ou le dossier archivé. Un envoi incertain n’est jamais relancé automatiquement. Vérifier le réseau avant toute nouvelle tentative. Annuler dans Syncoop empêche un envoi encore en attente et ne supprime aucune publication distante.
+
+Via MCP, `agency_channels` indique les comptes et les règles sans jeton. `agency_social_settings` règle un réseau après confirmation. `agency_social` propose `list`, `review`, `approve`, `send`, `schedule`, `cancel`, `remove` (suppression distante) et `removed` (confirmation d’un retrait manuel). Utiliser le texte final, l’identifiant de destination et une date UTC pour une programmation. La validation reprend le texte enregistré. Fournir la révision retournée par `list` pour modifier un état existant.
+
+### Vérification du flux proposé à Ubiflow
+
+- [Ubiflow](https://www.ubiflow.net/blog/les-3-notions-a-connaitre-pour-optimiser-la-diffusion-de-vos-annonces-immobilieres-avec-ubiflow) accepte le XML, le JSON et les photos par URL. La structure des données doit être convenue avec son équipe. Le flux Syncoop distingue le loyer mensuel charges comprises, les charges et le loyer hors charges. Les honoraires sont séparés.
+- [MonLoyer](https://monloyer.immo/guides/flux-xml) décrit une récupération par URL privée et mentionne un pivot AC3 / Pro-Immo. Syncoop propose le même mode de récupération, avec son propre schéma. L’export actuel fournit une seule photo facultative et ne contient pas de dépôt de garantie.
+- [UP by Cellance](https://cellance-assist.freshdesk.com/support/solutions/articles/103000417927-transmission-des-annonces-via-l-api-ubiflow) décrit la gestion de campagnes via API, avec dates, choix des médias et suivi. Ces fonctions ne sont pas couvertes par nos exports.
+
+Les tests vérifient la syntaxe XML et les valeurs de l’exemple Syncoop. Avant mise en production, demander à Ubiflow de tester la création, la modification et le retrait de la dernière annonce, puis vérifier les retours pour chaque portail. La révocation du lien Syncoop ne garantit pas la suppression distante.
+
+### Formats des portails
+
+**Green-Acres et Kyero** produisent des flux XML. Connecter un compte distinct par organisation (identifiant en minuscules, 1 à 15 caractères alphanumériques, tiret ou soulignement). Choisir la sélection, télécharger le flux complet et vérifier le résultat avant de communiquer une URL au portail. Le flux reprend les annonces sélectionnées de tous les dossiers, indépendamment du filtre affiché. Les montants des loyers et les surfaces sont entiers.
+
+- [Green-Acres](https://www.green-acres.com/fr/GatewayInfo) utilise un flux de remplacement. Une annonce omise peut disparaître. Saisir un titre de 60 caractères maximum et des montants en euros entiers.
+- [Kyero v3](https://help.kyero.com/estate-agents/xml-import-specification) utilise le loyer mensuel. Renseigner également le département et une photo publique HTTPS. Contrôler le fichier avec le validateur du portail.
+
+Pour Green-Acres et Kyero, **Générer mon flux** autorise la lecture du XML par toute personne disposant de cette URL. La copier immédiatement. La remplacer invalide l’ancienne. Chaque mise à jour est visible sur le lien. Le retrait de la dernière annonce sélectionnée individuellement révoque le lien. Si la sélection principale devient vide, les flux de portails qui la reprennent deviennent indisponibles jusqu’à la prochaine annonce. Vérifier les suppressions auprès du portail, notamment après révocation. Avec MCP, `agency_channels` distingue les canaux XML (`exportFeed`), `agency_listing` prépare ou retire une annonce et `agency_feed_link` crée ou révoque le chemin du flux sur le serveur API.
+
+Aucun connecteur direct Leboncoin ou SeLoger n’est fourni. [Demande d’intégration Ubiflow](ubiflow.md) pour faire étudier le flux Syncoop.
 
 ## Préparer les honoraires
 
 Pour une prestation ponctuelle, saisir une référence unique par mandat, un intitulé, la date et le montant TTC. Le disponible du mandant diminue dès l’enregistrement. La banque ne diminue qu’au prélèvement effectif.
 
-Dans **Mandats locatifs**, choisir le mois puis **Préparer les honoraires**. Le tableau et son export CSV en centimes détaillent les honoraires et prélèvements du mois par mandat. Le reste à prélever est cumulé à la fin du mois. Sans taux de TVA connu, la ventilation HT et TVA reste indéterminée. Cette opération ne crée aucune facture.
+Dans **Mandats locatifs**, choisir le mois puis **Préparer les honoraires**. Le tableau et son export CSV en centimes détaillent les honoraires et prélèvements du mois par mandat. Le reste à prélever est cumulé à la fin du mois. Sans taux de TVA connu, la ventilation HT et TVA reste indéterminée. La consultation et l’export ne créent aucune facture.
 
-Avec MCP, utiliser `agency_import` avec l’action `serviceFee`, sa référence `serviceRef` et le montant TTC `amount` en centimes. Consulter le récapitulatif avec `agency_fees`.
+Pour un mandant particulier avec adresse française et TVA positive sur les honoraires, choisir **Particulier · PDF** après clôture. Vérifier la période, le numéro, l’échéance et le destinataire. La validation réserve définitivement le mois et le numéro dans la même série que les factures professionnelles. Le PDF reste téléchargeable dans le tableau et les factures de l’organisation. Le remettre au client séparément. Il n’est transmis ni à la plateforme ni au portail.
+
+Une fois le mois clôturé, le propriétaire peut choisir **Facturer** pour un mandat avec honoraires positifs et TVA positive. La ventilation du journal doit correspondre au calcul de TVA sur le total HT. Vérifier le client professionnel français, son SIREN, son adresse, le numéro de facture et l’échéance avant envoi à la plateforme connectée de l’organisation. Le mode test ne réserve pas la période. En production, la réservation du mandat et du mois empêche un second envoi, même si le numéro change. En cas d’échec, vérifier l’état dans les factures électroniques et auprès de la plateforme avant toute correction.
+
+Une fois le PDF émis ou l’envoi confirmé, **Rapprocher** associe un prélèvement existant du même mandat à cette facture, y compris un prélèvement effectué plus tard. Plusieurs prélèvements sont possibles dans la limite du TTC. Chaque prélèvement est associé en totalité à une seule facture. **Détacher** annule le lien avant une éventuelle contrepassation. Ces liens internes ne modifient ni la banque ni le statut de paiement sur la plateforme.
+
+Avec MCP, utiliser `agency_import` avec l’action `serviceFee`, sa référence `serviceRef` et le montant TTC `amount` en centimes. Consulter le récapitulatif avec `agency_fees`. Après confirmation explicite, `agency_issue_fee` transmet la facture pour un mandat marqué `billable`. Pour le rapprochement, utiliser `agency_import` avec `matchFee`, les identifiants `mandate`, `invoice`, `collection` et l’action `link` ou `unlink`.
 
 ## Importer
 
@@ -106,16 +211,21 @@ Après vérification du relevé et de la balance, le propriétaire peut clôture
 
 Dans **Contacts**, choisir le dossier, vérifier la fiche puis inviter le client. Transmettre personnellement le code confidentiel par un canal sécurisé. Il est valable 24 heures et utilisable une fois. Le destinataire se connecte à Syncoop et choisit **Rejoindre le portail de mon agence** dans son tableau de bord. Une nouvelle invitation remplace l’accès précédent. **Révoquer** coupe l’accès de cette fiche.
 
+Dans un message, cocher **Demander un justificatif sur le portail** pour autoriser un dépôt unique de PDF ou photo. Le client voit la confirmation du dépôt. Le fichier est conservé dans la GED du dossier et consultable depuis le message par le gestionnaire. Pour un autre fichier, envoyer une nouvelle demande. Les visites planifiées peuvent être confirmées ou annulées depuis le portail. Les notes internes restent masquées.
+
 Les messages sont visibles sur le portail, y compris les échanges antérieurs associés à cette fiche. Ne pas utiliser une fiche pour deux destinataires différents. Le bailleur peut télécharger son compte rendu cumulé. Pour un locataire, le propriétaire de l’organisation doit aussi partager explicitement le bail depuis le contact ayant la même adresse électronique. Le portail présente le reste dû, le dépôt versé et les quittances PDF déjà générées pour les loyers entièrement réglés.
 
 ## Données et intégrations
 
 - `agencysettings` conserve une configuration par organisation et la version utilisée pour sérialiser les modifications concurrentes.
 - `agencyrecords` regroupe des fiches validées par type dans `agencyRules.js`. Les clés de périmètre `hoa` et `condo` sont des ObjectId. Les liens métier utilisent des identifiants textuels validés. Les contacts sont uniques par dossier et adresse électronique. Les biens et les baux sont les enregistrements locatifs existants.
+- `agencybills` réserve un couple mandat et mois et conserve les liens de rapprochement. La récupération sélective restaure cette réservation pour éviter une nouvelle émission. Les factures de l’organisation (`einvoices`) et les PDF locaux (`feepdfs`) relèvent de la sauvegarde complète.
 - `agencyjournal` conserve les mouvements horodatés, leur auteur, la séquence par mandat et les lignes équilibrées en centimes signés. Les soldes sont recalculés. La suppression d’un dossier avec journal entraîne son archivage. Les accès au portail ne sont pas rétablis par une récupération sélective.
 - Le bailleur peut également consulter son disponible et ses réservations et sélectionner un mois pour le PDF.
 - Avec MCP, commencer par `agency_summary`, puis `agency_directory` pour identifier les dossiers et les collaborateurs. `agency_records` liste les fiches et les mouvements sans messages, coordonnées ou références bancaires. `agency_unmatched_rents` liste les paiements rapprochables.
-- Avec le droit d’écriture, `create_rental_entity` crée un dossier bailleur vide et ouvre le premier exercice. Vérifier l’incidence sur l’abonnement et les doublons avant chaque création. `create_rental_record` ajoute un bien ou un bail simple en euros. `agency_import` accepte jusqu’à 500 actions dans une transaction. Utiliser les centimes et les points de base. Importer les contacts puis relire leurs identifiants avant les mandats. Les actions de journal restent réservées au propriétaire. Aucun outil ne transmet de virement ni ne publie d’annonce.
+- Avec le droit d’écriture, `create_rental_entity` crée un dossier bailleur vide et ouvre le premier exercice. Vérifier l’incidence sur l’abonnement et les doublons avant chaque création. `create_rental_record` ajoute un bien ou un bail simple en euros. `agency_import` accepte jusqu’à 500 actions dans une transaction. Utiliser les centimes et les points de base. Importer les contacts puis relire leurs identifiants avant les mandats. Les actions de journal restent réservées au propriétaire. Aucun outil ne transmet de virement. Pour les ventes, `saleTerms` attend `record`, `revision` (0 au départ), `amount`, `commission` en centimes et `date`.
+- `agency_routines` consulte ou remplace la liste des automatismes activés. `agency_automation` exécute les options activées pour le mois. `agency_message` écrit sur le portail, avec `requestFile` pour demander une pièce. `agency_channels` liste les modules disponibles. `agency_listing` distingue le brouillon IA (`draft`), la publication (`publish`) et le retrait (`withdraw`). Confirmer chaque transmission et vérifier le compte avant l’appel. Les secrets et le contenu des justificatifs ne transitent pas par ces outils.
+- Pour émettre un PDF local avec `agency_issue_fee`, passer `individual: true` et omettre `siren`.
 - `agency_month` liste les appels du mois et le reste dû en euros. `generate_rent_receipt` utilise l’identifiant d’appel pour produire une quittance dans la GED. Les nouveaux outils sont proposés aux comptes qui ont accès à une organisation professionnelle. Les droits du dossier sont vérifiés par les routes habituelles.
 - Le scénario public `/demo/agence` est accessible depuis `/fr/` lorsque les [démonstrations sont activées](pages-publiques.md). Les données sont fictives.
 
@@ -123,4 +233,4 @@ Les messages sont visibles sur le portail, y compris les échanges antérieurs a
 
 Le rapprochement des fonds détenus reste manuel. Faire contrôler le journal et les reprises par le professionnel comptable de l’agence, et tester le fichier SEPA auprès de la banque avant tout dépôt réel. La facturation et la comptabilité générale de l’agence restent distinctes du journal auxiliaire.
 
-Les échanges utilisent le portail. La synchronisation de boîte mail, le dépôt externe de justificatifs, la réservation publique de visites et l’envoi périodique automatique des comptes rendus restent à développer.
+Les échanges utilisent le portail. La synchronisation de boîte mail et l’envoi périodique automatique des comptes rendus restent à développer.

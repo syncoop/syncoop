@@ -123,6 +123,7 @@
   "delivery_notice": "This service is not an electronic registered letter, and its operator is not a qualified provider.",
   "delivery_footer": "You receive this email because a user of Syncoop sent you a document.",
   "deliverycode": "Your code",
+  "visitcode_text": "Enter this code to book your viewing and link it to your Syncoop account if you have one. It expires in 15 minutes.",
   "deliverycode_text": "Enter this code to confirm your answer. It is valid for 15 minutes.",
   "deliverycode_ignore": "If you did not ask for it, ignore this email.",
   "proof_deposit": "Proof of deposit",

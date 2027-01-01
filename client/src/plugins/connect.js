@@ -1,11 +1,28 @@
+function socialProviders (lang) {
+  const fr = lang === 'fr'
+  const pages = fr
+    ? { facebook: 'Page Facebook', instagram: 'Compte Instagram professionnel lié à une Page Facebook', linkedin: 'Organisation LinkedIn' }
+    : { facebook: 'Facebook Page', instagram: 'Professional Instagram account linked to a Facebook Page', linkedin: 'LinkedIn organisation' }
+  return Object.fromEntries(Object.entries(pages).map(([id, name]) => [id, {
+    help: name + (fr ? ' · Publication publique avec un jeton autorisé.' : ' · Public publishing with an authorised token.'),
+    account: name + (fr ? ' · Modèle facultatif avec [[title]], [[rent]] et [[text]].' : ' · Optional template with [[title]], [[rent]] and [[text]].'),
+    account_label: fr ? 'Identifiant numérique' : 'Numeric ID',
+    token: fr ? 'Jeton d’accès' : 'Access token', template: fr ? 'Modèle de publication' : 'Post template'
+  }]))
+}
+
 /** Texts about the external providers of a condominium or an SCI (online payments, electronic invoices), and the national register. */
 const en = {
   aiprovider: { providers: {
     help: 'AI providers charge the organisation account when connected, otherwise the configured global account.', remove: 'Disconnect the organisation AI account?',
     ...Object.fromEntries(Object.entries({ anthropicai: 'Anthropic', openai: 'OpenAI', mistral: 'Mistral AI' }).map(([id, name]) =>
-      [id, { help: 'Text generation with ' + name, account: 'Connect ' + name + ' for this organisation.', key: name + ' API key' }]))
+      [id, { help: 'Text generation and optional invoice reading with ' + name, account: 'Connect ' + name + ' for this organisation.', key: name + ' API key' }]))
   } },
-  listingfeed: { providers: { help: 'Rental listing distribution', remove: 'Disconnect the agency publishing account?' } },
+  listingfeed: { providers: {
+    socialshare: { help: 'Share manually or copy approved public text on your device.' },
+    ...socialProviders('en'),
+    listingexport: { help: 'Manage rental feeds by organisation. Optional default HTTPS gateway.', url: 'Default HTTPS gateway URL', key: 'API key' },
+    help: 'Listing distribution', remove: 'Disconnect the agency publishing account?' } },
   connector: {
     accounts: 'Providers',
     connect: 'Connect',
@@ -89,7 +106,7 @@ const en = {
     reasons: {
       TX_TVA_ERR: 'Wrong VAT rate', MONTANTTOTAL_ERR: 'Wrong total', CALCUL_ERR: 'Wrong calculation', NON_CONFORME: 'Missing legal information', DOUBLON: 'Already received', DEST_ERR: 'Not for us', TRANSAC_INC: 'Unknown transaction', EMMET_INC: 'Unknown supplier', CONTRAT_TERM: 'The contract is over', DOUBLE_FACT: 'Already invoiced', CMD_ERR: 'Wrong order number', ADR_ERR: 'Wrong billing address', REF_CT_ABSENT: 'Missing contract reference'
     },
-    states: { sending: 'Being sent', sent: 'Sent', delivered: 'Delivered', accepted: 'Accepted', disputed: 'Contested', refused: 'Refused', rejected: 'Rejected by the platform', failed: 'Not sent', received: 'To check', recorded: 'Recorded' },
+    states: { issued: 'PDF issued', sending: 'Being sent', sent: 'Sent', delivered: 'Delivered', accepted: 'Accepted', disputed: 'Contested', refused: 'Refused', rejected: 'Rejected by the platform', failed: 'Not sent', received: 'To check', recorded: 'Recorded' },
     file: 'Electronic invoice (data only, XML)',
     pdf: 'Electronic invoice (Factur-X, PDF)',
     send: 'Send the electronic invoice',
@@ -295,9 +312,13 @@ const fr = {
   aiprovider: { providers: {
     help: 'Les fournisseurs IA facturent le compte de l’organisation si connecté, sinon le compte global configuré.', remove: 'Déconnecter le compte IA de l’organisation ?',
     ...Object.fromEntries(Object.entries({ anthropicai: 'Anthropic', openai: 'OpenAI', mistral: 'Mistral AI' }).map(([id, name]) =>
-      [id, { help: 'Génération de texte avec ' + name, account: 'Connecter ' + name + ' pour cette organisation.', key: 'Clé API ' + name }]))
+      [id, { help: 'Rédaction et lecture facultative de factures avec ' + name, account: 'Connecter ' + name + ' pour cette organisation.', key: 'Clé API ' + name }]))
   } },
-  listingfeed: { providers: { help: 'Diffusion des annonces locatives', remove: 'Déconnecter le compte de diffusion de l’agence ?' } },
+  listingfeed: { providers: {
+    socialshare: { help: 'Partager manuellement ou copier le texte public sur votre appareil.' },
+    ...socialProviders('fr'),
+    listingexport: { help: 'Gérer les flux de location par organisation. Passerelle HTTPS globale facultative.', url: 'Adresse de la passerelle HTTPS globale', key: 'Clé API' },
+    help: 'Diffusion des annonces', remove: 'Déconnecter le compte de diffusion de l’agence ?' } },
   connector: {
     accounts: 'Prestataires',
     connect: 'Connecter',
@@ -381,7 +402,7 @@ const fr = {
     reasons: {
       TX_TVA_ERR: 'Taux de TVA erroné', MONTANTTOTAL_ERR: 'Montant total erroné', CALCUL_ERR: 'Erreur de calcul', NON_CONFORME: 'Mention légale manquante', DOUBLON: 'Déjà reçue', DEST_ERR: 'Erreur de destinataire', TRANSAC_INC: 'Transaction inconnue', EMMET_INC: 'Émetteur inconnu', CONTRAT_TERM: 'Contrat terminé', DOUBLE_FACT: 'Déjà facturé', CMD_ERR: 'Numéro de commande erroné', ADR_ERR: 'Adresse de facturation erronée', REF_CT_ABSENT: 'Référence de contrat manquante'
     },
-    states: { sending: 'En cours d\'envoi', sent: 'Envoyée', delivered: 'Remise', accepted: 'Acceptée', disputed: 'Contestée', refused: 'Refusée', rejected: 'Rejetée par la plateforme', failed: 'Non envoyée', received: 'À vérifier', recorded: 'Enregistrée' },
+    states: { issued: 'PDF émis', sending: 'En cours d\'envoi', sent: 'Envoyée', delivered: 'Remise', accepted: 'Acceptée', disputed: 'Contestée', refused: 'Refusée', rejected: 'Rejetée par la plateforme', failed: 'Non envoyée', received: 'À vérifier', recorded: 'Enregistrée' },
     file: 'Facture électronique (données seules, XML)',
     pdf: 'Facture électronique (Factur-X, PDF)',
     send: 'Envoyer la facture électronique',

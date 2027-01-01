@@ -24,7 +24,7 @@
               <div v-if="invoice.reason && isWrong(invoice)" class="text-error">{{ invoice.reason }}</div>
             </td>
             <td class="text-right text-no-wrap">
-              <v-btn v-if="invoice.reference" icon="mdi-download" size="small" variant="text" :title="$t('einvoice.read')" :disabled="sending" @click="read(invoice)"></v-btn>
+              <v-btn v-if="invoice.reference || invoice.state === 'issued'" icon="mdi-download" size="small" variant="text" :title="$t('einvoice.read')" :disabled="sending" @click="read(invoice)"></v-btn>
               <template v-if="canWrite && invoice.state === 'received'">
                 <v-btn v-if="!hoaid" icon="mdi-check" size="small" variant="text" color="success" :title="$t('einvoice.record')" :disabled="sending" @click="record(invoice)"></v-btn>
                 <v-btn icon="mdi-close" size="small" variant="text" color="error" :title="$t('einvoice.refuse')" :disabled="sending" @click="refuse(invoice)"></v-btn>
@@ -43,6 +43,7 @@
 
 <script>
 import ConnectorAccounts from '@/components/ConnectorAccounts.vue'
+import { feeFields } from './feeFields'
 import FormDialog from '@/components/FormDialog.vue'
 import MoneyValue from '@/components/MoneyValue.vue'
 import CondominiumService from '@/services/CondominiumService'
@@ -162,10 +163,7 @@ export default {
       this.openForm({
         title: this.$t('einvoice.fee.new'), text: this.$t('einvoice.fee.confirm'), button: this.$t('einvoice.fee.send'),
         values: { label: 'Honoraires de syndic', address: { country: 'FR' } },
-        fields: ['number', 'name', 'siren', 'address', 'label', 'from', 'to', 'duedate', 'amount', 'rate'].map(key => ({
-          key, label: this.$t('einvoice.fee.' + key), required: true,
-          type: ({ address: 'address', from: 'date', to: 'date', duedate: 'date', amount: 'money', rate: 'number' })[key] || 'text'
-        })),
+        fields: feeFields(this.$t),
         save: values => this.call('post', '/fees', values)
       })
     },

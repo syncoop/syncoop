@@ -92,7 +92,7 @@ for (const key of ['invoice', 'credit']) {
 }
 
 /** Electronic invoices sent to the tenants, and received from the suppliers. */
-export const INVOICE_STATES = ['sending', 'sent', 'delivered', 'accepted', 'disputed', 'refused', 'rejected', 'failed', 'received', 'recorded'];
+export const INVOICE_STATES = ['issued', 'sending', 'sent', 'delivered', 'accepted', 'disputed', 'refused', 'rejected', 'failed', 'received', 'recorded'];
 export const einvoices = new Store('einvoices', {
   direction: Joi.string().valid('in', 'out').required(),
   provider: text(50).required(),

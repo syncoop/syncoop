@@ -30,7 +30,7 @@ const getPath = ({ account }) => '/sms/' + encodeURIComponent(account);
 export default {
   ...service,
   kind: 'sms',
-  data: ['phone', 'message'],
+  data: ['phone', 'smsText'],
   name: 'OVHcloud',
   website: 'https://www.ovhcloud.com/fr/sms/',
   fields: [{ key: 'application' }, { key: 'secret', secret: true }, { key: 'consumer', secret: true }, { key: 'account' }, { key: 'sender', optional: true, max: 20 }],

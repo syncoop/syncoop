@@ -1,19 +1,45 @@
+import { socialSettings } from '../services/agencySocial.js';
+import { createLimiter } from './limits.js';
 import { subscribed } from '../services/subscriptions.js';
 import { RuleError } from '../services/errors.js';
 import { receiveFile } from './condominium/route.js';
 import { contract } from '../services/syndic/contract.js';
 import { officeContext, office, officeNavigation, officeSummary, assign, batch, previewMandates, search, saveRecord, history, incident, issue, propose, attachment, report } from '../services/office.js';
 import { sendError } from './errors.js';
-import { changeAgency, exportTransfers, invite, leaseDraft, listingAction, mandateDraft, monthlyFees, monthlyRentals, portal, preview, statement, unmatchedRents, workspace } from '../services/agency.js';
+import { socialPublication, destinationAction, shareFeed, sharedFeed, exportListings, publicVisit, configureVisits, configureRoutines, changeProvider, signedMandate, automateMonth, changeAgency, exportTransfers, issueAgencyFee, invite, leaseDraft, listingAction, mandateDraft, monthlyFees, monthlyRentals, portal, preview, statement, unmatchedRents, workspace } from '../services/agency.js';
 import { agencyProviders } from '../services/agencyProviders.js';
 import { Connectors } from '../services/connectors.js';
 
 export function officeRoutes(app, container) {
   const auth = container.get('authentication');
   const service = container.get('hoa');
+  const optionalSession = (req, res, next) => req.headers.authorization ? auth.authenticateAccessToken(req, res, next) : next();
+  const visit = sendCode => async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      res.json(await publicVisit(container, req.user, req.params.token, req.method === 'POST' ? req.body || {} : undefined, sendCode));
+    } catch {
+      res.status(400).json({ code: 'visit_unavailable' });
+    }
+  };
+  const limitVisits = limit => createLimiter({ minutes: 15, limit, key: () => [] });
+  app.get('/visits-public/:token', limitVisits(100), optionalSession, visit(false));
+  app.post('/visits-public/:token', limitVisits(10), optionalSession, visit(false));
+  app.post('/visits-public/:token/code', limitVisits(10),
+    createLimiter({ minutes: 15, limit: 3, shared: true, key: req => [typeof req.body?.email === 'string' && req.body.email.trim().toLowerCase()] }),
+    visit(true));
+  app.get('/listing-feeds/:token', createLimiter({ minutes: 15, limit: 60, key: () => [] }), async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+    try {
+      const feed = await sharedFeed(container, req.params.token);
+      res.type(feed.type).send(feed.content);
+    } catch {
+      res.sendStatus(404);
+    }
+  });
   const client = async (req, res) => {
     try {
-      const result = await portal(container, req.user, req.method === 'POST' ? req.body : undefined, req.params.report, req.params.month);
+      const result = await portal(container, req.user, req.method === 'POST' ? req.body : undefined, req.params.report, req.params.month, req.file);
       res.set('Cache-Control', 'no-store');
       if (result.content) return res.type(result.type).send(result.content);
       res.json(result);
@@ -24,7 +50,7 @@ export function officeRoutes(app, container) {
   app.get('/agency-portal', auth.authenticateAccessToken, client);
   app.get('/agency-portal/:report', auth.authenticateAccessToken, client);
   app.get('/agency-portal/:report/:month', auth.authenticateAccessToken, client);
-  app.post('/agency-portal', auth.authenticateAccessToken, client);
+  app.post('/agency-portal', auth.authenticateAccessToken, receiveFile, client);
   const route = (method, path, handler, owner = false, upload = false) => {
     const paths = ['/hoa/:hoaid/office' + path];
     if (!path || (path.startsWith('/record') && !path.endsWith('/agenda'))) paths.push('/hoa/:hoaid/visits/:condoid' + path);
@@ -63,18 +89,29 @@ export function officeRoutes(app, container) {
   route('get', '/agency/candidate/:key', leaseDraft);
   route('get', '/agency/summary', officeSummary);
   route('get', '/agency/:key/rents', unmatchedRents);
+  route('post', '/agency/:key/signed', signedMandate, true, true);
   route('get', '/agency/:key/draft', mandateDraft, true);
+  route('post', '/agency/visits', configureVisits, true);
+  route('post', '/agency/routines', configureRoutines, true);
+  route('post', '/agency/automation/:month', automateMonth, true);
   route('get', '/agency/month/:entity/:month', monthlyRentals);
   route('get', '/agency/fees/:month', monthlyFees);
+  route('post', '/agency/fees/:month/:mandate', issueAgencyFee, true);
   route('post', '/agency', changeAgency);
   route('post', '/agency/transfers', exportTransfers, true);
+  route('post', '/agency/destinations', destinationAction, true);
+  route('post', '/agency/export/:provider', shareFeed, true);
+  route('get', '/agency/export/:provider', exportListings, true);
+  route('get', '/agency/export/:provider/:format', exportListings, true);
+  route('post', '/agency/social-settings', socialSettings, true);
+  route('post', '/agency/social/:key', socialPublication, true);
   route('post', '/agency/listing/:key', listingAction, true);
   for (const kind of agencyProviders) {
     const accounts = new Connectors(kind, container);
     const path = '/agency/' + kind;
     route('get', path, ctx => accounts.getAll(ctx.hoa._id), true);
-    route('put', path + '/:provider', (ctx, body, { provider }) => accounts.save(ctx.hoa._id, provider, body), true);
-    route('delete', path + '/:provider', (ctx, body, { provider }) => accounts.remove(ctx.hoa._id, provider), true);
+    route('put', path + '/:provider', (ctx, body, { provider }) => changeProvider(ctx, kind, provider, () => accounts.save(ctx.hoa._id, provider, body)), true);
+    route('delete', path + '/:provider', (ctx, body, { provider }) => changeProvider(ctx, kind, provider, () => accounts.remove(ctx.hoa._id, provider)), true);
   }
   route('post', '/agency/invite', invite, true);
   route('post', '/agency/preview', preview, false, true);

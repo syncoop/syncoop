@@ -182,6 +182,74 @@ describe('Electronic invoices', () => {
   });
 
   describe('of an organisation', () => {
+    it('issues a closed rental mandate once and reconciles actual collections without changing cash', async () => {
+      const c = await createSCI();
+      const condo = c.condo._id;
+      const base = '/hoa/' + c.hoa._id;
+      const token = c.admin.token;
+      const request = (path, body, method = body ? 'POST' : 'GET') => api(method, base + path, { token, body });
+      const agency = (body, path = '') => request('/office/agency' + path, body);
+      const post = async (kind, data) => {
+        const res = await agency([{ kind, data }]);
+        expect(res.status, JSON.stringify(res.data)).to.equal(200);
+      };
+      expect((await request('/properties', { name: 'Agence', address, profile: 'professional', siren: SIREN })).status).to.equal(200);
+      expect((await request('/einvoices/accounts/superpdp', { client: 'c', secret: 's' }, 'PUT')).status).to.equal(200);
+      await post('settings', { brand: 'Agence', activities: ['management'] });
+      await post('contact', { condo, label: 'Client', email: 'client@example.org' });
+      const contact = (await agency()).data.rows[0]._id;
+      await post('mandate', { condo, property: c.property._id, contact, label: 'M1', date: '2024-01-01', end: '2099-12-31', basisPoints: 1000, vatRate: 2000 });
+      const mandate = (await agency()).data.rows.find(r => r.kind === 'mandate')._id;
+      await post('receipt', { mandate, date: '2024-01-10', label: 'Rent', amount: 120000, charges: 0 });
+      const fee = { number: 'AG1', fees: 12000, name: 'Client', address, siren: '732829320', duedate: NEXT + '-12-31' };
+      const path = '/fees/2024-01';
+      const issue = values => agency({ ...fee, ...values }, path + '/' + mandate);
+      expect((await issue()).status).to.equal(400);
+      await post('close', { mandate, month: '2024-01', sequence: 1, bank: 120000 });
+      expect((await issue({ fees: 10000 })).status).to.equal(400);
+      const sent = await issue();
+      expect(sent.status, JSON.stringify(sent.data)).to.equal(200);
+      expect((await issue({ number: 'AG2' })).status).to.equal(400);
+      const summary = async () => (await agency(undefined, path)).data[0];
+      const { invoice } = await summary();
+      expect(invoice.number).to.equal('AG1');
+      await context.db.collection('einvoices').updateOne({ _id: new ObjectId(invoice._id) }, { $set: { state: 'sent' } });
+      await post('collect', { mandate, date: '2024-02-01', amount: 12000, label: 'Bank' });
+      const collection = (await agency()).data.movements.find(m => m.kind === 'collect')._id;
+      const match = { invoice: invoice._id, collection, mandate, action: 'link' };
+      expect((await summary()).available).to.eql([collection]);
+      await post('matchFee', match);
+      expect((await summary()).available).to.eql([]);
+      expect((await summary()).invoice.matches).to.eql([{ collection, amount: 12000 }]);
+      expect((await agency([{ kind: 'matchFee', data: match }])).status).to.equal(400);
+      const reverse = { mandate, original: collection, label: 'Correction', date: '2024-02-02' };
+      expect((await agency([{ kind: 'reverse', data: reverse }])).status).to.equal(400);
+      await post('matchFee', { ...match, action: 'unlink' });
+      await post('reverse', reverse);
+      expect((await agency()).data.movements).to.have.length(3);
+      await post('serviceFee', { mandate, date: '2024-02-03', label: 'Visit', serviceRef: 'visit', amount: 12000 });
+      await post('close', { mandate, month: '2024-02', sequence: 4, bank: 120000 });
+      const individual = { ...fee, individual: true, number: 'AG2' };
+      const local = () => agency(individual, '/fees/2024-02/' + mandate);
+      expect((await local()).status).to.equal(400);
+      delete individual.siren;
+      const documents = container.get('document');
+      const original = documents.renderPDF;
+      const sentCount = platform.state.sent.length;
+      try {
+        documents.renderPDF = async html => {
+          expect(html).to.include('AG2').and.not.include('SIREN : undefined').and.not.include('40 €');
+          return createPDF('AG2');
+        };
+        const issued = await local();
+        expect(issued.data, JSON.stringify(issued.data)).to.include({ state: 'issued', number: 'AG2' });
+        expect((await local()).status).to.equal(400);
+        const pdf = await request('/einvoices/' + issued.data.invoice + '/file');
+        expect(pdf.data).to.match(/^%PDF/);
+        expect(platform.state.sent).to.have.length(sentCount);
+      } finally { documents.renderPDF = original; }
+    });
+
     it('keeps professional management fees and suppliers separate from the managed entity', async () => {
       const c = await createCondominium();
       const base = '/hoa/' + c.hoa._id;

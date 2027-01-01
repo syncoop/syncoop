@@ -4,7 +4,8 @@ mixin party({ name, address, siren }, vat)
   if address
     each line in [address.street, [address.postalcode, address.city].filter(Boolean).join(' ')].filter(Boolean)
       = '\n' + line
-  = '\nSIREN : ' + siren
+  if siren
+    = '\nSIREN : ' + siren
   if vat
     = '\nN° de TVA : ' + vat
 doctype html

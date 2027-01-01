@@ -8,6 +8,7 @@
           <v-alert v-else-if="kind === 'serviceFee'" class="mb-3" type="info" variant="tonal">{{ tr('Le montant TTC sera déduit du disponible. Le libellé apparaîtra sur le compte rendu du bailleur.', 'The gross amount reduces available funds. The label appears on the landlord statement.') }}</v-alert>
           <v-alert v-else-if="initial.mandate" class="mb-3" type="info" variant="tonal">{{ tr('Saisie manuelle du journal. Aucun ordre bancaire ne sera envoyé.', 'Manual entry. No bank transfer will be sent.') }}</v-alert>
           <v-alert v-if="kind === 'message'" class="mb-3" type="info">{{ tr('Message visible sur le portail client', 'Visible in the client portal') }}</v-alert>
+          <v-checkbox v-if="kind === 'message'" v-model="draft.requestFile" :label="tr('Demander un justificatif sur le portail', 'Request a document through the portal')" />
           <v-autocomplete v-if="payments.length" v-model="draft.operation" clearable :items="available" @update:model-value="match"
             :label="tr('Rapprocher un loyer déjà enregistré', 'Match a recorded rent')"
             :hint="tr('Uniquement pour les fonds reçus par l’agence.', 'Only for funds received by the agency.')" persistent-hint class="mb-3" />
@@ -16,6 +17,18 @@
             :hint="tr('Laisser vide si le loyer est déjà enregistré.', 'Leave blank if rent has already been recorded.')" persistent-hint class="mb-3" />
           <v-alert v-if="matched" type="info">{{ tr('Le rapprochement sera annulé. Le paiement du bail sera conservé.', 'This will unlink the payment and keep it on the lease.') }}</v-alert>
           <v-alert v-else-if="linked" type="warning">{{ tr('Cette extourne annulera aussi le paiement sur le bail.', 'This reversal will also offset the lease payment.') }}</v-alert>
+          <v-select v-if="kind === 'settings' && draft.activities?.includes('management')" v-model="draft.automation" multiple chips clearable
+            :items="automation" :label="tr('Traitements quotidiens facultatifs', 'Optional daily processing')" />
+          <v-expansion-panels v-if="kind === 'settings' && draft.activities?.includes('letting')" class="mb-4">
+            <v-expansion-panel :title="tr('Réservation publique de visites', 'Public viewing bookings')">
+              <v-expansion-panel-text>
+                <v-checkbox v-for="(label, option) in visitLabels" :key="option" v-model="visits[option]" hide-details :label="label" />
+                <v-text-field v-model.number="visits.duration" required type="number" min="5" max="240" :label="tr('Durée des nouvelles visites (min)', 'New viewing duration (min)')" />
+                <v-text-field v-model.number="visits.leadHours" required type="number" min="0" max="720" :label="tr('Délai minimum de réservation (h)', 'Minimum notice (hours)')" />
+                <v-textarea v-model="questions" rows="3" :label="tr('Questions obligatoires, une par ligne (5 max.)', 'Required questions, one per line (max 5)')" />
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
           <template v-for="field in fields" :key="field">
             <v-autocomplete v-if="choices[field]" v-model="draft[field]" :label="name(field)" :items="choices[field]" :multiple="field === 'activities'" />
             <v-textarea v-else-if="field === 'note'" v-model.trim="draft.note" maxlength="3000" :required="kind === 'message'" rows="3" :label="name(field)" />
@@ -33,7 +46,7 @@
   </v-dialog>
 </template>
 <script setup>
-import { reactive, computed } from 'vue'
+import { reactive, computed, ref } from 'vue'
 import { clean, today, options } from './officeText'
 import { useAgency, activities } from './agency'
 
@@ -67,7 +80,22 @@ const fields = {
   ...Object.fromEntries(['collect', 'expense', 'cost', 'opening'].map(k => [k, ['date', 'label', 'amount']])),
   settle: ['date', 'label'], cancel: ['label'], reverse: ['date', 'label']
 }[kind]
+const automation = computed(() => [
+  { value: 'receipts', title: tr('Quittances en GED hors envois du bail', 'File receipts unless sent by lease') },
+  { value: 'reports', title: tr('Annoncer les comptes rendus clôturés sur le portail', 'Notify portal users about closed statements') },
+  { value: 'arrears', title: tr('Tâches de suivi des retards', 'Arrears follow-up tasks') },
+  { value: 'renewals', title: tr('Tâches à 60 jours des échéances de mandat', 'Mandate expiry tasks 60 days ahead') }
+])
 const numeric = ['rent', 'basisPoints', 'vatRate', 'retention', 'amount', 'charges']
+const visits = reactive({ duration: 30, leadHours: 0, ...props.initial?.visits })
+const questions = ref(visits.questions?.join('\n') || '')
+const visitLabels = {
+  splitName: tr('Séparer prénom et nom', 'Separate first and last names'),
+  phone: tr('Exiger le téléphone', 'Require phone'),
+  verify: tr('Vérifier l’adresse par code hors connexion', 'Verify email by code when signed out'),
+  message: tr('Autoriser un message libre', 'Allow an optional message'),
+  automatic: tr('Confirmer automatiquement', 'Automatically confirm bookings')
+}
 const draft = reactive({ ...(fields.includes('date') && { date: today() }), ...(kind === 'receipt' && { charges: 0 }), ...props.initial })
 const title = ['receipt', 'expense', 'settle', 'collect'].includes(kind) ? name('reference') : kind === 'mandate' ? tr('Numéro de mandat', 'Mandate number') : name('label')
 const required = f => !['phone', 'color', 'vatRate', 'retention'].includes(f) && (f !== 'time' || kind === 'viewing') && !(kind === 'settings' && f === 'email')
@@ -83,6 +111,9 @@ const choices = computed(() => ({
 }))
 function submit () {
   const data = clean(draft)
+  if (kind === 'settings' && draft.activities.includes('letting')) {
+    data.visits = { ...visits, questions: questions.value.split('\n').map(q => q.trim()).filter(Boolean) }
+  }
   for (const field of numeric) {
     if (field in data) data[field] = Math.round(Number(data[field]) * 100)
   }

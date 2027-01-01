@@ -9,7 +9,7 @@
       <template v-if="!example && mandates.length">
         <v-text-field v-model="month" type="month" :max="today().slice(0, 7)" :label="tr('Mois du PDF et de la balance', 'Statement and trial balance month')" clearable hide-details density="compact" />
         <v-btn v-if="month" @click="exportBalance">{{ tr('Balance mensuelle', 'Monthly trial balance') }}</v-btn>
-        <AgencyFees v-if="month" :key="month" :hoa="hoa" :month="month" :mandates="mandates" />
+        <AgencyFees v-if="month" :owner="owner" :movements="movements" :key="month" :hoa="hoa" :month="month" :mandates="mandates" />
         <v-btn v-if="mandates.length > 1 && mandates.length <= 100" @click="emit('report', { _id: mandates.map(m => m._id).join(','), label: 'mandats' }, month)">{{ tr('PDF groupé interne', 'Internal combined PDF') }}</v-btn>
       </template>
       <v-btn variant="tonal" @click="exportRows">{{ tr('Exporter le journal', 'Export journal') }}</v-btn>
@@ -35,6 +35,8 @@
             <v-btn v-if="!example" variant="tonal" @click="emit('report', m, month)">PDF</v-btn>
             <template v-if="owner">
               <v-btn v-if="!example" @click="emit('draft', m)">{{ tr('Projet de mandat PDF', 'Draft mandate PDF') }}</v-btn>
+              <v-btn v-if="!example" @click="signed(m)">{{ tr('Archiver le mandat signé', 'File signed mandate') }}</v-btn>
+              <v-btn v-for="(file, index) in m.signed" :key="file.document" :to="'/condominium/' + m.condo + '/document/' + file.document">PDF · {{ index + 1 }}</v-btn>
               <v-btn @click="emit('edit', 'term', { mandate: m._id, previous: m.end, end: m.end })">{{ name('term') }}</v-btn>
               <v-btn v-if="!example && month && month < today().slice(0, 7) && month >= m.date.slice(0, 7) && (!m.closed || month > m.closed)" @click="closeMonth(m)">
                 {{ tr('Clôturer jusqu’à', 'Close through') }} {{ month }}
@@ -67,6 +69,7 @@
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>
+    <FormDialog ref="dialog" />
   </div>
 </template>
 <script setup>
@@ -74,10 +77,25 @@ import { computed, ref } from 'vue'
 import { csv, today } from './officeText'
 import { useAgency } from './agency'
 import AgencyTransfers from './AgencyTransfers.vue'
+import FormDialog from '@/components/FormDialog.vue'
+import api from '@/services/HOAService'
 import AgencyFees from './AgencyFees.vue'
 const props = defineProps({ hoa: String, mandates: Array, movements: Array, owner: Boolean, example: Boolean, describe: Function })
-const emit = defineEmits(['edit', 'save', 'report', 'draft'])
+const emit = defineEmits(['edit', 'save', 'report', 'draft', 'refresh'])
 const { tr, money, name, when } = useAgency()
+const dialog = ref()
+function signed (m) {
+  dialog.value.open({
+    title: m.label, button: tr('Archiver', 'Archive'),
+    fields: [{ key: 'file', type: 'file', accept: 'application/pdf', label: tr('Exemplaire signé · PDF', 'Signed copy · PDF'), required: true }],
+    save: ({ file }) => {
+      const data = new FormData()
+      data.append('file', Array.isArray(file) ? file[0] : file)
+      return api.office(props.hoa, '/agency/' + m._id + '/signed', data)
+    },
+    saved: () => emit('refresh')
+  })
+}
 const month = ref('')
 const balances = ['bank', 'available', 'pending', 'fees', 'collected', 'margin']
 const ready = computed(() => props.mandates.filter(m => m.transferable > 0).slice(0, 500))

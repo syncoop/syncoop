@@ -2,10 +2,17 @@
   <div class="mb-4">
     <div class="d-flex flex-wrap ga-2 align-center">
       <v-btn v-if="office.owner" variant="text" prepend-icon="mdi-cog" @click="edit('settings', office.agency)">{{ name('settings') }}</v-btn>
+      <template v-if="office.owner && office.write && tab === 'mandate' && office.agency.automation?.length && !office.example">
+        <v-text-field v-model="period" type="month" density="compact" hide-details :label="tr('Mois à traiter', 'Month to process')" />
+        <v-btn :disabled="busy || !period" @click="run(processPeriod)">{{ tr('Traiter le portefeuille', 'Process portfolio') }}</v-btn>
+        <span v-if="processed">{{ processed }}</span>
+      </template>
     </div>
     <v-alert v-if="error && !form" type="warning">{{ error }}</v-alert>
     <template v-if="data">
       <template v-if="office.owner && tab === 'listing'">
+        <AgencyDistribution v-if="data.channels?.some(c => c.id === 'listingexport')" :key="hoa" :hoa="hoa" :data="data" :error="error" :busy="busy" @execute="fn => run(async () => { await fn(); await load() })" />
+        <AgencySocialRules :key="'social-' + hoa" :channels="data.channels" :error="error" :busy="busy" @save="rule => run(async () => { await api.office(hoa, '/agency/social-settings', rule); await load() })" />
         <ConnectorAccounts v-for="kind in ['aiprovider', 'listingfeed']" :key="kind" :kind="kind" :hoaid="hoa" @change="run(load)" />
       </template>
       <v-alert v-if="!office.entities.length" variant="tonal">{{ tr('Ajoutez un premier dossier dans votre organisation.', 'Add a first entity to your organisation.') }}</v-alert>
@@ -36,7 +43,7 @@
         </template>
       </template>
       <v-alert v-if="token" closable type="info" @click:close="token = ''">{{ tr('Code personnel à transmettre au client par un canal sécurisé, valable 24 h', 'Share privately with the client, valid for 24 hours') }} <code class="text-break">{{ token }}</code></v-alert>
-      <AgencyLedger v-if="tab === 'mandate'" :hoa="hoa" :example="office.example" :mandates="shown" :movements="data.movements" :owner="office.owner" :describe="describe"
+      <AgencyLedger @refresh="run(load)" v-if="tab === 'mandate'" :hoa="hoa" :example="office.example" :mandates="shown" :movements="data.movements" :owner="office.owner" :describe="describe"
         @edit="edit" @save="save" @report="(m, month) => run(() => statement(m, hoa, month))"
         @draft="m => run(async () => downloadFile(await api.agencyMandate(hoa, m._id), m.label + '.pdf'))" />
       <div v-else-if="assigned && workload.length" class="d-flex flex-wrap ga-2 my-3">
@@ -44,10 +51,12 @@
           {{ item.name }} · {{ item.open }} {{ tr('en cours', 'active') }} · {{ item.late }} {{ tr('en retard', 'overdue') }}
         </v-chip>
       </div>
+      <AgencySales v-if="tab === 'sale' && active('sales') && shown.length" :hoa="hoa" :rows="shown" :write="office.write && !office.example" @refresh="run(load)" />
       <v-list v-if="tab !== 'mandate'" max-height="440">
         <v-list-item v-for="r in shown" :key="r._id" :title="[r.label, describe(r)].filter(Boolean).join(' · ')" :subtitle="r.note">
           <template #append>
-            <AgencyPublication v-if="tab === 'listing' && data.channels?.length" :hoa="hoa" :listing="r" :channels="data.channels" @refresh="run(load)" />
+            <v-btn v-if="tab === 'listing' && office.owner && r.stage === 'open' && !office.example" @click="visitListing = r">{{ tr('Visites publiques', 'Public viewings') }}</v-btn>
+            <AgencyPublication v-if="tab === 'listing' && (data.channels?.length || r.social?.length)" :hoa="hoa" :listing="r" :channels="data.channels" @refresh="run(load)" />
             <template v-if="tab === 'contact' && office.owner && condo">
               <v-btn v-for="lease in matchingLeases(r)" :key="lease._id" size="small" variant="text" @click="shareLease(r, lease)">
                 {{ name('tenant') }} · {{ lookup.get(lease.property) }} · {{ when(lease.startdate) }}
@@ -55,25 +64,46 @@
               <v-btn size="small" variant="text" @click="invite(r, false)">{{ tr('Inviter', 'Invite') }}</v-btn>
               <v-btn v-if="r.reader || r.expires" size="small" variant="text" @click="invite(r, true)">{{ tr('Révoquer', 'Revoke') }}</v-btn>
             </template>
+            <v-btn v-if="tab === 'message' && r.upload" size="small" :to="'/condominium/' + r.condo + '/document/' + r.upload.document">{{ tr('Justificatif', 'Attachment') }}</v-btn>
+            <v-chip v-else-if="tab === 'message' && r.requestFile">{{ tr('Pièce attendue', 'Awaiting document') }}</v-chip>
             <v-btn v-if="tab === 'message' && office.write" size="small" @click="edit('message', { contact: r.contact, condo: r.condo, label: r.label })">{{ tr('Répondre', 'Reply') }}</v-btn>
             <v-btn v-if="tab === 'candidate' && office.write && r.stage === 'accepted'" size="small" :to="{ path: '/condominium/' + r.condo + '/rentals', query: { agency: hoa, candidate: r._id } }">{{ tr('Préparer le bail', 'Prepare lease') }}</v-btn>
             <v-menu v-if="r.stage">
-              <template #activator="{ props }"><v-btn v-bind="props" :disabled="!office.write" size="small">{{ name(r.stage) }}</v-btn></template>
-              <v-list><v-list-item v-for="stage in data.stages?.[tab]" :key="stage" :disabled="stage === r.stage" :title="name(stage)" @click="save([{ kind: 'stage', data: { record: r._id, stage, previous: r.stage } }])" /></v-list>
+              <template #activator="{ props }"><v-btn v-bind="props" :disabled="!office.write" size="small">{{ name(r.stage === 'available' ? 'availableSlot' : r.stage) }}</v-btn></template>
+              <v-list><v-list-item v-for="stage in (r.stage === 'available' ? ['cancelled'] : data.stages?.[tab])" :key="stage" :disabled="stage === r.stage" :title="name(stage)" @click="save([{ kind: 'stage', data: { record: r._id, stage, previous: r.stage } }])" /></v-list>
             </v-menu>
           </template>
         </v-list-item>
       </v-list>
       <p v-if="!shown.length" class="text-medium-emphasis">{{ label('empty') }}</p>
+      <v-dialog :model-value="!!visitListing" max-width="570" @update:model-value="visitListing = null">
+        <v-card v-if="visitListing" :title="visitListing.label" class="pa-4">
+          <p>{{ tr('Toute personne ayant le lien voit le titre, le nom de l’agence et les horaires. Horaires locaux de l’agence.', 'Anyone with the link sees the title, agency and local times.') }}</p>
+          <template v-if="visitListing.bookingUrl">
+            <v-text-field readonly class="mt-3" :model-value="visitListing.bookingUrl" :label="tr('Lien à partager', 'Share link')" @focus="$event.target.select()" />
+            <v-btn :disabled="busy" @click="slots(true)">{{ tr('Révoquer le lien et retirer les créneaux libres', 'Revoke link and remove available slots') }}</v-btn>
+          </template>
+          <form class="mt-4" @submit.prevent="slots(false)">
+            <v-select v-model="personSlot" :items="office.members" item-value="id" item-title="name" :label="name('person')" />
+            <v-text-field v-model="dateSlot" type="date" required :min="today()" :label="name('date')" />
+            <v-text-field v-model="timeSlot" type="time" required :label="name('time')" />
+            <v-alert v-if="error" type="warning">{{ error }}</v-alert>
+            <v-btn type="submit" color="primary" :disabled="busy || !personSlot">{{ tr('Ouvrir le créneau', 'Open slot') }}</v-btn>
+            <v-btn variant="text" @click="visitListing = null">{{ tr('Fermer', 'Close') }}</v-btn>
+          </form>
+        </v-card>
+      </v-dialog>
       <v-divider class="my-4" />
     </template>
     <AgencyForm v-if="form" v-bind="form" :office="office" :rows="rows.filter(r => r.condo === (form.initial.condo || condo))" :properties="properties" :error="error" :busy="busy" @close="form = null; error = ''" @save="save" />
   </div>
 </template>
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/services/HOAService'
+import AgencySocialRules from './AgencySocialRules.vue'
+import AgencyDistribution from './AgencyDistribution.vue'
 import { useAgency, statement } from './agency'
 import { today, downloadFile } from './officeText'
 import AgencyForm from './AgencyForm.vue'
@@ -81,6 +111,7 @@ import AgencyLedger from './AgencyLedger.vue'
 import AgencyMonth from './AgencyMonth.vue'
 import AgencyPublication from './AgencyPublication.vue'
 import ConnectorAccounts from '@/components/ConnectorAccounts.vue'
+const AgencySales = defineAsyncComponent(() => import('./AgencySales.vue'))
 const props = defineProps({ office: Object, hoa: String })
 const emit = defineEmits(['refresh'])
 const { tr, name, label, money, when } = useAgency()
@@ -151,13 +182,41 @@ const lookup = computed(() => new Map([...rows.value, ...properties.value].map(r
 function describe (r) {
   return [props.office.entities.find(e => e.id === r.condo)?.name, lookup.value.get(r.contact), lookup.value.get(r.listing), lookup.value.get(r.property),
     props.office.members.find(m => m.id === r.person)?.name, r.email, r.phone, r.rent && money(r.rent), !r.balance && when(r.date || r.at), r.time,
-    r.origin, r.amount && money(r.amount), r.kind === 'message' && (r.incoming ? '←' : '→')].filter(Boolean).join(' · ')
+    r.duration && r.duration + ' min', r.accountLinked && tr('Compte Syncoop lié', 'Linked Syncoop account'),
+    r.publicBooking && !r.emailVerified && tr('Email non vérifié', 'Unverified email'), r.origin, r.amount && money(r.amount), r.kind === 'message' && (r.incoming ? '←' : '→')].filter(Boolean).join(' · ')
 }
 const shown = computed(() => byKind(tab.value)
   .filter(r => !onlyOpen.value || r.kind !== 'task' || r.stage === 'open')
   .filter(r => (!person.value || !assigned.value || r.person === person.value) && (alertKind.value !== r.kind || priority[r.kind](r)))
   .filter(r => [r.label, describe(r), r.note].join(' ').toLowerCase().includes(search.value?.toLowerCase() || ''))
   .sort((a, b) => assigned.value ? (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')) : b.at.localeCompare(a.at)))
+const visitListing = ref(null)
+const personSlot = ref()
+const dateSlot = ref('')
+const timeSlot = ref('')
+function slots (revoke) {
+  const listing = visitListing.value._id
+  if (revoke && !window.confirm(tr('Révoquer ce lien ? Les réservations sont conservées.', 'Revoke link? Existing bookings will be kept.'))) return
+  run(async () => {
+    const action = revoke ? { kind: 'revokeSlots', data: { listing } } : {
+      kind: 'openSlot', data: { listing, person: personSlot.value, date: dateSlot.value, time: timeSlot.value }
+    }
+    await api.office(props.hoa, '/agency', [action])
+    await load()
+    visitListing.value = data.value.rows.find(r => r._id === listing)
+    timeSlot.value = ''
+  })
+}
+const period = ref(new Date().toISOString().slice(0, 7))
+const processed = ref('')
+async function processPeriod () {
+  if (!window.confirm(tr('Lancer les traitements activés sur tous les dossiers du mois, y compris les avis sur le portail ?', 'Run enabled routines for all files this month, including portal notices?'))) return
+  processed.value = ''
+  const result = await api.office(props.hoa, '/agency/automation/' + period.value, {})
+  processed.value = [period.value, tr('Quittances', 'Receipts') + ' ' + result.receipts, tr('Avis', 'Notices') + ' ' + result.reports,
+    tr('Tâches', 'Tasks') + ' ' + (result.renewals + result.arrears)].join(' · ')
+  await load()
+}
 async function run (fn) {
   if (busy.value) return
   busy.value = true

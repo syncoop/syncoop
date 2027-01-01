@@ -22,9 +22,9 @@ export class Connectors {
   }
 
   /** A module which is off is only shown when it is connected. */
-  async getAll(owner) {
+  async getAll(owner, includeLocal = false) {
     const known = new Map((await connectors.getAll(owner, { kind: this.kind })).map((item) => [item.provider, item]));
-    const states = (await this.modules.getStates(this.kind)).filter(({ module, off }) => !off || known.has(module.id));
+    const states = (await this.modules.getStates(this.kind)).filter(({ module, off }) => (includeLocal || !module.localAccount) && (!off || known.has(module.id)));
     const others = new Map(await Promise.all(states.map(async ({ module }) => [module.id, await this.getShared(owner, module)])));
     return states.map(({ module, off }) => {
       const { id: provider, name, website, description, fields, isTest, methods, qualified } = module;
@@ -42,12 +42,16 @@ export class Connectors {
   // Never fall back to another account when the organisation's key is broken.
   async availableAccounts(owner) {
     const available = [];
-    for (const account of await this.getAll(owner)) {
+    for (const account of await this.getAll(owner, true)) {
       if (account.off || account.broken) continue;
       const module = this.modules.find(this.kind, account.provider);
+      if (module.localAccount) {
+        available.push({ module, kind: this.kind, global: false, test: false, credentials: () => module.localAccount(owner) });
+        continue;
+      }
       const global = !account.connected && module.globalAccount?.(getSettings(module.id));
       if (account.connected || global) available.push({
-        module, kind: this.kind, global: !!global, test: !!(global ? global.test : account.test),
+        module, kind: this.kind, connected: account.connected, global: !!global, test: !!(global ? global.test : account.test),
         credentials: () => global || this.getCredentials(owner, module.id)
       });
     }
@@ -77,11 +81,15 @@ export class Connectors {
       return null;
     }
     const target = await this.modules.check(this.kind, provider);
+    if (target.localAccount) throw new InvalidRequestError('Local feeds have no connector credentials.');
     const [previous] = await connectors.getAll(owner, { kind: this.kind, provider });
     const known = previous ? decrypt(previous.credentials) : await this.getShared(owner, target);
     const credentials = { test: values.test === true };
-    for (const { key, optional, live, max = 1000 } of target.fields) {
+    for (const { key, optional, live, boundTo, max = 1000 } of target.fields) {
       // A secret which is not given again stays the same. Some fields are only for a real account
+      if (boundTo && known && !String(values[key] ?? '').trim() && values[boundTo] && values[boundTo] !== known[boundTo]) {
+        throw new RuleError('module_secret', 'Enter the key again for another destination.');
+      }
       credentials[key] = String(values[key] ?? '').trim().slice(0, max) || known?.[key];
       if (!credentials[key] && !optional && !(live && credentials.test)) {
         throw new InvalidRequestError('The field `' + key + '` is missing.');

@@ -19,6 +19,7 @@ export const getSchedule = () => [
   { name: 'sci', hours: 12 },
   { name: 'legalrates', hours: 24 },
   // These ones do nothing without an active module. The banks accept a few readings a day
+  { name: 'social', hours: 5 / 60 },
   { name: 'pictures', hours: 1 },
   { name: 'bank', hours: 8 },
   { name: 'drives', hours: 1 },

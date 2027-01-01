@@ -47,7 +47,7 @@ const showExercise = ({ _id, label, fromdate, todate, state }) => ({ _id, label,
 const agencyPath = organisation => '/hoa/' + organisation + '/office/agency';
 // Keep the write allowlist explicit. Required fields and validation live in the agency API.
 const agencyRecords = ['contact', 'mandate', 'task', 'listing', 'candidate', 'prospect', 'viewing', 'intervention', 'sale'];
-const agencyKinds = [...agencyRecords, 'opening', 'receipt', 'expense', 'serviceFee', 'cost', 'reverse', 'reserve', 'cancel', 'stage', 'collect', 'settle', 'term'];
+const agencyKinds = [...agencyRecords, 'openSlot', 'revokeSlots', 'saleTerms', 'opening', 'receipt', 'expense', 'serviceFee', 'matchFee', 'close', 'cost', 'reverse', 'reserve', 'cancel', 'stage', 'collect', 'settle', 'term'];
 const agencyAction = z.discriminatedUnion('kind', agencyKinds.map(kind => {
   const fields = Object.entries(schemas[kind].describe().keys).map(([field, rule]) => {
     const type = rule.type === 'number' ? z.number().int() : z.string();
@@ -87,14 +87,98 @@ export const tools = [
       const { rows, properties, movements, rentals, stages } = await api.get(agencyPath(organisation));
       const list = { property: properties, movement: movements, lease: rentals }[kind] || rows.filter(r => r.kind === kind);
       return page(list.filter(r => !entity || r.condo === entity).map(r => ({
-        _id: r._id, entity: r.condo, kind: r.kind || kind, property: r.property, lease: r.lease, mandate: r.mandate,
+        _id: r._id, entity: r.condo, kind: r.kind || kind, transaction: r.transaction, property: r.property, lease: r.lease, mandate: r.mandate,
         label: kind === 'movement' ? undefined : r.label, date: r.date || getDay(r.startdate), end: r.end,
-        balance: r.balance, amount: r.amount, charges: r.charges, stage: r.stage, operation: r.operation, original: r.original,
+        balance: r.balance, amount: r.amount, commission: r.commission, revision: r.revision, charges: r.charges, stage: r.stage, operation: r.operation, original: r.original,
         transferable: r.transferable, retention: r.retention, basisPoints: r.basisPoints, vatRate: r.vatRate,
-        feeNet: r.feeNet, feeVat: r.feeVat, lines: r.lines, reservation: r.reservation, closed: r.closed,
-        person: r.person, listing: r.listing, contactId: r.contact, time: r.time, stages: stages[kind], rent: r.rent
+        sequence: r.sequence, feeNet: r.feeNet, feeVat: r.feeVat, lines: r.lines, reservation: r.reservation, closed: r.closed,
+        bookingUrl: r.bookingUrl, signedDocuments: r.signed?.map(s => s.document), publications: r.publications?.map(({ provider, published, test, global }) => ({ provider, published, test, global })),
+        person: r.person, listing: r.listing, contactId: r.contact, time: r.time, duration: r.duration, accountLinked: r.accountLinked, emailVerified: r.emailVerified, stages: stages[kind], rent: r.rent
       })), args);
     }
+  },
+  {
+    name: 'agency_visit_settings', title: 'Review or change public viewing settings', agency: true, scope: 'write', external: true,
+    description: 'Omit visits to review. After owner confirmation replace all viewing settings. Duration in minutes for new slots (default 30), minimum notice in hours (default 0). All switches default off. Questions require an answer.',
+    input: { organisation: objectid, visits: z.object({
+      splitName: z.boolean().optional(), phone: z.boolean().optional(), verify: z.boolean().optional(),
+      message: z.boolean().optional(), automatic: z.boolean().optional(), duration: z.number().int().min(5).max(240).optional(),
+      leadHours: z.number().int().min(0).max(720).optional(), questions: z.array(z.string().max(160)).max(5).optional()
+    }).optional() },
+    run: async ({ organisation, visits }, api) => {
+      if (visits) return api.post(agencyPath(organisation) + '/visits', { visits });
+      const { agency } = await api.get('/hoa/' + organisation + '/office');
+      return { visits: agency?.visits || {} };
+    }
+  },
+  {
+    name: 'agency_routines', title: 'Review or change agency routines', agency: true, scope: 'write', external: true,
+    description: 'Omit enabled to review. After explicit owner confirmation pass the complete list to enable, or [] to stop all. Reports post notices on the portal. Other settings are preserved.',
+    input: { organisation: objectid, enabled: z.array(z.enum(['reports', 'receipts', 'renewals', 'arrears'])).optional() },
+    run: async ({ organisation, enabled }, api) => {
+      if (enabled) return api.post(agencyPath(organisation) + '/routines', { enabled });
+      const { agency } = await api.get('/hoa/' + organisation + '/office');
+      return { enabled: agency?.automation || [] };
+    }
+  },
+  {
+    name: 'agency_automation', agency: true, external: true, scope: 'write', title: 'Run enabled monthly agency actions',
+    description: 'Run the previously enabled routines for all managed files in the organisation. May generate receipts, create tasks and post closed statement notices on the client portal. Confirm the month first.',
+    input: { organisation: objectid, month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) },
+    run: ({ organisation, month }, api) => api.post(agencyPath(organisation) + '/automation/' + month, {})
+  },
+  {
+    name: 'agency_message', agency: true, scope: 'write', external: true, title: 'Post a client portal message',
+    description: 'Visible to the invited contact, including when invited later. Confirm recipient and text first. requestFile allows one supporting document through the portal.',
+    input: { organisation: objectid, entity, contact: objectid, label: z.string().max(160), note: z.string().max(3000), requestFile: z.boolean().optional() },
+    run: ({ organisation, entity, ...message }, api) => api.post(agencyPath(organisation), [{ kind: 'message', data: { ...message, condo: entity } }])
+  },
+  {
+    name: 'agency_channels', agency: true, title: 'List available agency providers',
+    description: 'List available drafting and publication modules and their account scope without credentials.',
+    input: { organisation: objectid },
+    run: async ({ organisation }, api) => (await api.get(agencyPath(organisation))).channels
+  },
+  {
+    name: 'agency_social_settings', agency: true, external: true, scope: 'write', title: 'Set rental social automation',
+    description: 'Read agency_channels first. Confirm the network, account and rule explicitly. Saving cancels outstanding automated drafts and schedules on that network. Main feed approval triggers review, immediate automatic publishing or the next daily time in the channel time zone. remove authorises deletion on listing closure.',
+    input: { organisation: objectid, provider: z.enum(['facebook', 'instagram', 'linkedin']), destination: z.string(),
+      mode: z.enum(['manual', 'review', 'automatic', 'scheduled']), transaction: z.literal('rent'),
+      time: z.string().optional(), template: z.string().max(700).optional(), photo: z.boolean(), visits: z.boolean(), remove: z.boolean() },
+    run: ({ organisation, ...body }, api) => api.post(agencyPath(organisation) + '/social-settings', body)
+  },
+  {
+    name: 'agency_social', agency: true, external: true, scope: 'write', title: 'Manage rental social posts',
+    description: 'List the current post per network for one rental. Use agency_channels to find the connected provider and destination account. Confirm the exact public text, account, Instagram photo and time before send, schedule or approve. Review saves without sending. Approve uses the saved text. Use revision from list for existing posts. Cancel never removes a published post. Confirm remove for remote deletion. Use removed only after manual removal. Never retry an uncertain post without checking the network.',
+    input: { organisation: objectid, listing: objectid, action: z.enum(['list', 'review', 'send', 'schedule', 'approve', 'cancel', 'remove', 'removed']),
+      provider: z.string().optional(), destination: z.string().optional(), text: z.string().max(3000).optional(),
+      photo: z.string().optional(), revision: z.string().optional(), due: z.iso.datetime().optional() },
+    run: async ({ organisation, listing, action, ...body }, api) => {
+      const base = agencyPath(organisation);
+      if (action === 'list') return (await api.get(base)).rows.find(r => r.kind === 'listing' && r._id === listing)?.social || [];
+      return api.post(base + '/social/' + listing, { action, ...body });
+    }
+  },
+  {
+    name: 'agency_destination', agency: true, external: true, scope: 'write', title: 'Manage rental listing destinations',
+    description: 'Owner approval required. Create a named rental feed. all=true mirrors the approved listingexport selections. Kyero and Green-Acres need an account. Configure authenticated HTTPS credentials in the secure agency UI only. Use provider from agency_channels to pause, resume or remove.',
+    input: { organisation: objectid, action: z.enum(['create', 'pause', 'resume', 'remove']), provider: z.string().optional(),
+      adapter: z.enum(['generic', 'kyero', 'greenacres']).optional(), name: z.string().optional(), all: z.boolean().optional(), account: z.string().optional() },
+    run: ({ organisation, ...body }, api) => api.post(agencyPath(organisation) + '/destinations', body)
+  },
+  {
+    name: 'agency_feed_link', agency: true, external: true, scope: 'write', title: 'Share or revoke a listing feed',
+    description: 'Owner only. Confirm first. Choose a supported format from agency_channels (default xml). Share creates or replaces a private live feed path relative to the API base, for all staged listings of this organisation and provider. Only give the path to the authorised portal. Revoking stops access without deleting listings at the portal.',
+    input: { organisation: objectid, provider: z.string().regex(/^[a-z][a-z0-9]*$/), action: z.enum(['share', 'revoke']), format: z.enum(['xml', 'json']).optional() },
+    run: ({ organisation, provider, action, format }, api) => api.post(agencyPath(organisation) + '/export/' + provider, { [action]: true, format })
+  },
+  {
+    name: 'agency_listing', agency: true, external: true, scope: 'write', title: 'Draft, publish or withdraw a listing',
+    description: 'Rentals only. Confirm provider, account and text before sending. Publishing to listingexport also triggers configured social rules and updates destinations with all=true. Confirm the affected channels first. Use agency_channels for provider, global and test. For propertyDetails channels send property with fees and charges in cents, payer 0 owner, 1 tenant, 2 both. For exportFeed channels publish only stages the listing in the local feed. Draft sends text to AI and never publishes. Publish and withdraw require separate explicit approval.',
+    input: { organisation: objectid, listing: objectid, action: z.enum(['draft', 'publish', 'withdraw']), provider: z.string(), global: z.boolean(), test: z.boolean(), text: z.string().max(3000).optional(),
+      property: z.object({ province: z.string().optional(), city: z.string(), postalCode: z.string(), type: z.enum(['house', 'apartment']), area: z.number(), rooms: z.number().int(),
+        furnished: z.boolean(), charges: z.number().int(), fees: z.number().int(), payer: z.number().int(), included: z.boolean(), photo: z.string().optional() }).optional() },
+    run: ({ organisation, listing, ...body }, api) => api.post(agencyPath(organisation) + '/listing/' + listing, body)
   },
   {
     name: 'agency_fees', title: 'Monthly agency fee summary', agency: true,
@@ -104,6 +188,13 @@ export const tools = [
       const rows = await api.get(agencyPath(organisation) + '/fees/' + month);
       return page(rows.filter(r => !entity || r.entity === entity), args);
     }
+  },
+  {
+    name: 'agency_issue_fee', external: true, title: 'Send a management fee invoice', agency: true, scope: 'write',
+    description: 'Sends an electronic invoice to the platform with a SIREN. For a private customer set individual=true and omit siren to issue a local PDF without sending. Confirm the buyer, number, due date and gross cents with the user first. Requires a billable closed month from agency_fees. Match a collection via agency_import matchFee with action link or unlink.',
+    input: { organisation: objectid, mandate: objectid, month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), fees: z.number().int().positive(),
+      number: z.string(), duedate: z.string(), name: z.string(), individual: z.boolean().optional(), siren: z.string().optional(), address: z.object({ street: z.string(), city: z.string(), postalcode: z.string(), country: z.literal('FR') }) },
+    run: async ({ organisation, mandate, month, ...body }, api) => api.post(agencyPath(organisation) + '/fees/' + month + '/' + mandate, body)
   },
   {
     name: 'agency_month', title: 'Monthly agency rent controls', agency: true,
@@ -125,7 +216,7 @@ export const tools = [
   },
   {
     name: 'agency_import', title: 'Record agency data', scope: 'write', agency: true,
-    description: 'Confirm with the user before posting. Atomic batch for one agency. condo is the entity ID. EUR cents, rates in basis points. A receipt with lease creates a rent unless operation is also supplied to match an existing payment. Without lease it only posts to the journal. Use unique bank references as receipt labels. Only record settle and collect after bank confirmation. No transfers.',
+    description: 'Confirm with the user before posting. Atomic batch for one agency. condo is the entity ID. EUR cents, rates in basis points. A receipt with lease creates a rent unless operation is also supplied to match an existing payment. Without lease it only posts to the journal. openSlot needs listing, person, date and time (HH:mm), then get bookingUrl from agency_records. revokeSlots takes listing. Use unique bank references as receipt labels. Only record settle and collect after bank confirmation. Closing a month is irreversible: confirm the last sequence and bank balance first. No transfers.',
     input: { organisation: objectid, actions: z.array(agencyAction).min(1).max(500) },
     run: async ({ organisation, actions }, api) => api.post(agencyPath(organisation), actions)
   },

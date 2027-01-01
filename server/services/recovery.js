@@ -15,6 +15,7 @@ const unzip = promisify(gunzip);
 const owned = new Set(('accountingaccounts accountingentries accountingexercices accountingnumbers assemblies governance resolutiontemplates budgets documents estates estatesets expensecategories expenseReviews expenses fundraisings messages sharekeys tasks votedbudgets bankaccounts bankrules bankstatements banktransactions contracts estateprices estatesales events fundings latefees letters lettertemplates logentries matters meterreadings meters polls reminders sciassets sciassociates scibuildings sciclosings scigains sciinspections scileaseletters scileases sciloans scioperations sciproperties scirentcalls sciseasons scisharemoves scitaxyears scivatreturns sepabatches sepacreditors sepamandates suppliers worksfundrecords worksplans postersettings obligations officerecords').split(' '));
 owned.add('agencyrecords');
 owned.add('agencyjournal');
+owned.add('agencybills');
 const check = (ok) => {
   if (!ok) throw new RuleError('backup_conflict', 'Snapshot unavailable, incomplete or in conflict with current data.');
 };
@@ -85,6 +86,9 @@ export function recover(name, hoaid, confirmation, apply = false) {
         for (const row of restore) {
           delete row.reader;
           delete row.secret;
+          delete row.bookingToken;
+          delete row.bookedBy;
+          if (row.kind === 'viewing' && row.stage === 'available') row.stage = 'cancelled';
           delete row.expires;
         }
       }

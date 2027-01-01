@@ -31,11 +31,11 @@ export default class AssistantService {
 
   createServer({ authInfo }) {
     const server = new McpServer({ name: 'syncoop', title: 'Syncoop', version: '1.0.0', websiteUrl: config.websiteRoot }, { instructions: INSTRUCTIONS });
-    for (const { name, title, description, input = {}, scope, idempotent = false, agency, run } of tools) {
+    for (const { name, title, description, input = {}, scope, idempotent = false, external = false, agency, run } of tools) {
       if (agency && !authInfo.extra.agency) continue;
       server.registerTool(name, {
         title, description, inputSchema: z.object(input),
-        annotations: { readOnlyHint: !scope, destructiveHint: false, idempotentHint: !scope || idempotent, openWorldHint: false },
+        annotations: { readOnlyHint: !scope, destructiveHint: external, idempotentHint: !scope || idempotent, openWorldHint: external },
         ...(scope && { scopeChallenge: requireScopes('read', scope) })
       }, async (args) => this.run(name, () => run(args, this.getApi(authInfo, !!scope))));
     }

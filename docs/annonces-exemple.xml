@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<syncoopRentals version="1">
+  <listing>
+    <transaction>rent</transaction>
+    <account>demo</account>
+    <reference>0123456789abcdef01234567</reference>
+    <title>Appartement deux pièces</title>
+    <description>Exemple fictif pour validation du flux.</description>
+    <location>
+      <country>FR</country>
+      <postalCode>06000</postalCode>
+      <city>Nice</city>
+    </location>
+    <property>
+      <type>apartment</type>
+      <areaM2>42.5</areaM2>
+      <rooms>2</rooms>
+      <furnished>false</furnished>
+      <photo>https://example.org/photo.jpg</photo>
+    </property>
+    <price>
+      <currency>EUR</currency>
+      <monthlyRentCents>98575</monthlyRentCents>
+      <chargesCents>5500</chargesCents>
+      <included>true</included>
+      <feesCents>29000</feesCents>
+      <payer>2</payer>
+      <monthlyRentExcludingChargesCents>93075</monthlyRentExcludingChargesCents>
+      <feesIncluded>true</feesIncluded>
+    </price>
+  </listing>
+</syncoopRentals>

@@ -3,6 +3,7 @@ import api from '@/services/HOAService'
 
 export const activities = ['syndic', 'management', 'letting', 'sales']
 const names = {
+  availableSlot: ['Créneau libre', 'Available slot'],
   serviceFee: ['Honoraires ponctuels', 'One-off fee'], serviceRef: ['Référence unique de la prestation', 'Unique service reference'],
   term: ['Renouveler ou résilier', 'Renew or terminate'],
   sales: ['Transaction immobilière', 'Property sales'], sale: ['Ventes', 'Sales'], prospect: ['Prospects', 'Leads'],

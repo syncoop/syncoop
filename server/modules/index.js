@@ -1,3 +1,8 @@
+import socialshare from './socialshare/index.js';
+import facebook from './facebook/index.js';
+import instagram from './instagram/index.js';
+import linkedin from './linkedin/index.js';
+import listingexport from './listingexport/index.js';
 import anah from './anah/index.js';
 import ar24 from './ar24/index.js';
 import b2brouter from './b2brouter/index.js';
@@ -65,7 +70,7 @@ import yousign from './yousign/index.js';
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
-  anthropicai, openai, mistral,
+  anthropicai, openai, mistral, listingexport, socialshare, facebook, instagram, linkedin,
   digiposte, cecurity, commune, georisques, dpe, cadastre, urbanisme, proximite, rentpeers, loyers, dvf, notairesinsee, buildingprices, rentalyield,
   ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, mistralinvoice, openaiinvoice, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, caldavserver
 ].map(checkModule);

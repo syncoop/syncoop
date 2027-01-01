@@ -6,7 +6,7 @@ import { createHttp, refuse } from './http.js';
 export function aiProvider(service, defaultModel, { check, generate, extract }) {
   const model = () => getSettings(service.id).model || defaultModel;
   return {
-    ...service, kind: 'aiprovider', data: ['message'], isDefault: () => false, isTest: () => false,
+    ...service, kind: 'aiprovider', data: ['aiInput'], isDefault: () => false, isTest: () => false,
     fields: [{ key: 'key', secret: true }],
     settings: [{ key: 'key', secret: true, optional: true }, { key: 'model', value: defaultModel, pattern: /^[\w][\w.-]{0,127}$/ }],
     globalAccount: ({ key }) => key ? { key } : undefined,

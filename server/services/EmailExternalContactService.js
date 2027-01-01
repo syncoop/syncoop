@@ -143,6 +143,10 @@ export default class EmailExternalContactService {
     return this.send(recipient.email, 'delivery', { ...locals, user: { contact: { firstname: recipient.firstname || recipient.company } }, link: config.websiteRoot + '/delivery/' + token }, language);
   }
 
+  sendVisitCode(email, code, language) {
+    return this.send(email, 'deliverycode', { code, visit: true, user: { contact: {} } }, language);
+  }
+
   sendDeliveryCode(recipient, code, language) {
     return this.send(recipient.email, 'deliverycode', { code, user: { contact: { firstname: recipient.firstname || recipient.company } } }, language);
   }

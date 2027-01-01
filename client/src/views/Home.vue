@@ -30,7 +30,6 @@
           <ul class="features">
             <li v-for="(feature, index) in $tm('home.' + kind + '.features')" :key="index"><v-icon color="primary" size="20" icon="mdi-check"></v-icon><span>{{ $rt(feature) }}</span></li>
           </ul>
-          <a v-if="kind === 'agency' && $i18n.locale.startsWith('fr')" class="d-inline-block mt-4" href="/fr/#agence">{{ $t('home.explore') }}</a>
         </v-card-text>
       </v-card>
     </div>
@@ -82,7 +81,7 @@ export default {
     broken: [],
     blinking: undefined, // Until a brick is broken
     playing: false,
-    kinds: { condo: 'mdi-home-city', sci: 'mdi-domain', owner: 'mdi-sofa', agency: 'mdi-briefcase-outline' },
+    kinds: { condo: 'mdi-home-city', sci: 'mdi-domain', owner: 'mdi-sofa', agent: 'mdi-account-tie-outline', agency: 'mdi-briefcase-outline' },
     both: {
       bank: 'mdi-bank',
       invoice: 'mdi-receipt-text',
@@ -143,6 +142,7 @@ export default {
 
 <style lang="scss" scoped>
 .home {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -246,16 +246,37 @@ export default {
 }
 
 .kinds {
-  container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
+
+  .v-card-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
-/* Three 330px cards and two 24px gaps fit, but a fourth card does not. */
-@container (1038px <= width < 1392px) {
-  .kinds > :last-child {
-    grid-column: 2;
+@container (width >= 684px) {
+  .kinds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kinds > :nth-child(3) {
+    grid-column: span 2;
+  }
+}
+
+@container (width >= 1038px) {
+  .kinds {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .kinds > * {
+    grid-column: span 2;
+  }
+
+  .kinds > :nth-last-child(-n + 2) {
+    grid-column: span 3;
   }
 }
 

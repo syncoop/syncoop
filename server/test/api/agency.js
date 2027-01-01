@@ -1,3 +1,4 @@
+import { createPDF } from '../pdf.js';
 import { expect } from 'chai';
 import { createSCI, YEAR } from '../sci.js';
 import { api, createUser, localDay } from '../helpers.js';
@@ -124,6 +125,64 @@ describe('Agency', () => {
     expect((await call(undefined, '/' + mandate + '/report')).status).to.equal(200);
   });
 
+  it('creates one renewal reminder per mandate end date across repeated job runs', async () => {
+    const { default: container } = await import('../../container.js');
+    const { processAgencies } = await import('../../services/agencyAutomation.js');
+    const end = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    await post('term', { mandate, previous: '2099-12-31', end, label: 'New term' });
+    await post('settings', { brand: 'Agence', activities: ['management'], automation: ['renewals'] });
+    await processAgencies(container);
+    await processAgencies(container);
+    const tasks = (await call()).data.rows.filter(r => r.kind === 'task');
+    expect(tasks).to.have.length(1);
+    expect(tasks[0]).to.include({ date: end, person: c.admin._id, stage: 'open' });
+  });
+
+  it('runs only opted-in routines and never reposts a closed statement', async () => {
+    const run = async () => (await call({}, '/automation/2024-01')).data;
+    const contact = (await call()).data.rows.find(r => r.kind === 'contact')._id;
+    const portal = body => api(body ? 'POST' : 'GET', '/agency-portal', { token: c.associate.token, body });
+    await portal((await call({ contact }, '/invite')).data);
+    await post('close', { mandate, month: '2024-01', sequence: 0, bank: 0 });
+    expect((await run()).reports).to.equal(0);
+    await post('settings', { brand: 'Agence', activities: ['management'], automation: ['reports'] });
+    expect((await run()).reports).to.equal(1);
+    expect((await run()).reports).to.equal(0);
+    const messages = (await portal()).data[0].rows.filter(r => r.kind === 'message');
+    expect(messages).to.have.length(1);
+    expect(messages[0]).to.include({ report: mandate, month: '2024-01' });
+  });
+
+  it('archives signed versions and only accepts a requested attachment once on the portal', async () => {
+    const file = () => {
+      const data = new FormData();
+      data.append('file', new Blob([createPDF('Signed')]), 'signed.pdf');
+      return data;
+    };
+    const signed = await call(file(), '/' + mandate + '/signed');
+    expect(signed.status, JSON.stringify(signed.data)).to.equal(200);
+    expect((await call(file(), '/' + mandate + '/signed')).status).to.equal(400);
+    const rows = (await call()).data.rows;
+    const contact = rows.find(r => r.kind === 'contact')._id;
+    const portal = body => api(body ? 'POST' : 'GET', '/agency-portal', { token: c.associate.token, body });
+    await portal((await call({ contact }, '/invite')).data);
+    expect((await portal()).data[0].rows[0]).not.to.have.property('signed');
+    await post('message', { condo, contact, label: 'Insurance', note: 'Send document', requestFile: true });
+    const request = (await portal()).data[0].rows.find(r => r.requestFile);
+    const upload = key => {
+      const body = file();
+      body.append('contact', contact);
+      body.append('request', key);
+      return portal(body);
+    };
+    expect((await upload(mandate)).status).to.equal(400);
+    expect((await upload(request._id)).status).to.equal(200);
+    expect((await upload(request._id)).status).to.equal(400);
+    const result = (await portal()).data[0].rows.find(r => r.requestFile);
+    expect(Object.keys(result.upload)).to.eql(['at']);
+    expect((await call()).data.rows.find(r => r.requestFile).upload.document).to.match(/^[a-f0-9]{24}$/);
+  });
+
   it('binds one portal contact, limits reports, receives replies and revokes access', async () => {
     const contact = (await call()).data.rows.find(r => r.kind === 'contact')._id;
     const portal = (body, path = '') => api(body ? 'POST' : 'GET', '/agency-portal' + path, { token: c.associate.token, body });
@@ -244,6 +303,259 @@ describe('Agency', () => {
     expect(rows[0]).to.include({ kind: 'tenant', remaining: (await c.f('GET', '/lease/' + lease._id)).data.remaining });
   });
 
+  for (const adapter of ['greenacres', 'listingexport']) it('assembles only opted-in listings for ' + adapter, async () => {
+    const { default: container } = await import('../../container.js');
+    const modules = container.get('module');
+    await modules.setActive('listingexport', true);
+    try {
+      const local = adapter === 'listingexport';
+      const provider = local ? adapter : (await call({ action: 'create', name: 'Partner', account: 'agency1', adapter }, '/destinations')).data.provider;
+      expect(provider).to.be.a('string');
+      const share = async format => call({ share: true, format }, '/export/' + provider);
+
+      let initial;
+      if (local) {
+        expect((await call()).data.channels.find(c => c.id === provider)).to.include({ shared: false, global: false });
+        initial = (await share('json')).data.path;
+        expect(initial).to.match(/[.]json$/);
+        expect((await api('GET', initial)).data).to.eql({ version: 1, listings: [] });
+        expect((await api('GET', initial.replace('.json', '.xml'))).status).to.equal(404);
+      } else expect((await share('json')).status).to.equal(400);
+      await post('listing', { condo, label: 'Flat & studio', property: c.property._id, rent: 85000, note: 'Private' });
+      const listing = (await call()).data.rows.find(r => r.kind === 'listing')._id;
+      const path = '/listing/' + listing;
+      const body = { action: 'publish', provider, global: false, test: false, text: 'Public <flat>' };
+      expect((await call(body, path)).status).to.equal(400);
+      const property = { city: 'Paris', postalCode: '75001', type: 'apartment', area: 50, rooms: 2, furnished: true, charges: 5000, fees: 40000, payer: 2, included: false };
+      const update = () => call({ ...body, property }, path);
+      expect((await call({ ...body, property, transaction: 'sale' }, path)).status).to.equal(400);
+      expect((await update()).status).to.equal(200);
+      expect((await update()).status).to.equal(200);
+      const download = () => call(undefined, '/export/' + provider);
+      const xml = (await download()).data;
+      expect(xml).to.include('Public &lt;flat&gt;').and.not.include('Private');
+      if (local) {
+        const manage = body => call(body, '/destinations');
+        const mirror = (await manage({ action: 'create', name: 'Mirror', adapter: 'generic', all: true })).data.provider;
+        const second = (await manage({ action: 'create', name: 'Other', adapter: 'generic' })).data.provider;
+        const link = (await call({ share: true, format: 'json' }, '/export/' + mirror)).data.path;
+        expect((await api('GET', link)).data.listings).to.have.length(1);
+        expect((await call(undefined, '/export/' + second + '/json')).data.listings).to.have.length(0);
+        expect((await call({ ...body, provider: mirror, property }, path)).status).to.equal(400);
+        expect((await manage({ action: 'pause', provider: mirror })).status).to.equal(200);
+        expect((await api('GET', link)).status).to.equal(404);
+        expect((await api('GET', initial)).status).to.equal(200);
+        expect((await manage({ action: 'resume', provider: mirror })).status).to.equal(200);
+        expect((await api('GET', link)).status).to.equal(200);
+        expect((await manage({ action: 'remove', provider: mirror })).status).to.equal(200);
+        expect((await api('GET', link)).status).to.equal(404);
+        const json = (await api('GET', initial)).data;
+        expect(json.listings).to.have.length(1);
+        expect(json.listings[0]).to.include({ reference: listing, description: 'Public <flat>' });
+        expect(json.listings[0].price.monthlyRentExcludingChargesCents).to.equal(80000);
+        expect(JSON.stringify(json)).not.to.include('Private');
+        expect((await call(undefined, '/export/' + provider + '/json')).data).to.eql(json);
+        expect(xml).to.include('<monthlyRentCents>85000</monthlyRentCents>').and.include('<reference>' + listing + '</reference>');
+        expect(xml.match(/<listing>/g)).to.have.length(1);
+      } else {
+        expect(xml).to.include('<advert_type>rentals</advert_type>').and.include('<price>850</price>').and.include('<reference>agency1_' + listing + '</reference>');
+        expect(xml.match(/<advert>/g)).to.have.length(1);
+      }
+      expect((await share('csv')).status).to.equal(400);
+      const link = (await share()).data.path;
+      if (local) expect((await api('GET', initial)).status).to.equal(404);
+      expect((await api('GET', link)).data).to.equal(xml);
+      const next = (await share()).data.path;
+      expect((await api('GET', link)).status).to.equal(404);
+      expect((await api('GET', next)).status).to.equal(200);
+      expect((await call({ ...body, action: 'withdraw' }, path)).status).to.equal(200);
+      const empty = await api('GET', next);
+      expect(empty.status).to.equal(local ? 200 : 404);
+      if (local) expect(empty.data).not.to.include(listing);
+      expect((await call({ revoke: true }, '/export/' + provider)).status).to.equal(200);
+      expect((await api('GET', next)).status).to.equal(404);
+      expect((await download()).status).to.equal(local ? 200 : 400);
+    } finally { await modules.setActive('listingexport', false); }
+  });
+
+  it('only distributes approved rentals automatically, once, and retires them on closure', async () => {
+    const { default: container } = await import('../../container.js');
+    const { processSocial } = await import('../../services/agencySocial.js');
+    const { nextSlot } = await import('../../services/socialRules.js');
+    expect(nextSlot('02:30', new Date('2026-03-29T00:55:00Z'), 'Europe/Paris').toISOString()).to.equal('2026-03-30T00:30:00.000Z');
+    const { useProviders } = await import('../connectors.js');
+    const mock = useProviders((url, opts) => {
+      if (opts.method === 'DELETE') return { body: { success: true } };
+      if (url.endsWith('status_code')) return { body: { status_code: 'FINISHED' } };
+      if (url.endsWith('/photos')) return { body: { id: '990', post_id: '123_990' } };
+      if (url.endsWith('posts')) return { headers: { 'x-restli-id': 'urn:li:share:234' } };
+      return { body: { id: '123' } };
+    });
+    const networks = ['facebook', 'instagram', 'linkedin'];
+    const modules = container.get('module');
+    try {
+      await modules.setActive('listingexport', true);
+      for (const provider of networks) {
+        await modules.setActive(provider, true);
+        const account = await api('PUT', '/hoa/' + c.hoa._id + '/office/agency/listingfeed/' + provider,
+          { token: c.admin.token, body: { account: '123', token: 'private-token', template: 'Location [[title]] · [[text]]' } });
+        expect(account.status).to.equal(200);
+      }
+      const setup = { provider: 'facebook', transaction: 'rent', mode: 'automatic', destination: '123', visits: true, photo: true, remove: true };
+      const save = values => call({ ...setup, ...values }, '/social-settings');
+      expect((await save({ transaction: 'sale' })).status).to.equal(400);
+      expect((await save({ destination: '321' })).status).to.equal(400);
+      expect((await save({ template: 'Location [[title]] · [[text]]' })).status).to.equal(200);
+      expect((await save({ provider: 'instagram', mode: 'review', remove: false })).status).to.equal(200);
+      expect((await save({ provider: 'linkedin', mode: 'scheduled', time: '09:15', photo: false })).status).to.equal(200);
+      await post('listing', { condo, label: 'House', property: c.property._id, rent: 85000, note: 'Private' });
+      const ad = async () => (await call()).data.rows.find(r => r.kind === 'listing');
+      const listing = (await ad())._id;
+      await post('openSlot', { listing, person: c.admin._id, date: '2099-01-03', time: '11:00' });
+      const body = { action: 'publish', provider: 'listingexport', global: false, test: false, text: 'Public',
+        property: { city: 'Paris', postalCode: '75001', type: 'house', area: 50, rooms: 2, furnished: true, charges: 5000,
+          fees: 40000, payer: 2, included: false, photo: 'https://example.org/picture.jpg' } };
+      const publish = () => call(body, '/listing/' + listing);
+      const posts = () => mock.calls.filter(c => c.method === 'POST');
+      expect(posts()).to.have.length(0);
+      const first = await publish();
+      expect(first.status, JSON.stringify(first.data)).to.equal(200);
+      expect((await publish()).status).to.equal(200);
+      expect(posts()).to.have.length(1);
+      expect(JSON.parse(posts()[0].body)).to.eql({ url: body.property.photo, caption: 'Location House · Public\nRéserver une visite · ' + (await ad()).bookingUrl });
+      const state = async provider => (await ad()).social.find(s => s.provider === provider);
+      const draft = await state('instagram');
+      expect(draft.state).to.equal('review');
+      expect((await state('linkedin')).state).to.equal('scheduled');
+      expect((await call({ action: 'approve', provider: 'instagram', revision: draft.revision }, '/social/' + listing)).data.state).to.equal('published');
+      await context.db.collection('agencysocial').updateOne({ listing: new ObjectId(listing), provider: 'linkedin' }, { $set: { due: new Date(0) } });
+      await processSocial(container);
+      expect((await state('linkedin')).state).to.equal('published');
+      await call({ ...body, action: 'withdraw' }, '/listing/' + listing);
+      await post('stage', { record: listing, previous: 'open', stage: 'closed' });
+      await processSocial(container);
+      expect((await state('facebook')).state).to.equal('removed');
+      expect((await state('linkedin')).state).to.equal('removed');
+      expect((await state('instagram')).state).to.equal('manualRemoval');
+      expect(mock.calls.filter(c => c.method === 'DELETE')).to.have.length(2);
+      expect((await state('facebook')).history.map(e => e.state)).to.eql(['scheduled', 'sending', 'published', 'retiring', 'removing', 'removed']);
+    } finally {
+      mock.stop();
+      for (const provider of [...networks, 'listingexport']) await modules.setActive(provider, false);
+    }
+  });
+
+  it('reviews, approves, schedules and isolates social posts, without automatic retries', async () => {
+    const { default: container } = await import('../../container.js');
+    const { processSocial } = await import('../../services/agencySocial.js');
+    const { useProviders } = await import('../connectors.js');
+    const modules = container.get('module');
+    const providers = ['socialshare', 'facebook', 'instagram', 'linkedin'];
+    const mock = useProviders((url, options) => {
+      if (url.endsWith('status_code')) return { body: { status_code: 'FINISHED' } };
+      if (options.method === 'GET') return { body: { id: '123' } };
+      if (url.endsWith('/rest/posts')) return { headers: { 'x-restli-id': 'urn:li:share:234' } };
+      return { body: { id: '567' } };
+    });
+    try {
+      for (const provider of providers) await modules.setActive(provider, true);
+      const connect = provider => api('PUT', '/hoa/' + c.hoa._id + '/office/agency/listingfeed/' + provider,
+        { token: c.admin.token, body: { account: '123', token: 'private-token', template: '[[title]]' } });
+      for (const provider of providers.slice(1)) expect((await connect(provider)).status).to.equal(200);
+      await post('listing', { condo, label: 'House', property: c.property._id, rent: 85000, note: 'Internal only' });
+      const { channels, rows } = (await call()).data;
+      expect(channels.filter(c => c.social)).to.have.length(4);
+      expect(JSON.stringify(channels)).not.to.include('private-token');
+      const listing = rows.find(row => row.kind === 'listing')._id;
+      const path = '/social/' + listing;
+      const data = { provider: 'facebook', text: 'Public', destination: '123' };
+      const posts = () => mock.calls.filter(c => c.method === 'POST');
+      const review = await call({ ...data, action: 'review' }, path);
+      expect(review.status, JSON.stringify(review.data)).to.equal(200);
+      const approve = { action: 'approve', provider: 'facebook', revision: review.data.revision };
+      expect((await call({ ...approve, text: 'Changed' }, path)).status).to.equal(400);
+      expect((await call({ ...data, action: 'send' }, path)).status).to.equal(400);
+      expect(posts()).to.have.length(0);
+      expect((await call(approve, path)).data.state).to.equal('published');
+      expect((await call(approve, path)).status).to.equal(400);
+      expect(JSON.parse(posts()[0].body)).to.eql({ message: 'Public' });
+      const due = new Date(Date.now() + 3600000).toISOString();
+      const scheduled = { ...data, provider: 'instagram', action: 'schedule', due };
+      expect((await call(scheduled, path)).status).to.equal(400);
+      const photo = 'https://example.org/photo.jpg';
+      const future = await call({ ...scheduled, photo }, path);
+      expect(future.status, JSON.stringify(future.data)).to.equal(200);
+      const cancel = { action: 'cancel', provider: 'instagram', revision: future.data.revision };
+      expect((await call(cancel, path)).status).to.equal(200);
+      expect((await call({ ...scheduled, photo, revision: cancel.revision }, path)).data.state).to.equal('scheduled');
+      await processSocial(container);
+      expect(posts()).to.have.length(1);
+      const advance = () => context.db.collection('agencysocial').updateMany({ state: 'scheduled' }, { $set: { due: new Date(Date.now() - 1000) } });
+      await advance();
+      await Promise.all([processSocial(container), processSocial(container)]);
+      expect(posts()).to.have.length(3);
+      expect(JSON.parse(posts()[1].body)).to.eql({ image_url: photo, caption: 'Public' });
+      expect(JSON.parse(posts()[2].body)).to.eql({ creation_id: '567' });
+      const li = await call({ ...scheduled, provider: 'linkedin' }, path);
+      expect(li.data.state).to.equal('scheduled');
+      await connect('linkedin');
+      await advance();
+      await processSocial(container);
+      const social = (await call()).data.rows.find(r => r._id === listing).social;
+      const blocked = social.find(p => p.provider === 'linkedin');
+      expect(blocked.state).to.equal('blocked');
+      expect(posts()).to.have.length(3);
+      await call({ action: 'cancel', provider: 'linkedin', revision: blocked.revision }, path);
+      expect((await call({ ...data, provider: 'linkedin', action: 'send', revision: blocked.revision }, path)).data.state).to.equal('published');
+      expect(JSON.parse(posts()[3].body).author).to.equal('urn:li:organization:123');
+      expect(JSON.stringify(posts().map(c => c.body))).not.to.include('Internal only');
+    } finally {
+      mock.stop();
+      for (const provider of providers) await modules.setActive(provider, false);
+    }
+  });
+
+  it('isolates HTTPS destinations and refuses to publish a sale as a rental', async () => {
+    const { default: container } = await import('../../container.js');
+    const { default: module } = await import('../../modules/listingexport/index.js');
+    const { listingGateway } = await import('../../modules/listingexport/listingjson.js');
+    const original = module.adapters.listingjson;
+    const sent = [];
+    module.adapters.listingjson = listingGateway(async (url, options) => {
+      sent.push({ url, ...options });
+      return { status: 200 };
+    });
+    const modules = container.get('module');
+    await modules.setActive('listingexport', true);
+    try {
+      const create = { action: 'create', adapter: 'listingjson', url: 'https://feed.example.org', key: 'secret-token', name: 'Custom' };
+      const provider = (await call(create, '/destinations')).data.provider;
+      expect(provider).to.match(/^dest/);
+      expect((await call({ ...create, name: 'Duplicate' }, '/destinations')).status).to.equal(400);
+      expect(JSON.stringify((await call()).data.channels)).not.to.include(create.key);
+      const rental = { condo, label: 'House', property: c.property._id, rent: 85000 };
+      expect((await call([{ kind: 'listing', data: { ...rental, transaction: 'sale' } }])).status).to.equal(400);
+      await post('listing', rental);
+      const listing = (await call()).data.rows.find(r => r.kind === 'listing');
+      expect(listing.transaction).to.equal('rent');
+      const path = '/listing/' + listing._id;
+      const body = { action: 'publish', provider, global: false, test: false, text: 'Public' };
+      const setType = transaction => context.db.collection('agencyrecords').updateOne({ _id: new ObjectId(listing._id) }, { $set: { transaction } });
+      await setType('sale');
+      expect((await call(body, path)).status).to.equal(400);
+      await setType('rent');
+      expect((await call(body, path)).status).to.equal(200);
+      expect(sent.map(c => c.method)).to.eql(['GET', 'PUT']);
+      expect(JSON.parse(sent[1].body).transaction).to.equal('rent');
+      expect((await call({ action: 'remove', provider }, '/destinations')).status).to.equal(400);
+      expect((await call({ ...body, action: 'withdraw' }, path)).status).to.equal(200);
+      expect(sent.at(-1).method).to.equal('DELETE');
+    } finally {
+      module.adapters.listingjson = original;
+      await modules.setActive('listingexport', false);
+    }
+  });
+
   it('keeps publication explicit and selects agency credentials before global settings', async () => {
     const { modules } = await import('../../modules/index.js');
     const sent = [];
@@ -271,11 +583,95 @@ describe('Agency', () => {
       const publish = { ...body, action: 'publish', provider: feed.id };
       expect((await call(publish, path)).status).to.equal(400);
       expect((await call({ ...publish, global: false }, path)).status).to.equal(200);
+      expect((await call([{ kind: 'stage', data: { record: key, previous: 'open', stage: 'closed' } }])).status).to.equal(400);
+      expect((await api('DELETE', url, { token: c.admin.token })).status).to.equal(400);
       expect(sent[0].credentials.key).to.equal('local');
-      expect(sent[0].payload).to.eql({ key, title: 'Flat', rent: 85000, text: 'Public' });
+      expect(sent[0].payload).to.eql({ transaction: 'rent', key, title: 'Flat', rent: 85000, text: 'Public' });
       expect((await call({ ...publish, global: false, action: 'withdraw' }, path)).status).to.equal(200);
       expect(sent[1].payload).to.eql({ key });
     } finally { modules.splice(modules.indexOf(feed), 2); }
+  });
+
+  it('books one anonymous visitor per public slot, protects the calendar and revokes links', async () => {
+    await post('listing', { condo, label: 'Studio', property: c.property._id, rent: 85000, note: 'Private' });
+    const ad = async () => (await call()).data.rows.find(r => r.kind === 'listing');
+    const listing = (await ad())._id;
+    const slot = { listing, person: c.admin._id, date: '2099-01-02', time: '10:00' };
+    await post('openSlot', slot);
+    expect((await call([{ kind: 'openSlot', data: slot }])).status).to.equal(400);
+    const url = '/visits-public/' + (await ad()).bookingUrl.split('/').at(-1);
+    const page = await api('GET', url);
+    expect(page.status, JSON.stringify(page.data)).to.equal(200);
+    expect(Object.keys(page.data.slots[0]).sort()).to.eql(['_id', 'date', 'duration', 'time']);
+    expect(JSON.stringify(page.data)).not.to.include('Private');
+    const book = email => api('POST', url, { body: { email, name: 'Guest', slot: page.data.slots[0]._id } });
+    expect((await Promise.all([book('a@example.org'), book('b@example.org')])).map(r => r.status).sort()).to.eql([200, 400]);
+    expect((await api('GET', url)).data.slots).to.eql([]);
+    await post('openSlot', { ...slot, time: '15:00' });
+    await post('revokeSlots', { listing });
+    expect((await api('GET', url)).status).to.equal(400);
+    expect((await call()).data.rows.filter(r => r.publicBooking)).to.have.length(1);
+  });
+
+  it('only links a viewing through the matching session or an emailed code', async () => {
+    const { default: container } = await import('../../container.js');
+    const mail = container.get('externalcontact');
+    const original = mail.sendVisitCode;
+    let code;
+    mail.sendVisitCode = async (_, value) => { code = value; return true; };
+    try {
+      await post('listing', { condo, label: 'Studio', property: c.property._id, rent: 85000 });
+      const ad = async () => (await call()).data.rows.find(r => r.kind === 'listing');
+      const slot = { listing: (await ad())._id, person: c.admin._id, date: '2099-01-02', time: '10:00' };
+      await post('openSlot', slot);
+      expect((await call([{ kind: 'openSlot', data: { ...slot, time: '10:15' } }])).status).to.equal(400);
+      const url = '/visits-public/' + (await ad()).bookingUrl.split('/').at(-1);
+      const token = c.associate.token;
+      const page = (await api('GET', url, { token })).data;
+      expect(page.profile.email).to.equal(c.associate.email);
+      const body = { email: page.profile.email, name: 'Guest', slot: page.slots[0]._id };
+      const portal = () => api('GET', '/agency-portal', { token });
+      const cancel = (cancelBooking, token) => api('POST', '/agency-portal', { token, body: { cancelBooking } });
+      expect((await api('POST', url, { body, token })).status).to.equal(200);
+      expect((await portal()).data[0].rows[0].stage).to.equal('scheduled');
+      expect((await cancel(body.slot, c.admin.token)).status).to.equal(400);
+      expect((await cancel(body.slot, token)).status).to.equal(200);
+      await post('openSlot', { ...slot, time: '11:00' });
+      body.slot = (await api('GET', url)).data.slots[0]._id;
+      await post('settings', { brand: 'Agence', activities: ['management', 'letting'], visits: {
+        verify: true, questions: ['When?'], phone: true, splitName: true, automatic: true
+      } });
+      Object.assign(body, { firstname: 'A', phone: '0612345678', answers: ['Now'] });
+      expect((await api('POST', url, { body })).status).to.equal(400);
+      const request = await api('POST', url + '/code', { body: { slot: body.slot, email: body.email } });
+      expect(request.status).to.equal(200);
+      body.challenge = request.data.challenge;
+      body.code = code === '000000' ? '111111' : '000000';
+      expect((await api('POST', url, { body })).status).to.equal(400);
+      body.code = code;
+      expect((await api('POST', url, { body })).status).to.equal(200);
+      const visit = (await portal()).data[0].rows[0];
+      expect(visit.stage).to.equal('confirmed');
+      expect(visit).not.to.have.property('note');
+      expect((await cancel(body.slot, token)).status).to.equal(200);
+      expect((await api('POST', url, { body })).status).to.equal(400);
+    } finally { mail.sendVisitCode = original; }
+  });
+
+  it('only lets the invited contact confirm or cancel a planned viewing', async () => {
+    const contact = (await call()).data.rows.find(r => r.kind === 'contact')._id;
+    await post('listing', { condo, label: 'Flat', property: c.property._id, rent: 85000 });
+    const listing = (await call()).data.rows.find(r => r.kind === 'listing')._id;
+    await post('viewing', { condo, contact, listing, date: '2099-01-01', time: '10:00', person: c.admin._id, label: 'Private', note: 'Internal' });
+    const portal = body => api(body ? 'POST' : 'GET', '/agency-portal', { token: c.associate.token, body });
+    await portal((await call({ contact }, '/invite')).data);
+    const visit = (await portal()).data[0].rows.find(r => r.kind === 'viewing');
+    expect(visit).not.to.have.property('note');
+    const respond = stage => portal({ contact, viewing: visit._id, stage });
+    expect((await respond('confirmed')).status).to.equal(200);
+    expect((await respond('cancelled')).status).to.equal(200);
+    expect((await respond('confirmed')).status).to.equal(400);
+    expect((await call()).data.rows.find(r => r._id === visit._id).stage).to.equal('cancelled');
   });
 
   it('keeps sales opt-in, records stage history and rejects conflicting viewings', async () => {
@@ -285,6 +681,14 @@ describe('Agency', () => {
     expect((await call([{ kind: 'sale', data: sale }])).status).to.equal(400);
     await post('settings', { brand: 'Agence', activities: ['management', 'letting', 'sales'] });
     await post('sale', sale);
+    const saleId = (await call()).data.rows.find(r => r.kind === 'sale')._id;
+    const terms = { record: saleId, date: '2026-06-01', amount: 32000000, commission: 1500000, revision: 0 };
+    await post('saleTerms', terms);
+    expect((await call([{ kind: 'saleTerms', data: terms }])).status).to.equal(400);
+    const revised = (await call()).data.rows.find(r => r._id === saleId);
+    expect(revised.prices[0].amount).to.equal(sale.amount);
+    expect(revised.commission).to.equal(1500000);
+    expect((await call()).data.movements).to.eql([]);
     await post('prospect', { ...base, origin: 'Web' });
     await post('intervention', { ...base, property: c.property._id });
     await post('listing', { condo, label: 'Flat', property: c.property._id, rent: 85000 });
@@ -299,6 +703,7 @@ describe('Agency', () => {
     const { rows, stages } = (await call()).data;
     expect(rows.find(r => r._id === record).transitions[0]).to.include({ from: 'scheduled', to: 'cancelled' });
     expect(stages).not.to.have.property('sale');
+    expect((await call([{ kind: 'saleTerms', data: { ...terms, revision: 1 } }])).status).to.equal(400);
     expect(rows.some(r => r.kind === 'sale')).to.equal(false);
   });
 

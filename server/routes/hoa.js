@@ -1,3 +1,4 @@
+import { Connectors } from '../services/connectors.js';
 import { officeRoutes } from './office.js';
 import { pendingTransfers, requestTransfer, decideTransfer } from '../services/transfers.js';
 import { allocate } from '../services/subscriptions.js';
@@ -168,8 +169,9 @@ export default function (app, container) {
   });
 
   // The accounts of these providers are paid by the organisation: only its owner changes them
-  for (const kind of ['mail', 'signature', 'pdfsign', 'sms']) {
-    const getConnectors = () => container.get(kind).connectors;
+  const ai = new Connectors('aiprovider', container);
+  for (const kind of ['mail', 'signature', 'pdfsign', 'sms', 'aiprovider']) {
+    const getConnectors = () => kind === 'aiprovider' ? ai : container.get(kind).connectors;
 
     app.get('/hoa/:hoaid/' + kind, authService.authenticateAccessToken, (req, res, next) => hoas.checkHOAPermissions(req, res, next, 'write'), (req, res) => {
       getConnectors().getAll(req.hoa._id).then((list) => res.json(list)).catch((error) => sendError(res, error));

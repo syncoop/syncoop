@@ -33,7 +33,7 @@ export function getZone(address) {
  * Request to an address typed by a user. It never reaches the network of this server, unless `local` is set by the administrator: the address is
  * checked when the connection opens, as a name can change. The other modules only talk to known services, with `createHttp`. Returns { status, headers, body }.
  */
-export function requestOutside(url, { method = 'GET', headers = {}, body, local = false, timeout = TIMEOUT } = {}) {
+export function requestOutside(url, { method = 'GET', headers = {}, body, local = false, timeout = TIMEOUT, binary = false } = {}) {
   const { protocol, hostname } = new URL(url);
   const secure = protocol === 'https:';
   const isAllowed = (address) => {
@@ -59,12 +59,12 @@ export function requestOutside(url, { method = 'GET', headers = {}, body, local 
       let size = 0;
       response.on('data', (chunk) => {
         size += chunk.length;
-        if (size > MAX_ANSWER) {
+        if (size > (binary ? 8 * MAX_ANSWER : MAX_ANSWER)) {
           response.destroy(refuse('the answer is too large'));
         }
         chunks.push(chunk);
       });
-      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks).toString('utf8') }));
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: binary ? Buffer.concat(chunks) : Buffer.concat(chunks).toString('utf8') }));
       response.on('error', fail);
     });
     request.on('error', fail);

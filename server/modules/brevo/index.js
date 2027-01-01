@@ -17,7 +17,7 @@ async function call({ key }, method, path, body = undefined) {
 export default {
   ...service,
   kind: 'sms',
-  data: ['phone', 'message'],
+  data: ['phone', 'smsText'],
   name: 'Brevo',
   website: 'https://www.brevo.com',
   fields: [{ key: 'key', secret: true }, { key: 'sender', max: 15 }],

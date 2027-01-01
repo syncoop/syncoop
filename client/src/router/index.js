@@ -115,6 +115,11 @@ const routes = [
         component: () => import('../views/CopyInvitation.vue')
       },
       {
+        path: 'visit/:token',
+        name: 'Public viewing',
+        component: () => import('../views/PublicViewing.vue')
+      },
+      {
         path: 'delivery/:token',
         name: 'Digital Delivery',
         meta: { breadCrumb: 'mail.tracked' },
