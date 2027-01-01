@@ -21,7 +21,7 @@ export const toBasicText = (value, max) => String(value ?? '').replace(/œ/g, 'o
 export const isCreditorId = (value) => /^[A-Z]{2}\d{2}[A-Z0-9]{3}[A-Z0-9]{1,28}$/.test(value) && getMod97(value.slice(7) + value.slice(0, 4)) === 1;
 
 const getAddress = ({ postalcode, city, country }) => ({ ...(postalcode && { PstCd: toBasicText(postalcode, 16) }), TwnNm: toBasicText(city, 35), Ctry: country });
-const getAgent = (bic) => ({ FinInstnId: bic ? { BICFI: bic } : { Othr: { Id: 'NOTPROVIDED' } } });
+export const getAgent = (bic) => ({ FinInstnId: bic ? { BICFI: bic } : { Othr: { Id: 'NOTPROVIDED' } } });
 
 /** The file that the bank of the creditor expects: ISO 20022 pain.008, version 2019. */
 export function buildDirectDebits({ creditor, batch, created = new Date() }) {

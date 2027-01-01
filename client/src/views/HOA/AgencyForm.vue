@@ -4,13 +4,24 @@
       <form @submit.prevent="submit">
         <v-card-text>
           <v-alert v-if="error" type="warning" class="mb-3">{{ error }}</v-alert>
-          <v-alert v-if="initial.mandate" class="mb-3" type="info" variant="tonal">{{ tr('Saisie manuelle du journal. Aucun ordre bancaire ne sera envoyé.', 'Manual entry. No bank transfer will be sent.') }}</v-alert>
+          <v-alert v-if="kind === 'term'" type="info" variant="tonal" class="mb-3">{{ tr('Saisir la date de fin convenue et le motif. Cette modification ne signe aucun avenant.', 'Enter the agreed end date and reason. This does not sign an amendment.') }}</v-alert>
+          <v-alert v-else-if="kind === 'serviceFee'" class="mb-3" type="info" variant="tonal">{{ tr('Le montant TTC sera déduit du disponible. Le libellé apparaîtra sur le compte rendu du bailleur.', 'The gross amount reduces available funds. The label appears on the landlord statement.') }}</v-alert>
+          <v-alert v-else-if="initial.mandate" class="mb-3" type="info" variant="tonal">{{ tr('Saisie manuelle du journal. Aucun ordre bancaire ne sera envoyé.', 'Manual entry. No bank transfer will be sent.') }}</v-alert>
           <v-alert v-if="kind === 'message'" class="mb-3" type="info">{{ tr('Message visible sur le portail client', 'Visible in the client portal') }}</v-alert>
+          <v-autocomplete v-if="payments.length" v-model="draft.operation" clearable :items="available" @update:model-value="match"
+            :label="tr('Rapprocher un loyer déjà enregistré', 'Match a recorded rent')"
+            :hint="tr('Uniquement pour les fonds reçus par l’agence.', 'Only for funds received by the agency.')" persistent-hint class="mb-3" />
+          <v-autocomplete v-if="leases.length && !draft.operation" v-model="draft.lease" clearable :items="leases"
+            :label="tr('Enregistrer aussi le paiement sur le bail (facultatif)', 'Also record payment on lease (optional)')"
+            :hint="tr('Laisser vide si le loyer est déjà enregistré.', 'Leave blank if rent has already been recorded.')" persistent-hint class="mb-3" />
+          <v-alert v-if="matched" type="info">{{ tr('Le rapprochement sera annulé. Le paiement du bail sera conservé.', 'This will unlink the payment and keep it on the lease.') }}</v-alert>
+          <v-alert v-else-if="linked" type="warning">{{ tr('Cette extourne annulera aussi le paiement sur le bail.', 'This reversal will also offset the lease payment.') }}</v-alert>
           <template v-for="field in fields" :key="field">
             <v-autocomplete v-if="choices[field]" v-model="draft[field]" :label="name(field)" :items="choices[field]" :multiple="field === 'activities'" />
             <v-textarea v-else-if="field === 'note'" v-model.trim="draft.note" maxlength="3000" :required="kind === 'message'" rows="3" :label="name(field)" />
+            <v-textarea v-else-if="field === 'clauses'" v-model.trim="draft.clauses" maxlength="30000" rows="5" :label="tr('Clauses du projet de mandat (facultatif)', 'Draft mandate clauses (optional)')" />
             <v-text-field v-else v-model.trim="draft[field]" :required="required(field)" :label="field === 'label' ? title : name(field)" :type="type(field)"
-              :step="numeric.includes(field) ? 0.01 : undefined" :min="minimum(field)" :max="field === 'basisPoints' ? 100 : undefined" />
+              :readonly="!!draft.operation && ['date', 'amount'].includes(field)" :step="numeric.includes(field) ? 0.01 : undefined" :min="minimum(field)" :max="['basisPoints', 'vatRate'].includes(field) ? 100 : undefined" />
           </template>
         </v-card-text>
         <v-card-actions>
@@ -26,26 +37,40 @@ import { reactive, computed } from 'vue'
 import { clean, today, options } from './officeText'
 import { useAgency, activities } from './agency'
 
-const props = defineProps({ kind: String, initial: Object, office: Object, rows: Array, properties: Array, error: String, busy: Boolean })
+const props = defineProps({ kind: String, initial: Object, office: Object, rows: Array, properties: Array, error: String, busy: Boolean, leases: Array, linked: Boolean, matched: Boolean, payments: Array })
 const emit = defineEmits(['save', 'close'])
-const { tr, name, label } = useAgency()
+const { tr, name, label, when, money } = useAgency()
+const available = computed(() => props.payments.map(p => ({
+  value: p.operation, title: [when(p.date), money(p.amount), props.leases.find(l => l.value === p.lease)?.title, p.operation.slice(-6)].join(' · ')
+})))
+function match (id) {
+  const payment = props.payments.find(p => p.operation === id)
+  Object.assign(draft, { lease: payment?.lease, date: payment?.date || today(), amount: payment ? payment.amount / 100 : '', charges: 0 })
+}
 const kind = props.kind
+const assignment = ['person', 'date', 'note']
 const fields = {
+  prospect: ['contact', 'label', 'origin', ...assignment],
+  viewing: ['listing', 'contact', 'label', 'person', 'date', 'time', 'note'],
+  intervention: ['property', 'contact', 'label', ...assignment],
+  sale: ['contact', 'label', 'amount', ...assignment],
   settings: ['activities', 'brand', 'email', 'color'],
   contact: ['label', 'email', 'phone'],
-  mandate: ['property', 'contact', 'label', 'date', 'end', 'basisPoints'],
+  mandate: ['property', 'contact', 'label', 'date', 'end', 'basisPoints', 'vatRate', 'retention', 'clauses'],
+  term: ['end', 'label'],
   message: ['contact', 'label', 'note'],
   listing: ['property', 'label', 'rent', 'note'],
   candidate: ['listing', 'contact', 'date'],
   task: ['label', 'person', 'date', 'time', 'note'],
   receipt: ['date', 'label', 'amount', 'charges'],
+  serviceFee: ['date', 'label', 'serviceRef', 'amount'],
   ...Object.fromEntries(['collect', 'expense', 'cost', 'opening'].map(k => [k, ['date', 'label', 'amount']])),
   settle: ['date', 'label'], cancel: ['label'], reverse: ['date', 'label']
 }[kind]
-const numeric = ['rent', 'basisPoints', 'amount', 'charges']
+const numeric = ['rent', 'basisPoints', 'vatRate', 'retention', 'amount', 'charges']
 const draft = reactive({ ...(fields.includes('date') && { date: today() }), ...(kind === 'receipt' && { charges: 0 }), ...props.initial })
 const title = ['receipt', 'expense', 'settle', 'collect'].includes(kind) ? name('reference') : kind === 'mandate' ? tr('Numéro de mandat', 'Mandate number') : name('label')
-const required = f => !['phone', 'time', 'color'].includes(f) && !(kind === 'settings' && f === 'email')
+const required = f => !['phone', 'color', 'vatRate', 'retention'].includes(f) && (f !== 'time' || kind === 'viewing') && !(kind === 'settings' && f === 'email')
 const type = f => numeric.includes(f) ? 'number' : f === 'end' ? 'date' : ['email', 'date', 'time', 'color'].includes(f) ? f : 'text'
 const minimum = f => f === 'end' ? draft.date : numeric.includes(f) ? (['rent', 'amount'].includes(f) ? 0.01 : 0) : undefined
 const choice = r => ({ title: [r.label, r.email].filter(Boolean).join(' · '), value: r._id })

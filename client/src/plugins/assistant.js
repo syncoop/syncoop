@@ -24,7 +24,7 @@ const en = {
     local: 'This application runs on your computer, and its name is not verified. Only accept if you have just started this connection yourself.',
     scopes: {
       read: 'Read what you can see: condominiums, companies, accounts, leases, names of the people',
-      write: 'Add tasks and expenses, and prepare operations, where you are a manager'
+      write: 'Manage tasks, expenses, properties, leases and receipts, prepare operations and, for agencies, update records, mandate dates and client ledger entries within your permissions'
     },
     privacy: 'What it reads is sent to the provider of the assistant, which processes it under its own rules. For the data of other people, check that you are allowed to share it, and that this provider does not reuse it.',
     never: 'It gets no email, phone number, postal address or IBAN from the files of the people. It cannot delete, pay, vote or send a letter. You can disconnect it at any time in “Security”.',
@@ -65,7 +65,7 @@ const fr = {
     local: 'Cette application est sur votre ordinateur, et son nom n\'est pas vérifié. N\'acceptez que si vous venez de lancer cette connexion vous-même.',
     scopes: {
       read: 'Lire ce que vous pouvez voir : copropriétés, sociétés, comptes, baux, nom des personnes',
-      write: 'Ajouter des tâches et des dépenses, et préparer des opérations, là où vous êtes gestionnaire'
+      write: 'Gérer les tâches, dépenses, biens, baux et quittances, préparer des opérations et, en agence, modifier les fiches, échéances de mandats et écritures du journal selon vos droits'
     },
     privacy: 'Ce qu\'elle lit est envoyé au fournisseur de l\'assistant, qui le traite selon ses propres règles. Pour les données d\'autres personnes, vérifiez que vous avez le droit de les partager, et que ce fournisseur ne les réutilise pas.',
     never: 'Elle ne reçoit ni e-mail, ni téléphone, ni adresse postale, ni IBAN des fiches des personnes. Elle ne peut pas supprimer, payer, voter ou envoyer un courrier. Vous pouvez la déconnecter à tout moment dans « Sécurité ».',

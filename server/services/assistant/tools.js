@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { schemas } from '../agencyRules.js';
 
 /**
  * What an assistant can do, with the API of the website and the rights of the user: `run` gets the arguments and `api`, which has `get`,
@@ -43,6 +44,18 @@ async function getExercise(api, base, exercise) {
 const getNumbers = async (api, base) => new Map((await api.get(base + '/accounting/numbers')).map(({ _id, code, label }) => [_id, { code, label }]));
 const showExercise = ({ _id, label, fromdate, todate, state }) => ({ _id, label, from: getDay(fromdate), to: getDay(todate), state });
 
+const agencyPath = organisation => '/hoa/' + organisation + '/office/agency';
+// Keep the write allowlist explicit. Required fields and validation live in the agency API.
+const agencyRecords = ['contact', 'mandate', 'task', 'listing', 'candidate', 'prospect', 'viewing', 'intervention', 'sale'];
+const agencyKinds = [...agencyRecords, 'opening', 'receipt', 'expense', 'serviceFee', 'cost', 'reverse', 'reserve', 'cancel', 'stage', 'collect', 'settle', 'term'];
+const agencyAction = z.discriminatedUnion('kind', agencyKinds.map(kind => {
+  const fields = Object.entries(schemas[kind].describe().keys).map(([field, rule]) => {
+    const type = rule.type === 'number' ? z.number().int() : z.string();
+    return [field, rule.flags?.presence === 'required' ? type : type.optional()];
+  });
+  return z.object({ kind: z.literal(kind), data: z.strictObject(Object.fromEntries(fields)) });
+}));
+
 export const tools = [
   {
     name: 'agency_summary', title: 'Agency portfolio',
@@ -51,10 +64,95 @@ export const tools = [
       const results = [];
       for (const org of await api.get('/hoa/list')) {
         if (org.profile !== 'professional') continue;
-        const summary = await api.get('/hoa/' + org._id + '/office/agency/summary');
-        if (summary.activities) results.push(summary);
+        const summary = await api.get(agencyPath(org._id) + '/summary');
+        if (summary.activities) results.push({ ...summary, _id: org._id });
       }
       return results;
+    }
+  },
+  {
+    name: 'agency_directory', title: 'Agency staff and portfolio', agency: true,
+    description: 'List IDs of authorised entities and team members for assignments and imports. Use the organisation ID from agency_summary.',
+    input: { organisation: objectid, kind: z.enum(['members', 'entities']), ...paging },
+    async run({ organisation, kind, ...args }, api) {
+      const directory = await api.get('/hoa/' + organisation + '/office');
+      return page(directory[kind].map(({ id, name, type }) => ({ _id: id, name, type })), args);
+    }
+  },
+  {
+    name: 'agency_records', title: 'Agency records and journal', agency: true,
+    description: 'Use the organisation _id from agency_summary. List identifiers for agency imports and reconciliation. Amounts in EUR cents. No correspondence, bank references or contact details.',
+    input: { organisation: objectid, kind: z.enum([...agencyRecords, 'property', 'lease', 'movement']), entity: entity.optional(), ...paging },
+    async run({ organisation, kind, entity, ...args }, api) {
+      const { rows, properties, movements, rentals, stages } = await api.get(agencyPath(organisation));
+      const list = { property: properties, movement: movements, lease: rentals }[kind] || rows.filter(r => r.kind === kind);
+      return page(list.filter(r => !entity || r.condo === entity).map(r => ({
+        _id: r._id, entity: r.condo, kind: r.kind || kind, property: r.property, lease: r.lease, mandate: r.mandate,
+        label: kind === 'movement' ? undefined : r.label, date: r.date || getDay(r.startdate), end: r.end,
+        balance: r.balance, amount: r.amount, charges: r.charges, stage: r.stage, operation: r.operation, original: r.original,
+        transferable: r.transferable, retention: r.retention, basisPoints: r.basisPoints, vatRate: r.vatRate,
+        feeNet: r.feeNet, feeVat: r.feeVat, lines: r.lines, reservation: r.reservation, closed: r.closed,
+        person: r.person, listing: r.listing, contactId: r.contact, time: r.time, stages: stages[kind], rent: r.rent
+      })), args);
+    }
+  },
+  {
+    name: 'agency_fees', title: 'Monthly agency fee summary', agency: true,
+    description: 'Monthly fee preparation by mandate, amounts in EUR cents. Null net and VAT mean an unknown breakdown. Outstanding is cumulative through month end. Does not issue invoices.',
+    input: { organisation: objectid, month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), entity: entity.optional(), ...paging },
+    async run({ organisation, month, entity, ...args }, api) {
+      const rows = await api.get(agencyPath(organisation) + '/fees/' + month);
+      return page(rows.filter(r => !entity || r.entity === entity), args);
+    }
+  },
+  {
+    name: 'agency_month', title: 'Monthly agency rent controls', agency: true,
+    description: 'List rent calls under active mandates for a month. Remaining amounts in EUR. ready means a receipt can be generated without sending it.',
+    input: { organisation: objectid, entity, month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), ...paging },
+    run: async ({ organisation, entity, month, ...args }, api) => page(await api.get(agencyPath(organisation) + '/month/' + entity + '/' + month), args)
+  },
+  {
+    name: 'generate_rent_receipt', title: 'Generate rent receipt', scope: 'write', idempotent: true, agency: true,
+    description: 'Generate a receipt in the document library for one fully paid rent call from agency_month. Does not email it.',
+    input: { entity, call: objectid },
+    run: async ({ entity, call }, api) => api.post('/condominium/' + entity + '/sci/call/' + call + '/receipt', {})
+  },
+  {
+    name: 'agency_unmatched_rents', title: 'Recorded rents available for matching', agency: true,
+    description: 'Confirmed payments in EUR cents. Only match funds actually received by the agency. Use operation and lease together.',
+    input: { organisation: objectid, mandate: objectid, ...paging },
+    run: async ({ organisation, mandate, ...args }, api) => page(await api.get(agencyPath(organisation) + '/' + mandate + '/rents'), args)
+  },
+  {
+    name: 'agency_import', title: 'Record agency data', scope: 'write', agency: true,
+    description: 'Confirm with the user before posting. Atomic batch for one agency. condo is the entity ID. EUR cents, rates in basis points. A receipt with lease creates a rent unless operation is also supplied to match an existing payment. Without lease it only posts to the journal. Use unique bank references as receipt labels. Only record settle and collect after bank confirmation. No transfers.',
+    input: { organisation: objectid, actions: z.array(agencyAction).min(1).max(500) },
+    run: async ({ organisation, actions }, api) => api.post(agencyPath(organisation), actions)
+  },
+  {
+    name: 'create_rental_entity', title: 'Create a rental management file', scope: 'write', agency: true,
+    description: 'Create an empty landlord file and open its first financial year. Confirm with the user including the subscription impact and check agency_directory first. Regime bic is an individual owner, ir and is are SCI regimes. Does not invite anyone.',
+    input: { organisation: objectid, name: z.string().trim().min(1).max(160), fromdate: day, regime: z.enum(['bic', 'ir', 'is']),
+      siren: z.string().regex(/^\d{9}$/).optional(), capital: z.number().nonnegative().optional() },
+    async run({ organisation, name, fromdate, ...company }, api) {
+      const { activities } = await api.get(agencyPath(organisation) + '/summary');
+      if (!activities?.some(a => ['management', 'letting'].includes(a))) throw new Error('Rental activity required.');
+      const { _id } = await api.post('/hoa/' + organisation + '/sci', { name, company, exercise: { fromdate } });
+      return { _id, name };
+    }
+  },
+  {
+    name: 'create_rental_record', title: 'Add a property or lease', scope: 'write', agency: true,
+    description: 'Create a property or lease in an existing rental entity. Confirm first and check get_company for duplicates. Rent, charges and deposit in EUR. Returns the new ID for the next import.',
+    input: { entity, record: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('property'), label: z.string().trim().min(1), type: z.enum(['dwelling', 'commercial', 'parking', 'other']) }).strict(),
+      z.object({ kind: z.literal('lease'), property: objectid, type: z.string().min(1), startdate: day,
+        rent: z.number().positive(), charges: z.number().nonnegative(), deposit: z.number().nonnegative(),
+        tenants: z.array(z.object({ firstname: z.string(), lastname: z.string(), email: z.email().optional(), phone: z.string().optional() })).min(1) }).strict()
+    ]) },
+    async run({ entity, record: { kind, ...data } }, api) {
+      const { _id } = await api.post('/condominium/' + entity + '/sci/' + kind, data);
+      return { _id, kind, entity };
     }
   },
   {

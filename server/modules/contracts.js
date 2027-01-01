@@ -18,6 +18,9 @@ export const DATA = ['identity', 'email', 'phone', 'address', 'letter', 'documen
  * Only the first active module of a `single` kind is used, and the ones of a kind `usedBy` another one are off without it.
  */
 export const CONTRACTS = {
+  // generate(credentials, { system, input, maxTokens }) returns a string.
+  aiprovider: { account: true, functions: ['generate'] },
+  listingfeed: { account: true, functions: ['publish', 'withdraw'] },
   /**
    * `methods` (electronic, registered or simple), `send(credentials, letter)` which returns { reference, number, price, events, proofs, waiting },
    * `getStatus(credentials, reference)` which returns the same without reference, and `getProof(credentials, proof, reference)` which returns a PDF.

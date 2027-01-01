@@ -1,5 +1,5 @@
 <template>
-  <div v-if="kind !== 'pdfsign' || providers.length">
+  <div v-if="!['pdfsign', 'listingfeed', 'aiprovider'].includes(kind) || providers.length">
     <p class="my-4">{{ $t(kind + '.providers.' + (own ? 'help_user' : 'help')) }}</p>
     <p v-if="isCopy" class="mb-4">{{ $t(kind + '.providers.help_more') }}</p>
     <p v-if="isCopy && loaded && providers.length === 0">{{ $t(kind + '.providers.none') }}</p>
@@ -61,6 +61,7 @@ export default {
       return this.$i18n.locale
     },
     path () {
+      if (['listingfeed', 'aiprovider'].includes(this.kind)) return '/office/agency/' + this.kind
       return { mail: '/mail', sign: '/signature', pdfsign: '/pdfsign', online: '/payments/accounts', einvoice: '/einvoices/accounts', register: '/register/accounts', drive: '/drive', agenda: '/calendar', sms: '/sms', bankaccount: '/bank/providers' }[this.kind]
     }
   },

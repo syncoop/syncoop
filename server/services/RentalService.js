@@ -182,19 +182,22 @@ export default class RentalService {
     return toDay(startdate) <= toDay(date) && (!enddate || toDay(enddate) >= toDay(date));
   }
 
-  async getAll(condoid) {
+  async mapAccounts(condoid, filters, project) {
     const result = [];
-    const leases = await sci.leases.getAll(condoid, {}, { num: 1 });
+    const leases = await sci.leases.getAll(condoid, filters, { num: 1 });
     const batchSize = 100;
     for (let offset = 0; offset < leases.length; offset += batchSize) {
       const batch = leases.slice(offset, offset + batchSize);
       const accounts = await this.getAccounts(condoid, batch);
-      batch.forEach((lease, i) => {
-        const { late, remaining, advance, depositpaid, aidstate, pendingRents } = accounts[i];
-        result.push({ ...lease, ...this.getCurrent(lease), renewal: this.getRenewal(lease), active: this.isActive(lease), late, remaining, advance, depositpaid, aidstate, pendingRents });
-      });
+      batch.forEach((lease, i) => result.push(project(lease, accounts[i])));
     }
     return result;
+  }
+
+  getAll(condoid) {
+    return this.mapAccounts(condoid, {}, (lease, { late, remaining, advance, depositpaid, aidstate, pendingRents }) => ({
+      ...lease, ...this.getCurrent(lease), renewal: this.getRenewal(lease), active: this.isActive(lease), late, remaining, advance, depositpaid, aidstate, pendingRents
+    }));
   }
 
   async getById(condoid, leaseid) {
@@ -754,27 +757,29 @@ export default class RentalService {
     return lease && { ...found, ...found.covers, ...(reduced && { ...reduced, total: sumOf([reduced], 'rent') + sumOf([reduced], 'charges') + sumOf([reduced], 'vat') }), lease: { _id: lease._id, tenants: lease.tenants, business: lease.business, ...(lease.aid && { office: lease.aid.office }) }, property: lease.refs.property };
   }
 
+  canReceipt(call) {
+    return call.type === 'rent' && call.remaining <= 0 && !call.awaiting && call.paid > 0;
+  }
+
   /** Only for a rent entirely paid: the law forbids a receipt otherwise. Only the managers see the document. */
   async receiptCall(condo, callid) {
     const call = await this.getCall(condo._id, callid);
     if (!call) {
       return null;
     }
-    if (call.type !== 'rent' || call.remaining > 0 || call.awaiting || !(call.paid > 0)) {
+    if (!this.canReceipt(call)) {
       throw new RuleError('receipt_unpaid', 'The rent is not entirely paid.');
     }
     return call;
   }
 
   async generateReceipt(condo, callid) {
-    const call = await this.receiptCall(condo, callid);
-    if (!call) return null;
-    const existing = call.receipt && await this.container.get('document').getById(condo._id, call.receipt, { manager: true });
-    if (existing) {
-      return { receipt: existing._id };
-    }
     return runAlone('receipt' + callid, async () => {
+      const call = await this.receiptCall(condo, callid);
+      if (!call) return null;
       const documents = this.container.get('document');
+      const existing = call.receipt && await documents.getById(condo._id, call.receipt, { manager: true });
+      if (existing) return { receipt: existing._id };
       const user = await this.container.get('fundraising').getManagerUser(condo);
       const doc = await documents.generatePDF(condo._id, 'receipt', { condoid: condo._id, callid: call._id }, { ...user, language: 'fr' }, '#receipt');
       await documents.create(condo._id, doc._id, {

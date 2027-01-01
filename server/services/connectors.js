@@ -1,3 +1,4 @@
+import { getSettings } from '../modules/settings.js';
 import { connectors } from '../db/connectors.js';
 import { InvalidRequestError, RuleError } from './errors.js';
 import { decrypt, encrypt } from './mail/secrets.js';
@@ -36,6 +37,21 @@ export class Connectors {
         ...(shared && { shared: true, values: getPublic(module, shared) }), ...(connector && { connected: connector.updated, test: connector.test, broken: !values, values: getPublic(module, values) })
       };
     });
+  }
+
+  // Never fall back to another account when the organisation's key is broken.
+  async availableAccounts(owner) {
+    const available = [];
+    for (const account of await this.getAll(owner)) {
+      if (account.off || account.broken) continue;
+      const module = this.modules.find(this.kind, account.provider);
+      const global = !account.connected && module.globalAccount?.(getSettings(module.id));
+      if (account.connected || global) available.push({
+        module, kind: this.kind, global: !!global, test: !!(global ? global.test : account.test),
+        credentials: () => global || this.getCredentials(owner, module.id)
+      });
+    }
+    return available;
   }
 
   /** The ones which can be used now. */

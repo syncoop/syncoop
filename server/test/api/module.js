@@ -27,6 +27,81 @@ describe('Modules', () => {
   });
   afterEach(() => context.db.collection('modules').deleteMany({}));
 
+  it('uses Claude for generic text generation independently of invoice reading', async () => {
+    expect(await find('anthropicai')).to.include({ active: false, kind: 'aiprovider' });
+    const mock = useProviders(() => ({ body: { id: 'm', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'Appartement à louer' }],
+      stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } } }));
+    try {
+      await turn('anthropicai', true);
+      const provider = await service.check('aiprovider', 'anthropicai');
+      expect(provider.globalAccount({})).to.equal(undefined);
+      expect(await provider.generate({ key: 'agency' }, { system: 'Summarize', input: 'Text' })).to.equal('Appartement à louer');
+      expect(mock.calls).to.have.length(1);
+      expect(JSON.parse(mock.calls[0].body).messages[0].content).to.equal('Text');
+    } finally { mock.stop(); }
+  });
+
+  for (const [id, host, model, limit] of [
+    ['openai', 'api.openai.com', 'gpt-4.1-mini', 'max_completion_tokens'],
+    ['mistral', 'api.mistral.ai', 'mistral-small-latest', 'max_tokens']
+  ]) it('configures ' + id + ' and rejects incomplete or refused answers', async () => {
+    expect(await find(id)).to.include({ active: false, kind: 'aiprovider' });
+    let finish = 'stop';
+    const mock = useProviders((url, options) => {
+      if (url.includes('/models/')) return { body: { id: model } };
+      return { body: { choices: [{ finish_reason: finish, message: { content: ' Done ' } }] } };
+    });
+    try {
+      await turn(id, true);
+      const provider = await service.check('aiprovider', id);
+      await provider.check({ key: 'local' });
+      expect(mock.calls[0].url).to.equal('https://' + host + '/v1/models/' + model);
+      const generate = () => provider.generate({ key: 'local' }, { system: 'Summarize', input: 'Hello', maxTokens: 500 });
+      expect(await generate()).to.equal('Done');
+      const call = mock.calls[1];
+      expect(call.url).to.equal('https://' + host + '/v1/chat/completions');
+      expect(call.headers.Authorization).to.equal('Bearer local');
+      expect(JSON.parse(call.body)).to.deep.include({ model, [limit]: 500, messages: [{ role: 'system', content: 'Summarize' }, { role: 'user', content: 'Hello' }] });
+      finish = 'length';
+      expect((await generate().catch(e => e)).code).to.equal('mail_provider');
+    } finally { mock.stop(); }
+  });
+
+  for (const id of ['openai', 'mistral']) it('shares ' + id + ' only with an enabled invoice reader', async () => {
+    const container = (await import('../../container.js')).default;
+    const invoices = container.get('invoice');
+    const condo = await container.get('condominium').getById(c.condo._id);
+    const { createInvoicePDF } = await import('../invoicefile.js');
+    const pdf = createInvoicePDF({ lines: ['Facture F1'] });
+    const fields = { supplier: 'Martin', siren: null, number: 'F1', date: null, duedate: null, total: 40, vat: null, currency: 'EUR', iban: null, credit: false };
+    const mock = useProviders(url => url.includes('/models/') ? { body: { id: 'model' } }
+      : { body: { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(fields) } }] } });
+    try {
+      expect((await configure(id, { key: 'global', model: 'model' })).status).to.equal(200);
+      await turn(id, true);
+      expect(await invoices.getSettings(condo)).to.deep.equal({});
+      const reader = id + 'invoice';
+      expect((await configure(reader, { limit: 10, total: 100, plan: false })).status).to.equal(200);
+      await turn(reader, true);
+      const result = await invoices.read(condo, pdf);
+      expect(result.source).to.equal('external');
+      expect(result.fields.number).to.equal('F1');
+      const call = mock.calls.at(-1);
+      expect(call.headers.Authorization).to.equal('Bearer global');
+      const body = JSON.parse(call.body);
+      expect(body.response_format.type).to.equal('json_schema');
+      const file = body.messages[1].content[1];
+      expect(id === 'openai' ? file.file.file_data : file.document_url).to.equal('data:application/pdf;base64,' + pdf.toString('base64'));
+      delete fields.total;
+      expect((await invoices.read(condo, pdf)).notice).to.equal('failed');
+      await turn(id, false);
+      expect(await invoices.getSettings(condo)).to.deep.equal({});
+    } finally {
+      mock.stop();
+      await context.db.collection('quotas').deleteMany({ _id: / invoices( |$)/ });
+    }
+  });
+
   it('Should have a valid description of every module, in its own folder', () => {
     const folders = readdirSync(path.resolve(import.meta.dirname, '../../modules'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map(({ name }) => name);
     expect(modules.filter((module) => !module.private).map(({ id }) => id).sort()).to.deep.equal(folders.sort());

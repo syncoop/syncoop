@@ -151,7 +151,7 @@ describe('Assistants', () => {
     expect(await manager.call('list_entities')).to.deep.equal([{ _id: c.condo._id, name: 'My condominium', type: 'condominium', organisation: 'My HOA' }]);
     expect(await manager.call('agency_summary')).to.eql([]);
     await api('POST', '/hoa/' + c.hoa._id + '/properties', { token: c.admin.token, body: { name: 'My HOA', profile: 'professional', siren: '732829320' } });
-    expect(await manager.call('agency_summary')).to.eql([{ organisation: 'My HOA', activities: ['syndic'], properties: 0, tasks: 0, listings: 0, mandates: [] }]);
+    expect(await manager.call('agency_summary')).to.eql([{ _id: c.hoa._id, organisation: 'My HOA', activities: ['syndic'], properties: 0, tasks: 0, listings: 0, mandates: [] }]);
     const entity = c.condo._id;
     const books = getBooks(c);
     await books.write('450-1', '701', 30);
@@ -190,6 +190,44 @@ describe('Assistants', () => {
       }
     }
     expect((await stranger.call('list_estates', { entity: '../../user' })).error).to.include('entity');
+  });
+
+  it('imports agency contacts through MCP without returning contact details', async () => {
+    const c = await createSCI();
+    const organisation = c.hoa._id;
+    const { call, client } = await open((await connect(c.admin, ['write'])).access_token);
+    const data = { condo: c.condo._id, label: 'Client', email: 'agency@example.org' };
+    const args = { organisation, actions: [{ kind: 'contact', data }] };
+    expect((await client.listTools()).tools.map(t => t.name)).not.to.include('agency_import');
+    await api('POST', '/hoa/' + organisation + '/properties', { token: c.admin.token, body: { name: 'Agency', profile: 'professional', siren: '732829320' } });
+    expect((await client.listTools()).tools.map(t => t.name)).to.include('agency_import');
+    const rental = { organisation, name: 'Landlord', regime: 'bic', fromdate: YEAR + '-01-01' };
+    expect((await call('create_rental_entity', rental)).error).to.be.a('string');
+    await api('POST', '/hoa/' + organisation + '/office/agency', { token: c.admin.token,
+      body: [{ kind: 'settings', data: { brand: 'Agency', activities: ['management'] } }] });
+    expect((await call('create_rental_entity', rental))._id).to.match(/^[a-f0-9]{24}$/);
+    expect(await call('agency_import', args)).to.eql({ count: 1 });
+    const contacts = await call('agency_records', { organisation, kind: 'contact' });
+    expect(contacts.items[0]).to.include({ label: 'Client', entity: data.condo });
+    expect(JSON.stringify(contacts)).not.to.include(data.email);
+    const directory = await call('agency_directory', { organisation, kind: 'entities' });
+    const entity = data.condo;
+    expect(directory.items.map(r => r._id)).to.include(entity);
+    const property = await call('create_rental_record', { entity, record: { kind: 'property', label: 'Flat B', type: 'dwelling' } });
+    const record = { kind: 'lease', property: property._id, type: 'empty', startdate: YEAR + '-01-01', rent: 500, charges: 40, deposit: 500,
+      tenants: [{ firstname: 'Jean', lastname: 'Test' }] };
+    const lease = await call('create_rental_record', { entity, record });
+    expect(lease._id).to.match(/^[a-f0-9]{24}$/);
+    const mandate = { condo: entity, contact: contacts.items[0]._id, property: property._id, label: 'M01',
+      date: record.startdate, end: YEAR + '-12-31', basisPoints: 700 };
+    expect(await call('agency_import', { organisation, actions: [{ kind: 'mandate', data: mandate }] })).to.eql({ count: 1 });
+    const [contract] = (await call('agency_records', { organisation, kind: 'mandate' })).items;
+    const receipt = { mandate: contract._id, lease: lease._id, date: record.startdate, amount: 54000, charges: 4000, label: 'PRIVATE-BANK-1' };
+    expect(await call('agency_import', { organisation, actions: [{ kind: 'receipt', data: receipt }] })).to.eql({ count: 1 });
+    expect(JSON.stringify(await call('agency_records', { organisation, kind: 'movement' }))).not.to.include(receipt.label);
+    const month = await call('agency_month', { organisation, entity, month: YEAR + '-01' });
+    expect(month.items[0]).to.include({ ready: true, remaining: 0 });
+    expect((await call('agency_import', { organisation, actions: [{ kind: 'settings', data: {} }] })).error).to.be.a('string');
   });
 
   it('Should only write when the user allowed it', async () => {

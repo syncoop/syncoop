@@ -1,5 +1,11 @@
 /** Texts about the external providers of a condominium or an SCI (online payments, electronic invoices), and the national register. */
 const en = {
+  aiprovider: { providers: {
+    help: 'AI providers charge the organisation account when connected, otherwise the configured global account.', remove: 'Disconnect the organisation AI account?',
+    ...Object.fromEntries(Object.entries({ anthropicai: 'Anthropic', openai: 'OpenAI', mistral: 'Mistral AI' }).map(([id, name]) =>
+      [id, { help: 'Text generation with ' + name, account: 'Connect ' + name + ' for this organisation.', key: name + ' API key' }]))
+  } },
+  listingfeed: { providers: { help: 'Rental listing distribution', remove: 'Disconnect the agency publishing account?' } },
   connector: {
     accounts: 'Providers',
     connect: 'Connect',
@@ -269,6 +275,7 @@ const en = {
       payment_amount: 'The amount must be between 1 € and what is due.',
       payment_mismatch: 'The provider gives another amount: check this payment on its site.',
       payment_books: 'This payment could not be written in the books. It will be tried again.',
+      operation_agency: 'Correct this payment in the agency journal.',
       operation_online: 'This was paid online: refund it on the site of the provider.',
       einvoice_platform: 'Disconnect the other platform first.',
       invoice_issued: 'The tenant may already have an invoice of this lease: end the lease instead of removing it, and a credit note is created.',
@@ -285,6 +292,12 @@ const en = {
 }
 
 const fr = {
+  aiprovider: { providers: {
+    help: 'Les fournisseurs IA facturent le compte de l’organisation si connecté, sinon le compte global configuré.', remove: 'Déconnecter le compte IA de l’organisation ?',
+    ...Object.fromEntries(Object.entries({ anthropicai: 'Anthropic', openai: 'OpenAI', mistral: 'Mistral AI' }).map(([id, name]) =>
+      [id, { help: 'Génération de texte avec ' + name, account: 'Connecter ' + name + ' pour cette organisation.', key: 'Clé API ' + name }]))
+  } },
+  listingfeed: { providers: { help: 'Diffusion des annonces locatives', remove: 'Déconnecter le compte de diffusion de l’agence ?' } },
   connector: {
     accounts: 'Prestataires',
     connect: 'Connecter',
@@ -554,6 +567,7 @@ const fr = {
       payment_amount: 'Le montant doit être entre 1 € et ce qui est dû.',
       payment_mismatch: 'Le prestataire donne un autre montant : vérifiez ce paiement sur son site.',
       payment_books: 'Ce paiement n\'a pas pu être écrit dans les comptes. Un nouvel essai aura lieu.',
+      operation_agency: 'Corrigez ce paiement dans le journal des mandants.',
       operation_online: 'Cela a été payé en ligne : remboursez-le sur le site du prestataire.',
       einvoice_platform: 'Déconnectez d\'abord l\'autre plateforme.',
       invoice_issued: 'Le locataire a peut-être déjà une facture de ce bail : mettez fin au bail au lieu de le supprimer, et un avoir est créé.',

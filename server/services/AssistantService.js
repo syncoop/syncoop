@@ -25,12 +25,14 @@ export default class AssistantService {
       throw new OAuthError(OAuthErrorCode.InvalidToken, 'The access is not valid, or expired.');
     }
     const { user, grant, expires } = access;
-    return { token, clientId: grant.client, scopes: grant.scopes, expiresAt: Math.floor(expires / 1000), resource: new URL(config.mcp.resource), extra: { user } };
+    const agency = (await this.container.get('hoa').getAllByUser(user._id)).some(org => org.profile === 'professional');
+    return { token, clientId: grant.client, scopes: grant.scopes, expiresAt: Math.floor(expires / 1000), resource: new URL(config.mcp.resource), extra: { user, agency } };
   }
 
   createServer({ authInfo }) {
     const server = new McpServer({ name: 'syncoop', title: 'Syncoop', version: '1.0.0', websiteUrl: config.websiteRoot }, { instructions: INSTRUCTIONS });
-    for (const { name, title, description, input = {}, scope, idempotent = false, run } of tools) {
+    for (const { name, title, description, input = {}, scope, idempotent = false, agency, run } of tools) {
+      if (agency && !authInfo.extra.agency) continue;
       server.registerTool(name, {
         title, description, inputSchema: z.object(input),
         annotations: { readOnlyHint: !scope, destructiveHint: false, idempotentHint: !scope || idempotent, openWorldHint: false },

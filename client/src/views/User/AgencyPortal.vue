@@ -9,14 +9,17 @@
     <v-card v-for="card in cards" :key="card.contact" class="my-4 pa-4" variant="outlined" :style="{ borderTopColor: card.color, borderTopWidth: '4px' }">
       <h3>{{ card.brand }}</h3>
       <p>{{ card.email }}</p>
+      <v-text-field v-if="card.rows.some(r => r.kind === 'mandate')" v-model="months[card.contact]" type="month" :max="today().slice(0, 7)" clearable
+        :label="tr('Mois du PDF (vide pour tout)', 'PDF month (blank for all)')" density="compact" hide-details />
       <v-list max-height="360">
         <v-list-item v-for="row in card.rows" :key="row._id" :title="[row.label || name(row.kind), when(row.date || row.at), name(row.stage)].filter(Boolean).join(' · ')" :subtitle="row.note">
           <template v-if="row.kind === 'tenant'">
             <p>{{ tr('Reste dû', 'Balance due') }} {{ euro(row.remaining) }} · {{ tr('Dépôt versé', 'Deposit paid') }} {{ euro(row.depositpaid) }}</p>
             <v-btn v-for="receipt in row.receipts" :key="receipt._id" variant="text" @click="run(() => statement(receipt))">{{ tr('Quittance', 'Receipt') }} {{ receipt.label }}</v-btn>
           </template>
+          <p v-if="row.available !== undefined">{{ name('available') }} {{ money(row.available) }} · {{ name('pending') }} {{ money(row.pending) }}</p>
           <template #append>
-            <v-btn v-if="row.kind === 'mandate'" variant="tonal" @click="run(() => statement(row))">{{ tr('Compte rendu PDF', 'PDF statement') }}</v-btn>
+            <v-btn v-if="row.kind === 'mandate'" variant="tonal" @click="run(() => statement(row, null, months[card.contact]))">{{ tr('Compte rendu PDF', 'PDF statement') }}</v-btn>
             <v-icon v-if="row.kind === 'message'">{{ row.incoming ? 'mdi-arrow-up' : 'mdi-arrow-down' }}</v-icon>
           </template>
         </v-list-item>
@@ -34,7 +37,9 @@
 import { ref, onMounted } from 'vue'
 import api from '@/services/HOAService'
 import { useAgency, statement } from '../HOA/agency'
-const { tr, name, when, euro } = useAgency()
+import { today } from '../HOA/officeText'
+const { tr, name, when, euro, money } = useAgency()
+const months = ref({})
 const cards = ref([])
 const join = ref(false)
 const draft = ref()

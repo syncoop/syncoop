@@ -4,14 +4,16 @@ import { receiveFile } from './condominium/route.js';
 import { contract } from '../services/syndic/contract.js';
 import { officeContext, office, officeNavigation, officeSummary, assign, batch, previewMandates, search, saveRecord, history, incident, issue, propose, attachment, report } from '../services/office.js';
 import { sendError } from './errors.js';
-import { changeAgency, invite, leaseDraft, portal, preview, statement, workspace } from '../services/agency.js';
+import { changeAgency, exportTransfers, invite, leaseDraft, listingAction, mandateDraft, monthlyFees, monthlyRentals, portal, preview, statement, unmatchedRents, workspace } from '../services/agency.js';
+import { agencyProviders } from '../services/agencyProviders.js';
+import { Connectors } from '../services/connectors.js';
 
 export function officeRoutes(app, container) {
   const auth = container.get('authentication');
   const service = container.get('hoa');
   const client = async (req, res) => {
     try {
-      const result = await portal(container, req.user, req.method === 'POST' ? req.body : undefined, req.params.report);
+      const result = await portal(container, req.user, req.method === 'POST' ? req.body : undefined, req.params.report, req.params.month);
       res.set('Cache-Control', 'no-store');
       if (result.content) return res.type(result.type).send(result.content);
       res.json(result);
@@ -21,6 +23,7 @@ export function officeRoutes(app, container) {
   };
   app.get('/agency-portal', auth.authenticateAccessToken, client);
   app.get('/agency-portal/:report', auth.authenticateAccessToken, client);
+  app.get('/agency-portal/:report/:month', auth.authenticateAccessToken, client);
   app.post('/agency-portal', auth.authenticateAccessToken, client);
   const route = (method, path, handler, owner = false, upload = false) => {
     const paths = ['/hoa/:hoaid/office' + path];
@@ -59,7 +62,20 @@ export function officeRoutes(app, container) {
   route('get', '/agency', ctx => workspace(ctx));
   route('get', '/agency/candidate/:key', leaseDraft);
   route('get', '/agency/summary', officeSummary);
+  route('get', '/agency/:key/rents', unmatchedRents);
+  route('get', '/agency/:key/draft', mandateDraft, true);
+  route('get', '/agency/month/:entity/:month', monthlyRentals);
+  route('get', '/agency/fees/:month', monthlyFees);
   route('post', '/agency', changeAgency);
+  route('post', '/agency/transfers', exportTransfers, true);
+  route('post', '/agency/listing/:key', listingAction, true);
+  for (const kind of agencyProviders) {
+    const accounts = new Connectors(kind, container);
+    const path = '/agency/' + kind;
+    route('get', path, ctx => accounts.getAll(ctx.hoa._id), true);
+    route('put', path + '/:provider', (ctx, body, { provider }) => accounts.save(ctx.hoa._id, provider, body), true);
+    route('delete', path + '/:provider', (ctx, body, { provider }) => accounts.remove(ctx.hoa._id, provider), true);
+  }
   route('post', '/agency/invite', invite, true);
   route('post', '/agency/preview', preview, false, true);
   route('get', '/agency/:key/report', statement);

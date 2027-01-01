@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { sales } from './agencySales.js';
 import { InvalidRequestError } from './errors.js';
 
 export function ensure(condition, message = 'Dossier ou référence invalide.') {
@@ -12,23 +13,35 @@ const label = Joi.string().trim().min(1).max(160).required();
 const cents = Joi.number().integer().min(0).max(1e11);
 const email = Joi.string().trim().email().max(254);
 export const settings = Joi.object({
-  activities: Joi.array().items(Joi.string().valid('syndic', 'management', 'letting')).unique().min(1).required(),
+  activities: Joi.array().items(Joi.string().valid('syndic', 'management', 'letting', 'sales')).unique().min(1).required(),
   brand: label, email, color: Joi.string().pattern(/^#[0-9a-f]{6}$/i)
 });
 const common = { condo: ref, label };
 const property = { ...common, property: ref };
 const movement = { mandate: ref, date, label };
+const note = Joi.string().trim().max(3000);
+const assignment = { ...common, date, person: ref, note };
+const time = Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const schemas = {
+  sale: sales.schema({ common, ref, date, cents, note }),
+  prospect: Joi.object({ ...assignment, contact: ref, origin: label }),
+  intervention: Joi.object({ ...assignment, property: ref, contact: ref }),
+  viewing: Joi.object({ ...assignment, listing: ref, contact: ref, time: time.required() }),
   contact: Joi.object({ ...common, email: email.required(), phone: Joi.string().trim().max(40) }),
   tenant: Joi.object({ condo: ref, contact: ref, lease: ref }),
-  mandate: Joi.object({ ...property, contact: ref, date, end: date, basisPoints: Joi.number().integer().min(0).max(10000).required() }),
-  task: Joi.object({ ...common, date, person: ref, time: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/), note: Joi.string().trim().max(3000) }),
+  mandate: Joi.object({ ...property, contact: ref, date, end: date, basisPoints: Joi.number().integer().min(0).max(10000).required(),
+    retention: cents, vatRate: Joi.number().integer().min(0).max(10000), clauses: Joi.string().trim().max(30000) }),
+  task: Joi.object({ ...assignment, time }),
   listing: Joi.object({ ...property, rent: cents.positive().required(), note: Joi.string().trim().max(3000) }),
   candidate: Joi.object({ listing: ref, contact: ref, date }),
   message: Joi.object({ ...common, contact: ref, note: Joi.string().trim().max(3000).required() }),
   stage: Joi.object({ record: ref, stage: label, previous: label }),
-  receipt: Joi.object({ ...movement, amount: cents.positive().required(), charges: cents.required() }),
+  receipt: Joi.object({ ...movement, lease: ref.optional(), operation: ref.optional(), amount: cents.positive().required(), charges: cents.required() }).with('operation', 'lease'),
   opening: Joi.object({ ...movement, amount: cents.positive().required() }),
+  serviceFee: Joi.object({ ...movement, serviceRef: label, amount: cents.positive().required() }),
+  term: Joi.object({ mandate: ref, previous: date, end: date, label }),
+  close: Joi.object({ mandate: ref, month: Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/).required(),
+    bank: Joi.number().integer().min(0).max(Number.MAX_SAFE_INTEGER).required(), sequence: Joi.number().integer().min(0).required() }),
   expense: Joi.object({ ...movement, amount: cents.positive().required() }),
   cost: Joi.object({ ...movement, amount: cents.positive().required() }),
   collect: Joi.object({ ...movement, amount: cents.positive().required() }),
@@ -61,6 +74,20 @@ export function totals(entries) {
   return { bank, available: -principal || 0, pending: -reserved || 0, fees: -fees || 0, collected, margin: -fees - costs || 0 };
 }
 
+export const transferable = (mandate, available, day) => Math.max(0, available - (day > mandate.end ? 0 : mandate.retention || 0));
+
+// Keep the original per-entry rounding, including corrections posted in a later month.
+export function feeSummary(entries, month) {
+  const period = entries.filter(e => e.date.startsWith(month));
+  const { fees, collected, margin } = totals(period);
+  const closing = totals(entries);
+  const billed = period.filter(e => e.lines.fees);
+  const split = billed.every(e => Number.isSafeInteger(e.feeNet) && Number.isSafeInteger(e.feeVat));
+  const net = split ? billed.reduce((sum, e) => sum + e.feeNet, 0) : null;
+  return { fees, collected, margin, net, vat: split ? fees - net : null, outstanding: closing.fees - closing.collected,
+    count: billed.length, costs: fees - margin };
+}
+
 export function posting(kind, input, mandate, entries, today) {
   const { amount, charges, date = today } = input;
   ensure(date <= today && date >= mandate.date && (!entries.length || date >= entries.at(-1).date), 'Date hors période ou antérieure au journal.');
@@ -73,19 +100,23 @@ export function posting(kind, input, mandate, entries, today) {
     ensure(date <= mandate.end && charges <= amount);
     const fee = Math.floor(((amount - charges) * mandate.basisPoints + 5000) / 10000);
     lines = { bank: amount, principal: fee - amount, fees: -fee };
+  } else if (kind === 'serviceFee') {
+    ensure(date <= mandate.end);
+    // The cash stays in the client account until the agency actually withdraws its fees.
+    lines = { principal: amount, fees: -amount };
   } else if (kind === 'collect') {
     lines = { bank: -amount, collected: amount };
   } else if (kind === 'expense') {
     lines = { bank: -amount, principal: amount };
   } else if (kind === 'reserve') {
-    ensure(amount === available, 'Solde modifié, actualisez la préparation.');
+    ensure(amount === transferable(mandate, available, today), 'Solde modifié, actualisez la préparation.');
     lines = { principal: amount, reserved: -amount };
   } else if (kind === 'cancel' || kind === 'settle') {
     const reservation = entries.find(e => String(e._id) === input.reservation && e.kind === 'reserve');
     ensure(reservation && !entries.some(e => e.reservation === input.reservation));
     lines = { reserved: reservation.amount, [kind === 'cancel' ? 'principal' : 'bank']: -reservation.amount };
   } else if (kind === 'reverse') {
-    const original = entries.find(e => String(e._id) === input.original && ['receipt', 'expense', 'cost', 'collect', 'opening', 'settle'].includes(e.kind));
+    const original = entries.find(e => String(e._id) === input.original && ['receipt', 'serviceFee', 'expense', 'cost', 'collect', 'opening', 'settle'].includes(e.kind));
     ensure(original && !entries.some(e => e.original === input.original));
     // A returned payment restores available funds. Its reservation stays consumed.
     lines = Object.fromEntries(Object.entries(original.lines).map(([key, value]) => [key === 'reserved' ? 'principal' : key, -value]));
@@ -97,5 +128,12 @@ export function posting(kind, input, mandate, entries, today) {
   const result = totals([...entries, { lines }]);
   ensure(result.available >= 0 && result.pending >= 0 && result.bank >= 0 && result.collected >= 0 && result.fees >= result.collected, 'Fonds disponibles insuffisants.');
   ensure(result.bank === result.available + result.pending + (result.fees - result.collected), 'Journal déséquilibré.');
-  return { ...input, date, kind, lines };
+  const entry = { ...input, date, kind, lines };
+  if (lines.fees && mandate.vatRate !== undefined) {
+    const gross = Math.abs(lines.fees);
+    const net = Math.round(gross * 10000 / (10000 + mandate.vatRate));
+    entry.feeNet = -Math.sign(lines.fees) * net;
+    entry.feeVat = -lines.fees - entry.feeNet;
+  }
+  return entry;
 }

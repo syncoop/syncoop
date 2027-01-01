@@ -5,6 +5,9 @@
     </div>
     <v-alert v-if="error && !form" type="warning">{{ error }}</v-alert>
     <template v-if="data">
+      <template v-if="office.owner && tab === 'listing'">
+        <ConnectorAccounts v-for="kind in ['aiprovider', 'listingfeed']" :key="kind" :kind="kind" :hoaid="hoa" @change="run(load)" />
+      </template>
       <v-alert v-if="!office.entities.length" variant="tonal">{{ tr('Ajoutez un premier dossier dans votre organisation.', 'Add a first entity to your organisation.') }}</v-alert>
       <v-autocomplete v-model="condo" class="mt-3" :items="office.entities" item-value="id" item-title="name" clearable :label="tr('Dossier du portefeuille', 'Portfolio entity')" />
       <div v-if="alerts.length || onlyOpen" class="d-flex flex-wrap ga-2 mb-3">
@@ -16,8 +19,9 @@
       </v-tabs>
       <div class="my-3 d-flex align-center flex-wrap ga-2">
         <v-text-field v-model="search" hide-details density="compact" clearable prepend-inner-icon="mdi-magnify" :label="tr('Rechercher', 'Search')" />
-        <v-select v-if="tab === 'task'" v-model="person" :items="office.members" item-value="id" item-title="name" :label="name('person')" clearable density="compact" hide-details />
+        <v-select v-if="assigned" v-model="person" :items="office.members" item-value="id" item-title="name" :label="name('person')" clearable density="compact" hide-details />
         <v-btn v-if="condo && rental" :to="'/condominium/' + condo + '/rentals'" variant="tonal">{{ tr('Baux et loyers', 'Leases and rent') }}</v-btn>
+        <AgencyMonth v-if="tab === 'mandate' && rental && !office.example" :key="condo" :hoa="hoa" :entity="condo" :mandates="shown" :write="office.write" />
         <v-btn v-if="canImport" variant="tonal" prepend-icon="mdi-file-upload-outline" @click="importing = !importing">{{ tr('Importer', 'Import') }}</v-btn>
         <v-btn v-if="office.write && (tab !== 'mandate' || office.owner)" color="primary" :disabled="!condo || (needsProperty && !properties.length)" @click="create">{{ label('add') }}</v-btn>
       </div>
@@ -25,17 +29,25 @@
       <p v-else-if="needsProperty && !properties.length">{{ tr('Choisissez un dossier locatif contenant un bien.', 'Choose a rental entity with a property.') }}</p>
       <template v-if="canImport && importing">
         <v-file-input :key="condo + tab" accept=".csv,.xlsx" density="compact" :label="tab === 'contact' ? tr('Importer CSV ou Excel · Nom, Email, Téléphone', 'Import CSV or Excel · Nom, Email, Téléphone') : tr('Importer les encaissements', 'Import receipts')" @update:model-value="preview" />
-        <p v-if="tab === 'mandate'">CSV / Excel · Mandat, Date (AAAA-MM-JJ), Référence, Montant (€), Charges (€)</p>
+        <p v-if="tab === 'mandate'">CSV / Excel · Mandat, Date (AAAA-MM-JJ), Référence, Montant (€), Charges (€) · {{ tr('Facultatifs', 'Optional') }} · Bail, Opération</p>
         <template v-if="lines.length">
           <v-list max-height="200"><v-list-item v-for="line in lines" :key="line.line" :title="[line.line, line.number, line.data.label, line.data.email, line.data.date, line.data.amount && money(line.data.amount), line.error].filter(Boolean).join(' · ')" :class="{ 'text-error': line.error }" /></v-list>
           <v-btn :disabled="busy || !valid.length || (tab === 'mandate' && valid.length !== lines.length)" @click="save(valid)">{{ tr('Importer les lignes valides', 'Import valid rows') }} · {{ valid.length }}</v-btn>
         </template>
       </template>
       <v-alert v-if="token" closable type="info" @click:close="token = ''">{{ tr('Code personnel à transmettre au client par un canal sécurisé, valable 24 h', 'Share privately with the client, valid for 24 hours') }} <code class="text-break">{{ token }}</code></v-alert>
-      <AgencyLedger v-if="tab === 'mandate'" :example="office.example" :mandates="shown" :movements="data.movements" :owner="office.owner" :describe="describe" @edit="edit" @save="save" @report="(m, month) => run(() => statement(m, hoa, month))" />
-      <v-list v-else max-height="440">
+      <AgencyLedger v-if="tab === 'mandate'" :hoa="hoa" :example="office.example" :mandates="shown" :movements="data.movements" :owner="office.owner" :describe="describe"
+        @edit="edit" @save="save" @report="(m, month) => run(() => statement(m, hoa, month))"
+        @draft="m => run(async () => downloadFile(await api.agencyMandate(hoa, m._id), m.label + '.pdf'))" />
+      <div v-else-if="assigned && workload.length" class="d-flex flex-wrap ga-2 my-3">
+        <v-chip v-for="item in workload" :key="item.id" :variant="person === item.id ? 'flat' : 'tonal'" @click="person = person === item.id ? null : item.id">
+          {{ item.name }} · {{ item.open }} {{ tr('en cours', 'active') }} · {{ item.late }} {{ tr('en retard', 'overdue') }}
+        </v-chip>
+      </div>
+      <v-list v-if="tab !== 'mandate'" max-height="440">
         <v-list-item v-for="r in shown" :key="r._id" :title="[r.label, describe(r)].filter(Boolean).join(' · ')" :subtitle="r.note">
           <template #append>
+            <AgencyPublication v-if="tab === 'listing' && data.channels?.length" :hoa="hoa" :listing="r" :channels="data.channels" @refresh="run(load)" />
             <template v-if="tab === 'contact' && office.owner && condo">
               <v-btn v-for="lease in matchingLeases(r)" :key="lease._id" size="small" variant="text" @click="shareLease(r, lease)">
                 {{ name('tenant') }} · {{ lookup.get(lease.property) }} · {{ when(lease.startdate) }}
@@ -47,7 +59,7 @@
             <v-btn v-if="tab === 'candidate' && office.write && r.stage === 'accepted'" size="small" :to="{ path: '/condominium/' + r.condo + '/rentals', query: { agency: hoa, candidate: r._id } }">{{ tr('Préparer le bail', 'Prepare lease') }}</v-btn>
             <v-menu v-if="r.stage">
               <template #activator="{ props }"><v-btn v-bind="props" :disabled="!office.write" size="small">{{ name(r.stage) }}</v-btn></template>
-              <v-list><v-list-item v-for="stage in data.stages?.[tab]" :key="stage" :title="name(stage)" @click="save([{ kind: 'stage', data: { record: r._id, stage, previous: r.stage } }])" /></v-list>
+              <v-list><v-list-item v-for="stage in data.stages?.[tab]" :key="stage" :disabled="stage === r.stage" :title="name(stage)" @click="save([{ kind: 'stage', data: { record: r._id, stage, previous: r.stage } }])" /></v-list>
             </v-menu>
           </template>
         </v-list-item>
@@ -63,9 +75,12 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/services/HOAService'
 import { useAgency, statement } from './agency'
-import { today } from './officeText'
+import { today, downloadFile } from './officeText'
 import AgencyForm from './AgencyForm.vue'
 import AgencyLedger from './AgencyLedger.vue'
+import AgencyMonth from './AgencyMonth.vue'
+import AgencyPublication from './AgencyPublication.vue'
+import ConnectorAccounts from '@/components/ConnectorAccounts.vue'
 const props = defineProps({ office: Object, hoa: String })
 const emit = defineEmits(['refresh'])
 const { tr, name, label, money, when } = useAgency()
@@ -91,12 +106,20 @@ const deadline = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10)
 const priority = {
   task: r => r.stage === 'open' && r.date <= today(),
   mandate: r => r.end >= today() && r.end <= deadline,
-  candidate: r => r.stage === 'new'
+  candidate: r => r.stage === 'new',
+  prospect: due, intervention: due, viewing: due, sale: due
+}
+function ongoing (r) {
+  return !['won', 'lost', 'done', 'cancelled', 'deed'].includes(r.stage)
+}
+function due (r) {
+  return ongoing(r) && r.date <= today()
 }
 const alerts = computed(() => [
   { kind: 'task', title: tr('À traiter aujourd’hui ou en retard', 'Due or overdue') },
   { kind: 'mandate', title: tr('Échéance sous 90 jours', 'Ending within 90 days') },
-  { kind: 'candidate', title: tr('Nouvelles candidatures', 'New applications') }
+  { kind: 'candidate', title: tr('Nouvelles candidatures', 'New applications') },
+  ...['prospect', 'intervention', 'viewing', 'sale'].map(kind => ({ kind, title: name(kind) + tr(' à traiter', ' due') }))
 ].map(item => ({ ...item, count: byKind(item.kind).filter(priority[item.kind]).length })).filter(item => item.count))
 function focus (kind) {
   alertKind.value = alertKind.value === kind ? null : kind
@@ -104,24 +127,37 @@ function focus (kind) {
   search.value = ''
   tab.value = kind
 }
-const tabs = computed(() => ['task', 'contact', 'message', ...(active('management') ? ['mandate'] : []), ...(active('letting') ? ['listing', 'candidate'] : [])])
+const tabs = computed(() => ['task', 'contact', 'message', ...(active('management') ? ['mandate', 'prospect', 'intervention'] : []),
+  ...(active('letting') ? ['listing', 'candidate', 'viewing'] : []), ...(active('sales') ? ['sale'] : [])])
+const assigned = computed(() => ['task', 'prospect', 'intervention', 'viewing', 'sale'].includes(tab.value))
 const rental = computed(() => props.office.entities.some(e => e.id === condo.value && e.type === 'sci'))
-const needsProperty = computed(() => ['mandate', 'listing'].includes(tab.value))
+const needsProperty = computed(() => ['mandate', 'listing', 'intervention'].includes(tab.value))
 const matches = r => !condo.value || r.condo === condo.value
 const properties = computed(() => data.value?.properties.filter(matches) || [])
 const rows = computed(() => data.value?.rows.filter(matches) || [])
 const byKind = k => rows.value.filter(r => r.kind === k)
+const workload = computed(() => {
+  const counts = new Map()
+  for (const r of byKind(tab.value)) {
+    if (!ongoing(r)) continue
+    if (!counts.has(r.person)) counts.set(r.person, { open: 0, late: 0 })
+    const item = counts.get(r.person)
+    item.open++
+    if (r.date < today()) item.late++
+  }
+  return props.office.members.filter(m => counts.has(m.id)).map(m => ({ ...m, ...counts.get(m.id) }))
+})
 const lookup = computed(() => new Map([...rows.value, ...properties.value].map(r => [r._id, r.label])))
 function describe (r) {
   return [props.office.entities.find(e => e.id === r.condo)?.name, lookup.value.get(r.contact), lookup.value.get(r.listing), lookup.value.get(r.property),
     props.office.members.find(m => m.id === r.person)?.name, r.email, r.phone, r.rent && money(r.rent), !r.balance && when(r.date || r.at), r.time,
-    r.kind === 'message' && (r.incoming ? '←' : '→')].filter(Boolean).join(' · ')
+    r.origin, r.amount && money(r.amount), r.kind === 'message' && (r.incoming ? '←' : '→')].filter(Boolean).join(' · ')
 }
 const shown = computed(() => byKind(tab.value)
   .filter(r => !onlyOpen.value || r.kind !== 'task' || r.stage === 'open')
-  .filter(r => (!person.value || tab.value !== 'task' || r.person === person.value) && (alertKind.value !== r.kind || priority[r.kind](r)))
+  .filter(r => (!person.value || !assigned.value || r.person === person.value) && (alertKind.value !== r.kind || priority[r.kind](r)))
   .filter(r => [r.label, describe(r), r.note].join(' ').toLowerCase().includes(search.value?.toLowerCase() || ''))
-  .sort((a, b) => tab.value === 'task' ? (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')) : b.at.localeCompare(a.at)))
+  .sort((a, b) => assigned.value ? (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')) : b.at.localeCompare(a.at)))
 async function run (fn) {
   if (busy.value) return
   busy.value = true
@@ -134,7 +170,15 @@ async function load () {
 }
 function edit (kind, initial) {
   error.value = ''
-  form.value = { kind, initial: { ...initial } }
+  const mandate = rows.value.find(r => r._id === initial.mandate)
+  const leases = kind === 'receipt' ? data.value.rentals.filter(l => l.condo === mandate.condo && l.property === mandate.property)
+    .map(l => ({ value: l._id, title: [when(l.startdate), ...l.tenants.map(t => t.email), l._id.slice(-6)].filter(Boolean).join(' · ') })) : []
+  const original = kind === 'reverse' && data.value.movements.find(e => e._id === initial.original)
+  const open = (payments = []) => {
+    form.value = { kind, initial: { ...initial }, leases, linked: !!original?.lease, matched: !!original?.matched, payments }
+  }
+  if (leases.length) return run(async () => open(await api.office(props.hoa, '/agency/' + initial.mandate + '/rents')))
+  open()
 }
 function create () {
   edit(tab.value, tab.value === 'candidate' ? {} : { condo: condo.value })

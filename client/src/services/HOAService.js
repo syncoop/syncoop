@@ -16,8 +16,16 @@ class HOAService extends BaseService {
   }
 
   agencyStatement (hoa, mandate, month) {
-    const url = hoa ? officeUrl(hoa) + '/agency/' + mandate + '/report' + (month ? '/' + month : '') : config.VITE_API_BASE + '/agency-portal/' + mandate
+    const url = (hoa ? officeUrl(hoa) + '/agency/' + mandate + '/report' : config.VITE_API_BASE + '/agency-portal/' + mandate) + (month ? '/' + month : '')
     return this.api.get(url, { responseType: 'blob' }).then(this.returnResponse)
+  }
+
+  agencyTransfers (hoa, data) {
+    return this.api.post(officeUrl(hoa) + '/agency/transfers', data, { responseType: 'blob' }).then(this.returnResponse)
+  }
+
+  agencyMandate (hoa, mandate) {
+    return this.api.get(officeUrl(hoa) + '/agency/' + mandate + '/draft', { responseType: 'blob' }).then(this.returnResponse)
   }
 
   agencyPortal (data) {

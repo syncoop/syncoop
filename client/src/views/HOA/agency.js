@@ -1,8 +1,17 @@
 import { useOfficeText, downloadFile } from './officeText'
 import api from '@/services/HOAService'
 
-export const activities = ['syndic', 'management', 'letting']
+export const activities = ['syndic', 'management', 'letting', 'sales']
 const names = {
+  serviceFee: ['Honoraires ponctuels', 'One-off fee'], serviceRef: ['Référence unique de la prestation', 'Unique service reference'],
+  term: ['Renouveler ou résilier', 'Renew or terminate'],
+  sales: ['Transaction immobilière', 'Property sales'], sale: ['Ventes', 'Sales'], prospect: ['Prospects', 'Leads'],
+  origin: ['Origine du contact', 'Lead source'], intervention: ['Interventions', 'Maintenance'], viewing: ['Visites locatives', 'Rental viewings'],
+  contacted: ['Contact établi', 'Contacted'], valuation: ['Estimation', 'Valuation'], proposal: ['Proposition', 'Proposal'],
+  won: ['Mandat gagné', 'Won'], lost: ['Perdu', 'Lost'], marketed: ['En vente', 'On market'], offer: ['Offre', 'Offer'],
+  agreement: ['Compromis', 'Preliminary agreement'], deed: ['Acte signé', 'Deed signed'], scheduled: ['Planifiée', 'Scheduled'],
+  confirmed: ['Confirmée', 'Confirmed'], cancelled: ['Annulée', 'Cancelled'], quote: ['Devis', 'Quote'], approved: ['Approuvée', 'Approved'],
+  vatRate: ['TVA incluse dans les honoraires (%)', 'VAT included in fees (%)'], retention: ['Réserve de trésorerie (€)', 'Cash reserve (€)'],
   opening: ['Solde de reprise', 'Opening balance'],
   collect: ['Prélèvement des honoraires', 'Fee withdrawal'], collected: ['Honoraires prélevés', 'Withdrawn fees'], tenant: ['Bail locatif', 'Lease'],
   syndic: ['Syndic', 'Condominiums'], management: ['Gestion locative', 'Rental management'], letting: ['Mise en location', 'Letting'],

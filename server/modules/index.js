@@ -5,7 +5,12 @@ import brevo from './brevo/index.js';
 import caldav from './caldav/index.js';
 import caldavserver from './caldavserver/index.js';
 import cecurity from './cecurity/index.js';
+import openaiinvoice from './openaiinvoice/index.js';
+import mistralinvoice from './mistralinvoice/index.js';
 import claude from './claude/index.js';
+import anthropicai from './anthropicai/index.js';
+import openai from './openai/index.js';
+import mistral from './mistral/index.js';
 import consoapi from './consoapi/index.js';
 import config from '../config.js';
 import { checkModule } from './contracts.js';
@@ -60,8 +65,9 @@ import yousign from './yousign/index.js';
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
+  anthropicai, openai, mistral,
   digiposte, cecurity, commune, georisques, dpe, cadastre, urbanisme, proximite, rentpeers, loyers, dvf, notairesinsee, buildingprices, rentalyield,
-  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, caldavserver
+  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, mistralinvoice, openaiinvoice, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, caldavserver
 ].map(checkModule);
 
 for (const module of modules) {

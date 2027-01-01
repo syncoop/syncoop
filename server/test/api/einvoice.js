@@ -5,7 +5,7 @@ import { useProviders } from '../connectors.js';
 import { api, createCondominium } from '../helpers.js';
 import { createPDF } from '../pdf.js';
 import { context } from '../setup.js';
-import { NEXT, createSCI } from '../sci.js';
+import { NEXT, YEAR, createSCI } from '../sci.js';
 
 const SIREN = '552100554';
 const address = { street: '1 rue du Test', city: 'Strasbourg', postalcode: '67000', country: 'FR' };
@@ -55,15 +55,16 @@ describe('Electronic invoices', () => {
     before(async () => {
       c = await createSCI({ company: { siren: SIREN, vat: 'quarter', address } });
       const { data: shop } = await c.f('POST', '/property', { label: 'Shop', type: 'commercial', address });
-      ({ data: lease } = await c.f('POST', '/lease', { property: shop._id, tenants: [{ firstname: 'Tom', lastname: 'Tenant' }], business: { name: 'Boutique & Co', siren: '732829320' }, startdate: NEXT + '-01-01', callsfrom: NEXT + '-01-01', enddate: NEXT + '-01-31', paymentday: 1, deposit: 0, rent: 1000, charges: 100, vat: 20 }));
+      // Both January payments must already be in the past, even when the suite runs on January 1.
+      ({ data: lease } = await c.f('POST', '/lease', { property: shop._id, tenants: [{ firstname: 'Tom', lastname: 'Tenant' }], business: { name: 'Boutique & Co', siren: '732829320' }, startdate: YEAR + '-01-01', callsfrom: YEAR + '-01-01', enddate: YEAR + '-01-31', paymentday: 1, deposit: 0, rent: 1000, charges: 100, vat: 20 }));
       ({ calls: [call] } = (await c.f('GET', '/lease/' + lease._id)).data);
-      expect(call).to.include({ vat: 220, number: NEXT + '-0001' });
+      expect(call).to.include({ vat: 220, number: YEAR + '-0001' });
     });
 
     it('Should give the file without any platform, and send nothing', async () => {
       const { data, headers } = await f('GET', '/call/' + call._id);
       expect(headers.get('content-type')).to.include('application/xml');
-      expect(data).to.include('<ram:GrandTotalAmount>1320.00</ram:GrandTotalAmount>').and.include('Boutique &amp; Co').and.include('FR').and.include(NEXT + '-0001');
+      expect(data).to.include('<ram:GrandTotalAmount>1320.00</ram:GrandTotalAmount>').and.include('Boutique &amp; Co').and.include('FR').and.include(YEAR + '-0001');
       expectCode(await f('POST', '/call/' + call._id), 'connector_missing');
       expectCode(await f('POST', '/read'), 'connector_missing');
       await run();
@@ -89,7 +90,7 @@ describe('Electronic invoices', () => {
       expect(platform.state.sent).to.have.length(1);
       const { data } = await f('GET', '?direction=out');
       expect(data).to.have.length(1);
-      expect(data[0]).to.include({ state: 'sending', reference: '101', total: 1320, vat: 220, number: NEXT + '-0001' });
+      expect(data[0]).to.include({ state: 'sending', reference: '101', total: 1320, vat: 220, number: YEAR + '-0001' });
       expectCode(await c.f('DELETE', '/lease/' + lease._id), 'invoice_issued');
     });
 
@@ -98,12 +99,12 @@ describe('Electronic invoices', () => {
       await f('POST', '/read');
       expect((await f('GET', '?direction=out')).data[0]).to.include({ state: 'sent' });
       expect(platform.state.posted).to.eql([]);
-      await c.operate('rent', 500, { lease: lease._id, date: NEXT + '-01-10' });
+      expect((await c.operate('rent', 500, { lease: lease._id, date: YEAR + '-01-10' })).status).to.equal(200);
       await f('POST', '/read');
       await f('POST', '/read');
-      await c.operate('rent', 820, { lease: lease._id, date: NEXT + '-01-12' });
+      expect((await c.operate('rent', 820, { lease: lease._id, date: YEAR + '-01-12' })).status).to.equal(200);
       await f('POST', '/read');
-      expect(platform.state.posted.map(({ status_code: code, details: [{ reported_data: [{ amount, date }] }] }) => [code, amount, date])).to.eql([['fr:212', '500.00', NEXT + '-01-10'], ['fr:212', '820.00', NEXT + '-01-12']]);
+      expect(platform.state.posted.map(({ status_code: code, details: [{ reported_data: [{ amount, date }] }] }) => [code, amount, date])).to.eql([['fr:212', '500.00', YEAR + '-01-10'], ['fr:212', '820.00', YEAR + '-01-12']]);
       platform.state.events.get('101').push({ id: 2, status_code: 'fr:210', created_at: new Date().toISOString(), details: [{ reason: 'DOUBLON' }] });
       await f('POST', '/read');
       const [invoice] = (await f('GET', '?direction=out')).data;

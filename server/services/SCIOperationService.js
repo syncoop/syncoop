@@ -217,8 +217,8 @@ export default class SCIOperationService {
     return entry?._id;
   }
 
-  async create(condoid, values, opening = undefined) {
-    const operation = await this.prepare(condoid, values, { opening });
+  async create(condoid, values, opening = undefined, source = undefined) {
+    const operation = await this.prepare(condoid, values, { opening, source });
     this.logger.info('Creating new operation for SCI #' + condoid);
     operation.entry = await this.write(operation);
     await this.recordSale(operation);
@@ -234,6 +234,9 @@ export default class SCIOperationService {
   }
 
   async checkSource({ _id, condo, source }) {
+    if (source?.startsWith('agency:')) {
+      throw new RuleError('operation_agency', 'Correct this payment in the agency journal.');
+    }
     if (source?.startsWith('online:')) {
       throw new RuleError('operation_online', 'This payment is refunded with its provider.');
     }

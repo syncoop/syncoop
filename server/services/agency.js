@@ -1,8 +1,13 @@
 import db, { id } from '../db/connection.js';
-import { leases } from '../db/sci.js';
+import { leases, operations } from '../db/sci.js';
+import { change, runAlone } from './lock.js';
+import { getMonthEnd, getToday } from './scirules.js';
+import { providers, useListingProvider } from './agencyProviders.js';
+import { sales } from './agencySales.js';
+import { transferFile, transferRequest } from './agencyTransfers.js';
 import { randomBytes, createHash } from 'node:crypto';
 import { canAssign, specialist } from './portfolio.js';
-import { ensure, validate, schemas, settings, posting, totals } from './agencyRules.js';
+import { ensure, validate, schemas, settings, posting, totals, transferable, feeSummary } from './agencyRules.js';
 import { readRows } from './spreadsheet.js';
 import { parseNumber } from './bankformats.js';
 import { officePdf } from './officeReport.js';
@@ -18,10 +23,18 @@ journal.createIndex({ condo: 1 });
 records.createIndex({ secret: 1 }, { sparse: true });
 journal.createIndex({ hoa: 1, mandate: 1, sequence: 1 }, { unique: true });
 journal.createIndex({ hoa: 1, reference: 1 }, { unique: true, partialFilterExpression: { reference: { $exists: true } } });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => getToday().toISOString().slice(0, 10);
+const monthEnd = month => getMonthEnd(month).toISOString().slice(0, 10);
 const key = s => s.trim().normalize('NFC').toLowerCase();
-const stages = { task: ['open', 'done'], listing: ['open', 'closed'], candidate: ['new', 'visit', 'accepted', 'declined'] };
-const activity = { mandate: 'management', tenant: 'management', listing: 'letting', candidate: 'letting' };
+const stages = {
+  task: ['open', 'done'], listing: ['open', 'closed'], candidate: ['new', 'visit', 'accepted', 'declined'],
+  prospect: ['new', 'contacted', 'valuation', 'proposal', 'won', 'lost'],
+  viewing: ['scheduled', 'confirmed', 'done', 'cancelled'],
+  intervention: ['open', 'quote', 'approved', 'scheduled', 'done', 'cancelled'],
+  sale: sales.stages
+};
+const activity = { mandate: 'management', tenant: 'management', prospect: 'management', intervention: 'management',
+  listing: 'letting', candidate: 'letting', viewing: 'letting', sale: 'sales' };
 
 export async function configuration(ctx) {
   const found = await configs.findOne({ _id: ctx.hoa._id });
@@ -41,28 +54,53 @@ export function openTasks(ctx) {
   return records.find({ ...scope(ctx), kind: 'task', stage: 'open' }, { projection: { condo: 1, person: 1, date: 1 } });
 }
 
+async function ledger(query, mandates, summary) {
+  const movements = await journal.find({ ...query, mandate: { $in: mandates.map(m => String(m._id)) } },
+    { sort: { sequence: 1 }, ...(summary && { projection: { mandate: 1, lines: 1 } }) });
+  const grouped = Map.groupBy(movements, e => e.mandate);
+  const history = m => grouped.get(String(m._id)) || [];
+  return { movements, history, balance: m => totals(history(m)) };
+}
+
 export async function workspace(ctx, summary = false) {
   const query = scope(ctx);
   const { activities } = await configuration(ctx);
-  const projection = summary ? { kind: 1, stage: 1, end: 1 } : { secret: 0 };
+  const projection = summary ? { kind: 1, stage: 1, end: 1, retention: 1 } : { secret: 0, clauses: 0 };
   const rows = (await records.find(query, { projection })).filter(r => !activity[r.kind] || activities.includes(activity[r.kind]));
   const properties = activities.some(a => a !== 'syndic') ? await db.get('sciproperties').find({
     condo: { $in: ctx.entities.filter(e => e.type === 'sci').map(e => e._id) }
   }, { projection: { label: 1, condo: 1 } }) : [];
   const mandates = rows.filter(r => r.kind === 'mandate');
-  const movements = await journal.find({ hoa: query.hoa, mandate: { $in: mandates.map(m => String(m._id)) } },
-    { sort: { sequence: 1 }, ...(summary && { projection: { mandate: 1, lines: 1 } }) });
-  const grouped = Map.groupBy(movements, e => e.mandate);
-  for (const m of mandates) m.balance = totals(grouped.get(String(m._id)) || []);
+  const { movements, balance } = await ledger(query, mandates, summary);
+  for (const m of mandates) {
+    m.balance = balance(m);
+    m.transferable = transferable(m, m.balance.available, today());
+  }
   if (summary) {
     const open = kind => rows.filter(r => r.kind === kind && r.stage === 'open').length;
     return { organisation: ctx.hoa.name, activities, properties: properties.length, tasks: open('task'), listings: open('listing'),
-      mandates: mandates.map(m => ({ _id: m._id, end: m.end, ...m.balance })) };
+      mandates: mandates.map(m => ({ _id: m._id, end: m.end, transferable: m.transferable, ...m.balance })) };
   }
   const rentals = ctx.owner && activities.includes('management') ? await leases.collection.find({
     condo: { $in: ctx.entities.filter(e => e.type === 'sci').map(e => e._id) }
   }, { projection: { condo: 1, property: 1, startdate: 1, 'tenants.email': 1 } }) : [];
-  return { rows, properties, movements, rentals, stages };
+  const enabled = Object.fromEntries(Object.entries(stages).filter(([kind]) => !activity[kind] || activities.includes(activity[kind])));
+  const channels = ctx.owner && activities.includes('letting') ? await providers(ctx) : [];
+  return { rows, properties, movements, rentals, stages: enabled, channels };
+}
+
+export async function listingAction(ctx, body, { key }) {
+  ensure(ctx.owner && body && (await configuration(ctx)).activities.includes('letting'));
+  const query = scope(ctx);
+  return runAlone('listing:' + key, async () => {
+    const listing = await linked(query, key, 'listing');
+    const result = await useListingProvider(ctx, listing, body);
+    if (result.published !== undefined) {
+      const event = { provider: body.provider, global: body.global, test: body.test, published: result.published, actor: ctx.actor, at: new Date() };
+      await records.update({ _id: listing._id }, { $push: { publications: event } });
+    }
+    return result;
+  });
 }
 
 async function linked(query, value, kind) {
@@ -82,34 +120,156 @@ export async function leaseDraft(ctx, body, { key }) {
     tenants: [{ lastname: contact.label, email: contact.email, phone: contact.phone }] };
 }
 
-async function save(ctx, query, activities, kind, input) {
-  ensure(Object.hasOwn(schemas, kind));
-  const data = validate(schemas[kind], input);
+const rentSource = (mandate, sequence) => 'agency:' + mandate + ':' + sequence;
+const eligibleRent = mandate => ({
+  property: id(mandate.property), category: 'rent', state: 'confirmed', lease: { $exists: true },
+  source: { $exists: false }, paidby: { $exists: false }, online: { $ne: true }, opening: { $exists: false },
+  date: { $gte: new Date(mandate.date), $lte: new Date([mandate.end, today()].sort()[0]) }
+});
+
+function checkMonth(month) {
+  ensure(/^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month <= today().slice(0, 7));
+}
+
+export async function monthlyFees(ctx, body, { month }) {
+  checkMonth(month);
+  const query = scope(ctx);
+  ensure((await configuration(ctx)).activities.includes('management'));
+  const end = monthEnd(month);
+  const mandates = await records.find({ ...query, kind: 'mandate', date: { $lte: end } },
+    { projection: { condo: 1, vatRate: 1, closed: 1 } });
+  const { history } = await ledger({ ...query, date: { $lte: end } }, mandates, false);
+  return mandates.map(m => ({ mandate: m._id, entity: m.condo, month, closed: !!m.closed && m.closed >= month,
+    vatRate: m.vatRate, ...feeSummary(history(m), month) }));
+}
+
+export async function monthlyRentals(ctx, body, { entity, month }) {
+  const query = scope(ctx);
+  ensure(query.condo.$in.some(c => String(c) === entity) && (await configuration(ctx)).activities.includes('management'));
+  checkMonth(month);
+  const condo = id(entity);
+  const mandates = await records.find({ hoa: query.hoa, condo, kind: 'mandate', date: { $lte: monthEnd(month) }, end: { $gte: month + '-01' } });
+  const byProperty = Map.groupBy(mandates, m => m.property);
+  const rental = ctx.container.get('rental');
+  const batches = await rental.mapAccounts(condo, { property: { $in: [...byProperty.keys()].map(k => id(k)) } }, (lease, account) =>
+    account.calls.filter(c => c.period === month && c.type === 'rent').flatMap(c => {
+      const date = c.duedate.toISOString().slice(0, 10);
+      const mandate = byProperty.get(String(lease.property)).find(m => m.date <= date && m.end >= date);
+      return mandate ? [{ mandate: mandate._id, lease: lease._id, call: c._id, date, remaining: c.remaining, late: c.late,
+        receipt: !!c.receipt, ready: !c.receipt && rental.canReceipt(c), notices: !!lease.emails?.notices, receipts: !!lease.emails?.receipts }] : [];
+    }));
+  return batches.flat();
+}
+
+export async function unmatchedRents(ctx, body, { key }) {
+  ensure(ctx.owner && (await configuration(ctx)).activities.includes('management'));
+  const mandate = await linked(scope(ctx), key, 'mandate');
+  const rents = await operations.getAll(mandate.condo, eligibleRent(mandate), { date: 1, _id: 1 });
+  return rents.map(({ _id, lease, date, amount }) => ({
+    operation: _id, lease, date: date.toISOString().slice(0, 10), amount: Math.round(amount * 100)
+  }));
+}
+
+async function syncRent(ctx, mandate, entry, receipt, sequence) {
+  const { condo } = mandate;
+  const source = rentSource(entry.mandate, sequence);
+  entry.lease = receipt.lease;
+  if (receipt.matched) {
+    // The rent existed before this receipt. Reversing the match must not refund the tenant.
+    const filter = { condo, _id: id(receipt.operation), source: rentSource(entry.mandate, receipt.sequence) };
+    ensure((await operations.collection.update(filter, { $unset: { source: '' } })).matched);
+    return;
+  }
+  const lease = await leases.getById(condo, id(receipt.lease));
+  ensure(lease && String(lease.property) === mandate.property && lease.startdate.toISOString().slice(0, 10) <= receipt.date,
+    'Bail incompatible avec le bien ou la date de paiement.');
+  const amount = receipt.amount / 100;
+  if (entry.operation) {
+    const filter = { ...eligibleRent(mandate), lease: lease._id, amount };
+    filter.date.$eq = new Date(entry.date);
+    ensure((await operations.set(condo, id(entry.operation), { source }, filter)).matched, 'Paiement modifié ou déjà rapproché.');
+    entry.matched = true;
+    return;
+  }
+  const operation = await ctx.container.get('scioperation').create(condo, {
+    category: entry.kind === 'reverse' ? 'rent_refund' : 'rent', payer: 'tenant', lease: receipt.lease,
+    date: entry.date, label: entry.label, amount
+  }, undefined, source);
+  entry.operation = String(operation._id);
+}
+
+async function checkTerm({ hoa, condo }, { date, end, property, _id }) {
+  ensure(end >= date);
+  const overlap = await records.findOne({ hoa, condo, kind: 'mandate', property, ...(_id && { _id: { $ne: _id } }),
+    date: { $lte: end }, end: { $gte: date } });
+  ensure(!overlap, 'Mandats superposés.');
+}
+
+async function save(ctx, query, activities, kind, data, books) {
   const meta = { actor: ctx.actor, at: new Date() };
   const hoa = query.hoa;
   if (kind === 'stage') {
     const row = await records.findOne({ ...query, _id: id(data.record) });
     ensure(row && stages[row.kind]?.includes(data.stage) && row.stage === data.previous);
     ensure(!activity[row.kind] || activities.includes(activity[row.kind]));
-    await records.update({ _id: row._id }, { $set: { stage: data.stage, ...meta } });
+    ensure(row.stage !== data.stage);
+    if (row.kind === 'viewing' && ['scheduled', 'confirmed'].includes(data.stage)) {
+      ensure((await linked(query, row.listing, 'listing')).stage === 'open');
+      await checkViewing(query, row);
+    }
+    await records.update({ _id: row._id }, { $set: { stage: data.stage, ...meta },
+      $push: { transitions: { from: row.stage, to: data.stage, ...meta } } });
     return;
   }
   if (data.mandate) {
     ensure(ctx.owner && activities.includes('management'));
     const mandate = await linked(query, data.mandate, 'mandate');
     const history = await entries(hoa, data.mandate);
+    if (kind === 'term') {
+      ensure(data.previous === mandate.end && data.end !== mandate.end, 'Échéance modifiée, actualisez le mandat.');
+      ensure(!mandate.closed || [data.end, mandate.end].every(d => d.slice(0, 7) > mandate.closed), 'Période clôturée.');
+      ensure(!history.some(e => ['receipt', 'opening', 'serviceFee'].includes(e.kind) && e.date > data.end), 'Des mouvements sont postérieurs à cette date.');
+      await checkTerm(mandate, { ...mandate, end: data.end });
+      await records.update({ _id: mandate._id }, { $set: { end: data.end }, $push: { amendments: { ...data, ...meta } } });
+      return;
+    }
+    if (kind === 'close') {
+      const { month, sequence, bank } = data;
+      ensure(month >= mandate.date.slice(0, 7) && month < today().slice(0, 7) && (!mandate.closed || month > mandate.closed),
+        'Choisissez un mois terminé et non clôturé.');
+      const period = history.filter(e => e.date.slice(0, 7) <= month);
+      const balance = totals(period);
+      ensure(period.length === sequence && balance.bank === bank, 'Le journal a changé. Vérifiez le solde.');
+      await records.update({ _id: mandate._id }, { $set: { closed: month }, $push: { closures: { month, sequence, balance, ...meta } } });
+      return;
+    }
     const entry = posting(kind, data, mandate, history, today());
+    if (kind === 'serviceFee') {
+      ensure(!history.some(e => e.serviceRef && key(e.serviceRef) === key(entry.serviceRef)), 'Référence de prestation déjà utilisée.');
+    }
+    ensure(!mandate.closed || entry.date.slice(0, 7) > mandate.closed, 'Cette période est clôturée.');
     if (['receipt', 'expense', 'settle', 'collect'].includes(kind)) {
       entry.reference = key(data.label);
       ensure(!await journal.findOne({ hoa, reference: entry.reference }), 'Référence bancaire déjà utilisée.');
     }
-    await journal.insert({ ...entry, ...meta, hoa, condo: mandate.condo, sequence: history.length + 1 });
+    const sequence = history.length + 1;
+    const receipt = kind === 'reverse' ? history.find(e => String(e._id) === data.original) : entry;
+    if (receipt.lease) {
+      ensure(books?.equals(mandate.condo), 'Traitez les encaissements liés par dossier.');
+      await syncRent(ctx, mandate, entry, receipt, sequence);
+    }
+    await journal.insert({ ...entry, ...meta, hoa, condo: mandate.condo, sequence });
     return;
   }
   ensure(!activity[kind] || activities.includes(activity[kind]));
   if (data.listing) {
     const listing = await linked(query, data.listing, 'listing');
-    ensure(listing.stage === 'open' && !await records.findOne({ hoa, listing: data.listing, contact: data.contact }));
+    ensure(listing.stage === 'open');
+    if (kind === 'candidate') ensure(!await records.findOne({ hoa, kind, listing: data.listing, contact: data.contact }));
+    if (kind === 'viewing') {
+      ensure(data.condo === String(listing.condo));
+      await checkViewing(query, data);
+    }
     data.condo = listing.condo;
   }
   data.condo = id(data.condo);
@@ -127,11 +287,11 @@ async function save(ctx, query, activities, kind, input) {
     ensure(await db.get('sciproperties').findOne({ _id: id(data.property), condo: id(data.condo) }));
     const filter = { ...local, kind, property: data.property };
     if (kind === 'mandate') {
-      ensure(ctx.owner && data.end >= data.date);
-      ensure(!await records.findOne({ ...filter, date: { $lte: data.end }, end: { $gte: data.date } }), 'Mandats superposés.');
+      ensure(ctx.owner);
+      await checkTerm(local, data);
       ensure(!await records.findOne({ hoa, kind, number: key(data.label) }), 'Numéro déjà utilisé.');
       data.number = key(data.label);
-    } else ensure(!await records.findOne({ ...filter, stage: 'open' }));
+    } else if (kind === 'listing') ensure(!await records.findOne({ ...filter, stage: 'open' }));
   }
   if (kind === 'contact') {
     data.email = key(data.email);
@@ -141,25 +301,61 @@ async function save(ctx, query, activities, kind, input) {
   await records.insert({ hoa, ...data, ...meta, kind });
 }
 
+async function checkViewing(query, row) {
+  ensure(!await records.findOne({ hoa: query.hoa, kind: 'viewing', person: row.person, date: row.date, time: row.time,
+    stage: { $in: ['scheduled', 'confirmed'] }, ...(row._id && { _id: { $ne: row._id } }) }), 'Créneau déjà réservé.');
+}
+
 export async function changeAgency(ctx, body) {
   const query = scope(ctx);
   ensure(ctx.write && Array.isArray(body) && body.length && body.length <= 500);
-  return db.transaction(async () => {
+  // Acquire the books lock before opening the shared transaction, as for direct rent payments.
+  const actions = body.map(action => {
+    const kind = action?.kind;
+    ensure(typeof kind === 'string' && (kind === 'settings' || Object.hasOwn(schemas, kind)));
+    return { kind, data: validate(kind === 'settings' ? settings : schemas[kind], action.data) };
+  });
+  const payment = actions.find(({ kind, data }) => kind === 'reverse' || (kind === 'receipt' && data.lease));
+  if (payment) ensure(ctx.owner);
+  const books = payment && (await linked(query, payment.data.mandate, 'mandate')).condo;
+  const commit = async () => {
     // All mutations for the organisation share a write conflict, including concurrent imports.
     await configs.update({ _id: query.hoa }, { $inc: { version: 1 } }, { upsert: true });
     const { activities } = await configuration(ctx);
-    for (const action of body) {
-      ensure(action && typeof action.kind === 'string');
-      if (action.kind === 'settings') {
+    for (const { kind, data } of actions) {
+      if (kind === 'settings') {
         ensure(ctx.owner && body.length === 1);
-        const value = validate(settings, action.data);
-        if (!value.activities.includes('management')) {
+        if (!data.activities.includes('management')) {
           ensure(!await records.findOne({ hoa: query.hoa, kind: 'mandate' }), 'Des mandats existent encore.');
         }
-        await configs.update({ _id: query.hoa }, { $set: { settings: value } });
-      } else await save(ctx, query, activities, action.kind, action.data);
+        await configs.update({ _id: query.hoa }, { $set: { settings: data } });
+      } else await save(ctx, query, activities, kind, { ...data }, books);
     }
     return { count: body.length };
+  };
+  return books ? change(books, commit) : db.transaction(commit);
+}
+
+export async function exportTransfers(ctx, body) {
+  ensure(ctx.owner && (await configuration(ctx)).activities.includes('management'));
+  const query = scope(ctx);
+  const data = transferRequest(body);
+  const ids = data.lines.map(l => l.reservation);
+  return db.transaction(async () => {
+    const pending = await journal.find({ ...query, kind: 'reserve', _id: { $in: ids.map(k => id(k)) } });
+    ensure(pending.length === ids.length && !await journal.findOne({ ...query, reservation: { $in: ids } }), 'Réservation indisponible.');
+    const mandates = await records.find({ ...query, kind: 'mandate', _id: { $in: pending.map(e => id(e.mandate)) } });
+    const contacts = await records.find({ ...query, kind: 'contact', _id: { $in: mandates.map(m => id(m.contact)) } });
+    const index = list => new Map(list.map(r => [String(r._id), r]));
+    const amounts = index(pending), contracts = index(mandates), owners = index(contacts);
+    const lines = data.lines.map(line => {
+      const entry = amounts.get(line.reservation);
+      const mandate = contracts.get(entry.mandate);
+      const owner = owners.get(mandate?.contact);
+      ensure(owner && owner.condo.equals(entry.condo) && mandate.condo.equals(entry.condo));
+      return { ...line, name: owner.label, label: mandate.label, amount: entry.amount };
+    });
+    return { type: 'application/xml', content: transferFile(ctx.hoa.name, data, lines) };
   });
 }
 
@@ -175,6 +371,8 @@ export async function preview(ctx, body, params, file) {
     ensure(columns.every(i => i >= 0) && new Set(fields).size === fields.length, 'Colonnes requises : Mandat, Date, Référence, Montant, Charges.');
     const mandates = await records.find({ hoa: query.hoa, condo: id(body.condo), kind: 'mandate' });
     const byNumber = new Map(mandates.map(m => [m.number, m]));
+    const leaseColumn = fields.indexOf('bail');
+    const operationColumn = fields.indexOf('opération');
     const references = rows.map(row => key(row[columns[2]] || ''));
     const used = await journal.find({ hoa: query.hoa, reference: { $in: references } }, { projection: { reference: 1 } });
     const seen = new Set(used.map(e => e.reference));
@@ -183,6 +381,8 @@ export async function preview(ctx, body, params, file) {
       const [number, date, label, amount, charges] = columns.map(index => row[index]?.trim() || '');
       const mandate = byNumber.get(key(number));
       const data = { mandate: mandate && String(mandate._id), date, label, amount: cents(amount), charges: cents(charges) };
+      if (row[leaseColumn]?.trim()) data.lease = row[leaseColumn].trim();
+      if (row[operationColumn]?.trim()) data.operation = row[operationColumn].trim();
       const error = !mandate ? 'Mandat inconnu' : schemas.receipt.validate(data, { convert: false }).error?.message ||
         (seen.has(references[i]) ? 'Doublon' : date < mandate.date || date > mandate.end || date > today() || data.charges > data.amount ? 'Date ou charges invalides' : '');
       if (!error) seen.add(references[i]);
@@ -201,15 +401,40 @@ export async function preview(ctx, body, params, file) {
   });
 }
 
+export async function mandateDraft(ctx, body, { key }) {
+  const mandate = await linked(scope(ctx), key, 'mandate');
+  const local = { hoa: mandate.hoa, condo: mandate.condo };
+  const owner = await linked(local, mandate.contact, 'contact');
+  const property = await db.get('sciproperties').findOne({ _id: id(mandate.property), condo: mandate.condo });
+  ensure(property);
+  const content = await officePdf(write => {
+    write('Projet de mandat de gestion locative · ' + mandate.label, 17, true);
+    write('Document de travail à compléter et vérifier avant signature.');
+    write('Mandataire', 13, true);
+    write([ctx.hoa.name, ctx.hoa.siren].filter(Boolean).join(' · '));
+    write('Mandant', 13, true);
+    write(owner.label + ' · ' + owner.email);
+    write('Bien et durée', 13, true);
+    write(property.label + ' · du ' + mandate.date + ' au ' + mandate.end);
+    write('Conditions financières', 13, true);
+    write('Honoraires TTC sur les loyers encaissés hors charges : ' + mandate.basisPoints / 100 + ' %');
+    if (mandate.vatRate !== undefined) write('Taux de TVA inclus : ' + mandate.vatRate / 100 + ' %');
+    write('Réserve de trésorerie : ' + ((mandate.retention || 0) / 100).toFixed(2) + ' EUR');
+    write('Clauses de l’agence', 13, true);
+    for (const paragraph of (mandate.clauses || 'À compléter').split(/\r?\n/).filter(Boolean)) write(paragraph);
+  });
+  return { type: 'application/pdf', content };
+}
+
 export async function statement(ctx, body, { key, month }) {
   const query = scope(ctx);
   const ids = key.split(',');
   ensure(ids.length <= (ctx.reader ? 1 : 100) && ids.every(v => /^[a-f0-9]{24}$/.test(v)));
-  ensure(!month || (/^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month <= today().slice(0, 7)));
+  if (month) checkMonth(month);
   const mandates = await records.find({ ...query, kind: 'mandate', _id: { $in: ids.map(k => id(k)) } });
   ensure(mandates.length === ids.length && (!ctx.reader || mandates[0].contact === ctx.reader));
   const contacts = await records.find({ ...query, kind: 'contact', _id: { $in: mandates.map(m => id(m.contact)) } });
-  const history = await journal.find({ hoa: query.hoa, mandate: { $in: ids }, ...(month && { date: { $lte: month + '-31' } }) }, { sort: { sequence: 1 } });
+  const history = await journal.find({ hoa: query.hoa, mandate: { $in: ids }, ...(month && { date: { $lte: monthEnd(month) } }) }, { sort: { sequence: 1 } });
   const movements = Map.groupBy(history, e => e.mandate);
   const { brand } = await configuration(ctx);
   const content = await officePdf((write, pdf, nextPage) => {
@@ -234,13 +459,16 @@ function writeStatement(write, m, contact, history, month) {
   if (month) write('Ouverture : disponible ' + money(opening.available) + ' / réservé ' + money(opening.pending));
   for (const e of history) {
     if ((month && !e.date.startsWith(month)) || e.lines.costs !== undefined || e.lines.collected !== undefined) continue;
-    write(e.date + '   ' + labels[e.kind] + '   ' + money(e.lines.bank ?? e.lines.principal));
+    if (e.kind === 'serviceFee') write(e.date + '   Prestation · ' + e.label);
+    else write(e.date + '   ' + labels[e.kind] + '   ' + money(e.lines.bank ?? e.lines.principal));
     if (e.charges) write('Dont charges : ' + money(e.charges));
     if (e.lines.fees) write('Honoraires TTC : ' + money(-e.lines.fees));
+    if (e.feeNet !== undefined) write('Honoraires HT : ' + money(e.feeNet) + ' / TVA : ' + money(e.feeVat));
   }
   write('Honoraires TTC de la période : ' + money(result.fees - opening.fees));
   write('En attente de reversement : ' + money(result.pending));
   write('Disponible : ' + money(result.available), 14, true);
+  if (m.retention) write('Après réserve de trésorerie : ' + money(transferable(m, result.available, month && month < today().slice(0, 7) ? monthEnd(month) : today())));
 }
 
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -255,7 +483,7 @@ export async function invite(ctx, body) {
 }
 
 // A portal user never inherits a manager's scope, even when also employed by the agency.
-export async function portal(container, user, body, report) {
+export async function portal(container, user, body, report, month) {
   const reader = String(user._id);
   if (body?.token) {
     ensure(typeof body.token === 'string' && /^[a-f0-9]{48}$/.test(body.token));
@@ -278,14 +506,22 @@ export async function portal(container, user, body, report) {
     }
     const rows = await records.find({ ...link, kind: { $in: ['mandate', 'message', 'candidate'] } },
       { projection: { kind: 1, label: 1, note: 1, at: 1, incoming: 1, stage: 1, date: 1, end: 1 }, sort: { at: -1 } });
-    if (report && rows.some(r => r.kind === 'mandate' && String(r._id) === report)) return statement(ctx, null, { key: report });
+    if (report && rows.some(r => r.kind === 'mandate' && String(r._id) === report)) return statement(ctx, null, { key: report, month });
     const { brand, color, email, activities } = await configuration(ctx);
     if (activities.includes('management')) {
+      const mandates = rows.filter(r => r.kind === 'mandate');
+      if (!report && mandates.length) {
+        const { balance } = await ledger(scope(ctx), mandates, true);
+        for (const m of mandates) {
+          const { available, pending } = balance(m);
+          Object.assign(m, { available, pending });
+        }
+      }
       for (const grant of await records.find({ ...link, kind: 'tenant' })) {
         const lease = await leases.getById(entity._id, id(grant.lease));
         if (!lease?.tenants.some(t => t.email && key(t.email) === contact.email)) continue;
         const { calls, remaining, depositpaid } = await container.get('rental').getAccount(lease);
-        const paid = calls.filter(c => c.receipt && c.type === 'rent' && !c.awaiting && c.remaining === 0 && c.paid > 0);
+        const paid = calls.filter(c => c.receipt && container.get('rental').canReceipt(c));
         const receipt = paid.find(c => String(c.receipt) === report);
         if (receipt) {
           const documents = container.get('document');

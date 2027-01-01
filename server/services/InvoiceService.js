@@ -1,3 +1,4 @@
+import { Connectors } from './connectors.js';
 import config from '../config.js';
 import { getSettings } from '../modules/settings.js';
 import { bankaccounts } from '../db/bank.js';
@@ -37,7 +38,13 @@ export default class InvoiceService {
   /** The external reader that this condominium or SCI can use, if there is one. */
   async getExternal(condo) {
     const reader = await this.container.get('module').getFirst('invoice');
-    return reader && (!getSettings(reader.id).plan || await this.container.get('plan').isActive(condo)) ? reader : undefined;
+    if (!reader) return;
+    const settings = getSettings(reader.id);
+    if (settings.plan && !await this.container.get('plan').isActive(condo)) return;
+    if (!reader.aiProvider || settings.key) return reader;
+    const accounts = await new Connectors('aiprovider', this.container).availableAccounts(condo.hoa);
+    const account = accounts.find(item => item.module.id === reader.aiProvider);
+    if (account) return { ...reader, credentials: account.credentials };
   }
 
   /** Documents sent to the external reader: one count for each entity, and one for everybody. */
@@ -97,7 +104,7 @@ export default class InvoiceService {
         notice = 'limit';
       } else {
         try {
-          result = await external.read(document, own, getSettings(external.id));
+          result = await external.read(document, own, external.credentials ? await external.credentials() : getSettings(external.id));
         } catch (error) {
           this.logger.warn('The external reader of invoices failed: ' + error.message);
           notice = 'failed';
