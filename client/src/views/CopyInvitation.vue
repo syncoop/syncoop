@@ -10,8 +10,7 @@
 </template>
 <script setup>
 import { ref } from 'vue'
-import axios from 'axios'
-import config from '@/config'
+import PublicService from '@/services/PublicService'
 
 const [action, key] = window.location.hash.slice(1).split('/')
 const result = ref(['accept', 'stop'].includes(action) && /^[a-f0-9]{64}$/.test(key) ? '' : 'invalid')
@@ -19,7 +18,7 @@ const busy = ref(false)
 async function answer () {
   busy.value = true
   try {
-    const { data } = await axios.post(config.VITE_API_BASE + '/copies', { action, key })
+    const data = await PublicService.copyInvitation(action, key)
     result.value = data.ok ? (action === 'accept' ? 'done' : 'stopped') : 'invalid'
     window.history.replaceState(window.history.state, '', window.location.pathname)
   } catch { result.value = 'invalid' } finally { busy.value = false }

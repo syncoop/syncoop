@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { agencyExample } from '../demo-data/agence.js';
+import { agencyExample, agentExample } from '../demo-data/agence.js';
 
 // Public synthetic data only. No account, business service, database query or session token.
 export default function demoRoutes(app, enabled) {
@@ -13,7 +13,12 @@ export default function demoRoutes(app, enabled) {
         throw new Error('Invalid example ' + profile);
       }
       examples.set(profile, { id, pages, data, categories, files });
-      if (profile === 'location') examples.set('agence', { ...examples.get(profile), agency: agencyExample(id, data[prefix + 'sci/properties']) });
+      if (profile === 'location') {
+        for (const [name, create] of [['agence', agencyExample], ['mandataire', agentExample]]) {
+          const agency = create(id, data[prefix + 'sci/properties']);
+          examples.set(name, { ...examples.get(profile), agency, pages: agency.office.standalone ? ['dashboard'] : pages });
+        }
+      }
     }
   }
   app.get('/demo/:profile', (req, res) => {

@@ -14,6 +14,10 @@ class VoteService extends BaseService {
       .then(this.returnResponse)
   }
 
+  paper (path, token) {
+    return this.api.get(path, { headers: { 'Vote-Token': token }, responseType: 'arraybuffer' }).then(this.returnResponse)
+  }
+
   getBallot (token) {
     return this.api
       .get('', { headers: { 'Vote-Token': token } })

@@ -14,7 +14,7 @@ const generic = listingXml({
     return {
       transaction: 'rent', account, reference: key, title, description: text,
       location: { country: 'FR', postalCode, city, ...(province && { province }) },
-      property: { type, areaM2: area, rooms, furnished, ...(photo && { photo }) },
+      property: { type, areaM2: area, rooms, furnished, ...(photo && { photo }), ...(property.photos?.length > 1 && { photos: property.photos }) },
       price: { currency: 'EUR', monthlyRentCents: rent, chargesCents: charges, included, feesCents: fees, payer }
     };
   },

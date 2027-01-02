@@ -13,6 +13,7 @@
         :label="tr('Mois du PDF (vide pour tout)', 'PDF month (blank for all)')" density="compact" hide-details />
       <v-list max-height="360">
         <v-list-item v-for="row in card.rows" :key="row._id" :title="[row.label || name(row.kind), when(row.date || row.at), row.time, row.duration && row.duration + ' min', name(row.stage)].filter(Boolean).join(' · ')" :subtitle="row.note">
+          <AgencyDocuments v-if="row.application" :record="row" />
           <template v-if="row.kind === 'viewing' && ['scheduled', 'confirmed'].includes(row.stage)">
             <v-btn v-if="!card.personal && row.stage === 'scheduled'" :disabled="busy" @click="visit(card, row, 'confirmed')">{{ tr('Confirmer la visite', 'Confirm viewing') }}</v-btn>
             <v-btn :disabled="busy" @click="visit(card, row, 'cancelled')">{{ tr('Annuler la visite', 'Cancel viewing') }}</v-btn>
@@ -47,6 +48,7 @@
 </template>
 <script setup>
 import { ref, onMounted } from 'vue'
+import AgencyDocuments from '../HOA/AgencyDocuments.vue'
 import api from '@/services/HOAService'
 import { useAgency, statement } from '../HOA/agency'
 import { today } from '../HOA/officeText'

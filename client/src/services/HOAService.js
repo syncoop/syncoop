@@ -37,12 +37,110 @@ class HOAService extends BaseService {
     return this.api({ url: config.VITE_API_BASE + '/agency-portal', headers, method: data ? 'post' : 'get', data }).then(this.returnResponse)
   }
 
-  agencyPreview (hoa, condo, file, kind) {
+  dossierFacile (token, data) {
+    return this.api.post(config.VITE_API_BASE + '/applications/' + encodeURIComponent(token), data).then(this.returnResponse)
+  }
+
+  apply (token, data) {
+    const url = config.VITE_API_BASE + '/applications/' + encodeURIComponent(token)
+    return (data ? this.api.post(url, data, { headers: { 'Content-Type': 'multipart/form-data' } }) : this.api.get(url)).then(this.returnResponse)
+  }
+
+  socialLogin (hoa, provider, data) {
+    return this.office(hoa, '/agency/social-login/' + provider, data)
+  }
+
+  leadKey (hoa, provider, enable) {
+    return this.office(hoa, '/agency/leads/' + provider, { enable })
+  }
+
+  leadUrl () {
+    return config.VITE_API_BASE + '/listing-leads'
+  }
+
+  intake (hoa, key, data) {
+    return this.office(hoa, '/agency/applications/' + key, data)
+  }
+
+  applicationDocument (hoa, key, slot) {
+    const base = hoa ? officeUrl(hoa) + '/agency/document/' : config.VITE_API_BASE + '/agency-document/'
+    return this.api.get(base + key + '/' + slot, { responseType: slot === -1 ? 'json' : 'blob' }).then(this.returnResponse)
+  }
+
+  agency (hoa, actions) {
+    return this.office(hoa, '/agency', actions)
+  }
+
+  agencyRents (hoa, mandate) {
+    return this.office(hoa, '/agency/' + mandate + '/rents')
+  }
+
+  agencySigned (hoa, mandate, data) {
+    return this.office(hoa, '/agency/' + mandate + '/signed', data)
+  }
+
+  agencyFees (hoa, month) {
+    return this.office(hoa, '/agency/fees/' + month)
+  }
+
+  issueAgencyFee (hoa, month, mandate, data) {
+    return this.office(hoa, '/agency/fees/' + month + '/' + mandate, data)
+  }
+
+  agencyMonth (hoa, entity, month) {
+    return this.office(hoa, '/agency/month/' + entity + '/' + month)
+  }
+
+  agencyAutomation (hoa, month) {
+    return this.office(hoa, '/agency/automation/' + month, {})
+  }
+
+  agencyInvite (hoa, data) {
+    return this.office(hoa, '/agency/invite', data)
+  }
+
+  agencySocialSettings (hoa, data) {
+    return this.office(hoa, '/agency/social-settings', data)
+  }
+
+  agencySocial (hoa, listing, data) {
+    return this.office(hoa, '/agency/social/' + listing, data)
+  }
+
+  agencyPublication (hoa, listing, data) {
+    return this.office(hoa, '/agency/listing/' + listing, data)
+  }
+
+  agencyDestination (hoa, data) {
+    return this.office(hoa, '/agency/destinations', data)
+  }
+
+  async agencyShare (hoa, feed, data) {
+    const result = await this.office(hoa, '/agency/export/' + feed, data)
+    return result.path && config.VITE_API_BASE + result.path
+  }
+
+  bankReview (hoa, until) {
+    return this.office(hoa, '/agency/bank/review/' + until)
+  }
+
+  bankMatch (hoa, data) {
+    return this.office(hoa, '/agency/bank/match', data)
+  }
+
+  bankImport (hoa, file, fields) {
+    return this.agencyUpload(hoa, 'bank/import', file, fields)
+  }
+
+  agencyUpload (hoa, path, file, fields = {}) {
     const data = new FormData()
-    data.append('condo', condo)
-    data.append('kind', kind)
     data.append('file', file)
-    return this.api.post(officeUrl(hoa) + '/agency/preview', data, { headers: { 'Content-Type': 'multipart/form-data' } }).then(this.returnResponse)
+    for (const [k, v] of Object.entries(fields)) data.append(k, v)
+    return this.api.post(officeUrl(hoa) + '/agency/' + path, data, { headers: { 'Content-Type': 'multipart/form-data' } }).then(this.returnResponse)
+  }
+
+  agencyPreview (hoa, condo, file, kind) {
+    return this.agencyUpload(hoa, 'preview', file, { condo, kind })
   }
 
   officeFile (hoa, record, file, upload, condo) {

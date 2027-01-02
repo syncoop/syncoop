@@ -16,7 +16,7 @@ async function save (file) {
   const mime = 'application/octet-stream'
   try {
     if (props.token) {
-      const { data } = await VoteService.api.get(path, { headers: { 'Vote-Token': props.token }, responseType: 'arraybuffer' })
+      const data = await VoteService.paper(path, props.token)
       download(name, data, mime)
     } else await ConnectorService.save(props.assembly.condo, '/meeting/assembly/' + props.assembly._id + path, name, mime)
   } catch (error) { UIService.showRestError(error) }

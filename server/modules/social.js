@@ -20,6 +20,7 @@ export function network(id, name, host, limit) {
     return result;
   }
   return {
+    settings: [{ key: 'client', optional: true }, { key: 'secret', optional: true, secret: true, boundTo: 'client' }],
     id, name, domains, fields, limit, request, kind: 'listingfeed', social: true, data: ['socialAccount', 'postText'],
     isDefault: () => false, isTest: () => false,
     async check(credentials) {

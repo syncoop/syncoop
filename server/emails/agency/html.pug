@@ -1,0 +1,11 @@
+extends ../layout
+
+block title
+  = brand
+
+block content
+  if greeting
+    p(style=text)= greeting
+  p(style=text)= message
+  if portal
+    a(href=link) Ouvrir Syncoop

@@ -1,3 +1,6 @@
+import { socialLogin } from '../services/agencyOAuth.js';
+import { applications, applicationFile, intake, dossierWebhook } from '../services/agencyApplications.js';
+import { bankReview, bankMatch, bankImport } from '../services/agencyBank.js';
 import { socialSettings } from '../services/agencySocial.js';
 import { createLimiter } from './limits.js';
 import { subscribed } from '../services/subscriptions.js';
@@ -6,7 +9,7 @@ import { receiveFile } from './condominium/route.js';
 import { contract } from '../services/syndic/contract.js';
 import { officeContext, office, officeNavigation, officeSummary, assign, batch, previewMandates, search, saveRecord, history, incident, issue, propose, attachment, report } from '../services/office.js';
 import { sendError } from './errors.js';
-import { socialPublication, destinationAction, shareFeed, sharedFeed, exportListings, publicVisit, configureVisits, configureRoutines, changeProvider, signedMandate, automateMonth, changeAgency, exportTransfers, issueAgencyFee, invite, leaseDraft, listingAction, mandateDraft, monthlyFees, monthlyRentals, portal, preview, statement, unmatchedRents, workspace } from '../services/agency.js';
+import { configureNotices, receiveLead, leadKey, socialPublication, destinationAction, shareFeed, sharedFeed, exportListings, publicVisit, configureVisits, configureRoutines, changeProvider, signedMandate, automateMonth, changeAgency, exportTransfers, issueAgencyFee, invite, leaseDraft, listingAction, mandateDraft, monthlyFees, monthlyRentals, portal, preview, statement, unmatchedRents, workspace } from '../services/agency.js';
 import { agencyProviders } from '../services/agencyProviders.js';
 import { Connectors } from '../services/connectors.js';
 
@@ -23,6 +26,33 @@ export function officeRoutes(app, container) {
     }
   };
   const limitVisits = limit => createLimiter({ minutes: 15, limit, key: () => [] });
+  app.post('/listing-leads', limitVisits(100), async (req, res) => {
+    try {
+      await receiveLead(container, req.headers.authorization, req.body);
+      res.sendStatus(204);
+    } catch { res.sendStatus(400); }
+  });
+  app.post('/dossierfacile/webhook', async (req, res) => {
+    try {
+      res.sendStatus(await dossierWebhook(container, req.get('x-api-key'), req.body) ? 200 : 403);
+    } catch { res.sendStatus(400); }
+  });
+  const apply = async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      res.json(await intake(container, req.user, req.params.token, req.method === 'POST' ? req.body || {} : undefined, req.file));
+    } catch { res.sendStatus(400); }
+  };
+  app.get('/applications/:token', limitVisits(100), optionalSession, apply);
+  app.post('/applications/:token', auth.authenticateAccessToken, limitVisits(30), receiveFile, apply);
+  app.get('/agency-document/:key/:slot', auth.authenticateAccessToken, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const doc = await applicationFile({ container, reader: String(req.user._id) }, null, req.params);
+      if (doc.url) return res.json(doc);
+      res.attachment().type(doc.type).send(doc.content);
+    } catch { res.sendStatus(404); }
+  });
   app.get('/visits-public/:token', limitVisits(100), optionalSession, visit(false));
   app.post('/visits-public/:token', limitVisits(10), optionalSession, visit(false));
   app.post('/visits-public/:token/code', limitVisits(10),
@@ -91,6 +121,12 @@ export function officeRoutes(app, container) {
   route('get', '/agency/:key/rents', unmatchedRents);
   route('post', '/agency/:key/signed', signedMandate, true, true);
   route('get', '/agency/:key/draft', mandateDraft, true);
+  route('post', '/agency/applications/:key', applications, true);
+  route('get', '/agency/document/:key/:slot', applicationFile, true);
+  route('post', '/agency/notices', configureNotices, true);
+  route('post', '/agency/bank/import', bankImport, true, true);
+  route('get', '/agency/bank/review/:until', bankReview, true);
+  route('post', '/agency/bank/match', bankMatch, true);
   route('post', '/agency/visits', configureVisits, true);
   route('post', '/agency/routines', configureRoutines, true);
   route('post', '/agency/automation/:month', automateMonth, true);
@@ -99,10 +135,12 @@ export function officeRoutes(app, container) {
   route('post', '/agency/fees/:month/:mandate', issueAgencyFee, true);
   route('post', '/agency', changeAgency);
   route('post', '/agency/transfers', exportTransfers, true);
+  route('post', '/agency/leads/:provider', leadKey, true);
   route('post', '/agency/destinations', destinationAction, true);
   route('post', '/agency/export/:provider', shareFeed, true);
   route('get', '/agency/export/:provider', exportListings, true);
   route('get', '/agency/export/:provider/:format', exportListings, true);
+  route('post', '/agency/social-login/:provider', socialLogin, true);
   route('post', '/agency/social-settings', socialSettings, true);
   route('post', '/agency/social/:key', socialPublication, true);
   route('post', '/agency/listing/:key', listingAction, true);

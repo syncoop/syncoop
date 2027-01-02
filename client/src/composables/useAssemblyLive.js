@@ -1,6 +1,5 @@
 import { ref, watch } from 'vue'
-import CondominiumService from '@/services/CondominiumService'
-import VoteService from '@/services/VoteService'
+import { assemblyEvents } from '@/services/AssemblyService'
 
 // Fetch through the existing interceptors for session renewal and Vote-Token support.
 export function useAssemblyLive (source, refresh) {
@@ -21,13 +20,7 @@ export function useAssemblyLive (source, refresh) {
       }
       reset()
       try {
-        const guest = url.startsWith('token:')
-        const { data } = await (guest ? VoteService : CondominiumService).api.get(guest ? '/live/events' : url, {
-          adapter: 'fetch',
-          responseType: 'stream',
-          signal: controller.signal,
-          headers: { Accept: 'text/event-stream', ...(guest && { 'Vote-Token': url.slice(6) }) }
-        })
+        const data = await assemblyEvents(url, controller.signal)
         const reader = data.pipeThrough(new TextDecoderStream()).getReader()
         let buffer = ''
         while (!stopped) {

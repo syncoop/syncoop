@@ -34,7 +34,10 @@
     <span v-if="feed.adapter" class="ml-2">{{ adapters.find(a => a.value === feed.adapter)?.title }}</span>
     <p v-if="feed.all">{{ tr('Reprend toutes les annonces du flux principal.', 'Includes all main feed listings.') }}</p>
     <p v-if="feed.lastSuccess">{{ feed.exportFeed ? tr('Dernière lecture', 'Last read') : tr('Dernier envoi', 'Last delivery') }} · {{ new Date(feed.lastSuccess).toLocaleString() }}</p>
-    <p v-if="feed.lastError" class="text-error">{{ tr('Dernier échec', 'Last failure') }} · {{ new Date(feed.lastError).toLocaleString() }}</p>
+    <p v-if="feed.lastError" class="text-error">{{ tr('Dernier échec', 'Last failure') }} · {{ new Date(feed.lastError).toLocaleString() }} {{ feed.errorCode }}</p>
+    <v-btn :disabled="busy" @click="leads(feed, true)">{{ feed.leads ? tr('Renouveler la clé des prospects', 'Rotate lead key') : tr('Recevoir les prospects', 'Receive leads') }}</v-btn>
+    <v-btn v-if="feed.leads" :disabled="busy" @click="leads(feed, false)">{{ tr('Révoquer la clé', 'Revoke key') }}</v-btn>
+    <v-textarea v-if="keys[feed.id]" readonly :model-value="keys[feed.id]" />
     <template v-if="feed.exportFeed">
       <p v-if="feed.localFeed">{{ tr('Seules les annonces sélectionnées de cette organisation sont partagées. Vérifiez le format Syncoop avec votre intégrateur.', 'Only selected listings from this organisation are shared. Check the Syncoop format with your integrator.') }}</p>
       <v-radio-group v-if="feed.formats?.length > 1" inline hide-details :model-value="feedFormat(feed)" :disabled="busy" @update:model-value="formats[feed.id] = $event">
@@ -59,7 +62,6 @@
 <script setup>
 import { ref } from 'vue'
 import api from '@/services/HOAService'
-import config from '@/config'
 import { downloadFile } from './officeText'
 import { useAgency } from './agency'
 
@@ -77,13 +79,21 @@ const adapters = [
   { value: 'greenacres', title: 'Green-Acres · XML' },
   { value: 'listingjson', title: modes[1].title }
 ]
+const keys = ref({})
+function leads (feed, enable) {
+  if (!window.confirm(tr('Invalider la clé précédente ?', 'Invalidate previous key?'))) return
+  execute(async () => {
+    const { token } = await api.leadKey(props.hoa, feed.id, enable)
+    keys.value[feed.id] = token && 'POST ' + api.leadUrl() + '\nAuthorization: Bearer ' + token + '\nJSON · reference, externalId, email, name, message'
+  })
+}
 const draft = ref()
 function create () {
   const { name, mode, account, all, url, key } = draft.value
   const adapter = mode === 'push' ? 'listingjson' : draft.value.adapter
   const settings = adapter === 'listingjson' ? { url, key } : { all, ...(adapter !== 'generic' && { account }) }
   execute(async () => {
-    await api.office(props.hoa, '/agency/destinations', { action: 'create', name, adapter, ...settings })
+    await api.agencyDestination(props.hoa, { action: 'create', name, adapter, ...settings })
     draft.value = null
   })
 }
@@ -94,7 +104,7 @@ function manage (feed, action) {
     remove: tr('Supprimer la destination et révoquer son lien ?', 'Remove the destination and revoke its link?')
   }
   if (window.confirm(feed.name + ' · ' + prompt[action])) {
-    execute(() => api.office(props.hoa, '/agency/destinations', { action, provider: feed.id }))
+    execute(() => api.agencyDestination(props.hoa, { action, provider: feed.id }))
   }
 }
 const urls = ref({})
@@ -105,9 +115,9 @@ async function shareFeed (feed, revoke = false) {
   const action = revoke ? tr('Révoquer le lien ?', 'Revoke link?') : tr('Créer une URL donnant accès à toutes les annonces sélectionnées, actuelles et futures ? Le lien précédent expirera. Un import peut retirer les annonces absentes.', 'Share all selected listings, including future updates? The previous link will expire. Import may remove missing listings.')
   if (!window.confirm(feed.name + ' · ' + action)) return
   const owner = props.hoa
-  const result = await api.office(owner, '/agency/export/' + feed.id, revoke ? { revoke } : { share: true, format: feedFormat(feed) })
+  const result = await api.agencyShare(owner, feed.id, revoke ? { revoke } : { share: true, format: feedFormat(feed) })
   if (owner !== props.hoa) return
-  urls.value[feed.id] = result.path && config.VITE_API_BASE + result.path
+  urls.value[feed.id] = result
 }
 async function downloadFeed (feed) {
   const count = feedCount(feed)

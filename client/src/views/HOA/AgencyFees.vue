@@ -91,7 +91,7 @@ function match (r, action) {
     title: r.invoice.number + ' · ' + names.value.get(r.mandate),
     button: action === 'link' ? tr('Rapprocher', 'Match') : tr('Détacher', 'Unlink'),
     fields: [{ key: 'collection', label: tr('Prélèvement', 'Collection'), type: 'select', required: true, items }],
-    save: ({ collection }) => api.office(props.hoa, '/agency', [{ kind: 'matchFee', data: { mandate: r.mandate, invoice: r.invoice._id, collection, action } }]),
+    save: ({ collection }) => api.agency(props.hoa, [{ kind: 'matchFee', data: { mandate: r.mandate, invoice: r.invoice._id, collection, action } }]),
     saved: () => load()
   })
 }
@@ -106,7 +106,7 @@ function issue (r, individual = false) {
     button: individual ? tr('Émettre le PDF', 'Issue PDF') : t('einvoice.fee.send'),
     values: { address: { country: 'FR' } },
     fields: feeFields(t, true).filter(f => !individual || f.key !== 'siren'),
-    save: values => api.office(props.hoa, '/agency/fees/' + r.month + '/' + r.mandate, { ...values, individual, fees: r.fees }),
+    save: values => api.issueAgencyFee(props.hoa, r.month, r.mandate, { ...values, individual, fees: r.fees }),
     saved: result => load([result.test && t('connector.test'), result.number, t('einvoice.states.' + result.state)].filter(Boolean).join(' · '))
   })
 }
@@ -120,7 +120,7 @@ async function load (message = '') {
   busy.value = true
   results.value = []
   error.value = ''
-  try { results.value = await api.office(props.hoa, '/agency/fees/' + props.month) }
+  try { results.value = await api.agencyFees(props.hoa, props.month) }
   catch { error.value = label('error') } finally { busy.value = false }
 }
 </script>

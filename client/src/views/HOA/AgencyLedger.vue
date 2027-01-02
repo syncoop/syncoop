@@ -91,7 +91,7 @@ function signed (m) {
     save: ({ file }) => {
       const data = new FormData()
       data.append('file', Array.isArray(file) ? file[0] : file)
-      return api.office(props.hoa, '/agency/' + m._id + '/signed', data)
+      return api.agencySigned(props.hoa, m._id, data)
     },
     saved: () => emit('refresh')
   })

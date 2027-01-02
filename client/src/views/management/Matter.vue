@@ -156,7 +156,7 @@ export default {
       }
     },
     async load ({ _id, filetype }) {
-      const { data } = await ConnectorService.api.get('/condominium/' + this.condoid + '/matters/' + this.matter._id + '/file/' + _id, { responseType: 'arraybuffer' })
+      const data = await ConnectorService.getFile(this.condoid, '/matters/' + this.matter._id + '/file/' + _id)
       return new Blob([data], { type: TYPES[filetype] })
     },
     open (file) {

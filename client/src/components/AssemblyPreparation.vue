@@ -84,7 +84,6 @@ const emit = defineEmits(['changed'])
 const { t } = useI18n()
 const missing = computed(() => props.assembly.agenda.filter(i => i.state === 'opened')
   .reduce((n, item) => n + (item.description.match(/\[À compléter/g)?.length || 0), 0))
-const endpoint = computed(() => props.assembly.condo + '/meeting/assembly/' + props.assembly._id + '/preparation')
 const busy = ref(false)
 const visible = ref(false)
 const options = ref()
@@ -239,7 +238,7 @@ async function selectAccounts (id, preserve = false) {
 async function open () {
   busy.value = true
   try {
-    options.value = (await CondominiumService.api.get(endpoint.value)).data
+    options.value = await CondominiumService.preparation(props.assembly)
     const data = options.value
     preview.value = null
     copies.value = {}
@@ -279,7 +278,7 @@ async function open () {
 async function submit () {
   busy.value = true
   try {
-    const { data } = await CondominiumService.api.post(endpoint.value, {
+    const data = await CondominiumService.preparation(props.assembly, {
       version: options.value.version, rates: rates.value, copies: copies.value, values: values.value, accounts: accounts.value, budget: budget.value, preview: !preview.value
     })
     if (data.ok) {

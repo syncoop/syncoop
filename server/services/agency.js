@@ -1,3 +1,5 @@
+import { inboundContact, sharedApplications } from './agencyApplications.js';
+import { checkBankClose } from './agencyBank.js';
 import { socialAction, socialPosts, stageSocial, retireListing, socialTargets, publishStaged } from './agencySocial.js';
 import { createCode, checkCode } from './mail/code.js';
 import config from '../config.js';
@@ -9,6 +11,7 @@ import { getMonthEnd, getToday } from './scirules.js';
 import { providers, useListingProvider, publicationAccounts, configureDestination, delivery, rentalListing } from './agencyProviders.js';
 import { sales } from './agencySales.js';
 import { transferFile, transferRequest } from './agencyTransfers.js';
+import Joi from 'joi';
 import { randomBytes, createHash } from 'node:crypto';
 import { canAssign, specialist } from './portfolio.js';
 import { ensure, validate, schemas, codeRequest, booking, settings, posting, totals, transferable, feeSummary } from './agencyRules.js';
@@ -85,6 +88,14 @@ export async function workspace(ctx, summary = false) {
   for (const row of rows) {
     if (row.bookingToken && ctx.owner) row.bookingUrl = config.websiteRoot + '/visit/' + row.bookingToken;
     delete row.bookingToken;
+    if (row.applyToken && ctx.owner) row.applyUrl = config.websiteRoot + '/apply/' + row.applyToken;
+    delete row.applyToken;
+    if (row.intake) delete row.intake.dossier;
+    delete row.applicant;
+    if (row.application) {
+      if (row.application.expires <= new Date()) delete row.application;
+      else delete row.application.reader;
+    }
     if (row.bookedBy) row.accountLinked = true;
     delete row.bookedBy;
   }
@@ -104,7 +115,7 @@ export async function workspace(ctx, summary = false) {
   }
   const rentals = ctx.owner && activities.includes('management') ? await leases.collection.find({
     condo: { $in: ctx.entities.filter(e => e.type === 'sci').map(e => e._id) }
-  }, { projection: { condo: 1, property: 1, startdate: 1, 'tenants.email': 1 } }) : [];
+  }, { projection: { condo: 1, property: 1, startdate: 1, enddate: 1, 'tenants.email': 1 } }) : [];
   const enabled = Object.fromEntries(Object.entries(stages).filter(([kind]) => !activity[kind] || activities.includes(activity[kind])));
   const channels = ctx.owner && activities.includes('letting') ? await providers(ctx) : [];
   if (ctx.owner && !summary && activities.includes('letting')) {
@@ -115,6 +126,8 @@ export async function workspace(ctx, summary = false) {
     }
   }
   if (channels.some(c => c.exportFeed)) {
+    const inbound = await hooks.find({ hoa: ctx.hoa._id }, { projection: { provider: 1 } });
+    for (const channel of channels) if (inbound.some(h => h.provider === channel.id)) channel.leads = true;
     const shared = await feeds.find({ hoa: ctx.hoa._id }, { projection: { provider: 1, format: 1 } });
     for (const channel of channels) if (channel.exportFeed) {
       const link = shared.find(f => f.provider === channel.id);
@@ -122,7 +135,68 @@ export async function workspace(ctx, summary = false) {
       if (link) channel.sharedFormat = link.format || 'xml';
     }
   }
+  if (ctx.owner && mandates.length) {
+    const issued = await bills.find({ ...query, mandate: { $in: mandates.map(m => String(m._id)) } });
+    const invoices = await db.get('einvoices').find({ condo: query.hoa, _id: { $in: issued.map(b => b.invoice) },
+      state: { $in: matchableStates }, test: { $ne: true } }, { projection: { _id: 1 } });
+    const valid = new Set(invoices.map(i => String(i._id)));
+    const grouped = Map.groupBy(issued.filter(b => valid.has(String(b.invoice))), b => b.mandate);
+    for (const m of mandates) m.billed = (grouped.get(String(m._id)) || []).reduce((sum, b) => sum + b.fees, 0);
+  }
   return { rows, properties, movements, rentals, stages: enabled, channels };
+}
+
+const hooks = db.get('agencyleads');
+hooks.createIndex({ hoa: 1, provider: 1 }, { unique: true });
+hooks.createIndex({ secret: 1 }, { unique: true });
+
+export async function leadKey(ctx, body, { provider }) {
+  const hoa = ctx.hoa._id;
+  ensure(ctx.owner && ctx.write && typeof body.enable === 'boolean');
+  const target = (await publicationAccounts(ctx)).find(a => a.module.id === provider && !a.module.social);
+  ensure(target && (await configuration(ctx)).activities.includes('letting'));
+  if (!body.enable) {
+    await hooks.remove({ hoa, provider });
+    return { enabled: false };
+  }
+  const token = randomBytes(32).toString('hex');
+  await hooks.update({ hoa, provider }, { $set: { secret: digest(token) } }, { upsert: true });
+  return { token };
+}
+
+const leadSchema = Joi.object({
+  reference: Joi.string().pattern(/^[a-f0-9]{24}$/).required(), externalId: Joi.string().trim().max(120).required(),
+  email: Joi.string().email().max(254).required(), name: Joi.string().trim().max(120).required(), message: Joi.string().trim().max(2000)
+});
+
+export async function receiveLead(container, authorization, body) {
+  ensure(/^Bearer [a-f0-9]{64}$/.test(authorization));
+  const secret = digest(authorization.slice(7));
+  const hook = await hooks.findOne({ secret });
+  ensure(hook);
+  const { hoa, provider } = hook;
+  const data = validate(leadSchema, body);
+  const org = await db.get('hoas').findOne({ _id: hoa, profile: 'professional' });
+  ensure(org && await subscribed(hoa, true));
+  const ctx = { hoa: org, container };
+  const target = (await publicationAccounts(ctx)).find(a => a.module.id === provider);
+  ensure(target && !target.status?.paused && !target.module.social);
+  return db.transaction(async () => {
+    ensure((await configs.update({ _id: hoa, 'settings.activities': 'letting' }, { $inc: { version: 1 } })).matched);
+    ensure(await hooks.findOne({ secret }));
+    const listing = await records.findOne({ _id: id(data.reference), hoa, kind: 'listing', stage: 'open' });
+    ensure(listing && rentalListing(listing) && isPublished(listing, target.all ? 'listingexport' : provider));
+    const local = { hoa, condo: listing.condo };
+    ensure(await db.get('condominiums').findOne({ _id: local.condo, hoa, archived: { $exists: false } }));
+    const lead = digest(JSON.stringify([provider, data.reference, data.externalId]));
+    if (await records.findOne({ hoa, lead })) return;
+    const meta = { actor: org.owner, at: new Date() };
+    const contact = await inboundContact(local, key(data.email), data.name, meta);
+    const management = (await configuration(ctx)).activities.includes('management');
+    await records.insert({ ...local, ...meta, lead, contact, origin: provider, person: String(org.owner), date: today(),
+      kind: management ? 'prospect' : 'task', stage: management ? 'new' : 'open', listing: data.reference,
+      label: provider + ' · ' + listing.label, note: data.message });
+  });
 }
 
 function isPublished(listing, provider) {
@@ -143,6 +217,7 @@ export function changeProvider(ctx, kind, provider, change) {
     await checkWithdrawn(ctx, provider);
     const result = await change();
     await feeds.remove({ hoa: ctx.hoa._id, provider });
+    await hooks.remove({ hoa: ctx.hoa._id, provider });
     return result;
   });
 }
@@ -154,6 +229,7 @@ export async function destinationAction(ctx, body) {
     return configureDestination(ctx, body, async provider => {
       await checkWithdrawn(ctx, provider);
       await feeds.remove({ hoa: ctx.hoa._id, provider });
+      await hooks.remove({ hoa: ctx.hoa._id, provider });
     });
   });
 }
@@ -386,6 +462,21 @@ function configureOption(activity, field, input) {
   };
 }
 
+export async function configureNotices(ctx, body) {
+  ensure(ctx.owner && ctx.write && Array.isArray(body?.notices));
+  return db.transaction(async () => {
+    const current = await configuration(ctx);
+    const settingsData = validate(settings, { ...current, notices: body.notices, ...(body.templates && { templates: body.templates }), ...(body.greeting && { greeting: body.greeting }) });
+    await storeSettings(ctx.hoa._id, settingsData, current.notices);
+    return { notices: settingsData.notices };
+  });
+}
+
+async function storeSettings(hoa, data, notices = []) {
+  const starts = (data.notices || []).filter(k => !notices.includes(k)).map(k => ['noticeStart.' + k, new Date()]);
+  await configs.update({ _id: hoa }, { $set: { settings: data, ...Object.fromEntries(starts) } });
+}
+
 export const configureRoutines = configureOption('management', 'automation', 'enabled');
 export const configureVisits = configureOption('letting', 'visits', 'visits');
 
@@ -505,12 +596,18 @@ async function save(ctx, query, activities, kind, data, books) {
     if (row.kind === 'listing' && data.stage === 'closed') ensure(!isPublished(row), 'Retirez d’abord les publications actives.');
     if (row.kind === 'listing' && data.stage === 'closed') {
       await retireListing(row, true);
+      await records.updateAll({ hoa, kind: 'candidate', listing: String(row._id), 'application.reader': { $exists: true } },
+        { $unset: { 'application.reader': '', 'application.sharedAt': '' } });
       await revokeSlots(row);
+      await records.update({ _id: row._id }, { $unset: { applyToken: '', intake: '' } });
     }
     if (row.stage === 'available') ensure(data.stage === 'cancelled');
     if (row.kind === 'viewing' && ['scheduled', 'confirmed'].includes(data.stage)) {
       ensure((await linked(query, row.listing, 'listing')).stage === 'open');
       await checkViewing(query, row);
+    }
+    if (row.kind === 'candidate' && data.stage === 'declined') {
+      await records.update({ _id: row._id }, { $unset: { 'application.reader': '', 'application.sharedAt': '' } });
     }
     await transition(row, data.stage, meta);
     return;
@@ -536,6 +633,7 @@ async function save(ctx, query, activities, kind, data, books) {
         'Choisissez un mois terminé et non clôturé.');
       const period = history.filter(e => e.date.slice(0, 7) <= month);
       const balance = totals(period);
+      await checkBankClose(hoa, period, month);
       ensure(period.length === sequence && balance.bank === bank, 'Le journal a changé. Vérifiez le solde.');
       await records.update({ _id: mandate._id }, { $set: { closed: month }, $push: { closures: { month, sequence, balance, ...meta } } });
       return;
@@ -605,7 +703,7 @@ async function transition(row, stage, meta) {
 }
 
 const clock = new Intl.DateTimeFormat('fr-FR', { timeZone: config.timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
-function futureSlot(slot, hours = 0) {
+export function futureSlot(slot, hours = 0) {
   const cutoff = new Date(Date.now() + hours * 3600000);
   return slot.date + 'T' + slot.time > getToday(cutoff).toISOString().slice(0, 10) + 'T' + clock.format(cutoff);
 }
@@ -704,7 +802,7 @@ export async function changeAgency(ctx, body) {
   const commit = async () => {
     // All mutations for the organisation share a write conflict, including concurrent imports.
     await configs.update({ _id: query.hoa }, { $inc: { version: 1 } }, { upsert: true });
-    const { activities } = await configuration(ctx);
+    const { activities, notices = [] } = await configuration(ctx);
     for (const { kind, data } of actions) {
       if (kind === 'settings') {
         ensure(ctx.owner && body.length === 1);
@@ -715,7 +813,7 @@ export async function changeAgency(ctx, body) {
         if (!data.activities.includes('management')) {
           ensure(!await records.findOne({ hoa: query.hoa, kind: 'mandate' }), 'Des mandats existent encore.');
         }
-        await configs.update({ _id: query.hoa }, { $set: { settings: data } });
+        await storeSettings(query.hoa, data, notices);
       } else await save(ctx, query, activities, kind, { ...data }, books);
     }
     return { count: body.length };
@@ -963,7 +1061,7 @@ export async function portal(container, user, body, report, month, file) {
       // Internal notes, staff names and calendar metadata never leave the agency.
       const visits = await records.find({ ...link, kind: 'viewing', date: { $gte: today() } },
         { projection: { kind: 1, date: 1, time: 1, stage: 1 }, sort: { date: 1, time: 1 } });
-      rows.push(...visits);
+      rows.push(...visits, ...await sharedApplications(link, reader));
     }
     if (activities.includes('management')) {
       const mandates = rows.filter(r => r.kind === 'mandate');

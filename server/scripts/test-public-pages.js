@@ -9,13 +9,13 @@ for (const enabled of [false, true]) {
   const home = files.get('fr/index.html');
   assert.ok([...files.values()].every(content => !content.includes('/fr/demonstration')));
   assert.ok(!files.has('fr/demonstration/index.html'));
-  for (const id of ['copro', 'sci', 'location', 'agence']) assert.ok(home.includes('id="' + id + '"'));
-  assert.equal((home.match(/<figure>/g) || []).length, 16);
+  for (const id of ['copro', 'sci', 'location', 'mandataire', 'agence']) assert.ok(home.includes('id="' + id + '"'));
+  assert.equal((home.match(/<figure>/g) || []).length, 19);
   assert.equal((home.match(/<img [^>]+src="\/visuels\/fr\/agence-/g) || []).length, 4);
   const links = [...home.matchAll(/<a class="cta" href="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(links, enabled
-    ? ['/demo/copropriete', '/demo/sci', '/demo/location', '/demo/agence']
-    : ['copro', 'sci', 'location', 'agence'].map(type => '/fr/#' + type));
+    ? ['/demo/copropriete', '/demo/sci', '/demo/location', '/demo/mandataire', '/demo/agence']
+    : ['copro', 'sci', 'location', 'mandataire', 'agence'].map(type => '/fr/#' + type));
 }
 
 const site = await preview({

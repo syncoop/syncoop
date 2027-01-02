@@ -17,6 +17,12 @@
             :hint="tr('Laisser vide si le loyer est déjà enregistré.', 'Leave blank if rent has already been recorded.')" persistent-hint class="mb-3" />
           <v-alert v-if="matched" type="info">{{ tr('Le rapprochement sera annulé. Le paiement du bail sera conservé.', 'This will unlink the payment and keep it on the lease.') }}</v-alert>
           <v-alert v-else-if="linked" type="warning">{{ tr('Cette extourne annulera aussi le paiement sur le bail.', 'This reversal will also offset the lease payment.') }}</v-alert>
+          <template v-if="kind === 'settings'">
+            <v-select v-model="draft.notices" multiple chips :items="noticeOptions" :label="tr('E-mails automatiques', 'Automatic emails')" />
+            <v-textarea v-for="option in noticeOptions.filter(o => draft.notices?.includes(o.value))" :key="option.value" rows="2" maxlength="800" v-model.trim="templates[option.value]" :label="tr('Texte complémentaire', 'Additional text') + ' · ' + option.title" />
+            <v-textarea v-if="draft.notices?.length" rows="2" maxlength="400" v-model.trim="draft.greeting" :label="tr('Introduction des e-mails', 'Email introduction')" />
+          </template>
+          <v-text-field v-if="kind === 'settings' && draft.activities?.includes('management')" v-model="draft.bankFrom" type="month" clearable :label="tr('Rapprochement obligatoire dès (facultatif)', 'Require reconciliation from (optional)')" />
           <v-select v-if="kind === 'settings' && draft.activities?.includes('management')" v-model="draft.automation" multiple chips clearable
             :items="automation" :label="tr('Traitements quotidiens facultatifs', 'Optional daily processing')" />
           <v-expansion-panels v-if="kind === 'settings' && draft.activities?.includes('letting')" class="mb-4">
@@ -96,6 +102,12 @@ const visitLabels = {
   message: tr('Autoriser un message libre', 'Allow an optional message'),
   automatic: tr('Confirmer automatiquement', 'Automatically confirm bookings')
 }
+const noticeOptions = [
+  ['messages', 'Messages du portail', 'Portal messages'], ['reports', 'Comptes rendus en PDF', 'PDF statements'],
+  ['visits', 'Confirmations et annulations', 'Confirmations and cancellations'], ['reminders', 'Rappel de visite à 24 h', '24-hour reminder'],
+  ['documents', 'Justificatif manquant à 7 jours', 'Missing document after 7 days']
+].map(([value, fr, en]) => ({ value, title: tr(fr, en) }))
+const templates = reactive({ ...props.initial.templates })
 const draft = reactive({ ...(fields.includes('date') && { date: today() }), ...(kind === 'receipt' && { charges: 0 }), ...props.initial })
 const title = ['receipt', 'expense', 'settle', 'collect'].includes(kind) ? name('reference') : kind === 'mandate' ? tr('Numéro de mandat', 'Mandate number') : name('label')
 const required = f => !['phone', 'color', 'vatRate', 'retention'].includes(f) && (f !== 'time' || kind === 'viewing') && !(kind === 'settings' && f === 'email')
@@ -111,6 +123,7 @@ const choices = computed(() => ({
 }))
 function submit () {
   const data = clean(draft)
+  if (kind === 'settings') data.templates = clean(templates)
   if (kind === 'settings' && draft.activities.includes('letting')) {
     data.visits = { ...visits, questions: questions.value.split('\n').map(q => q.trim()).filter(Boolean) }
   }

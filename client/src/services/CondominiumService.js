@@ -9,6 +9,15 @@ class CondominiumService extends BaseService {
     super(API_URL)
   }
 
+  preparation ({ condo, _id }, data) {
+    const path = condo + '/meeting/assembly/' + _id + '/preparation'
+    return (data ? this.api.post(path, data) : this.api.get(path)).then(this.returnResponse)
+  }
+
+  updateLiveAssembly (path, data) {
+    return this.api.post(path, data).then(this.returnResponse)
+  }
+
   getCondo (condoid, withRefs = false) {
     return this.api
       .get(API_URL + condoid + '/properties?withRefs=' + withRefs.toString())

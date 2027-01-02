@@ -23,7 +23,7 @@
               <v-select v-model="info.payer" :items="payers" :label="tr('Honoraires à la charge de', 'Fees paid by')" />
               <v-checkbox v-model="info.furnished" hide-details :label="tr('Meublé', 'Furnished')" />
               <v-checkbox v-model="info.included" :label="tr('Honoraires inclus', 'Fees included')" />
-              <v-text-field v-model.trim="info.photo" :label="tr('Photo publique HTTPS (facultatif)', 'Public HTTPS photo (optional)')" />
+              <v-textarea rows="2" v-model.trim="info.photo" :label="tr('Photos HTTPS publiques, une par ligne (10 max.)', 'Public HTTPS photos, one per line (up to 10)')" />
             </v-expansion-panel-text>
           </v-expansion-panel>
         </v-expansion-panels>
@@ -78,9 +78,9 @@ async function send (channel, action) {
   try {
     const { charges, fees, photo, province, ...fields } = info.value
     const property = action === 'publish' && channel.propertyDetails
-      ? { ...fields, charges: Math.round(charges * 100), fees: Math.round(fees * 100), ...(photo && { photo }), ...(province && { province }) }
+      ? { ...fields, charges: Math.round(charges * 100), fees: Math.round(fees * 100), ...(photo && { photos: photo.split('\n').map(s => s.trim()).filter(Boolean) }), ...(province && { province }) }
       : undefined
-    const result = await api.office(props.hoa, '/agency/listing/' + props.listing._id, {
+    const result = await api.agencyPublication(props.hoa, props.listing._id, {
       transaction: 'rent', provider: channel.id, global: channel.global, test: channel.test, action, text: text.value, property
     })
     if (result.draft) text.value = result.draft

@@ -26,6 +26,183 @@ describe('Agency', () => {
     mandate = (await call()).data.rows.find(r => r.kind === 'mandate')._id;
   });
 
+  it('reconciles an imported bank line only once', async () => {
+    await post('receipt', { mandate, date: '2025-01-03', label: 'Rent', amount: 95000, charges: 0 });
+    const upload = confirm => {
+      const form = new FormData();
+      form.append('file', new Blob(['Date;Libelle;Montant\n03/01/2025;Rent;950,00']), 'bank.csv');
+      if (confirm) form.append('confirm', confirm);
+      return call(form, '/bank/import');
+    };
+    const csv = 'Date;Libelle;Montant\n03/01/2025;Rent;950,00';
+    const preview = await upload();
+    expect((await call({ csv }, '/bank/import')).data.digest).to.equal(preview.data.digest);
+    expect(preview.status, JSON.stringify(preview.data)).to.equal(200);
+    expect((await upload(preview.data.digest)).data.inserted).to.equal(1);
+    expect((await upload(preview.data.digest)).data.inserted).to.equal(0);
+    const review = await call(undefined, '/bank/review/2025-01-31');
+    expect(review.status, JSON.stringify(review.data)).to.equal(200);
+    const [line] = review.data.rows;
+    expect(line.suggestion).to.equal(review.data.movements[0].id);
+    await post('settings', { brand: 'Agence', activities: ['management', 'letting'], bankFrom: '2025-01' });
+    const close = { mandate, month: '2025-01', sequence: 1, bank: 95000 };
+    expect((await call([{ kind: 'close', data: close }])).status).to.equal(400);
+    const link = { action: 'link', line: line.id, entry: line.suggestion };
+    expect((await call(link, '/bank/match')).status).to.equal(200);
+    expect((await call(link, '/bank/match')).status).not.to.equal(200);
+    await post('close', close);
+    expect((await call({ action: 'unlink', line: line.id, previous: link.entry }, '/bank/match')).status).to.equal(400);
+  });
+
+  it('limits application documents to the active landlord grant', async () => {
+    await post('listing', { condo, property: c.property._id, label: 'Flat', rent: 85000 });
+    const listing = async () => (await call()).data.rows.find(r => r.kind === 'listing');
+    const config = '/applications/' + (await listing())._id;
+    expect((await call({ documents: ['Proof'], days: 15 }, config)).status).to.equal(200);
+    const url = '/applications/' + (await listing()).applyUrl.split('/').pop();
+    expect((await api('GET', url)).data.documents).to.deep.equal(['Proof']);
+    const form = new FormData();
+    form.append('file', new Blob([createPDF('Proof')]), 'proof.pdf');
+    form.append('slot', '0');
+    const result = await api('POST', url, { body: form, token: c.admin.token });
+    expect(result.data.complete, JSON.stringify(result.data)).to.equal(true);
+    const rows = (await call()).data.rows;
+    const candidate = rows.find(r => r.kind === 'candidate')._id;
+    const contact = rows.find(r => r.kind === 'mandate').contact;
+    const token = c.associate.token;
+    await api('POST', '/agency-portal', { token, body: (await call({ contact }, '/invite')).data });
+    const doc = () => api('GET', '/agency-document/' + candidate + '/0', { token });
+    expect((await doc()).status).to.equal(404);
+    expect((await call({ share: true }, '/applications/' + candidate)).status).to.equal(200);
+    expect((await doc()).status).to.equal(200);
+    expect((await call({ share: false }, '/applications/' + candidate)).status).to.equal(200);
+    expect((await doc()).status).to.equal(404);
+  });
+
+  it('applies global Connect settings to existing invitations and revokes synchronized access', async () => {
+    const { default: container } = await import('../../container.js');
+    const { useProviders } = await import('../connectors.js');
+    const modules = container.get('module');
+    await post('listing', { condo, property: c.property._id, label: 'House', rent: 85000 });
+    const listing = async () => (await call()).data.rows.find(r => r.kind === 'listing');
+    const path = '/applications/' + (await listing())._id;
+    await call({ documents: ['Proof'], days: 15 }, path);
+    const endpoint = '/applications/' + (await listing()).applyUrl.split('/').pop();
+    const settings = { connect: true, client: 'partner', secret: 'private-test', webhook: 'example-very-long-test-credential' };
+    const send = (body, token = c.admin.token) => api('POST', endpoint, { token, body });
+    const profile = { id: 51, onTenantId: 7, status: 'TO_PROCESS' };
+    const mock = useProviders(url => ({ body: url.endsWith('/token') ? { access_token: 'test-access' } : profile }));
+    try {
+      expect((await api('GET', endpoint)).data.dossier).to.equal('off');
+      await modules.saveSettings('dossierfacile', settings);
+      await modules.setActive('dossierfacile', true);
+      const offer = (await api('GET', endpoint)).data;
+      expect(offer.dossier).to.equal('connect');
+      expect(JSON.stringify(offer)).not.to.include(settings.client);
+      const result = await send({ connect: true });
+      const url = new URL(result.data.url);
+      expect(url.hostname).to.equal('sso-preprod.dossierfacile.fr');
+      const proof = { state: url.searchParams.get('state'), code: 'grant' };
+      expect((await send(proof, c.associate.token)).status).to.equal(400);
+      expect((await send(proof)).status).to.equal(200);
+      expect((await send(proof)).status).to.equal(400);
+      expect(mock.calls).to.have.length(2);
+      const candidate = async () => (await call()).data.rows.find(r => r.kind === 'candidate');
+      const row = await candidate();
+      expect(row.application.dfc.status).to.equal('TO_PROCESS');
+      const doc = () => call(undefined, '/document/' + row._id + '/-1');
+      expect((await doc()).status).to.equal(400);
+      const dossierUrl = 'https://locataire-preprod.dossierfacile.fr/file/example';
+      const notify = (body, key = settings.webhook) => api('POST', '/dossierfacile/webhook', { headers: { 'x-api-key': key }, body });
+      const event = { ...profile, partnerCallBackType: 'VERIFIED_ACCOUNT', status: 'VALIDATED', dossierUrl };
+      expect((await notify(event, 'bad')).status).to.equal(403);
+      expect((await notify({ ...event, onTenantId: 8 })).status).to.equal(200);
+      expect((await doc()).status).to.equal(400);
+      expect((await notify(event)).status).to.equal(200);
+      expect((await doc()).data.url).to.equal(dossierUrl);
+      expect(JSON.stringify(await candidate())).not.to.include(dossierUrl);
+      expect((await notify({ onTenantId: 7, partnerCallBackType: 'ACCESS_REVOKED' })).status).to.equal(200);
+      await notify(event);
+      expect((await doc()).status).to.equal(400);
+      expect((await candidate()).application.dfc.status).to.equal('REVOKED');
+    } finally {
+      mock.stop();
+      await modules.resetSettings('dossierfacile');
+      await modules.setActive('dossierfacile', false);
+    }
+  });
+
+  it('accepts a DossierFacile link only when enabled and keeps it outside workspace data', async () => {
+    const { default: container } = await import('../../container.js');
+    const modules = container.get('module');
+    await post('listing', { condo, property: c.property._id, label: 'House', rent: 85000 });
+    const listing = async () => (await call()).data.rows.find(r => r.kind === 'listing');
+    const path = '/applications/' + (await listing())._id;
+    const setup = { documents: ['Proof'], days: 15 };
+    expect((await call({ ...setup, dossier: true }, path)).status).to.equal(400);
+    try {
+      await modules.setActive('dossierfacile', true);
+      expect((await call(setup, path)).status).to.equal(200);
+      const endpoint = '/applications/' + (await listing()).applyUrl.split('/').pop();
+      const send = url => api('POST', endpoint, { token: c.admin.token, body: { url } });
+      expect((await send('https://dossierfacile.logement.gouv.fr.example.org/test')).status).to.equal(400);
+      const url = 'https://locataire.dossierfacile.logement.gouv.fr/fake-test-link';
+      expect((await send(url)).status).to.equal(200);
+      const workspace = (await call()).data;
+      expect(JSON.stringify(workspace)).not.to.include(url);
+      const row = workspace.rows.find(r => r.kind === 'candidate');
+      expect(row.application.complete).to.equal(false);
+      expect((await call(undefined, '/document/' + row._id + '/-1')).data.url).to.equal(url);
+      await call({ purge: true }, '/applications/' + row._id);
+      expect((await call(undefined, '/document/' + row._id + '/-1')).status).to.equal(400);
+    } finally { await modules.setActive('dossierfacile', false); }
+  });
+
+  it('sends an optional notice once to the linked portal account', async () => {
+    const { default: container } = await import('../../container.js');
+    const { processNotices } = await import('../../services/agencyNotices.js');
+    const mail = container.get('externalcontact');
+    const original = mail.sendAgencyNotice;
+    const sent = [];
+    mail.sendAgencyNotice = async email => sent.push(email);
+    try {
+      const contact = (await call()).data.rows.find(r => r.kind === 'contact')._id;
+      await api('POST', '/agency-portal', { token: c.associate.token, body: (await call({ contact }, '/invite')).data });
+      await post('settings', { brand: 'Agence', activities: ['management', 'letting'], notices: ['messages'] });
+      await post('message', { contact, condo, label: 'Test', note: 'Private' });
+      await processNotices(container);
+      await processNotices(container);
+      expect(sent).to.have.length(1);
+    } finally { mail.sendAgencyNotice = original; }
+  });
+
+  it('binds social authorization to one organisation and consumes the code once', async () => {
+    const { default: container } = await import('../../container.js');
+    const { useProviders } = await import('../connectors.js');
+    const modules = container.get('module');
+    const mock = useProviders(url => {
+      if (url.endsWith('/oauth/access_token')) return { body: { access_token: 'user-token' } };
+      if (url.includes('/me/accounts')) return { body: { data: [{ id: '123', access_token: 'page-token' }] } };
+      return { body: { id: '123' } };
+    });
+    try {
+      await modules.saveSettings('facebook', { client: 'app', secret: 'private' });
+      await modules.setActive('facebook', true);
+      const path = '/social-login/facebook';
+      const start = await call({ account: '123' }, path);
+      expect(start.status, JSON.stringify(start.data)).to.equal(200);
+      const state = new URL(start.data.url).searchParams.get('state');
+      expect((await call({ state: '0'.repeat(64), code: 'test' }, path)).status).to.equal(400);
+      const response = await call({ state, code: 'test' }, path);
+      expect(response.data.saved, JSON.stringify([response.data, mock.calls.map(c => c.url)])).to.equal(true);
+      expect((await call({ state, code: 'test' }, path)).status).to.equal(400);
+    } finally {
+      mock.stop();
+      await modules.resetSettings('facebook');
+      await modules.setActive('facebook', false);
+    }
+  });
+
   it('bills a managed property once and only during the mandate', async () => {
     const { default: config } = await import('../../config.js');
     const { default: container } = await import('../../container.js');
@@ -327,14 +504,24 @@ describe('Agency', () => {
       const body = { action: 'publish', provider, global: false, test: false, text: 'Public <flat>' };
       expect((await call(body, path)).status).to.equal(400);
       const property = { city: 'Paris', postalCode: '75001', type: 'apartment', area: 50, rooms: 2, furnished: true, charges: 5000, fees: 40000, payer: 2, included: false };
+      property.photos = ['https://example.org/1.jpg', 'https://example.org/2.jpg'];
       const update = () => call({ ...body, property }, path);
       expect((await call({ ...body, property, transaction: 'sale' }, path)).status).to.equal(400);
       expect((await update()).status).to.equal(200);
       expect((await update()).status).to.equal(200);
       const download = () => call(undefined, '/export/' + provider);
       const xml = (await download()).data;
+      expect(xml).to.include(property.photos[0]).and.include(property.photos[1]);
       expect(xml).to.include('Public &lt;flat&gt;').and.not.include('Private');
       if (local) {
+        const token = (await call({ enable: true }, '/leads/' + provider)).data.token;
+        expect(token).to.have.length(64);
+        const lead = () => api('POST', '/listing-leads', { token, body: { reference: listing, externalId: 'ref1', email: 'tenant@example.org', name: 'Tenant' } });
+        expect((await lead()).status).to.equal(204);
+        expect((await lead()).status).to.equal(204);
+        expect((await call()).data.rows.filter(r => r.kind === 'prospect')).to.have.length(1);
+        await call({ enable: false }, '/leads/' + provider);
+        expect((await lead()).status).to.equal(400);
         const manage = body => call(body, '/destinations');
         const mirror = (await manage({ action: 'create', name: 'Mirror', adapter: 'generic', all: true })).data.provider;
         const second = (await manage({ action: 'create', name: 'Other', adapter: 'generic' })).data.provider;

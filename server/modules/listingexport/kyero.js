@@ -10,7 +10,7 @@ export default listingXml({
     return {
       id: key, date: new Date().toISOString().slice(0, 19).replace('T', ' '), ref: account + '-' + key,
       price: rent / 100, currency: 'EUR', price_freq: 'month', type, town: city, province, country: 'France',
-      surface_area: { built: area }, desc: { fr: text }, images: { image: { '@_id': 1, url: photo } }
+      surface_area: { built: area }, desc: { fr: text }, images: { image: (property.photos || [photo]).map((url, i) => ({ '@_id': i + 1, url })) }
     };
   },
   envelope: property => ({ root: { kyero: { feed_version: 3 }, property } })

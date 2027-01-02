@@ -32,6 +32,7 @@ export class Connectors {
       const values = connector && decrypt(connector.credentials);
       const shared = connector ? undefined : others.get(provider);
       return {
+        ...(module.social && !module.manual && getSettings(provider).client && getSettings(provider).secret && { socialLogin: true }),
         provider, name, website, ...(module.private && { private: true, description }), choice: !isTest, ...(off && { off }), ...(module.connect && { connect: true, account: values?.account }), ...(methods && { methods, qualified }),
         fields: fields.map(({ key, label, secret, optional, live }) => ({ key, label, secret: !!secret, optional: !!optional, live: !!live })),
         ...(shared && { shared: true, values: getPublic(module, shared) }), ...(connector && { connected: connector.updated, test: connector.test, broken: !values, values: getPublic(module, values) })

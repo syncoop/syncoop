@@ -30,3 +30,19 @@ export function agencyExample(condo, properties) {
   ].map(row => ({ ...row, condo, at: '2026-06-10' }));
   return { office, workspace: { rows, properties, movements } };
 }
+
+export function agentExample(condo, properties) {
+  const { office, workspace } = agencyExample(condo, properties);
+  office.agency = { brand: 'Lou Martin · Mandataire immobilier', activities: ['letting'] };
+  office.standalone = true;
+  office.start = 'listing';
+  workspace.rows = workspace.rows.filter(row => !['mandate', 'message'].includes(row.kind));
+  workspace.movements = [];
+  workspace.rows.push(
+    { condo, kind: 'viewing', _id: 'tour', listing: 'listing', person: 'manager', contact: 'applicant',
+      date: '2026-06-12', time: '14:30', label: 'Visite avec Tom Petit', stage: 'confirmed', at: '2026-06-10' },
+    { condo, kind: 'message', _id: 'update', contact: 'owner', label: 'Visite confirmée',
+      note: 'La visite de la maison est prévue le 12 juin à 14 h 30.', at: '2026-06-10' }
+  );
+  return { office, workspace };
+}

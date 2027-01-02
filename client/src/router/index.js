@@ -115,6 +115,19 @@ const routes = [
         component: () => import('../views/CopyInvitation.vue')
       },
       {
+        path: 'dossierfacile-return',
+        component: () => import('../views/DossierFacileReturn.vue')
+      },
+      {
+        path: 'social-return',
+        component: () => import('../views/SocialReturn.vue')
+      },
+      {
+        path: 'apply/:token',
+        name: 'Rental application',
+        component: () => import('../views/PublicApplication.vue')
+      },
+      {
         path: 'visit/:token',
         name: 'Public viewing',
         component: () => import('../views/PublicViewing.vue')

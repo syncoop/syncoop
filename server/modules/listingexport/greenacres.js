@@ -17,7 +17,7 @@ export default listingXml({
       has_included_fees: Number(included), agency_rates_type: payer, agency_rates: Number((100 * fees / rent).toFixed(4)),
       fees: fees / 100, rentals_fees: fees / 100, charges: charges / 100, furnished: Number(furnished),
       city, country_code: 'fr', postal_code: postalCode, department, property_type: type === 'apartment' ? 'appartement' : type,
-      habitable_surface: area, rooms_number: rooms, title_fr: title, summary_fr: text, ...(photo && { pic: { '@_order': 1, '#text': photo } })
+      habitable_surface: area, rooms_number: rooms, title_fr: title, summary_fr: text, ...(photo && { pic: (property.photos || [photo]).map((url, i) => ({ '@_order': i + 1, '#text': url })) })
     };
   },
   envelope: advert => ({ Envelope: { Body: { add_adverts: { advert } } } })

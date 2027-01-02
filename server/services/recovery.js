@@ -87,6 +87,10 @@ export function recover(name, hoaid, confirmation, apply = false) {
           delete row.reader;
           delete row.secret;
           delete row.bookingToken;
+          delete row.applyToken;
+          delete row.intake;
+          delete row.applicant;
+          delete row.application;
           delete row.bookedBy;
           if (row.kind === 'viewing' && row.stage === 'available') row.stage = 'cancelled';
           delete row.expires;

@@ -1,15 +1,14 @@
 import config from './config'
 import axios from 'axios'
+import PublicService from './services/PublicService'
 
-export const profile = location.pathname.match(/^\/demo\/(copropriete|sci|location|agence)\/?$/)?.[1]
+export const profile = location.pathname.match(/^\/demo\/(copropriete|sci|location|mandataire|agence)\/?$/)?.[1]
 export const demo = { pages: [] }
 export const demoHome = '/fr/'
 export const exampleBase = () => '/condominium/' + demo.id + '/'
 
 export async function startDemo () {
-  const response = await fetch(config.VITE_API_BASE + '/demo/' + profile, { credentials: 'omit' })
-  if (!response.ok) throw new Error('Demo unavailable')
-  const { id, pages, data, duration, categories, files, agency } = await response.json()
+  const { id, pages, data, duration, categories, files, agency } = await PublicService.demo(profile)
   if (agency) {
     demo.office = agency.office
     data['/hoa/' + id + '/office/agency'] = agency.workspace

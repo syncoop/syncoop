@@ -15,6 +15,7 @@ const details = Joi.object({
   type: Joi.string().valid('house', 'apartment').required(), area: Joi.number().positive().max(100000).required(),
   rooms: Joi.number().integer().min(1).max(100).required(), furnished: Joi.boolean().required(),
   fees: amount, charges: amount, payer: Joi.number().valid(0, 1, 2).required(), included: Joi.boolean().required(),
+  photos: Joi.array().items(Joi.string().uri({ scheme: ['https'] }).max(1500)).min(1).max(10).unique(),
   photo: Joi.string().uri({ scheme: ['https'] }).max(1500)
 });
 
@@ -111,11 +112,12 @@ export async function delivery(ctx, provider, operation) {
   const query = { _id: ctx.hoa._id };
   try {
     const result = await operation();
-    await configs.update(query, { $set: { [path + '.lastSuccess']: new Date() }, $unset: { [path + '.lastError']: '' } });
+    await configs.update(query, { $set: { [path + '.lastSuccess']: new Date() }, $unset: { [path + '.lastError']: '', [path + '.errorCode']: '' } });
     return result;
   } catch (error) {
     // Never persist remote messages, URLs or credentials in the dashboard.
-    await configs.update(query, { $set: { [path + '.lastError']: new Date() } });
+    await configs.update(query, { $set: { [path + '.lastError']: new Date(),
+      [path + '.errorCode']: /^[45][0-9]{2}$/.test(error.details?.reason) ? 'HTTP ' + error.details.reason : 'delivery' } });
     throw error;
   }
 }
@@ -174,6 +176,10 @@ export async function useListingProvider(ctx, listing, { provider, action, text,
   }
   if (account.module.propertyDetails) {
     payload.property = validate(details, property);
+    if (payload.property.photos) {
+      ensure(!payload.property.photo || payload.property.photo === payload.property.photos[0]);
+      payload.property.photo = payload.property.photos[0];
+    }
     ensure(payload.property.charges <= payload.rent, 'Les charges dépassent le loyer.');
   }
   let advert;

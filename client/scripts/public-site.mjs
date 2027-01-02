@@ -11,9 +11,18 @@ const subjects = {
   copro: ['Copropriété', 'Résidence des Lilas', ['lots', 'calls', 'papers']],
   sci: ['SCI', 'SCI du Rhin', ['rentals', 'operations', 'results']],
   location: ['Location en nom propre', 'Locations de Chloé', ['lease', 'seasonal', 'furnished']],
+  mandataire: ['Mandataire immobilier', 'Lou Martin', ['applications', 'messages']],
   agence: ['Agence immobilière', 'Agence des Tilleuls', ['applications', 'messages', 'mandate']]
 }
 const tours = {
+  mandataire: {
+    overview: 'Vous travaillez seul ou pour un réseau ? Suivez vos contacts, organisez les visites et transmettez les candidatures au responsable du dossier.',
+    visit: 'Lou Martin accompagne Chloé Bernard pour louer sa maison avec jardin. Retrouvez le rendez-vous de Tom Petit dans les visites et sa candidature dans le même dossier.',
+    steps: {
+      applications: 'La maison est proposée à 1 100 € par mois. Lou retrouve la candidature de Tom et prépare la visite du 12 juin à 14 h 30.',
+      messages: 'Lou confirme le rendez-vous à Chloé. Le message reste consultable dans le portail de la propriétaire.'
+    }
+  },
   agence: {
     overview: 'Votre agence fait de la location, du syndic ou les deux ? Activez les activités de votre équipe, puis attribuez à chaque gestionnaire les dossiers qu’il suit. L’agenda regroupe les tâches et les visites du portefeuille. Pour le syndic, préparez un projet de contrat depuis le mandat et joignez-le aux convocations d’assemblée générale.',
     visit: 'À l’Agence des Tilleuls, Lou Martin prépare une visite pour la maison de Chloé Bernard et suit une réparation dans son deux-pièces. Parcourez les trois écrans pour retrouver la candidature, le message à la propriétaire et le calcul du reversement.',
@@ -66,7 +75,7 @@ function picture (name, lazy = false) {
   if (!subjects[type] || !labels[screen]) throw new Error('Unknown screenshot: ' + name)
   const caption = labels[screen] + ' · ' + subjects[type][1]
   const src = '/visuels/fr/' + name + '.webp'
-  const panelHeight = { 'location-payouts': 171, 'agence-applications': 445, 'agence-messages': 445, 'agence-mandate': 698 }[name]
+  const panelHeight = { 'location-payouts': 171, 'mandataire-applications': 445, 'mandataire-messages': 445, 'agence-applications': 445, 'agence-messages': 445, 'agence-mandate': 698 }[name]
   const dimensions = panelHeight ? `width="1128" height="${panelHeight}"` : 'width="1440" height="970"'
   return `<figure><a href="${src}"><img ${dimensions} ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} src="${src}" alt="${caption} dans Syncoop"></a><figcaption>${caption} · Données fictives</figcaption></figure>`
 }
@@ -111,7 +120,7 @@ function layout (slug, title, lead, image, body, landing = false) {
 function landingPages () {
   const { home, about } = fr
   const cards = items => Object.values(items).map(({ title, text }) => `<article><h3>${title}</h3><p>${text}</p></article>`).join('')
-  const profiles = Object.entries({ condo: 'copro', sci: 'sci', owner: 'location', agency: 'agence' }).map(([key, anchor]) => {
+  const profiles = Object.entries({ condo: 'copro', sci: 'sci', owner: 'location', agent: 'mandataire', agency: 'agence' }).map(([key, anchor]) => {
     const { title, text, features } = home[key]
     return `<article><h2><a href="/fr/#${anchor}">${title}</a></h2><p>${text}</p><ul>${features.map(feature => '<li>' + feature + '</li>').join('')}</ul></article>`
   }).join('')

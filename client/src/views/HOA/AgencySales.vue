@@ -55,7 +55,7 @@ function edit () {
         { key: 'commission', type: 'money', required: true, label: tr('Commission TTC (€)', 'Gross commission (€)') },
         { key: 'date', type: 'date', required: true, label: tr('Prochaine échéance', 'Next deadline') }
       ],
-      save: ({ amount, commission, date }) => api.office(props.hoa, '/agency', [{ kind: 'saleTerms', data: {
+      save: ({ amount, commission, date }) => api.agency(props.hoa, [{ kind: 'saleTerms', data: {
         record: row._id, revision: row.revision || 0, amount: Math.round(amount * 100), commission: Math.round(commission * 100), date
       } }]),
       saved: () => emit('refresh')

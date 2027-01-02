@@ -29,6 +29,7 @@
               <option value="copropriete">Copropriété</option>
               <option value="sci">SCI</option>
               <option value="location">Location en nom propre</option>
+              <option value="mandataire">Mandataire immobilier</option>
               <option value="agence">Agence immobilière</option>
             </select>
             <v-spacer />

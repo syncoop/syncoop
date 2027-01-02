@@ -20,7 +20,8 @@ let browser;
 try {
   browser = await puppeteer.launch({ headless: true });
   const page = await browser.newPage();
-  const capture = process.argv.includes('--agency-screens');
+  const agent = process.argv.includes('--agent-screens');
+  const capture = agent || process.argv.includes('--agency-screens');
   if (capture) await page.setViewport({ width: 1440, height: 970 });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -30,8 +31,8 @@ try {
   });
   page.on('console', m => { if (m.type() === 'error') console.log(m.text().slice(0,150)); });
   await page.evaluateOnNewDocument(() => localStorage.setItem('user', '{"accessToken":"sentinel","_id":"prod"}'));
-  for (const profile of ['copropriete', 'sci', 'location', 'agence']) {
-    if (capture && profile !== 'agence') continue;
+  for (const profile of ['copropriete', 'sci', 'location', 'mandataire', 'agence']) {
+    if (capture && profile !== (agent ? 'mandataire' : 'agence')) continue;
     const url = target + '/demo/' + profile;
     for (const method of ['POST', 'DELETE', 'PUT']) assert.equal((await fetch(url, { method })).status, 404);
     const { id, pages, data } = await (await fetch(url)).json();
@@ -41,6 +42,21 @@ try {
     console.log(profile, pages.length, 'example views');
     await page.waitForSelector('.demo-banner', { timeout: 3000 });
     assert.equal(await page.$eval('.demo-banner select', select => select.value), profile);
+    if (profile === 'mandataire') {
+      await page.waitForFunction(() => document.body.innerText.includes('Maison avec jardin'), { timeout: 5000 });
+      const panel = await page.$('.v-card:has(.v-tabs)');
+      assert.ok(panel);
+      assert.ok(await page.evaluate(() => !/Reversement|Baux et loyers|Opérations bancaires|Investisseur/.test(document.body.innerText)));
+      if (capture) {
+        for (const [tab, view] of [['Annonces', 'dashboard'], ['Candidatures', 'applications'], ['Messagerie', 'messages']]) {
+          if (view !== 'dashboard') await panel.evaluate((el, label) => [...el.querySelectorAll('.v-tab')].find(t => t.textContent.trim().startsWith(label)).click(), tab);
+          await page.evaluate(() => document.fonts.ready.then(() => true));
+          await new Promise(resolve => setTimeout(resolve, 600));
+          await (view === 'dashboard' ? page : panel).screenshot({ path: path.resolve(import.meta.dirname, '../../client/public/visuels/fr/mandataire-' + view + '.webp'), quality: 90 });
+        }
+        continue;
+      }
+    }
     if (profile === 'agence') {
       await page.waitForSelector('.v-expansion-panel-title');
       await page.click('.v-expansion-panel-title');

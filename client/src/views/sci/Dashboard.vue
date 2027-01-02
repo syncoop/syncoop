@@ -4,37 +4,39 @@
       <h2 class="text-headline-small">{{ exampleOffice.agency.brand }}</h2>
       <Agency :office="exampleOffice" :hoa="condoid" />
     </v-card>
-    <div class="d-flex align-center ga-2 mb-5">
-      <h3 data-tour="entity" class="text-headline-large">{{ condoStore.properties.name }}</h3>
-      <GuidedTour :key="condoid" :tour="isOwner ? 'rental' : 'sci'" />
-    </div>
-    <GuideCard ref="guide" :condoid="condoid" />
-    <ContactSharing class="mb-5" />
-    <v-tabs v-model="view" color="primary" data-tour="views" class="mb-4">
-      <v-tab value="investor">{{ $t('sci.performance.investor') }}</v-tab>
-      <v-tab value="accounting">{{ $t('sci.performance.accounting') }}</v-tab>
-    </v-tabs>
-    <InvestorPanel v-if="view === 'investor'" :key="preference" class="mb-5" />
-    <v-row>
-      <v-col cols="12" sm="6" :md="12 / tiles.length" v-for="tile in tiles" :key="tile.key">
-        <v-card :data-tour="tile.key" height="100%" :to="'/condominium/' + condoid + '/' + tile.link">
-          <v-card-subtitle class="pt-4 text-wrap">{{ $t('sci.dashboard.' + tile.key) }}</v-card-subtitle>
-          <v-card-title :class="{ 'text-red': tile.alert }">{{ tile.value }}</v-card-title>
-        </v-card>
-      </v-col>
-    </v-row>
+    <template v-if="!exampleOffice?.standalone">
+      <div class="d-flex align-center ga-2 mb-5">
+        <h3 data-tour="entity" class="text-headline-large">{{ condoStore.properties.name }}</h3>
+        <GuidedTour :key="condoid" :tour="isOwner ? 'rental' : 'sci'" />
+      </div>
+      <GuideCard ref="guide" :condoid="condoid" />
+      <ContactSharing class="mb-5" />
+      <v-tabs v-model="view" color="primary" data-tour="views" class="mb-4">
+        <v-tab value="investor">{{ $t('sci.performance.investor') }}</v-tab>
+        <v-tab value="accounting">{{ $t('sci.performance.accounting') }}</v-tab>
+      </v-tabs>
+      <InvestorPanel v-if="view === 'investor'" :key="preference" class="mb-5" />
+      <v-row>
+        <v-col cols="12" sm="6" :md="12 / tiles.length" v-for="tile in tiles" :key="tile.key">
+          <v-card :data-tour="tile.key" height="100%" :to="'/condominium/' + condoid + '/' + tile.link">
+            <v-card-subtitle class="pt-4 text-wrap">{{ $t('sci.dashboard.' + tile.key) }}</v-card-subtitle>
+            <v-card-title :class="{ 'text-red': tile.alert }">{{ tile.value }}</v-card-title>
+          </v-card>
+        </v-col>
+      </v-row>
 
-    <v-card class="mt-6" v-if="canWrite">
-      <v-card-title>{{ $t('task.suggestions') }}</v-card-title>
-      <Suggestions :condoid="condoid" :suggestions="suggestions" :can-write="canWrite" @changed="refresh" />
-      <v-card-text v-if="loaded && suggestions.length === 0">{{ $t('task.nosuggestion') }}</v-card-text>
-    </v-card>
+      <v-card class="mt-6" v-if="canWrite">
+        <v-card-title>{{ $t('task.suggestions') }}</v-card-title>
+        <Suggestions :condoid="condoid" :suggestions="suggestions" :can-write="canWrite" @changed="refresh" />
+        <v-card-text v-if="loaded && suggestions.length === 0">{{ $t('task.nosuggestion') }}</v-card-text>
+      </v-card>
 
-    <v-card class="mt-6">
-      <v-card-title data-tour="partners">{{ $t('sci.associates') }}</v-card-title>
-      <AssociatesTable :associates="associates" />
-    </v-card>
-    <ReferenceDocuments v-if="!condoStore.isOwner" @uploaded="$refs.guide.refresh()" />
+      <v-card class="mt-6">
+        <v-card-title data-tour="partners">{{ $t('sci.associates') }}</v-card-title>
+        <AssociatesTable :associates="associates" />
+      </v-card>
+      <ReferenceDocuments v-if="!condoStore.isOwner" @uploaded="$refs.guide.refresh()" />
+    </template>
   </div>
 </template>
 
@@ -100,7 +102,7 @@ export default {
     }
   },
   mounted: function () {
-    this.refresh()
+    if (!this.exampleOffice?.standalone) this.refresh()
   },
   methods: {
     async refresh () {

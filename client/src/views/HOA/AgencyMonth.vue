@@ -46,7 +46,7 @@ watch([open, month], async () => {
   error.value = ''
   if (!open.value || !month.value) return
   busy.value = true
-  try { calls.value = await api.office(props.hoa, '/agency/month/' + props.entity + '/' + month.value) }
+  try { calls.value = await api.agencyMonth(props.hoa, props.entity, month.value) }
   catch { error.value = label('error') } finally { busy.value = false }
 })
 async function generate () {

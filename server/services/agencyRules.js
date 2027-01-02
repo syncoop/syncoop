@@ -15,6 +15,10 @@ const email = Joi.string().trim().email().max(254);
 export const settings = Joi.object({
   activities: Joi.array().items(Joi.string().valid('syndic', 'management', 'letting', 'sales')).unique().min(1).required(),
   automation: Joi.array().items(Joi.string().valid('receipts', 'reports', 'renewals', 'arrears')).unique(),
+  notices: Joi.array().items(Joi.string().valid('messages', 'reports', 'visits', 'reminders', 'documents')).unique(),
+  templates: Joi.object().pattern(/^(messages|reports|visits|reminders|documents)$/, Joi.string().trim().max(800)),
+  greeting: Joi.string().trim().max(400),
+  bankFrom: Joi.string().pattern(/^\d{4}-(0[1-9]|1[0-2])$/),
   visits: Joi.object({
     splitName: Joi.boolean(), phone: Joi.boolean(), verify: Joi.boolean(), message: Joi.boolean(), automatic: Joi.boolean(),
     duration: Joi.number().integer().min(5).max(240), leadHours: Joi.number().integer().min(0).max(720),

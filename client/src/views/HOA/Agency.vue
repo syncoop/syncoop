@@ -1,6 +1,7 @@
 <template>
   <div class="mb-4">
     <div class="d-flex flex-wrap ga-2 align-center">
+      <AgencyBank v-if="office.owner && tab === 'mandate' && !office.example" :key="hoa" :hoa="hoa" :write="office.write" />
       <v-btn v-if="office.owner" variant="text" prepend-icon="mdi-cog" @click="edit('settings', office.agency)">{{ name('settings') }}</v-btn>
       <template v-if="office.owner && office.write && tab === 'mandate' && office.agency.automation?.length && !office.example">
         <v-text-field v-model="period" type="month" density="compact" hide-details :label="tr('Mois à traiter', 'Month to process')" />
@@ -12,7 +13,7 @@
     <template v-if="data">
       <template v-if="office.owner && tab === 'listing'">
         <AgencyDistribution v-if="data.channels?.some(c => c.id === 'listingexport')" :key="hoa" :hoa="hoa" :data="data" :error="error" :busy="busy" @execute="fn => run(async () => { await fn(); await load() })" />
-        <AgencySocialRules :key="'social-' + hoa" :channels="data.channels" :error="error" :busy="busy" @save="rule => run(async () => { await api.office(hoa, '/agency/social-settings', rule); await load() })" />
+        <AgencySocialRules :key="'social-' + hoa" :channels="data.channels" :error="error" :busy="busy" @save="rule => run(async () => { await api.agencySocialSettings(hoa, rule); await load() })" />
         <ConnectorAccounts v-for="kind in ['aiprovider', 'listingfeed']" :key="kind" :kind="kind" :hoaid="hoa" @change="run(load)" />
       </template>
       <v-alert v-if="!office.entities.length" variant="tonal">{{ tr('Ajoutez un premier dossier dans votre organisation.', 'Add a first entity to your organisation.') }}</v-alert>
@@ -21,13 +22,28 @@
         <v-chip v-if="onlyOpen" closable @click:close="onlyOpen = false">{{ tr('Tâches ouvertes', 'Open tasks') }}</v-chip>
         <v-chip v-for="item in alerts" :key="item.kind" color="warning" :variant="alertKind === item.kind ? 'flat' : 'tonal'" @click="focus(item.kind)">{{ item.title }} · {{ item.count }}</v-chip>
       </div>
+      <details class="my-3" v-if="active('letting') || active('management')">
+        <summary>{{ tr('Indicateurs du portefeuille', 'Portfolio metrics') }}</summary>
+        <p v-if="office.owner && active('management')">
+          {{ tr('Honoraires facturés TTC', 'Gross billed fees') }} {{ money(metrics.billed) }} ·
+          {{ tr('Mandats actifs sans bail en cours', 'Active mandates without a current lease') }} {{ metrics.withoutLease }}/{{ metrics.active }} ·
+          {{ tr('Marge du journal', 'Journal margin') }} {{ money(metrics.margin) }} ·
+          {{ tr('Projection mensuelle sur annonces ouvertes hors déduction des charges', 'Monthly projection on open listings before deducting charges') }} {{ money(metrics.estimate) }}
+        </p>
+        <p v-if="active('letting')">
+          {{ tr('Candidatures acceptées', 'Accepted applications') }} {{ metrics.accepted }}/{{ byKind('candidate').length }} ·
+          {{ tr('Ancienneté moyenne des annonces ouvertes (jours)', 'Average open listing age (days)') }} {{ metrics.age }} ·
+          {{ tr('Annonces en diffusion', 'Published listings') }} {{ metrics.published }}/{{ metrics.open }}
+        </p>
+        <p v-if="byKind('prospect').length">{{ tr('Prospects convertis', 'Converted leads') }} {{ byKind('prospect').filter(p => p.stage === 'won').length }}/{{ byKind('prospect').length }}</p>
+      </details>
       <v-tabs v-model="tab" show-arrows color="primary">
         <v-tab v-for="k in tabs" :key="k" :value="k">{{ name(k) }} · {{ byKind(k).length }}</v-tab>
       </v-tabs>
       <div class="my-3 d-flex align-center flex-wrap ga-2">
         <v-text-field v-model="search" hide-details density="compact" clearable prepend-inner-icon="mdi-magnify" :label="tr('Rechercher', 'Search')" />
         <v-select v-if="assigned" v-model="person" :items="office.members" item-value="id" item-title="name" :label="name('person')" clearable density="compact" hide-details />
-        <v-btn v-if="condo && rental" :to="'/condominium/' + condo + '/rentals'" variant="tonal">{{ tr('Baux et loyers', 'Leases and rent') }}</v-btn>
+        <v-btn v-if="condo && rental && !office.standalone" :to="'/condominium/' + condo + '/rentals'" variant="tonal">{{ tr('Baux et loyers', 'Leases and rent') }}</v-btn>
         <AgencyMonth v-if="tab === 'mandate' && rental && !office.example" :key="condo" :hoa="hoa" :entity="condo" :mandates="shown" :write="office.write" />
         <v-btn v-if="canImport" variant="tonal" prepend-icon="mdi-file-upload-outline" @click="importing = !importing">{{ tr('Importer', 'Import') }}</v-btn>
         <v-btn v-if="office.write && (tab !== 'mandate' || office.owner)" color="primary" :disabled="!condo || (needsProperty && !properties.length)" @click="create">{{ label('add') }}</v-btn>
@@ -54,6 +70,30 @@
       <AgencySales v-if="tab === 'sale' && active('sales') && shown.length" :hoa="hoa" :rows="shown" :write="office.write && !office.example" @refresh="run(load)" />
       <v-list v-if="tab !== 'mandate'" max-height="440">
         <v-list-item v-for="r in shown" :key="r._id" :title="[r.label, describe(r)].filter(Boolean).join(' · ')" :subtitle="r.note">
+          <template v-if="office.owner && r.application">
+            <AgencyDocuments :record="r" :hoa="hoa" />
+            <v-btn :disabled="!r.application.sharedAt && !r.application.complete && (!!r.application.dfc || !r.application.received.includes(-1))" @click="intake(r, { share: !r.application.sharedAt })">{{ r.application.sharedAt ? tr('Révoquer le partage', 'Revoke sharing') : tr('Partager avec le bailleur du mandat actif', 'Share with current landlord') }}</v-btn>
+            <v-btn @click="intake(r, { purge: true })">{{ tr('Supprimer les pièces', 'Delete documents') }}</v-btn>
+          </template>
+          <details v-if="office.owner && tab === 'listing' && r.stage === 'open' && !office.example">
+            <summary>{{ tr('Candidatures publiques', 'Public applications') }}</summary>
+            <template v-if="r.applyUrl">
+              <v-text-field readonly :model-value="r.applyUrl" />
+              <p>{{ r.intake.documents.join(' · ') }} · {{ r.intake.days }} j</p>
+              <v-btn @click="intake(r, { disable: true })">{{ tr('Désactiver', 'Disable') }}</v-btn>
+            </template>
+            <form v-else @submit.prevent="intake(r, { documents: documents.split('\n').map(s => s.trim()).filter(Boolean), days })">
+              <v-textarea required v-model="documents" :label="tr('Justificatifs, un par ligne (8 maximum)', 'Documents, one per line (up to 8)')" />
+              <v-text-field required type="number" min="1" max="90" v-model.number="days" :label="tr('Conservation en jours', 'Retention in days')" />
+              <v-btn type="submit">{{ tr('Activer le lien', 'Enable link') }}</v-btn>
+            </form>
+          </details>
+          <details v-if="tab === 'contact'">
+            <summary>{{ tr('Historique', 'History') }}</summary>
+            <p v-for="e in rows.filter(x => x.contact === r._id || (x.kind === 'viewing' && x.emailVerified && x.email === r.email && r.condo === x.condo)).sort((a, b) => b.at?.localeCompare(a.at))" :key="e._id">
+              {{ e.at?.slice(0, 10) }} · {{ name(e.kind) }} · {{ e.label }} {{ e.note }} {{ e.sent ? '✉' : '' }}
+            </p>
+          </details>
           <template #append>
             <v-btn v-if="tab === 'listing' && office.owner && r.stage === 'open' && !office.example" @click="visitListing = r">{{ tr('Visites publiques', 'Public viewings') }}</v-btn>
             <AgencyPublication v-if="tab === 'listing' && (data.channels?.length || r.social?.length)" :hoa="hoa" :listing="r" :channels="data.channels" @refresh="run(load)" />
@@ -103,6 +143,8 @@ import { ref, computed, watch, onMounted, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/services/HOAService'
 import AgencySocialRules from './AgencySocialRules.vue'
+import AgencyDocuments from './AgencyDocuments.vue'
+import AgencyBank from './AgencyBank.vue'
 import AgencyDistribution from './AgencyDistribution.vue'
 import { useAgency, statement } from './agency'
 import { today, downloadFile } from './officeText'
@@ -118,7 +160,13 @@ const { tr, name, label, money, when } = useAgency()
 const active = key => props.office.agency.activities.includes(key)
 const busy = ref(false)
 const error = ref('')
-const tab = ref(props.office.example ? 'mandate' : 'task')
+const documents = ref('')
+const days = ref(30)
+function intake (record, body) {
+  if (!window.confirm(tr('Confirmer cette action ?', 'Confirm this action?'))) return
+  run(async () => { await api.intake(props.hoa, record._id, body); await load() })
+}
+const tab = ref(props.office.example ? (props.office.start || 'mandate') : 'task')
 const { query } = useRoute()
 const onlyOpen = ref(query.tasks === 'open')
 const condo = ref(props.office.entities.find(c => c.id === query.condo)?.id || (props.office.entities.length === 1 ? props.office.entities[0].id : null))
@@ -167,6 +215,25 @@ const matches = r => !condo.value || r.condo === condo.value
 const properties = computed(() => data.value?.properties.filter(matches) || [])
 const rows = computed(() => data.value?.rows.filter(matches) || [])
 const byKind = k => rows.value.filter(r => r.kind === k)
+const metrics = computed(() => {
+  const mandates = byKind('mandate')
+  const listings = byKind('listing').filter(r => r.stage === 'open')
+  const date = today()
+  const current = new Map(mandates.filter(m => m.date <= date && m.end >= date).map(m => [m.property, m.basisPoints]))
+  const occupied = new Set((data.value.rentals || []).filter(r => r.startdate?.slice(0, 10) <= date && (!r.enddate || r.enddate.slice(0, 10) >= date)).map(r => r.property))
+  const days = listings.map(l => Math.max(0, Date.now() - Date.parse(l.at)) / 86400000).filter(Number.isFinite)
+  return {
+    active: current.size,
+    withoutLease: [...current.keys()].filter(property => !occupied.has(property)).length,
+    billed: mandates.reduce((n, m) => n + (m.billed || 0), 0),
+    margin: mandates.reduce((n, m) => n + (m.balance?.margin || 0), 0),
+    estimate: listings.reduce((n, l) => n + Math.round(l.rent * (current.get(l.property) || 0) / 10000), 0),
+    accepted: byKind('candidate').filter(r => r.stage === 'accepted').length,
+    age: days.length ? Math.round(days.reduce((n, d) => n + d, 0) / days.length) : '—',
+    published: listings.filter(l => [...new Map(l.publications?.map(p => [p.provider, p.published])).values()].some(Boolean)).length,
+    open: listings.length
+  }
+})
 const workload = computed(() => {
   const counts = new Map()
   for (const r of byKind(tab.value)) {
@@ -201,7 +268,7 @@ function slots (revoke) {
     const action = revoke ? { kind: 'revokeSlots', data: { listing } } : {
       kind: 'openSlot', data: { listing, person: personSlot.value, date: dateSlot.value, time: timeSlot.value }
     }
-    await api.office(props.hoa, '/agency', [action])
+    await api.agency(props.hoa, [action])
     await load()
     visitListing.value = data.value.rows.find(r => r._id === listing)
     timeSlot.value = ''
@@ -212,7 +279,7 @@ const processed = ref('')
 async function processPeriod () {
   if (!window.confirm(tr('Lancer les traitements activés sur tous les dossiers du mois, y compris les avis sur le portail ?', 'Run enabled routines for all files this month, including portal notices?'))) return
   processed.value = ''
-  const result = await api.office(props.hoa, '/agency/automation/' + period.value, {})
+  const result = await api.agencyAutomation(props.hoa, period.value)
   processed.value = [period.value, tr('Quittances', 'Receipts') + ' ' + result.receipts, tr('Avis', 'Notices') + ' ' + result.reports,
     tr('Tâches', 'Tasks') + ' ' + (result.renewals + result.arrears)].join(' · ')
   await load()
@@ -224,7 +291,7 @@ async function run (fn) {
   try { await fn() } catch (e) { error.value = e.response?.data?.message || label('error') } finally { busy.value = false }
 }
 async function load () {
-  data.value = await api.office(props.hoa, '/agency')
+  data.value = await api.agency(props.hoa)
   if (!alerts.value.some(item => item.kind === alertKind.value)) alertKind.value = null
 }
 function edit (kind, initial) {
@@ -236,7 +303,7 @@ function edit (kind, initial) {
   const open = (payments = []) => {
     form.value = { kind, initial: { ...initial }, leases, linked: !!original?.lease, matched: !!original?.matched, payments }
   }
-  if (leases.length) return run(async () => open(await api.office(props.hoa, '/agency/' + initial.mandate + '/rents')))
+  if (leases.length) return run(async () => open(await api.agencyRents(props.hoa, initial.mandate)))
   open()
 }
 function create () {
@@ -244,7 +311,7 @@ function create () {
 }
 function save (batch) {
   run(async () => {
-    await api.office(props.hoa, '/agency', batch)
+    await api.agency(props.hoa, batch)
     form.value = null
     importing.value = false
     lines.value = []
@@ -273,7 +340,7 @@ function shareLease (r, lease) {
 function invite (r, revoke) {
   if (!window.confirm(r.label + ' · ' + tr('Remplacer ou révoquer l’accès au portail et aux comptes rendus liés ?', 'Replace or revoke access to this portal and linked statements?'))) return
   run(async () => {
-    const result = await api.office(props.hoa, '/agency/invite', { contact: r._id, revoke })
+    const result = await api.agencyInvite(props.hoa, { contact: r._id, revoke })
     token.value = result.token || ''
     await load()
   })

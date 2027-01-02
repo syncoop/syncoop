@@ -17,6 +17,7 @@
         <DriveState v-if="provider.state" kind="agenda" :state="provider.state" :run="() => call('post', provider.provider + '/copy')" @change="provider.state = $event" />
       </v-card-text>
       <v-card-actions>
+        <v-btn v-if="provider.socialLogin && !provider.off && hoaid" @click="socialLogin(provider)">OAuth · {{ provider.name }}</v-btn>
         <v-btn v-if="provider.connect && !provider.off" color="primary" variant="text" @click="connect(provider)">{{ $t(provider.connected ? 'drive.reconnect' : 'connector.connect') }}</v-btn>
         <v-btn v-if="!provider.off && (!provider.connect || (own && provider.connected))" color="primary" variant="text" @click="edit(provider)">{{ $t(provider.connected ? 'form.edit' : 'connector.connect') }}</v-btn>
         <v-btn v-if="provider.connected" variant="text" @click="askRemoval(provider)">{{ $t('form.remove') }}</v-btn>
@@ -27,6 +28,7 @@
 </template>
 
 <script>
+import HOAService from '@/services/HOAService'
 import DriveState from '@/components/DriveState.vue'
 import FormDialog from '@/components/FormDialog.vue'
 import ConnectorService from '@/services/ConnectorService'
@@ -77,6 +79,16 @@ export default {
         return UserService.call(method, path.slice(1), data)
       }
       return this.hoaid ? ConnectorService.callOrganisation(this.hoaid, method, path, data) : ConnectorService.call(this.condoid, method, path, data)
+    },
+    async socialLogin ({ provider, name, values }) {
+      const account = window.prompt(name + ' · ID', values?.account || '')
+      if (!account) return
+      try {
+        const { url } = await HOAService.socialLogin(this.hoaid, provider, { account })
+        const state = new URL(url).searchParams.get('state')
+        sessionStorage.setItem('social-' + state, JSON.stringify({ hoa: this.hoaid, provider, back: location.href }))
+        location.assign(url)
+      } catch (error) { UIService.showRestError(error) }
     },
     async refresh () {
       try {

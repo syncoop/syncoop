@@ -98,7 +98,7 @@ watch(() => live.value?.revision, () => { closing.value = false })
 async function send (action, item = live.value.item) {
   busy.value = true
   try {
-    await CondominiumService.api.post(path.value, { action, item, revision: live.value.revision, note: note.value })
+    await CondominiumService.updateLiveAssembly(path.value, { action, item, revision: live.value.revision, note: note.value })
     if (action === 'incident') {
       incident.value = false
       note.value = ''

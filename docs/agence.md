@@ -231,6 +231,68 @@ Les messages sont visibles sur le portail, y compris les échanges antérieurs a
 
 ## Limites avant exploitation réelle
 
-Le rapprochement des fonds détenus reste manuel. Faire contrôler le journal et les reprises par le professionnel comptable de l’agence, et tester le fichier SEPA auprès de la banque avant tout dépôt réel. La facturation et la comptabilité générale de l’agence restent distinctes du journal auxiliaire.
+Le rapprochement des fonds détenus nécessite une confirmation manuelle de chaque affectation. Faire contrôler le journal et les reprises par le professionnel comptable de l’agence, et tester le fichier SEPA auprès de la banque avant tout dépôt réel. La facturation et la comptabilité générale de l’agence restent distinctes du journal auxiliaire.
 
 Les échanges utilisent le portail. La synchronisation de boîte mail et l’envoi périodique automatique des comptes rendus restent à développer.
+
+## Rapprocher le compte mandants
+
+Dans **Mandats locatifs → Rapprochement bancaire**, le propriétaire de l’organisation importe un relevé CSV, OFX, CFONB ou CAMT. Le compte est commun aux dossiers de l’organisation, même lorsqu’un dossier est sélectionné à l’écran. Limites de 5 Mo et 2 000 lignes par import. Le premier IBAN disponible fixe le compte attendu. Pour un relevé sans IBAN, vérifier le compte à la main.
+
+Confirmer les dates et le nombre de lignes. La détection des doublons utilise la date, le montant signé, le libellé et la référence normalisés, puis le rang des occurrences identiques dans le fichier. Pour des relevés qui se recouvrent, contrôler les lignes identiques. Deux lignes indiscernables réparties sur deux exports partiels peuvent être confondues.
+
+Seul un mouvement de même montant signé peut être affecté. Une référence unique ou une date proche à trois jours près fournit une suggestion. Contrôler le mandat, confirmer la liaison ou motiver une exclusion. La reprise initiale est exclue des suggestions. Saisir le solde de fin de relevé pour voir l’écart au journal. Le CSV reprend les références de rapprochement. Aucune opération bancaire ne part de cet écran.
+
+Le paramètre **Rapprochement obligatoire dès** bloque la clôture si un mouvement bancaire du mandat reste à rapprocher ou si une ligne du compte commun reste sans traitement depuis ce mois. Une affectation à un mouvement clôturé ne peut plus être annulée. La comparaison au solde saisi reste un contrôle visuel. Un relevé incomplet peut fausser ce contrôle.
+
+## Informer les clients
+
+Dans les paramètres d’agence, choisir les e-mails automatiques. Tous sont initialement désactivés. L’introduction est commune et chaque type peut avoir son texte complémentaire. Les nouveaux événements sont traités toutes les quinze minutes par `jobs/agencyNotices.js`. Avec une planification externe, programmer aussi ce script. Tester le serveur SMTP avant activation.
+
+- Les messages du portail déclenchent un avis sans le texte privé. Les demandes de justificatifs restées sans dépôt sont relancées une fois à sept jours.
+- Pour joindre le PDF au courriel du compte lié au bailleur, activer aussi le traitement des comptes rendus clôturés. Vérifier la personne invitée avant activation. Le PDF envoyé peut être conservé hors du portail.
+- Les visites confirmées et annulées utilisent l’adresse vérifiée à la réservation ou le compte actif du contact invité. Le rappel vise les visites confirmées depuis plus de 24 heures et prévues dans les 24 prochaines heures.
+- Depuis un contact, développer **Historique** pour revoir ses échanges et les événements associés.
+
+## Recevoir des candidatures
+
+Dans une annonce locative ouverte, développer **Candidatures publiques**. Définir les pièces utiles, une par ligne, et la durée de conservation des pièces, de 1 à 90 jours. Le lien est distinct de la réservation de visite. L’annonce et sa liste sont consultables sans compte. Le dépôt demande un compte Syncoop actif. Une seule candidature est créée par contact et par annonce. Le candidat peut revenir au même lien pour compléter une candidature encore au stade initial. Les pièces sont des PDF ou des images JPEG ou PNG de 5 Mo maximum chacune. Un dossier complet signifie que chaque emplacement a reçu un fichier. L’agence reste responsable de son examen.
+
+Le module facultatif **DossierFacile** se règle exclusivement dans **Administration → Modules → Candidatures locatives**. Le choix du serveur s’applique à toutes les organisations et aux annonces existantes. Le dépôt manuel reste disponible. Aucun paramètre DossierFacile ne figure dans les dossiers des organisations, les annonces ou leurs outils de configuration MCP.
+
+- Module désactivé, seul le dépôt manuel est proposé.
+- Module actif, Connect décoché, le candidat transmet un [lien de partage](https://aide.dossierfacile.logement.gouv.fr/fr/article/comment-partager-son-dossier-valide-1orckmm/). Syncoop vérifie le domaine HTTPS. L’agence contrôle elle-même le contenu.
+- Module actif avec Connect, le candidat autorise DossierFacile à partager son dossier. Le statut apparaît sur la candidature et dans `agency_records`. Le lien de consultation devient disponible dès validation si DossierFacile le fournit. L’agence décide séparément de la suite à donner. Les liens simples déjà reçus restent consultables lorsque le module est actif.
+
+### Raccorder le serveur à DossierFacile Connect
+
+Demander les accès auprès de [DossierFacile](https://partenaire.dossierfacile.logement.gouv.fr/documentation-technique/dossierfacile-connect) en précisant que le serveur héberge plusieurs organisations indépendantes. Faire confirmer le périmètre du partenariat avant mise en production.
+
+1. Déclarer comme retour OAuth l’URL publique de Syncoop suivie de `/dossierfacile-return`. Déclarer pour le webhook l’URL de base de l’API suivie de `/dossierfacile/webhook`, par exemple `https://syncoop.example/api/dossierfacile/webhook` avec le préfixe `/api`.
+2. Dans le module global, cocher Connect et renseigner le client OAuth, son secret et la clé aléatoire du webhook (24 à 256 caractères ASCII imprimables sans espace). Configurer la même clé côté partenaire dans l’en-tête `x-api-key`. Syncoop exige ce webhook pour suivre les révocations.
+3. Laisser Production décoché pour tester avec les serveurs de préproduction et des données fictives. Utiliser une instance de test dédiée car ce choix concerne tous les candidats. Vérifier le retour OAuth, le profil, les changements de statut, les dossiers groupés et la révocation avec l’équipe partenaire. Après autorisation, saisir les identifiants de production et les origines HTTPS SSO et API communiquées par DossierFacile, puis cocher Production.
+4. Le retour OAuth doit s’effectuer dans le même onglet et avec le même compte Syncoop dans les dix minutes. Le serveur lit le profil une fois, sans conserver le jeton ni les pièces. Pour un groupe, le profil doit identifier le locataire qui a donné son accord. Syncoop ne déduit pas son identité de la position dans le groupe.
+
+La synchronisation repose sur les notifications reçues. Une révocation, une suppression ou un changement de foyer coupe le lien et le partage avec le bailleur. Un retour à un statut non validé retire aussi le partage. Le lien enregistré par Connect est chiffré et soumis à la durée de conservation des pièces. Une copie du lien hors de Syncoop reste soumise aux conditions du service externe.
+
+Le propriétaire de l’organisation peut ouvrir les pièces et partager un dossier complet ou un lien avec le compte invité du mandant actif pour ce bien. Le portail vérifie le mandat et le compte à chaque téléchargement. Le partage est révocable. Un refus ou la clôture de l’annonce le retire. La suppression des pièces, manuelle ou à échéance, conserve le contact et la candidature. Les fichiers expirés deviennent inaccessibles immédiatement, puis MongoDB les supprime par son index TTL. Une restauration sélective ne rétablit aucun lien public de candidature ni pièce. Une candidature acceptée peut servir à préparer le bail.
+
+## Diffusion et prospects
+
+Les flux acceptent jusqu’à dix URL HTTPS ordonnées. La première reste la photo principale pour les réseaux. Les retours HTTP des passerelles sont affichés sans enregistrer le corps de la réponse. Pour OAuth, configurer le client et le secret dans le module de chaque réseau. Déclarer l’adresse du site suivie de `/social-return`. Dans le compte de l’organisation, indiquer l’identifiant numérique de la page Facebook, du compte professionnel Instagram ou de l’organisation LinkedIn. Autoriser la connexion depuis le même onglet. La saisie manuelle reste disponible. Renouveler l’autorisation si le jeton expire.
+
+Pour un partenaire compatible, choisir **Recevoir les prospects** sur la destination. Transmettre au partenaire l’URL affichée et la clé par un canal confidentiel. Le renouvellement invalide la clé précédente. Le partenaire envoie une requête `POST /listing-leads` avec `Authorization: Bearer <clé>` et `Content-Type: application/json`.
+
+```json
+{"reference":"0123456789abcdef01234567","externalId":"contact-17","email":"lea@example.org","name":"Léa","message":"Visite possible samedi ?"}
+```
+
+Utiliser l’identifiant Syncoop brut de l’annonce, sans préfixe de compte. Seul le message est facultatif. Une même référence externe pour la même destination et la même annonce renvoie de nouveau HTTP 204 sans recréer de fiche. L’annonce doit être ouverte et publiée sur cette destination. Le contact ne reçoit aucun accès. Le responsable retrouve un prospect en gestion locative, une tâche en mise en location seule. Un partenaire dont le format diffère doit adapter son envoi.
+
+## Indicateurs et assistant
+
+Les indicateurs respectent le filtre du portefeuille. Les honoraires facturés TTC excluent les essais et les échecs. La marge correspond aux honoraires du journal diminués des coûts saisis. La projection est la somme des loyers affichés des annonces ouvertes multipliés par les taux des mandats actifs, avant déduction des charges. Le compteur des mandats sans bail en cours compare les biens sous mandat actif aux dates des baux enregistrés. L’ancienneté des annonces ouvertes ne mesure pas la vacance réelle des logements.
+
+Les outils MCP `agency_bank_import` (CSV), `agency_bank_review`, `agency_bank_match`, `agency_notices` et `agency_applications` réutilisent les contrôles du serveur. L’import CSV transmet le contenu du relevé à l’assistant. Préférer le dépôt direct lorsque ces données doivent rester dans Syncoop. Les fichiers privés, clés de réception et autorisations OAuth restent dans l’interface dédiée.
+
+Voir aussi le [parcours et le plan mandataire](mandataire.md).

@@ -1,3 +1,4 @@
+import dossierfacile from './dossierfacile/index.js';
 import socialshare from './socialshare/index.js';
 import facebook from './facebook/index.js';
 import instagram from './instagram/index.js';
@@ -70,7 +71,7 @@ import yousign from './yousign/index.js';
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
-  anthropicai, openai, mistral, listingexport, socialshare, facebook, instagram, linkedin,
+  dossierfacile, anthropicai, openai, mistral, listingexport, socialshare, facebook, instagram, linkedin,
   digiposte, cecurity, commune, georisques, dpe, cadastre, urbanisme, proximite, rentpeers, loyers, dvf, notairesinsee, buildingprices, rentalyield,
   ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, mistralinvoice, openaiinvoice, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, caldavserver
 ].map(checkModule);

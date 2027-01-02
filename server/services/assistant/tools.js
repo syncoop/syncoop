@@ -88,11 +88,11 @@ export const tools = [
       const list = { property: properties, movement: movements, lease: rentals }[kind] || rows.filter(r => r.kind === kind);
       return page(list.filter(r => !entity || r.condo === entity).map(r => ({
         _id: r._id, entity: r.condo, kind: r.kind || kind, transaction: r.transaction, property: r.property, lease: r.lease, mandate: r.mandate,
-        label: kind === 'movement' ? undefined : r.label, date: r.date || getDay(r.startdate), end: r.end,
-        balance: r.balance, amount: r.amount, commission: r.commission, revision: r.revision, charges: r.charges, stage: r.stage, operation: r.operation, original: r.original,
+        label: kind === 'movement' ? undefined : r.label, date: r.date || getDay(r.startdate), end: r.end || getDay(r.enddate),
+        balance: r.balance, billed: r.billed, amount: r.amount, commission: r.commission, revision: r.revision, charges: r.charges, stage: r.stage, operation: r.operation, original: r.original,
         transferable: r.transferable, retention: r.retention, basisPoints: r.basisPoints, vatRate: r.vatRate,
         sequence: r.sequence, feeNet: r.feeNet, feeVat: r.feeVat, lines: r.lines, reservation: r.reservation, closed: r.closed,
-        bookingUrl: r.bookingUrl, signedDocuments: r.signed?.map(s => s.document), publications: r.publications?.map(({ provider, published, test, global }) => ({ provider, published, test, global })),
+        applyUrl: r.applyUrl, application: r.application, intake: r.intake, bookingUrl: r.bookingUrl, signedDocuments: r.signed?.map(s => s.document), publications: r.publications?.map(({ provider, published, test, global }) => ({ provider, published, test, global })),
         person: r.person, listing: r.listing, contactId: r.contact, time: r.time, duration: r.duration, accountLinked: r.accountLinked, emailVerified: r.emailVerified, stages: stages[kind], rent: r.rent
       })), args);
     }
@@ -126,6 +126,47 @@ export const tools = [
     description: 'Run the previously enabled routines for all managed files in the organisation. May generate receipts, create tasks and post closed statement notices on the client portal. Confirm the month first.',
     input: { organisation: objectid, month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) },
     run: ({ organisation, month }, api) => api.post(agencyPath(organisation) + '/automation/' + month, {})
+  },
+  {
+    name: 'agency_notices', agency: true, scope: 'write', external: true, title: 'Choose automatic agency emails',
+    description: 'Replace the list of enabled emails. Reports include private PDF attachments. Explicitly confirm before enabling.',
+    input: { organisation: objectid, notices: z.array(z.enum(['reports', 'visits', 'messages', 'reminders', 'documents'])), greeting: z.string().max(400).optional(),
+      templates: z.record(z.string(), z.string().max(800)).optional() },
+    run: ({ organisation, ...body }, api) => api.post(agencyPath(organisation) + '/notices', body)
+  },
+  {
+    name: 'agency_bank_import', agency: true, scope: 'write', title: 'Preview or import a bank CSV',
+    description: 'Preview the provided CSV. Repeat with its digest as confirm only after explicit approval. Never creates payments.',
+    input: { organisation: objectid, csv: z.string().max(100000), confirm: z.string().optional() },
+    async run({ organisation, ...body }, api) {
+      const { digest, inserted, count, format, balance, end } = await api.post(agencyPath(organisation) + '/bank/import', body);
+      return { digest, inserted, count, format, balance, end };
+    }
+  },
+  {
+    name: 'agency_bank_review', agency: true, title: 'Review pooled funds',
+    description: 'List imported statement rows, suggested journal matches and funds through a date.',
+    input: { organisation: objectid, until: day, ...paging },
+    async run({ organisation, until, offset, limit }, api) {
+      const { balance, funds, rows, movements } = await api.get(agencyPath(organisation) + '/bank/review/' + until);
+      return { balance, funds, rowCount: rows.length, movementCount: movements.length,
+        rows: rows.slice(offset, offset + limit).map(({ id, date, amount, entry, reason, suggestion }) => ({ id, date, amount, entry, excluded: !!reason, suggestion })),
+        movements: movements.slice(offset, offset + limit).map(({ label, ...entry }) => entry) };
+    }
+  },
+  {
+    name: 'agency_bank_match', agency: true, scope: 'write', title: 'Reconcile a statement line',
+    description: 'Confirm one match, exclusion with reason or undo using previous entry or reason.',
+    input: { organisation: objectid, line: objectid, action: z.enum(['link', 'exclude', 'unlink']), entry: objectid.optional(),
+      previous: z.string().optional(), reason: z.string().optional() },
+    run: ({ organisation, ...body }, api) => api.post(agencyPath(organisation) + '/bank/match', body)
+  },
+  {
+    name: 'agency_applications', agency: true, scope: 'write', external: true, title: 'Manage rental applications',
+    description: 'For a listing supply documents and retention days to create a public link or disable it. For a candidate use share to grant or revoke access for the current landlord. Confirm first.',
+    input: { organisation: objectid, record: objectid, documents: z.array(z.string()).optional(), days: z.number().int().optional(),
+      disable: z.boolean().optional(), share: z.boolean().optional() },
+    run: ({ organisation, record, ...body }, api) => api.post(agencyPath(organisation) + '/applications/' + record, body)
   },
   {
     name: 'agency_message', agency: true, scope: 'write', external: true, title: 'Post a client portal message',
@@ -177,7 +218,7 @@ export const tools = [
     description: 'Rentals only. Confirm provider, account and text before sending. Publishing to listingexport also triggers configured social rules and updates destinations with all=true. Confirm the affected channels first. Use agency_channels for provider, global and test. For propertyDetails channels send property with fees and charges in cents, payer 0 owner, 1 tenant, 2 both. For exportFeed channels publish only stages the listing in the local feed. Draft sends text to AI and never publishes. Publish and withdraw require separate explicit approval.',
     input: { organisation: objectid, listing: objectid, action: z.enum(['draft', 'publish', 'withdraw']), provider: z.string(), global: z.boolean(), test: z.boolean(), text: z.string().max(3000).optional(),
       property: z.object({ province: z.string().optional(), city: z.string(), postalCode: z.string(), type: z.enum(['house', 'apartment']), area: z.number(), rooms: z.number().int(),
-        furnished: z.boolean(), charges: z.number().int(), fees: z.number().int(), payer: z.number().int(), included: z.boolean(), photo: z.string().optional() }).optional() },
+        furnished: z.boolean(), charges: z.number().int(), fees: z.number().int(), payer: z.number().int(), included: z.boolean(), photos: z.array(z.string()).max(10).optional(), photo: z.string().optional() }).optional() },
     run: ({ organisation, listing, ...body }, api) => api.post(agencyPath(organisation) + '/listing/' + listing, body)
   },
   {

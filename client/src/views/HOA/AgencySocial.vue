@@ -108,7 +108,7 @@ async function act (action) {
   busy.value = true
   error.value = ''
   try {
-    await api.office(props.hoa, '/agency/social/' + props.listing._id, {
+    await api.agencySocial(props.hoa, props.listing._id, {
       provider: provider.value, action, revision: previous.value?.revision,
       ...(!cancel && date.value && { due: new Date(date.value).toISOString() }),
       ...(!cancel && !post.value && { destination: channel.value.destination, text: message.value, photo: photo.value || undefined })

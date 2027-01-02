@@ -241,6 +241,15 @@ describe('Assistants', () => {
     const receipt = { mandate: contract._id, lease: lease._id, date: record.startdate, amount: 54000, charges: 4000, label: 'PRIVATE-BANK-1' };
     expect(await call('agency_import', { organisation, actions: [{ kind: 'receipt', data: receipt }] })).to.eql({ count: 1 });
     expect(JSON.stringify(await call('agency_records', { organisation, kind: 'movement' }))).not.to.include(receipt.label);
+    const csv = 'Date;Libelle;Montant\n' + record.startdate + ';PRIVATE-BANK-1;540.00';
+    const preview = await call('agency_bank_import', { organisation, csv });
+    expect(preview.count, JSON.stringify(preview)).to.equal(1);
+    expect((await call('agency_bank_import', { organisation, csv, confirm: preview.digest })).inserted).to.equal(1);
+    const review = await call('agency_bank_review', { organisation, until: record.startdate });
+    expect(review.rows, JSON.stringify(review)).to.have.length(1);
+    expect(JSON.stringify(review)).not.to.include(receipt.label);
+    expect(review.rows[0].suggestion).to.equal(review.movements[0].id);
+    expect(await call('agency_bank_match', { organisation, action: 'link', line: review.rows[0].id, entry: review.movements[0].id })).to.eql({ saved: true });
     const month = await call('agency_month', { organisation, entity, month: YEAR + '-01' });
     expect(month.items[0]).to.include({ ready: true, remaining: 0 });
     expect((await call('agency_import', { organisation, actions: [{ kind: 'settings', data: {} }] })).error).to.be.a('string');

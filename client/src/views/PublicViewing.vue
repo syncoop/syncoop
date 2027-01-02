@@ -38,7 +38,7 @@
 import { useAuthStore } from '@/store/auth'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import config from '@/config'
+import PublicService from '@/services/PublicService'
 import { useOfficeText } from './HOA/officeText'
 const { tr } = useOfficeText()
 const route = useRoute()
@@ -64,17 +64,7 @@ async function request (body, suffix = '', accessToken = auth.user?.accessToken)
   error.value = false
   busy.value = true
   try {
-    const response = await fetch(config.VITE_API_BASE + '/visits-public/' + encodeURIComponent(token) + suffix, {
-      credentials: 'omit', referrerPolicy: 'no-referrer',
-      headers: {
-        ...(accessToken && (!body || offer.value?.profile) && { Authorization: 'Bearer ' + accessToken }),
-        ...(body && { 'Content-Type': 'application/json' })
-      },
-      ...(body && { method: 'POST', body: JSON.stringify(body) })
-    })
-    if (!body && accessToken && response.status === 401 && attempt === current) return request(undefined, '', null)
-    if (!response.ok) throw new Error()
-    const value = await response.json()
+    const value = await PublicService.viewing(token, body, suffix, !body || offer.value?.profile ? accessToken : null)
     if (attempt === current) {
       if (suffix) {
         if (body.slot === slot.value && body.email === email.value) challenge.value = value.challenge
@@ -91,7 +81,10 @@ async function request (body, suffix = '', accessToken = auth.user?.accessToken)
         }
       }
     }
-  } catch { if (attempt === current) error.value = true } finally { if (attempt === current) busy.value = false }
+  } catch (e) {
+    if (!body && accessToken && e.status === 401 && attempt === current) return request(undefined, '', null)
+    if (attempt === current) error.value = true
+  } finally { if (attempt === current) busy.value = false }
 }
 function sendCode () {
   code.value = challenge.value = ''

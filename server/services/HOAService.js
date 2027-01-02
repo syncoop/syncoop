@@ -278,6 +278,7 @@ export default class HOAService {
     // Its accounts with the register and the letter providers
     await this.container.get('drive').forget(id(hoaid.toString()));
     await connectors.remove(id(hoaid.toString()), {});
+    for (const name of ['agencyapplications', 'agencybank', 'agencyleads', 'agencyauth']) await db.get(name).remove({ hoa: id(hoaid.toString()) });
     await db.get('agencysettings').remove({ _id: id(hoaid.toString()) });
     return hoas.removeById(id(hoaid.toString()));
   }
