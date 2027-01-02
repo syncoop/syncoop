@@ -1,3 +1,4 @@
+import { Connectors } from './connectors.js';
 import { inboundContact, sharedApplications } from './agencyApplications.js';
 import { checkBankClose } from './agencyBank.js';
 import { socialAction, socialPosts, stageSocial, retireListing, socialTargets, publishStaged } from './agencySocial.js';
@@ -9,11 +10,12 @@ import { leases, operations } from '../db/sci.js';
 import { change, runAlone } from './lock.js';
 import { getMonthEnd, getToday } from './scirules.js';
 import { providers, useListingProvider, publicationAccounts, configureDestination, delivery, rentalListing } from './agencyProviders.js';
+import { trade, matchProspects, visitReport, liveSale, issueSplit } from './agencyTrade.js';
 import { sales } from './agencySales.js';
 import { transferFile, transferRequest } from './agencyTransfers.js';
 import Joi from 'joi';
 import { randomBytes, createHash } from 'node:crypto';
-import { canAssign, specialist } from './portfolio.js';
+import { commercialKinds, canAssign, specialist } from './portfolio.js';
 import { ensure, validate, schemas, codeRequest, booking, settings, posting, totals, transferable, feeSummary } from './agencyRules.js';
 import { readRows } from './spreadsheet.js';
 import { parseNumber } from './bankformats.js';
@@ -51,7 +53,7 @@ const stages = {
   intervention: ['open', 'quote', 'approved', 'scheduled', 'done', 'cancelled'],
   sale: sales.stages
 };
-const activity = { mandate: 'management', tenant: 'management', prospect: 'management', intervention: 'management',
+const activity = { mandate: 'management', tenant: 'management', intervention: 'management',
   listing: 'letting', candidate: 'letting', viewing: 'letting', sale: 'sales' };
 
 export async function configuration(ctx) {
@@ -59,9 +61,11 @@ export async function configuration(ctx) {
   return found?.settings || { activities: ['syndic'], brand: ctx.hoa.name };
 }
 
-function scope(ctx) {
-  ensure(!specialist(ctx.profile) && !ctx.visitsOnly);
-  return { hoa: ctx.hoa._id, condo: { $in: ctx.entities.map(c => c._id) } };
+const commercialActivity = activities => activities.some(a => ['letting', 'management', 'sales'].includes(a));
+function scope(ctx, commercial = false) {
+  ensure((!specialist(ctx.profile) || (commercial && ctx.agent)) && !ctx.visitsOnly);
+  return { hoa: ctx.hoa._id, condo: { $in: ctx.entities.map(c => c._id) },
+    ...(ctx.agent && { person: String(ctx.actor), $and: [{ kind: { $in: commercialKinds } }] }) };
 }
 
 async function entries(hoa, mandate) {
@@ -81,11 +85,21 @@ async function ledger(query, mandates, summary) {
 }
 
 export async function workspace(ctx, summary = false) {
-  const query = scope(ctx);
-  const { activities } = await configuration(ctx);
+  const query = scope(ctx, true);
+  let { activities } = await configuration(ctx);
+  if (ctx.agent) activities = activities.filter(a => a !== 'syndic');
   const projection = summary ? { kind: 1, stage: 1, end: 1, retention: 1 } : { secret: 0, clauses: 0, exports: 0 };
-  const rows = (await records.find(query, { projection })).filter(r => !activity[r.kind] || activities.includes(activity[r.kind]));
+  const rows = (await records.find(query, { projection })).filter(r => (!ctx.agent || commercialActivity(activities)) &&
+    (r.kind === 'prospect' ? commercialActivity(activities) : !activity[r.kind] || activities.includes(activity[r.kind])));
+  if (!summary) matchProspects(rows);
   for (const row of rows) {
+    if (!ctx.owner && row.kind === 'sale') {
+      row.splits = row.splits?.filter(s => s.role === 'agent' && s.beneficiary === String(ctx.actor));
+      row.events = row.events?.filter(e => !['invoice', 'payment', 'share', 'unshare'].includes(e.action));
+    }
+    if (ctx.agent) {
+      for (const field of ['reader', 'application', 'intake', 'publications', 'signed', 'bookedBy', 'expires', 'sent', 'payouts', 'billing']) delete row[field];
+    }
     if (row.bookingToken && ctx.owner) row.bookingUrl = config.websiteRoot + '/visit/' + row.bookingToken;
     delete row.bookingToken;
     if (row.applyToken && ctx.owner) row.applyUrl = config.websiteRoot + '/apply/' + row.applyToken;
@@ -99,7 +113,7 @@ export async function workspace(ctx, summary = false) {
     if (row.bookedBy) row.accountLinked = true;
     delete row.bookedBy;
   }
-  const properties = activities.some(a => a !== 'syndic') ? await db.get('sciproperties').find({
+  const properties = !ctx.agent && activities.some(a => a !== 'syndic') ? await db.get('sciproperties').find({
     condo: { $in: ctx.entities.filter(e => e.type === 'sci').map(e => e._id) }
   }, { projection: { label: 1, condo: 1 } }) : [];
   const mandates = rows.filter(r => r.kind === 'mandate');
@@ -118,6 +132,21 @@ export async function workspace(ctx, summary = false) {
   }, { projection: { condo: 1, property: 1, startdate: 1, enddate: 1, 'tenants.email': 1 } }) : [];
   const enabled = Object.fromEntries(Object.entries(stages).filter(([kind]) => !activity[kind] || activities.includes(activity[kind])));
   const channels = ctx.owner && activities.includes('letting') ? await providers(ctx) : [];
+  const salesFeed = ctx.owner && activities.includes('sales') && await salesProvider(ctx);
+  const formats = ctx.owner && (salesFeed || channels.some(c => c.id === 'listingexport')) ?
+    await ctx.container.get('module').getActive('listingformat') : [];
+  const extraFeeds = [];
+  for (const { id, name } of formats) {
+    for (const transaction of ['rent', 'sale']) {
+      if (transaction === 'sale' ? !salesFeed : !channels.some(c => c.id === 'listingexport')) continue;
+      const provider = id + transaction;
+      const link = await feeds.findOne({ hoa: query.hoa, provider });
+      extraFeeds.push({ provider, name, transaction, shared: link?.format || null });
+    }
+  }
+  const saleExport = salesFeed && { shared: (await feeds.findOne({ hoa: query.hoa, provider: 'salesexport' }))?.format || null };
+  const issuers = rows.some(r => r.splits?.some(s => s.beneficiary === String(ctx.actor))) ?
+    await db.get('hoas').find({ owner: id(String(ctx.actor)), profile: 'professional', _id: { $ne: query.hoa } }, { projection: { name: 1 } }) : [];
   if (ctx.owner && !summary && activities.includes('letting')) {
     const byId = new Map(rows.filter(r => r.kind === 'listing').map(r => [String(r._id), r]));
     if (byId.size) for (const post of await socialPosts(query)) {
@@ -143,7 +172,20 @@ export async function workspace(ctx, summary = false) {
     const grouped = Map.groupBy(issued.filter(b => valid.has(String(b.invoice))), b => b.mandate);
     for (const m of mandates) m.billed = (grouped.get(String(m._id)) || []).reduce((sum, b) => sum + b.fees, 0);
   }
-  return { rows, properties, movements, rentals, stages: enabled, channels };
+  const crm = ctx.owner && commercialActivity(activities) ?
+    (await new Connectors('crmprovider', ctx.container).getUsable(query.hoa)).map(({ provider, name }) => ({ provider, name })) : [];
+  return { rows, properties, movements, rentals, stages: enabled, channels, saleExport, extraFeeds, issuers, crm };
+}
+
+export async function sendCrmContact(ctx, body, { provider, key }) {
+  ensure(ctx.owner && ctx.write && commercialActivity((await configuration(ctx)).activities) && /^[a-f0-9]{24}$/.test(key));
+  const query = scope(ctx);
+  const { label, email, phone } = await linked(query, key, 'contact');
+  ensure(email && body?.confirm === true);
+  const accounts = new Connectors('crmprovider', ctx.container);
+  const target = await accounts.modules.check('crmprovider', provider);
+  return runAlone('crm:' + query.hoa + ':' + provider + ':' + digest(email), async () =>
+    target.sendContact(await accounts.getCredentials(query.hoa, provider), { label, email, phone }));
 }
 
 const hooks = db.get('agencyleads');
@@ -192,9 +234,8 @@ export async function receiveLead(container, authorization, body) {
     if (await records.findOne({ hoa, lead })) return;
     const meta = { actor: org.owner, at: new Date() };
     const contact = await inboundContact(local, key(data.email), data.name, meta);
-    const management = (await configuration(ctx)).activities.includes('management');
     await records.insert({ ...local, ...meta, lead, contact, origin: provider, person: String(org.owner), date: today(),
-      kind: management ? 'prospect' : 'task', stage: management ? 'new' : 'open', listing: data.reference,
+      kind: 'prospect', stage: 'new', listing: data.reference,
       label: provider + ' · ' + listing.label, note: data.message });
   });
 }
@@ -260,6 +301,7 @@ export async function listingAction(ctx, body, { key }) {
         const immediate = await db.transaction(async () => {
           await save();
           if (advert) return stageSocial(ctx, listing, advert.source, targets);
+          await db.get('resopublic').remove({ listing: key, hoa: ctx.hoa._id });
           await retireListing(listing, false);
           return [];
         });
@@ -303,7 +345,36 @@ export async function sharedFeed(container, token) {
   return delivery(ctx, link.provider, () => exportListings(ctx, null, { provider: link.provider, format }));
 }
 
+async function salesProvider(ctx) {
+  const account = (await publicationAccounts(ctx)).find(a => a.module.id === 'listingexport');
+  return account && !account.status?.paused && account.module.exportSales;
+}
+
 export async function exportListings(ctx, body, { provider, format = 'xml' }) {
+  const extension = /^([a-z][a-z0-9]*)(rent|sale)$/.exec(provider);
+  if (extension && !/^dest[a-f0-9]{24}$/.test(provider)) {
+    const [, name, transaction] = extension;
+    const converter = (await ctx.container.get('module').getActive('listingformat')).find(m => m.id === name);
+    if (converter) {
+      ensure(ctx.owner && format === 'json');
+      const source = transaction === 'rent' ? 'listingexport' : 'salesexport';
+      const feed = await exportListings(ctx, null, { provider: source, format });
+      const approved = JSON.parse(feed.content.toString());
+      const identifiers = (approved.listings || approved.sales).map(item => item.reference);
+      const details = await db.get('resopublic').find({ hoa: ctx.hoa._id, listing: { $in: identifiers } });
+      const value = converter.convert(approved, transaction, { OfficeKey: String(ctx.hoa._id), OfficeName: ctx.hoa.name },
+        new Map(details.map(d => [d.listing, d])));
+      return { type: 'application/json', content: Buffer.from(JSON.stringify(value)) };
+    }
+  }
+  if (provider === 'salesexport') {
+    ensure(ctx.owner && (await configuration(ctx)).activities.includes('sales'));
+    const render = await salesProvider(ctx);
+    ensure(render && ['xml', 'json'].includes(format));
+    const offers = await records.find({ ...scope(ctx), kind: 'sale', 'advert.transaction': 'sale' });
+    const data = offers.filter(r => liveSale(r) && !r.accepted && r.advert.amount === r.amount && r.advert.commission === r.commission);
+    return { type: 'application/' + format, content: Buffer.from(render(data.map(r => r.advert), format)) };
+  }
   ensure(ctx.owner && (await configuration(ctx)).activities.includes('letting'));
   const accounts = await publicationAccounts(ctx);
   const target = accounts.find(a => a.module.id === provider && a.module.exportFeed);
@@ -571,6 +642,11 @@ async function checkTerm({ hoa, condo }, { date, end, property, _id }) {
 async function save(ctx, query, activities, kind, data, books) {
   const meta = { actor: ctx.actor, at: new Date() };
   const hoa = query.hoa;
+  if (kind === 'prospect' || ctx.agent) ensure(commercialActivity(activities));
+  if (ctx.agent && kind !== 'stage') {
+    ensure(!data.person || data.person === query.person);
+    data.person = query.person;
+  }
   if (kind === 'openSlot' || kind === 'revokeSlots') {
     ensure(ctx.owner && activities.includes('letting'));
     const listing = await linked(query, data.listing, 'listing');
@@ -584,7 +660,10 @@ async function save(ctx, query, activities, kind, data, books) {
   if (kind === 'saleTerms') {
     ensure(activities.includes('sales'));
     const sale = await linked(query, data.record, 'sale');
+    ensure(ctx.owner && !sale.advert && !sale.accepted && !sale.archived);
     const changes = sales.revise(sale, data, meta, ensure);
+    changes.$unset = { tariff: '' };
+    changes.$inc.version = 1;
     await records.update({ _id: sale._id }, changes);
     return;
   }
@@ -593,6 +672,15 @@ async function save(ctx, query, activities, kind, data, books) {
     ensure(row && stages[row.kind]?.includes(data.stage) && row.stage === data.previous);
     ensure(!activity[row.kind] || activities.includes(activity[row.kind]));
     ensure(row.stage !== data.stage);
+    if (row.kind === 'sale') {
+      ensure(ctx.owner && !row.archived && !['deed', 'lost'].includes(row.stage) &&
+        (data.stage === 'lost' || (!row.contract && ['valuation', 'marketed', 'offer'].includes(data.stage))));
+      if (row.advert) {
+        await records.update({ _id: row._id }, { $unset: { advert: '' } });
+        await db.get('resopublic').remove({ hoa, listing: data.record });
+      }
+    }
+    if (ctx.agent) ensure(['task', 'viewing', 'prospect'].includes(row.kind));
     if (row.kind === 'listing' && data.stage === 'closed') ensure(!isPublished(row), 'Retirez d’abord les publications actives.');
     if (row.kind === 'listing' && data.stage === 'closed') {
       await retireListing(row, true);
@@ -670,7 +758,7 @@ async function save(ctx, query, activities, kind, data, books) {
   data.condo = id(data.condo);
   ensure(query.condo.$in.some(c => c.equals(data.condo)));
   const local = { hoa, condo: data.condo };
-  const contact = data.contact && await linked(local, data.contact, 'contact');
+  const contact = data.contact && await linked({ ...query, ...local }, data.contact, 'contact');
   if (kind === 'tenant') {
     ensure(ctx.owner);
     const lease = await leases.getById(id(data.condo), id(data.lease));
@@ -698,7 +786,7 @@ async function save(ctx, query, activities, kind, data, books) {
 
 async function transition(row, stage, meta) {
   const result = await records.update({ _id: row._id, stage: row.stage }, { $set: { stage, ...meta },
-    $push: { transitions: { from: row.stage, to: stage, ...meta } } });
+    $inc: { version: 1 }, $push: { transitions: { from: row.stage, to: stage, ...meta } } });
   ensure(result.matched);
 }
 
@@ -787,13 +875,35 @@ async function checkViewing(query, row) {
   ensure(!others.some(other => minutes(other.time) < end && minutes(other.time) + (other.duration || 30) > start), 'Créneau déjà réservé.');
 }
 
+export async function commercialAction(ctx, body) {
+  const query = scope(ctx, true);
+  return db.transaction(async () => {
+    await configs.update({ _id: query.hoa }, { $inc: { version: 1 } });
+    const { activities } = await configuration(ctx);
+    ensure(commercialActivity(activities));
+    if (body?.action === 'publish') ensure(ctx.owner && await salesProvider(ctx));
+    return trade(ctx, query, activities, body);
+  });
+}
+
+export async function tradeReport(ctx, body, { key, index }) {
+  ensure(commercialActivity((await configuration(ctx)).activities));
+  return visitReport(ctx, scope(ctx, true), key, index);
+}
+
+export async function splitBill(ctx, body, { key }) {
+  ensure(ctx.write && (await configuration(ctx)).activities.includes('sales'));
+  return issueSplit(ctx, scope(ctx, true), key, body);
+}
+
 export async function changeAgency(ctx, body) {
-  const query = scope(ctx);
+  const query = scope(ctx, true);
   ensure(ctx.write && Array.isArray(body) && body.length && body.length <= 500);
   // Acquire the books lock before opening the shared transaction, as for direct rent payments.
   const actions = body.map(action => {
     const kind = action?.kind;
     ensure(typeof kind === 'string' && (kind === 'settings' || Object.hasOwn(schemas, kind)));
+    if (ctx.agent) ensure(['task', 'contact', 'prospect', 'viewing', 'stage'].includes(kind));
     return { kind, data: validate(kind === 'settings' ? settings : schemas[kind], action.data) };
   });
   const payment = actions.find(({ kind, data }) => kind === 'reverse' || (kind === 'receipt' && data.lease));
@@ -809,6 +919,11 @@ export async function changeAgency(ctx, body) {
         if (activities.includes('letting') && !data.activities.includes('letting')) {
           ensure(!await records.findOne({ hoa: query.hoa, bookingToken: { $exists: true } }), 'Révoquez les liens de visite avant de désactiver la mise en location.');
           await checkWithdrawn(ctx);
+          await feeds.remove({ hoa: query.hoa, provider: /rent$/ });
+        }
+        if (activities.includes('sales') && !data.activities.includes('sales')) {
+          ensure(!await records.findOne({ hoa: query.hoa, 'advert.transaction': 'sale' }), 'Retirez les annonces de vente avant de désactiver la transaction.');
+          await feeds.remove({ hoa: query.hoa, provider: { $in: ['salesexport', /sale$/] } });
         }
         if (!data.activities.includes('management')) {
           ensure(!await records.findOne({ hoa: query.hoa, kind: 'mandate' }), 'Des mandats existent encore.');

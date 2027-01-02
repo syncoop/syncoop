@@ -1,3 +1,4 @@
+import { resoRoutes } from './reso.js';
 import { socialLogin } from '../services/agencyOAuth.js';
 import { applications, applicationFile, intake, dossierWebhook } from '../services/agencyApplications.js';
 import { bankReview, bankMatch, bankImport } from '../services/agencyBank.js';
@@ -9,7 +10,7 @@ import { receiveFile } from './condominium/route.js';
 import { contract } from '../services/syndic/contract.js';
 import { officeContext, office, officeNavigation, officeSummary, assign, batch, previewMandates, search, saveRecord, history, incident, issue, propose, attachment, report } from '../services/office.js';
 import { sendError } from './errors.js';
-import { configureNotices, receiveLead, leadKey, socialPublication, destinationAction, shareFeed, sharedFeed, exportListings, publicVisit, configureVisits, configureRoutines, changeProvider, signedMandate, automateMonth, changeAgency, exportTransfers, issueAgencyFee, invite, leaseDraft, listingAction, mandateDraft, monthlyFees, monthlyRentals, portal, preview, statement, unmatchedRents, workspace } from '../services/agency.js';
+import { sendCrmContact, commercialAction, tradeReport, splitBill, configureNotices, receiveLead, leadKey, socialPublication, destinationAction, shareFeed, sharedFeed, exportListings, publicVisit, configureVisits, configureRoutines, changeProvider, signedMandate, automateMonth, changeAgency, exportTransfers, issueAgencyFee, invite, leaseDraft, listingAction, mandateDraft, monthlyFees, monthlyRentals, portal, preview, statement, unmatchedRents, workspace } from '../services/agency.js';
 import { agencyProviders } from '../services/agencyProviders.js';
 import { Connectors } from '../services/connectors.js';
 
@@ -92,6 +93,7 @@ export function officeRoutes(app, container) {
           !(req.hoa.users || []).some(u => String(u) === String(req.user._id))) return res.sendStatus(403);
         try {
           const ctx = await officeContext(container, req.hoa, req.user._id);
+          ctx.secured = req.user.secured;
           if (!condoid && !(await subscribed(req.hoa._id, true))) {
             if (method !== 'get' && path !== '/search') throw new RuleError('plan_required', 'A Pro subscription is required.');
             ctx.write = false;
@@ -113,9 +115,13 @@ export function officeRoutes(app, container) {
         }
       });
   };
+  resoRoutes(app, route, container);
   route('get', '', ctx => office(ctx));
   route('get', '/navigation', ctx => officeNavigation(ctx));
   route('get', '/agency', ctx => workspace(ctx));
+  route('post', '/agency/trade', commercialAction);
+  route('get', '/agency/trade/:key/visit/:index', tradeReport);
+  route('post', '/agency/trade/:key/invoice', splitBill);
   route('get', '/agency/candidate/:key', leaseDraft);
   route('get', '/agency/summary', officeSummary);
   route('get', '/agency/:key/rents', unmatchedRents);
@@ -144,7 +150,8 @@ export function officeRoutes(app, container) {
   route('post', '/agency/social-settings', socialSettings, true);
   route('post', '/agency/social/:key', socialPublication, true);
   route('post', '/agency/listing/:key', listingAction, true);
-  for (const kind of agencyProviders) {
+  route('post', '/agency/crm/:provider/:key', sendCrmContact, true);
+  for (const kind of [...agencyProviders, 'crmprovider']) {
     const accounts = new Connectors(kind, container);
     const path = '/agency/' + kind;
     route('get', path, ctx => accounts.getAll(ctx.hoa._id), true);

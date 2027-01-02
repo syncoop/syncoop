@@ -1,3 +1,5 @@
+import { XMLBuilder } from 'fast-xml-parser';
+import { refuse } from '../http.js';
 import kyero from './kyero.js';
 import greenacres from './greenacres.js';
 import gateway from './listingjson.js';
@@ -33,6 +35,18 @@ const generic = listingXml({
 
 export default {
   ...generic,
+  exportSales(adverts, format) {
+    const listings = adverts.map(({ transaction, reference, title, description, postalCode, city, area, rooms, amount, commission, payer, expires }) => {
+      if (transaction !== 'sale' || !Number.isSafeInteger(amount) || amount <= 0 ||
+        !Number.isSafeInteger(commission) || commission < 0 || commission > amount || !['seller', 'buyer'].includes(payer)) throw refuse('Invalid sale');
+      return { transaction, reference, title, description, expires, city, postalCode, country: 'FR', areaM2: area, rooms,
+        price: { currency: 'EUR', salePriceCents: amount, commissionCents: commission, payer } };
+    });
+    if (format === 'json') return JSON.stringify({ version: 1, sales: listings });
+    const xml = new XMLBuilder({ format: true }).build({ syncoopSales: { version: 1, sale: listings } });
+    if (/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(xml)) throw refuse('Invalid XML character');
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + xml;
+  },
   data: gateway.data,
   settings: gateway.settings,
   checkSettings: gateway.checkSettings,

@@ -15,6 +15,7 @@
     <p class="text-medium-emphasis">{{ tr('Suivi commercial uniquement. Le tiret indique une commission non renseignée.', 'Commercial tracking only. A dash means a missing commission.') }}</p>
     <v-btn v-if="write && editable.length" variant="tonal" @click="edit">{{ tr('Réviser le prix et la commission', 'Revise price and commission') }}</v-btn>
     <v-btn variant="text" @click="history">{{ tr('Exporter l’historique des prix', 'Export price history') }}</v-btn>
+    <v-btn v-if="write" variant="text" @click="register">{{ tr('Registre des mandats (CSV)', 'Mandate register (CSV)') }}</v-btn>
     <FormDialog ref="dialog" />
   </div>
 </template>
@@ -28,7 +29,7 @@ const props = defineProps({ hoa: String, rows: Array, write: Boolean })
 const emit = defineEmits(['refresh'])
 const { tr, name, money } = useAgency()
 const dialog = ref()
-const editable = computed(() => props.rows.filter(r => !['deed', 'lost'].includes(r.stage)))
+const editable = computed(() => props.rows.filter(r => !r.accepted && !r.advert && !r.archived && !['deed', 'lost'].includes(r.stage)))
 const totals = computed(() => {
   const groups = new Map()
   for (const row of props.rows) {
@@ -61,6 +62,11 @@ function edit () {
       saved: () => emit('refresh')
     })
   })
+}
+function register () {
+  csv([['Mandat', 'Type', 'Vente', 'Contact', 'Bien', 'Début', 'Fin', 'Résiliation', 'Étape', 'Acte'],
+    ...props.rows.filter(r => r.contract).map(r => [r.contract.number, r.contract.mandateType, r.label, r.contact,
+      r.property, r.contract.date, r.contract.end, r.terminated, name(r.stage), r.deed?.date])])
 }
 function history () {
   csv([['Vente', 'Version', 'Étape', 'Échéance', 'Prix (ct)', 'Commission TTC (ct)'],

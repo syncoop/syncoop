@@ -1,20 +1,25 @@
+import { getToday } from './scirules.js';
 import db from '../db/connection.js';
 
 export const portfolios = db.get('portfolios');
 portfolios.createIndex({ hoa: 1, user: 1 }, { unique: true });
 
-export function allows(profile, condo, day = new Date().toISOString().slice(0, 10)) {
+export function allows(profile, condo, day = getToday().toISOString().slice(0, 10)) {
+  if (profile?.job === 'agent' && !(profile.start <= day && day <= profile.expiry)) return false;
   return !profile || profile.all || profile.entities.includes(String(condo)) ||
     (profile.from <= day && day <= profile.until && profile.cover.includes(String(condo)));
 }
 
-export const permissions = { technical: ['visit'], litigation: ['dispute'], assistant: ['visit', 'dispute'] };
+export const commercialKinds = ['task', 'contact', 'prospect', 'sale', 'listing', 'candidate', 'viewing'];
+export const permissions = { agent: [], technical: ['visit'], litigation: ['dispute'], assistant: ['visit', 'dispute'] };
 export const specialist = profile => Object.hasOwn(permissions, profile?.job);
 
 export function canAssign(ctx, person, condo, kind) {
   const profile = ctx.profiles.find(p => p.user === person);
   return ctx.members.some(m => String(m._id) === person) && allows(profile, condo) &&
-    (!specialist(profile) || permissions[profile.job].includes(kind));
+    (!specialist(profile) || (profile.job === 'agent'
+      ? commercialKinds.includes(kind)
+      : permissions[profile.job].includes(kind)));
 }
 
 export async function visible(hoa, user, entities) {

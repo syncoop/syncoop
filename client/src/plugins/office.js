@@ -6,7 +6,7 @@ const labels = {
   arrears: ['Impayés', 'Arrears'], processing: ['Factures reçues à traiter', 'Incoming invoices to process'],
   office: ['Cabinet', 'Office'], mandate: ['Mandats', 'Mandates'], extra: ['Prestations', 'Services'], visit: ['Visites', 'Inspections'], dispute: ['Contentieux', 'Disputes'],
   portfolio: ['Portefeuilles', 'Portfolios'], fees: ['Honoraires', 'Fees'], search: ['Rechercher dans le portefeuille', 'Search the portfolio'],
-  standard: ['Accès habituel', 'Standard access'], technical: ['Technique · visites', 'Technical · inspections'], litigation: ['Contentieux uniquement', 'Disputes only'], assistant: ['Assistance · visites et contentieux', 'Assistant · inspections and disputes'],
+  agent: ['Mandataire immobilier', 'Real estate agent'], standard: ['Accès habituel', 'Standard access'], technical: ['Technique · visites', 'Technical · inspections'], litigation: ['Contentieux uniquement', 'Disputes only'], assistant: ['Assistance · visites et contentieux', 'Assistant · inspections and disputes'],
   all: ['Tous les immeubles', 'All buildings'], cover: ['Remplacement temporaire', 'Temporary cover'], job: ['Périmètre fonctionnel', 'Functional scope'],
   condo: ['Copropriété', 'Condominium'], person: ['Responsable', 'Assigned to'], date: ['Date', 'Date'], title: ['Intitulé', 'Title'], notes: ['Observations', 'Notes'],
   end: ['Fin du mandat', 'End of mandate'], termination: ['Fin anticipée', 'Early termination'], annual: ['Forfait annuel HT (€)', 'Annual fee excl. VAT (€)'],

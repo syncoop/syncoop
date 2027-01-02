@@ -34,9 +34,14 @@
         <v-alert variant="tonal" class="mb-3">{{ tr('Le rôle habituel reste défini dans les paramètres. Les profils spécialisés ouvrent uniquement les rubriques indiquées du cabinet. Les droits personnels de copropriétaire sont conservés.', 'Regular roles are defined in settings. Specialists only access the indicated office sections. Personal ownership rights remain unchanged.') }}</v-alert>
         <v-select :items="data.members.filter(m => !m.owner)" item-value="id" item-title="name" :label="label('person')" :model-value="profile?.user" @update:model-value="selectProfile" />
         <template v-if="profile">
-          <v-select v-model="profile.job" :items="options(['standard', 'assistant', 'technical', 'litigation'], label)" :label="label('job')" />
-          <v-checkbox v-model="profile.all" :label="label('all')" />
-          <template v-if="!profile.all">
+          <v-select v-model="profile.job" :items="options(jobs, label)" :label="label('job')" />
+          <template v-if="profile.job === 'agent'">
+            <v-text-field v-model.trim="profile.authority" :label="tr('Titulaire et référence de l’habilitation', 'Principal and authorisation reference')" maxlength="120" />
+            <v-text-field v-model="profile.start" type="date" :label="tr('Début de l’habilitation', 'Authorised from')" />
+            <v-text-field v-model="profile.expiry" type="date" :label="tr('Fin de l’habilitation', 'Authorised until')" />
+          </template>
+          <v-checkbox v-else v-model="profile.all" :label="label('all')" />
+          <template v-if="!profile.all || profile.job === 'agent'">
             <v-autocomplete v-model="profile.entities" multiple chips :items="data.entities" item-title="name" item-value="id" :label="label('portfolio')" />
             <v-autocomplete v-model="profile.cover" multiple chips :items="data.entities" item-title="name" item-value="id" :label="label('cover')" />
             <v-row v-if="profile.cover.length"><v-col v-for="key in ['from', 'until']" :key="key"><v-text-field v-model="profile[key]" type="date" :label="label(key)" /></v-col></v-row>
@@ -112,6 +117,7 @@ const condo = ref()
 const person = ref()
 const selected = ref()
 const profile = ref()
+const jobs = computed(() => ['standard', 'assistant', 'technical', 'litigation', ...(data.value?.agency?.activities.some(a => a !== 'syndic') || profile.value?.job === 'agent' ? ['agent'] : [])])
 const condos = computed(() => data.value.entities.filter(c => c.type !== 'sci'))
 const tasks = computed(() => data.value.tasks.filter(t => (!condo.value || t.condo === condo.value) && (!person.value || t.person === person.value)))
 const assigned = computed(() => new Set(data.value.items.filter(i => i.person === person.value).map(i => i.condo)))
@@ -222,12 +228,13 @@ async function refresh () {
 }
 function selectProfile (user) {
   const p = data.value.profiles.find(row => row.user === user)
-  profile.value = { user, all: p?.all ?? true, job: p?.job || 'standard', entities: p?.entities || [], cover: p?.cover || [], from: p?.from, until: p?.until }
+  profile.value = { user, authority: p?.authority, start: p?.start, expiry: p?.expiry, all: p?.all ?? true, job: p?.job || 'standard', entities: p?.entities || [], cover: p?.cover || [], from: p?.from, until: p?.until }
 }
 async function saveProfile () {
   busy.value = true
   try {
-    const p = profile.value
+    const p = { ...profile.value }
+    if (p.job === 'agent') p.all = false
     await api.office(props.hoa, '/portfolio', clean(p.all ? { ...p, cover: [], entities: [], from: null, until: null } : p))
     profile.value = null
     await refresh()

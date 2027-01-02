@@ -15,6 +15,10 @@ import openaiinvoice from './openaiinvoice/index.js';
 import mistralinvoice from './mistralinvoice/index.js';
 import claude from './claude/index.js';
 import anthropicai from './anthropicai/index.js';
+import hubspot from './hubspot/index.js';
+import pipedrive from './pipedrive/index.js';
+import salesforce from './salesforce/index.js';
+import reso from './reso/index.js';
 import openai from './openai/index.js';
 import mistral from './mistral/index.js';
 import consoapi from './consoapi/index.js';
@@ -71,7 +75,7 @@ import yousign from './yousign/index.js';
  */
 export const modules = [
   ...await loadPrivate(config.modules.directory),
-  dossierfacile, anthropicai, openai, mistral, listingexport, socialshare, facebook, instagram, linkedin,
+  dossierfacile, hubspot, pipedrive, salesforce, reso, anthropicai, openai, mistral, listingexport, socialshare, facebook, instagram, linkedin,
   digiposte, cecurity, commune, georisques, dpe, cadastre, urbanisme, proximite, rentpeers, loyers, dvf, notairesinsee, buildingprices, rentalyield,
   ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, mistralinvoice, openaiinvoice, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, caldavserver
 ].map(checkModule);

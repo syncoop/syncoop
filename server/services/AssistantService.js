@@ -45,7 +45,11 @@ export default class AssistantService {
   async run(name, task) {
     let text;
     try {
-      text = JSON.stringify(await task());
+      const result = await task();
+      if (name === 'agency_visit_report' && Buffer.isBuffer(result)) {
+        return { content: [{ type: 'resource', resource: { uri: 'syncoop:visit.pdf', mimeType: 'application/pdf', blob: result.toString('base64') } }] };
+      }
+      text = JSON.stringify(result);
       if (text.length > MAX_LENGTH) {
         throw new Error('The answer is too long: ask for less, with the filters or a smaller limit.');
       }
@@ -70,6 +74,7 @@ export default class AssistantService {
         const { message } = await response.json().catch(() => ({}));
         throw new Error(message || { 401: 'The user is not allowed to do this.', 403: 'The user is not allowed to do this.', 404: 'It does not exist.' }[response.status] || 'It failed.');
       }
+      if (response.headers.get('content-type')?.startsWith('application/pdf')) return Buffer.from(await response.arrayBuffer());
       return response.json();
     };
     return { get: call('GET'), post: call('POST'), put: call('PUT') };

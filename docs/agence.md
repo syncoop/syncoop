@@ -26,7 +26,7 @@ L’agence conserve ses portefeuilles et remplacements. Créer les dossiers loca
 
 Les alertes filtrent les tâches échues, les candidatures reçues et les mandats arrivant à échéance sous 90 jours. Les compteurs par collaborateur indiquent les dossiers en cours et en retard dans chaque onglet concerné. La date d’un prospect ou d’une vente est celle de la prochaine échéance.
 
-- **Gestion locative** donne accès aux prospects et aux interventions par bien. Sélectionner un contact, un responsable et une date. L’étape « Mandat gagné » ne crée pas de contrat.
+- **Gestion locative** donne accès aux interventions par bien. Les prospects sont aussi accessibles avec la mise en location ou la transaction seules. Sélectionner un contact, un responsable et une date. L’étape « Mandat gagné » ne crée pas de contrat.
 - **Mise en location** permet de planifier les visites d’une annonce ouverte. Deux visites actives du même responsable ne peuvent pas débuter à la même heure. Passer une candidature à **Acceptée** puis choisir **Préparer le bail**. Vérifier le nom, le prénom et les conditions du bail avant enregistrement.
 - **Transaction immobilière** ajoute le suivi des ventes de l’estimation à l’acte signé. Il est désactivé par défaut. Le montant reste commercial et ne génère aucune écriture. **Réviser le prix et la commission** conserve les anciennes valeurs et la prochaine échéance. Le tableau totalise les prix et les commissions par étape pour les ventes filtrées. Un tiret indique une commission inconnue. Les dossiers perdus ou signés ne permettent plus de réviser le prix. Désactiver cette activité masque les dossiers et conserve leur historique.
 
@@ -80,7 +80,9 @@ Pour les locations en France, saisir dans **Diffusion → Données publiques des
 
 Dans l’administration du serveur, ouvrir **Diffusion des annonces** et activer **Diffusion externe des annonces**. Chaque organisation professionnelle ayant activé la mise en location gère sa diffusion dans **Annonces**. Le flux principal Syncoop fonctionne sans saisir d’identifiant.
 
-**Location uniquement.** Les annonces portent `transaction=rent`. Les anciens enregistrements locatifs sans ce champ restent lisibles avec leur loyer mensuel. Les mandats de vente et les transactions de type vente sont exclus. Le XML Green-Acres exige `advert_type=rentals`, Kyero exige `price_freq=month`. Avant de proposer la vente, ajouter un schéma de prix de vente, des validations et des tests propres à chaque destination. Ne jamais déduire une vente de l’absence de loyer.
+**Vente.** Dans **Ventes**, le flux Syncoop dédié utilise `transaction=sale`, un prix total `salePriceCents` et des honoraires `commissionCents`. Le lien couvre les ventes publiées de toute l’organisation. Les connecteurs de portails et réseaux sociaux restent réservés aux locations. Voir le [parcours mandataire](mandataire.md).
+
+**Flux locatifs.** Les annonces portent `transaction=rent`. Les anciens enregistrements locatifs sans ce champ restent lisibles avec leur loyer mensuel. Les mandats de vente et les transactions de type vente sont exclus. Le XML Green-Acres exige `advert_type=rentals`, Kyero exige `price_freq=month`. Avant de proposer la vente sur ces portails, ajouter un schéma de prix de vente, des validations et des tests propres à chaque destination. Ne jamais déduire une vente de l’absence de loyer.
 
 **Ajouter une destination** permet de nommer plusieurs flux Syncoop XML/JSON, flux Green-Acres ou Kyero et passerelles HTTPS. Les profils appartiennent à l’organisation. Le module réutilise les comptes historiques des portails. Vérifier les liens existants lors de son activation.
 
@@ -295,4 +297,66 @@ Les indicateurs respectent le filtre du portefeuille. Les honoraires facturés T
 
 Les outils MCP `agency_bank_import` (CSV), `agency_bank_review`, `agency_bank_match`, `agency_notices` et `agency_applications` réutilisent les contrôles du serveur. L’import CSV transmet le contenu du relevé à l’assistant. Préférer le dépôt direct lorsque ces données doivent rester dans Syncoop. Les fichiers privés, clés de réception et autorisations OAuth restent dans l’interface dédiée.
 
-Voir aussi le [parcours et le plan mandataire](mandataire.md).
+Voir aussi le [parcours mandataire](mandataire.md).
+
+## Connecteurs CRM
+
+Activer uniquement les modules souhaités dans **Administration → Connecteurs CRM**. Dans une organisation professionnelle avec activité commerciale, le propriétaire configure ses accès sous **Contacts**. Il n’existe pas de compte CRM global qui recevrait les contacts de plusieurs organisations.
+
+| Module | Compte de l’organisation |
+| --- | --- |
+| [HubSpot](https://developers.hubspot.com/docs/api-reference/crm-contacts-v3/guide) | Jeton d’application privée avec accès aux contacts en lecture et écriture |
+| [Pipedrive](https://pipedrive.readme.io/docs/core-api-concepts-authentication) | Préfixe de l’entreprise et jeton API utilisateur |
+| [Salesforce](https://developer.salesforce.com/blogs/2024/02/invoke-rest-apis-with-the-salesforce-integration-user-and-oauth-client-credentials) | Préfixe My Domain de production et identifiants OAuth client credentials, avec lecture et création sur Contact |
+
+La connexion teste la recherche. Vérifier également les droits de création et les champs obligatoires spécifiques à votre CRM. Sur une fiche, **Envoyer vers** demande confirmation. L’outil MCP équivalent est `agency_send_contact`. Le serveur recherche l’adresse e-mail exacte et ignore les contacts déjà trouvés. En cas de création, seuls l’intitulé, l’adresse e-mail et le téléphone éventuel sont transmis. L’intitulé complet est conservé dans le champ nom de famille pour HubSpot et Salesforce. En cas de délai ou de réponse incertaine, vérifier le CRM avant de recommencer. Il n’y a ni synchronisation automatique ni modification des fiches existantes.
+
+## Flux RESO
+
+Activer **Diffusion externe des annonces** puis **Formats de diffusion → RESO · Property JSON (DD 2.1)**. Dans **Annonces** ou **Ventes**, télécharger le fichier pour valider la correspondance avec le partenaire. Créer ensuite une URL privée pour le flux choisi. Chaque URL couvre toute la sélection publiée de l’organisation, y compris les futures publications. Révoquer un lien avant de désactiver le module si le partenaire doit perdre définitivement son accès.
+
+Le module transforme les flux publics approuvés. Il ne lit ni les contacts ni les notes internes. Chaque téléchargement contient un instantané JSON complet avec un tableau `value`. Une annonce retirée disparaît du prochain instantané. Le partenaire doit traiter cette disparition. Les liens de vente et de location sont indépendants. Avec MCP, consulter `agency_channels` puis utiliser `agency_feed_link` avec `format=json` et le fournisseur correspondant.
+
+| Fournisseur | PropertyType | Montant en euros |
+| --- | --- | --- |
+| `resorent` | `Residential Lease` | `SyncoopMonthlyRent` charges comprises, `SyncoopMonthlyRentExcludingCharges` et `SyncoopMonthlyCharges` |
+| `resosale` | `Residential` | `ListPrice`, `SyncoopCommission` et `SyncoopCommissionPayer` |
+
+Le fichier reprend une partie du [dictionnaire RESO Property 2.1](https://dd.reso.org/DD2.1/Property/). Utiliser `ListingKey` pour identifier l’annonce. Les surfaces sont en mètres carrés. Les champs préfixés par `Syncoop` sont des extensions locales, dont `SyncoopCurrency` fixé à EUR, `SyncoopFees` et `SyncoopPhotoUrls` pour les locations. Le champ [LeaseAmount](https://dd.reso.org/DD2.1/Property/LeaseAmount/) concerne le bail des locaux d’une entreprise. Vérifier la prise en charge des extensions avec le destinataire.
+
+## API RESO en lecture et réplication
+
+### Mise en service
+
+Le module RESO ajoute un accès partenaire au même périmètre que le flux JSON approuvé. Le téléchargement JSON existant reste disponible. Sa collection `value` porte l’annotation `@reso.context` du [RESO Common Format](https://transport.reso.org/proposals/reso-common-format/), avec le dictionnaire 2.1 et les extensions Syncoop documentées ci-dessus.
+
+1. Activer les modules de diffusion externe et RESO, puis publier les annonces voulues dans le flux principal de l’organisation.
+2. Dans **Annonces** pour la location ou **Ventes** pour la transaction, ouvrir **API RESO · Partenaires et visites libres**. Contrôler la sélection publique. Le propriétaire peut renseigner un nom public et une plage de portes ouvertes par annonce. Une visite individuelle, un créneau de réservation et le nom du responsable interne restent privés.
+3. Choisir **Ajouter un partenaire**. Chaque accès couvre une organisation et un seul type de transaction, y compris les futures annonces publiées dans ce flux. Créer deux accès pour un partenaire qui doit lire les deux catalogues. L’accès API fonctionne indépendamment du lien privé de téléchargement.
+4. Transmettre au partenaire le point d’accès, l’adresse du serveur de jetons, le `client_id` et le `client_secret` par un canal sécurisé. Le secret apparaît une seule fois. Utiliser exclusivement HTTPS en production. La racine publique par défaut est `WEBSITE_ROOT/api/reso`. Définir `RESO_ROOT` si le proxy utilise un autre chemin public et le faire pointer vers `/reso` du serveur.
+5. Contrôler les 30 derniers accès depuis le même panneau. Le journal conserve le partenaire, la ressource, la date et le statut pendant 90 jours. Pour remplacer un secret, créer un nouvel accès, reprendre la synchronisation initiale puis révoquer l’ancien. La révocation supprime les jetons, la réplique et la séquence de cet accès. Désactiver un module suspend les lectures, sans révoquer les identifiants.
+
+MCP donne accès à la consultation via `agency_reso` et aux commandes `create`, `revoke` et `public` via `agency_reso_manage`. La création renvoie un secret dans le résultat de l’outil. Privilégier l’interface si l’assistant conserve l’historique. La commande `public` remplace les informations publiques sur les deux canaux, fichier et API. Omettre le nom ou les deux dates retire les informations correspondantes. Utiliser des dates ISO avec heure et décalage.
+
+### Requêtes du partenaire
+
+Envoyer un POST au point `/oauth/token` de la racine RESO, avec authentification HTTP Basic (identifiant et secret du partenaire), corps `application/x-www-form-urlencoded` et `grant_type=client_credentials`. Le jeton Bearer dure une heure. Renouveler la demande pour le remplacer. Le paramètre facultatif `scope` doit correspondre à `rent` ou `sale` selon le contrat d’accès. Les exemples ci-dessous sont relatifs à la racine RESO. Encoder les paramètres et transmettre le jeton dans l’en-tête `Authorization`.
+
+```http
+GET /
+GET /$metadata
+GET /Property?$filter=City eq 'Paris' and ListPrice lt 350000&$select=ListingKey,City,ListPrice&$orderby=ListPrice asc
+GET /Property?$filter=SyncoopMonthlyRent le 1200&$expand=Media,OpenHouse&$count=true
+GET /Property('IDENTIFIANT')?$expand=ListOffice,ListAgent
+GET /EntityEvent?$filter=EntityEventSequence gt 125&$orderby=EntityEventSequence asc
+```
+
+Le service expose un sous-ensemble des [conventions Web API Core](https://transport.reso.org/proposals/web-api-core/). Les métadonnées XML décrivent les ressources `Property`, `Media`, `Office`, `Member`, `OpenHouse`, `Field`, `Lookup` et `EntityEvent`. La lecture accepte les comparaisons `eq ne gt ge lt le`, les opérateurs `and or in`, les parenthèses, `$select`, `$orderby`, `$count`, `$skip`, `$top` et les quatre relations de Property indiquées ci-dessus. Les noms et les chaînes sont sensibles à la casse. Les expressions non prises en charge renvoient une erreur. Pages de 100 éléments maximum, réductibles avec `Prefer: odata.maxpagesize=20`. Suivre `@odata.nextLink` jusqu’à son absence.
+
+### Reprise avec EntityEvent
+
+Pour constituer une copie locale, commencer au curseur 0 et lire [EntityEvent](https://transport.reso.org/proposals/entity-events/) par séquence croissante. La première lecture des données constitue la réplique avec les objets déjà publics. Les lectures suivantes comparent la sélection approuvée avec le dernier état observé pour cet accès. Des modifications intermédiaires entre deux lectures peuvent se regrouper. Le journal décrit les états à répliquer, pas un audit de chaque saisie.
+
+Pour chaque événement, utiliser `ResourceName` et `ResourceRecordKey` pour relire la fiche. En cas de `SyncoopAction=delete` ou de réponse 404 sur cette fiche, supprimer sa copie locale. Pour les créations et mises à jour, remplacer la copie par la version courante. Ne jamais traiter un échec d’autorisation ou une erreur temporaire comme un retrait. Conserver le dernier `EntityEventSequence` traité avec succès par identifiant client. Après interruption, repartir avec `$filter=EntityEventSequence gt N`. L’en-tête `Syncoop-Event-Sequence` indique le dernier numéro disponible, qui peut dépasser celui de la page traitée.
+
+Le service ne propose ni import, ni écriture de biens par les partenaires, ni certification RESO. Tester le profil avec le consommateur avant tout déploiement.

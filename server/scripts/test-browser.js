@@ -816,6 +816,9 @@ async function useOffice(user, call, hoa) {
 
 /** Import, bank, direct debits, calls for funds and every page of a condominium. */
 async function useCondominium(user, call, hoa) {
+  // Include the outstanding debt and bank statement even in the first weeks of the year.
+  const debtDate = day(-40);
+  const exerciseStart = [YEAR + '-01-01', debtDate].sort()[0];
   let condo;
   let base;
   await step('real estate sets in an existing organisation', async () => {
@@ -854,7 +857,7 @@ async function useCondominium(user, call, hoa) {
   });
 
   await step('import of a condominium', async () => {
-    condo = await call('POST', '/hoa/' + hoa._id + '/condominium', { condo: { name: 'Résidence des Lilas', region: 'fr', unit_surface: 'meter', unit_money: 'euro' }, estatesets: [{ type: 'building', address }], nbestates: 0, exercise: { fromdate: new Date(YEAR, 0, 1).toISOString() } });
+    condo = await call('POST', '/hoa/' + hoa._id + '/condominium', { condo: { name: 'Résidence des Lilas', region: 'fr', unit_surface: 'meter', unit_money: 'euro' }, estatesets: [{ type: 'building', address }], nbestates: 0, exercise: { fromdate: exerciseStart, todate: YEAR + '-12-31' } });
     base = '/condominium/' + condo._id;
     const file = path.join(data, 'lots.csv');
     writeFileSync(file, '\ufeffLot;Type;Surface;Tantièmes;Nom;Prénom;E-mail;Solde dû\r\n1;Appartement;65,5;600;Dupont;Claude;claude@example.com;300\r\n2;Commerce;40;400;Martin;Alex;;0\r\n');
@@ -1339,7 +1342,7 @@ async function useCondominium(user, call, hoa) {
   const numbers = await call('GET', base + '/accounting/numbers');
   const { _id: year } = await call('GET', base + '/accounting/exercise/current');
   const getNumber = (code) => numbers.find((number) => number.code === code)._id;
-  await call('POST', base + '/accounting/exercise/' + year + '/entry', { label: 'Solde ancien', date: new Date(Date.now() - 40 * DAY).toISOString(), splits: [{ accountnumber: getNumber('450-1'), debit: 210 }, { accountnumber: getNumber('512-01'), credit: 210 }] });
+  await call('POST', base + '/accounting/exercise/' + year + '/entry', { label: 'Solde ancien', date: debtDate, splits: [{ accountnumber: getNumber('450-1'), debit: 210 }, { accountnumber: getNumber('512-01'), credit: 210 }] });
   await useManagement(user, call, base, condo._id, { prefix: 'condominium', place: { label: 'Lot', name: 'Lot #1', reading: 'Lot #1', person: 'Dupont', late: estate } });
 
   await step('documents and steps of an assembly', async () => {
@@ -1715,6 +1718,10 @@ async function useManagement(user, call, base, condoid, { place, prefix }) {
     await user.go(base + '/late?target=' + place.late);
     await (await user.page.$('.v-expansion-panel-title')).click();
     await user.press('Intérêts de retard');
+    // Supply a test rate when the server does not yet know the latest half-year.
+    const rates = await user.page.$$eval('.v-dialog .v-input label', labels =>
+      [...new Set(labels.map(label => label.innerText.trim()).filter(text => text.startsWith('Taux légal du semestre ')))]);
+    for (const label of rates) await user.fill(label, '3');
     await user.shot(prefix + '-interest-dates');
     await user.press('Enregistrer');
     await user.expect('seront ajoutés à ce que doit cette personne');
@@ -2513,6 +2520,12 @@ try {
     await user.fill('email', 'camille@example.org');
     await user.press('Enregistrer');
     await user.expect('camille@example.org');
+    await user.press('Suivi commercial');
+    await user.press('Transmettre au réseau');
+    await user.fill('Commentaire', 'Relecture du dossier');
+    await user.page.click('.v-dialog form button[type=submit]');
+    await user.expect('Relecture du dossier');
+    await user.press('Fermer');
     const endpoint = base + '/office/agency';
     const contact = (await call('GET', endpoint)).rows[0]._id;
     await call('POST', endpoint, [{ kind: 'mandate', data: { condo: created._id, property: property._id, contact, label: 'G-100', date: '2020-01-01', end: '2099-12-31', basisPoints: 700, vatRate: 2000 } }]);
@@ -2555,6 +2568,7 @@ try {
     const person = (await call('GET', base + '/office')).members.find(m => m.owner).id;
     await call('POST', endpoint, [{ kind: 'openSlot', data: { listing: (await listing())._id, person, date: day(7), time: '10:30' } }]);
     await call('PUT', '/modules/listingexport', { active: true });
+    await call('PUT', '/modules/reso', { active: true });
     await call('PUT', '/modules/socialshare', { active: true });
     await user.page.reload({ waitUntil: 'networkidle0' });
     await user.press('Annonces · 1');
@@ -2568,6 +2582,13 @@ try {
     user.page.once('dialog', dialog => dialog.accept());
     await user.press('Reprendre');
     await user.shot('agency-distribution');
+    await user.page.evaluate(() => [...document.querySelectorAll('summary')].find(el => el.innerText.includes('API RESO')).click());
+    await user.press('Ajouter un partenaire');
+    await user.fill('Partenaire', 'Site vitrine');
+    await user.page.click('.v-dialog form button[type=submit]');
+    await user.expect('Copiez le secret maintenant');
+    await user.expect('Site vitrine');
+    await user.page.evaluate(() => [...document.querySelectorAll('summary')].find(el => el.innerText.includes('API RESO')).click());
     await user.press('Diffusion');
     await user.fill('Texte public', 'Visites sur rendez-vous');
     await user.pick('Compte de publication', 'Partage manuel');

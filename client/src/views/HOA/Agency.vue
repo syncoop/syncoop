@@ -16,13 +16,16 @@
         <AgencySocialRules :key="'social-' + hoa" :channels="data.channels" :error="error" :busy="busy" @save="rule => run(async () => { await api.agencySocialSettings(hoa, rule); await load() })" />
         <ConnectorAccounts v-for="kind in ['aiprovider', 'listingfeed']" :key="kind" :kind="kind" :hoaid="hoa" @change="run(load)" />
       </template>
+      <ConnectorAccounts v-if="tab === 'contact' && office.owner && !office.example && office.agency.activities.some(a => a !== 'syndic')"
+        :key="hoa" kind="crmprovider" :hoaid="hoa" @change="run(load)" />
+      <v-snackbar v-model="crmNotice">{{ crmResult }}</v-snackbar>
       <v-alert v-if="!office.entities.length" variant="tonal">{{ tr('Ajoutez un premier dossier dans votre organisation.', 'Add a first entity to your organisation.') }}</v-alert>
       <v-autocomplete v-model="condo" class="mt-3" :items="office.entities" item-value="id" item-title="name" clearable :label="tr('Dossier du portefeuille', 'Portfolio entity')" />
       <div v-if="alerts.length || onlyOpen" class="d-flex flex-wrap ga-2 mb-3">
         <v-chip v-if="onlyOpen" closable @click:close="onlyOpen = false">{{ tr('Tâches ouvertes', 'Open tasks') }}</v-chip>
         <v-chip v-for="item in alerts" :key="item.kind" color="warning" :variant="alertKind === item.kind ? 'flat' : 'tonal'" @click="focus(item.kind)">{{ item.title }} · {{ item.count }}</v-chip>
       </div>
-      <details class="my-3" v-if="active('letting') || active('management')">
+      <details class="my-3" v-if="active('letting') || active('management') || active('sales')">
         <summary>{{ tr('Indicateurs du portefeuille', 'Portfolio metrics') }}</summary>
         <p v-if="office.owner && active('management')">
           {{ tr('Honoraires facturés TTC', 'Gross billed fees') }} {{ money(metrics.billed) }} ·
@@ -46,7 +49,7 @@
         <v-btn v-if="condo && rental && !office.standalone" :to="'/condominium/' + condo + '/rentals'" variant="tonal">{{ tr('Baux et loyers', 'Leases and rent') }}</v-btn>
         <AgencyMonth v-if="tab === 'mandate' && rental && !office.example" :key="condo" :hoa="hoa" :entity="condo" :mandates="shown" :write="office.write" />
         <v-btn v-if="canImport" variant="tonal" prepend-icon="mdi-file-upload-outline" @click="importing = !importing">{{ tr('Importer', 'Import') }}</v-btn>
-        <v-btn v-if="office.write && (tab !== 'mandate' || office.owner)" color="primary" :disabled="!condo || (needsProperty && !properties.length)" @click="create">{{ label('add') }}</v-btn>
+        <v-btn v-if="office.write && (!office.agent || ['task', 'contact', 'prospect', 'viewing'].includes(tab)) && (tab !== 'mandate' || office.owner)" color="primary" :disabled="!condo || (needsProperty && !properties.length)" @click="create">{{ label('add') }}</v-btn>
       </div>
       <p v-if="!condo" class="text-medium-emphasis">{{ tr('Sélectionnez un dossier pour ajouter des éléments.', 'Select an entity to add items.') }}</p>
       <p v-else-if="needsProperty && !properties.length">{{ tr('Choisissez un dossier locatif contenant un bien.', 'Choose a rental entity with a property.') }}</p>
@@ -67,7 +70,13 @@
           {{ item.name }} · {{ item.open }} {{ tr('en cours', 'active') }} · {{ item.late }} {{ tr('en retard', 'overdue') }}
         </v-chip>
       </div>
-      <AgencySales v-if="tab === 'sale' && active('sales') && shown.length" :hoa="hoa" :rows="shown" :write="office.write && !office.example" @refresh="run(load)" />
+      <template v-if="office.owner && office.write && !office.example && ['listing', 'sale'].includes(tab)">
+        <AgencyFeed v-if="tab === 'sale' && data.saleExport" :key="hoa + '-salesexport'" :hoa="hoa"
+          :feed="{ name: 'Syncoop', transaction: 'sale', shared: data.saleExport.shared }" @refresh="run(load)" />
+        <AgencyFeed v-for="feed in (data.extraFeeds || []).filter(f => f.transaction === (tab === 'sale' ? 'sale' : 'rent'))"
+          :key="hoa + feed.provider" :hoa="hoa" :feed="feed" @refresh="run(load)" />
+      </template>
+      <AgencySales v-if="tab === 'sale' && active('sales') && shown.length" :hoa="hoa" :rows="shown" :write="office.write && office.owner && !office.example" @refresh="run(load)" />
       <v-list v-if="tab !== 'mandate'" max-height="440">
         <v-list-item v-for="r in shown" :key="r._id" :title="[r.label, describe(r)].filter(Boolean).join(' · ')" :subtitle="r.note">
           <template v-if="office.owner && r.application">
@@ -75,6 +84,18 @@
             <v-btn :disabled="!r.application.sharedAt && !r.application.complete && (!!r.application.dfc || !r.application.received.includes(-1))" @click="intake(r, { share: !r.application.sharedAt })">{{ r.application.sharedAt ? tr('Révoquer le partage', 'Revoke sharing') : tr('Partager avec le bailleur du mandat actif', 'Share with current landlord') }}</v-btn>
             <v-btn @click="intake(r, { purge: true })">{{ tr('Supprimer les pièces', 'Delete documents') }}</v-btn>
           </template>
+          <div v-if="!office.example && office.agency.activities.some(a => a !== 'syndic') && ['task', 'contact', 'prospect', 'sale', 'listing', 'candidate', 'viewing'].includes(tab)">
+            <v-btn size="small" variant="tonal" @click="tradeId = r._id">{{ tr('Suivi commercial', 'Commercial file') }}</v-btn>
+            <template v-if="tab === 'contact' && office.owner">
+              <v-btn v-for="crm in data.crm" :key="crm.provider" size="small" variant="text" :disabled="busy" @click="sendContact(r, crm)">
+                {{ tr('Envoyer vers', 'Send to') }} {{ crm.name }}
+              </v-btn>
+            </template>
+            <span v-if="r.contract"> #{{ r.contract.number }} · {{ when(r.contract.end) }}</span>
+            <span v-if="r.archived"> · {{ tr('Archivé', 'Archived') }}</span>
+            <span v-if="r.handoff === 'pending'"> · {{ tr('À examiner', 'Pending review') }}</span>
+            <span v-if="r.matches?.length"> · {{ tr('Biens compatibles', 'Matches') }} ({{ r.matches.length }})</span>
+          </div>
           <details v-if="office.owner && tab === 'listing' && r.stage === 'open' && !office.example">
             <summary>{{ tr('Candidatures publiques', 'Public applications') }}</summary>
             <template v-if="r.applyUrl">
@@ -107,10 +128,10 @@
             <v-btn v-if="tab === 'message' && r.upload" size="small" :to="'/condominium/' + r.condo + '/document/' + r.upload.document">{{ tr('Justificatif', 'Attachment') }}</v-btn>
             <v-chip v-else-if="tab === 'message' && r.requestFile">{{ tr('Pièce attendue', 'Awaiting document') }}</v-chip>
             <v-btn v-if="tab === 'message' && office.write" size="small" @click="edit('message', { contact: r.contact, condo: r.condo, label: r.label })">{{ tr('Répondre', 'Reply') }}</v-btn>
-            <v-btn v-if="tab === 'candidate' && office.write && r.stage === 'accepted'" size="small" :to="{ path: '/condominium/' + r.condo + '/rentals', query: { agency: hoa, candidate: r._id } }">{{ tr('Préparer le bail', 'Prepare lease') }}</v-btn>
-            <v-menu v-if="r.stage">
+            <v-btn v-if="tab === 'candidate' && !office.agent && office.write && r.stage === 'accepted'" size="small" :to="{ path: '/condominium/' + r.condo + '/rentals', query: { agency: hoa, candidate: r._id } }">{{ tr('Préparer le bail', 'Prepare lease') }}</v-btn>
+            <v-menu v-if="r.stage && (tab !== 'sale' || (office.owner && !['lost', 'deed'].includes(r.stage))) && (!office.agent || ['task', 'viewing', 'prospect'].includes(tab))">
               <template #activator="{ props }"><v-btn v-bind="props" :disabled="!office.write" size="small">{{ name(r.stage === 'available' ? 'availableSlot' : r.stage) }}</v-btn></template>
-              <v-list><v-list-item v-for="stage in (r.stage === 'available' ? ['cancelled'] : data.stages?.[tab])" :key="stage" :disabled="stage === r.stage" :title="name(stage)" @click="save([{ kind: 'stage', data: { record: r._id, stage, previous: r.stage } }])" /></v-list>
+              <v-list><v-list-item v-for="stage in (r.stage === 'available' ? ['cancelled'] : tab === 'sale' ? (r.contract ? ['lost'] : ['valuation', 'marketed', 'offer', 'lost']) : data.stages?.[tab])" :key="stage" :disabled="stage === r.stage" :title="name(stage)" @click="save([{ kind: 'stage', data: { record: r._id, stage, previous: r.stage } }])" /></v-list>
             </v-menu>
           </template>
         </v-list-item>
@@ -135,6 +156,9 @@
       </v-dialog>
       <v-divider class="my-4" />
     </template>
+    <AgencyTrade v-if="tradeRecord" :record="tradeRecord" :hoa="hoa" :office="office" :data="data"
+      :rows="rows.filter(r => r.condo === tradeRecord.condo)" :properties="properties.filter(p => p.condo === tradeRecord.condo)"
+      @refresh="run(load)" @close="tradeId = null" @report="i => run(async () => downloadFile(await api.agencyVisitReport(hoa, tradeId, i), 'visite.pdf'))" />
     <AgencyForm v-if="form" v-bind="form" :office="office" :rows="rows.filter(r => r.condo === (form.initial.condo || condo))" :properties="properties" :error="error" :busy="busy" @close="form = null; error = ''" @save="save" />
   </div>
 </template>
@@ -153,6 +177,10 @@ import AgencyLedger from './AgencyLedger.vue'
 import AgencyMonth from './AgencyMonth.vue'
 import AgencyPublication from './AgencyPublication.vue'
 import ConnectorAccounts from '@/components/ConnectorAccounts.vue'
+const AgencyTrade = defineAsyncComponent(() => import('./AgencyTrade.vue'))
+const tradeId = ref()
+const tradeRecord = computed(() => rows.value.find(r => r._id === tradeId.value))
+const AgencyFeed = defineAsyncComponent(() => import('./AgencyFeed.vue'))
 const AgencySales = defineAsyncComponent(() => import('./AgencySales.vue'))
 const props = defineProps({ office: Object, hoa: String })
 const emit = defineEmits(['refresh'])
@@ -162,6 +190,17 @@ const busy = ref(false)
 const error = ref('')
 const documents = ref('')
 const days = ref(30)
+const crmNotice = ref(false)
+const crmResult = ref('')
+function sendContact (contact, crm) {
+  const values = [contact.label, contact.email, contact.phone].filter(Boolean).join(' · ')
+  if (!window.confirm(tr('Envoyer à ', 'Send to ') + crm.name + ' ? ' + values)) return
+  run(async () => {
+    const result = await api.sendCrmContact(props.hoa, crm.provider, contact._id)
+    crmResult.value = result.created ? tr('Contact créé', 'Contact created') : tr('Adresse déjà présente, aucune modification', 'Existing email, no change')
+    crmNotice.value = true
+  })
+}
 function intake (record, body) {
   if (!window.confirm(tr('Confirmer cette action ?', 'Confirm this action?'))) return
   run(async () => { await api.intake(props.hoa, record._id, body); await load() })
@@ -176,7 +215,7 @@ const search = ref('')
 const token = ref('')
 const lines = ref([])
 const importing = ref(false)
-const canImport = computed(() => condo.value && ((tab.value === 'contact' && props.office.write) || (tab.value === 'mandate' && props.office.owner)))
+const canImport = computed(() => !props.office.agent && condo.value && ((tab.value === 'contact' && props.office.write) || (tab.value === 'mandate' && props.office.owner)))
 const importKind = computed(() => tab.value === 'contact' ? 'contact' : 'receipt')
 const valid = computed(() => lines.value.filter(l => !l.error).map(l => ({ kind: importKind.value, data: l.data })))
 const person = ref(props.office.members.find(m => m.id === query.person)?.id)
@@ -206,10 +245,11 @@ function focus (kind) {
   search.value = ''
   tab.value = kind
 }
-const tabs = computed(() => ['task', 'contact', 'message', ...(active('management') ? ['mandate', 'prospect', 'intervention'] : []),
+const tabs = computed(() => ['task', 'contact', ...(props.office.agent ? [] : ['message']), ...(active('management') || active('sales') || active('letting') ? ['prospect'] : []),
+  ...(active('management') && !props.office.agent ? ['mandate', 'intervention'] : []),
   ...(active('letting') ? ['listing', 'candidate', 'viewing'] : []), ...(active('sales') ? ['sale'] : [])])
 const assigned = computed(() => ['task', 'prospect', 'intervention', 'viewing', 'sale'].includes(tab.value))
-const rental = computed(() => props.office.entities.some(e => e.id === condo.value && e.type === 'sci'))
+const rental = computed(() => !props.office.agent && props.office.entities.some(e => e.id === condo.value && e.type === 'sci'))
 const needsProperty = computed(() => ['mandate', 'listing', 'intervention'].includes(tab.value))
 const matches = r => !condo.value || r.condo === condo.value
 const properties = computed(() => data.value?.properties.filter(matches) || [])

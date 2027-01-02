@@ -262,10 +262,11 @@ describe('Tourist rentals', () => {
     expect(receipts).to.deep.equal({ long: 0, classified: 2300, tourism: 0 });
     expect(micro.allowance).to.equal(1150);
     // A period over two years is divided between them
-    const { data: last } = await save({ fromdate: YEAR + '-12-28', todate: NEXT + '-01-04', nights: 7, touristtax: 0 }); // 4 days out of 8
+    const { status, data: last } = await save({ fromdate: YEAR + '-12-25', todate: NEXT + '-01-01', nights: 7, touristtax: 0 });
+    expect(status, JSON.stringify(last)).to.equal(200);
     const [first, second] = [await getYear(), await getYear(NEXT)];
     expect(first.properties[0].nights + second.properties[0].nights).to.equal(27);
-    expect(second.properties[0].nights).to.be.within(3, 4);
+    expect(second.properties[0].nights).to.equal(1);
     expect((await s.f('GET', '/furnished/' + NEXT)).data.receipts).to.deep.equal({ long: 0, classified: 0, tourism: 2200 });
     expect((await s.f('DELETE', '/season/' + last._id)).status).to.equal(200);
     await save({ fromdate: YEAR + '-01-01', todate: YEAR + '-03-31', nights: 71 });

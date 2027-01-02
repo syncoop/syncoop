@@ -20,6 +20,8 @@ export const DATA = ['identity', 'email', 'phone', 'address', 'letter', 'documen
 export const CONTRACTS = {
   // generate(credentials, { system, input, maxTokens }) returns a string.
   application: {},
+  listingformat: { functions: ['convert'] },
+  crmprovider: { account: true, functions: ['sendContact'] },
   aiprovider: { account: true, functions: ['generate'] },
   listingfeed: { account: true, functions: module => module.social ? (module.manual ? [] : ['publish']) : ['publish', 'withdraw'] },
   /**

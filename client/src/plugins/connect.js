@@ -13,6 +13,12 @@ function socialProviders (lang) {
 
 /** Texts about the external providers of a condominium or an SCI (online payments, electronic invoices), and the national register. */
 const en = {
+  crmprovider: { providers: {
+    help: 'Manually send a contact to an organisation CRM. Existing emails are skipped.', remove: 'Disconnect this CRM?',
+    hubspot: { help: 'Private app with contact read and write access.', account: 'HubSpot', token: 'Access token' },
+    pipedrive: { help: 'Enter the company prefix before .pipedrive.com.', account: 'Pipedrive', domain: 'Company prefix', token: 'API token' },
+    salesforce: { help: 'OAuth client credentials with Contact read and create permissions.', account: 'Salesforce', domain: 'Prefix before .my.salesforce.com', client: 'Client ID', secret: 'Client secret' }
+  } },
   aiprovider: { providers: {
     help: 'AI providers charge the organisation account when connected, otherwise the configured global account.', remove: 'Disconnect the organisation AI account?',
     ...Object.fromEntries(Object.entries({ anthropicai: 'Anthropic', openai: 'OpenAI', mistral: 'Mistral AI' }).map(([id, name]) =>
@@ -309,6 +315,12 @@ const en = {
 }
 
 const fr = {
+  crmprovider: { providers: {
+    help: 'Envoi manuel vers le CRM de l’organisation. Les adresses déjà présentes sont ignorées.', remove: 'Déconnecter ce CRM ?',
+    hubspot: { help: 'Application privée avec accès aux contacts en lecture et écriture.', account: 'HubSpot', token: 'Jeton d’accès' },
+    pipedrive: { help: 'Saisir le préfixe de l’entreprise avant .pipedrive.com.', account: 'Pipedrive', domain: 'Préfixe de l’entreprise', token: 'Jeton API' },
+    salesforce: { help: 'OAuth client credentials avec droits de lecture et création de contacts.', account: 'Salesforce', domain: 'Préfixe avant .my.salesforce.com', client: 'Identifiant client', secret: 'Secret client' }
+  } },
   aiprovider: { providers: {
     help: 'Les fournisseurs IA facturent le compte de l’organisation si connecté, sinon le compte global configuré.', remove: 'Déconnecter le compte IA de l’organisation ?',
     ...Object.fromEntries(Object.entries({ anthropicai: 'Anthropic', openai: 'OpenAI', mistral: 'Mistral AI' }).map(([id, name]) =>

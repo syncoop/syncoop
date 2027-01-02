@@ -48,7 +48,7 @@ describe('French accounting references', () => {
         startdate: YEAR + '-01-01', enddate: YEAR + '-12-31', rent: 1000, charges: 100, deposit: 0
       }));
       ok(await s.operate('rent', 12100, { lease: lease._id, date: YEAR + '-12-20' }));
-      ok(await s.operate('rent', 1100, { lease: lease._id, date: NEXT + '-01-05' }));
+      ok(await s.operate('rent', 1100, { lease: lease._id, date: NEXT + '-01-01' }));
       ok(await s.operate('property_tax', 980, { ...flat, recoverable: 180 }));
       ok(await s.operate('repairs', 1680, flat));
       const loan = ok(await s.f('POST', '/loan', {

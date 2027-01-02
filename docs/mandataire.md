@@ -2,23 +2,36 @@
 
 La démonstration [Mandataire immobilier](/fr/#mandataire) suit Lou Martin, qui présente une maison à Tom Petit et informe Chloé Bernard de la visite. La démo interactive ouvre directement les annonces. Elle réutilise la mise en location de l’agence et les données fictives de location en nom propre. Elle ne crée aucun droit en production.
 
-## Ce que couvre Syncoop
+## Habiliter un mandataire
 
-| Besoin | Couverture actuelle | Limite |
-| --- | --- | --- |
-| Organiser les contacts, les tâches et les visites | Portefeuille, agenda, échanges et suivi des candidatures | Les prospects sont liés à la gestion locative. Les liens publics et la diffusion dépendent du propriétaire de l’organisation. |
-| Travailler avec un réseau | Dossiers attribués, collaborateurs et remplacements | Le profil de gestionnaire donne des droits plus larges que ceux du mandataire. |
-| Suivre une transaction | Activité distincte de l’estimation à l’acte, prix, commissions et historique | Le suivi ne gère pas le registre complet des mandats de transaction, les offres concurrentes ni la diffusion à la vente. |
-| Facturer le réseau | Le journal concerne les honoraires de gestion | Les parts du réseau, les rétrocessions entre intervenants et la facture de commission du mandataire restent à traiter. |
-| Gérer son patrimoine personnel | Dossiers en nom propre | Les isoler des portefeuilles confiés par le réseau. |
+Le propriétaire du réseau active la mise en location, la gestion locative ou la transaction dans l’espace agence. Ajouter le collaborateur avec un portefeuille restreint dès son arrivée. Dans **Portefeuille**, choisir **Mandataire immobilier**, renseigner le titulaire, la référence et les dates de l’habilitation, puis sélectionner les dossiers accessibles. Les dates sont inclusives. Le réseau vérifie lui-même les justificatifs.
+
+Dans **Suivi commercial → Attribuer**, confier séparément chaque fiche utile, y compris les contacts et les biens proposés. Le mandataire retrouve ses fiches dans les dossiers autorisés. Pour retirer l’accès à une fiche, la réattribuer. Pour suspendre tout accès commercial, vider le portefeuille et les remplacements. La fin de l’habilitation bloque l’accès même si une attribution subsiste.
+
+Le mandataire peut transmettre une fiche au réseau avec un commentaire. Le propriétaire répond depuis la même fiche. Les pièces privées des candidats, la préparation des baux, les comptes mandants, les virements et les décisions de vente restent en dehors de ce rôle.
+
+## De la demande à la visite
+
+Créer un contact puis un prospect. Indiquer le projet, le montant en euros, la ville, la surface et le nombre de pièces. Pour un achat ou une location, les suggestions portent sur les fiches accessibles du même dossier, dans la même ville, dans le budget et au moins aussi grandes que demandé. Décrire le bien sur la fiche de vente ou l’annonce locative pour le rendre éligible. Une vente exige un mandat actif et aucune offre acceptée.
+
+Une estimation conserve le montant daté et le commentaire. La relance fixe la prochaine échéance. Enregistrer les propositions et les visites effectuées sur le prospect. Chaque visite produit un bon PDF avec le compte rendu et un emplacement pour la signature. L’enregistrement d’une proposition ne déclenche aucun envoi.
+
+La prospection se limite à ces opérations immobilières. Pour les campagnes, la segmentation et les automatisations commerciales, privilégier un CRM externe. Voir les [connecteurs CRM facultatifs](agence.md#connecteurs-crm).
+
+## Suivi d’une vente
+
+1. Activer **Transaction immobilière**, créer la vente et enregistrer le mandat simple ou exclusif avec son numéro unique dans le réseau. Sélectionner le bien et les dates. Exporter le registre CSV depuis **Ventes** en vérifiant les filtres.
+2. Saisir une commission fixe ou un barème à deux tranches. Avec **Diffusion externe des annonces**, publier explicitement la vente, puis générer un lien privé XML ou JSON pour l’organisation. Le retrait précède toute modification du prix ou du descriptif publié.
+3. Enregistrer les offres et contre-offres datées. L’acceptation arrête la diffusion et écarte les autres offres en attente. L’expiration du mandat exclut également la vente du flux.
+4. Suivre la promesse ou le compromis, le notaire, les conditions suspensives et le financement. L’acte exige un achat comptant ou un financement validé et toutes les conditions levées. Ces étapes enregistrent les actes déjà signés.
+5. Avant l’acte, répartir la commission TTC entre mandataires et apporteurs. Chaque part est arrondie au centime inférieur. Le solde revient au réseau. Après l’acte, le réseau enregistre les factures et les règlements, y compris partiels. Une vente perdue peut être archivée directement. Une vente signée attend le règlement des parts.
+
+Un mandataire ayant accès à la vente peut envoyer sa facture au réseau depuis sa propre organisation professionnelle avec la facturation électronique configurée. L’envoi utilise la part TTC exacte et une TVA positive. Pour les autres bénéficiaires ou une facture externe, le réseau peut enregistrer la facture reçue. Aucune saisie de règlement ne déclenche de virement.
+
+## Assistant MCP
+
+Utiliser `agency_directory` et `agency_records` pour retrouver les identifiants. Le propriétaire configure le profil avec `agency_agent_portfolio`. Pour chaque opération, `agency_trade` attend la version de la fiche, les montants en centimes et les taux en points de base. Relire la fiche après modification. Les indices commencent à zéro.
+
+`agency_visit_report` renvoie le PDF privé à partir de l’indice de visite. `agency_channels` indique si le flux `salesexport` est disponible. `agency_feed_link` crée ou révoque le lien. `agency_commission_invoice` peut envoyer une facture réelle. Confirmer l’émetteur, le numéro, la TVA, le total et l’échéance avant envoi.
 
 En France, pour un agent commercial personne physique habilité par un titulaire de carte, [Service Public Entreprendre](https://entreprendre.service-public.gouv.fr/vosdroits/F32994) précise les limites sur les fonds, les consultations juridiques et la rédaction d’actes, avec une exception pour certains mandats au profit du titulaire. Distinguer ce statut de celui d’un titulaire de carte. L’affichage de la démo ne constitue pas un contrôle d’autorisation.
-
-## Plan proposé
-
-1. **Droits du réseau.** Ajouter un rôle facultatif limité aux biens et contacts attribués. Enregistrer le titulaire, l’habilitation, sa durée et les délégations. Vérifier les droits côté serveur et dans MCP. Tester le retrait immédiat, les accès croisés et l’interdiction du journal mandants, des virements et de la préparation des actes hors habilitation.
-2. **Prospection et transmission.** Rendre le suivi des prospects indépendant de la gestion locative. Ajouter critères de recherche, rapprochement acquéreur ou locataire avec un bien, comptes rendus et bons de visite. Permettre au mandataire de soumettre un dossier au titulaire et de suivre sa réponse sans accès au patrimoine privé.
-3. **Transaction, avec la phase 14.** Traiter les mandats de vente, leurs échéances, les offres et contre-offres, les conditions suspensives et le suivi notarial. Séparer le schéma de vente du flux locatif et tester les refus de mélange de prix, de charges et de périodicité sur chaque destination.
-4. **Rémunération.** Calculer les parts de chaque intervenant, distinguer prévision, exigibilité, facture et règlement, puis réutiliser la facturation existante. Tester une vente abandonnée et un dossier partagé entre deux mandataires.
-
-Ces fonctions restent optionnelles pour les autres organisations. La priorité est le contrôle des droits avant toute ouverture d’un accès mandataire autonome.

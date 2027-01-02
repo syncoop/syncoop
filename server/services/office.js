@@ -73,16 +73,24 @@ export async function officeContext(container, hoa, actor) {
   const write = owner || hoa.users?.some(u => String(u) === String(actor)) || false;
   const entities = (await container.get('hoa').getAllCondominiums(hoa._id)).filter(c => allows(profile, c._id));
   const types = permissions[profile?.job] || Object.keys(kinds);
-  const condos = entities.filter(c => c.type !== 'sci');
-  return { container, hoa, actor, owner, write, members, profiles, profile, entities, condos, types,
+  const agent = profile?.job === 'agent';
+  const condos = agent ? [] : entities.filter(c => c.type !== 'sci');
+  return { container, hoa, actor, owner, write, members: agent ? members.filter(m => String(m._id) === String(actor)) : members,
+    agent, profiles, profile, entities, condos, types,
     scope: { condo: { $in: condos.map(c => c._id) }, kind: { $in: types } } };
 }
 
 export async function assign(ctx, input) {
   const list = Joi.array().items(ref).unique().max(5000).required();
   const data = valid(Joi.object({ user: ref.required(), all: Joi.boolean().required(), entities: list, cover: list, from: date, until: date,
-    job: text().valid('standard', 'technical', 'litigation', 'assistant').required() }), input);
+    authority: text(120), start: date, expiry: date,
+    job: text().valid('agent', 'standard', 'technical', 'litigation', 'assistant').required() }), input);
   check(ctx.owner && ctx.members.some(m => !m.owner && String(m._id) === data.user));
+  if (data.job === 'agent') {
+    check(!data.all && data.authority && data.start && data.expiry && data.start <= data.expiry &&
+      ctx.hoa.users.some(u => String(u) === data.user) &&
+      (await configuration(ctx)).activities.some(a => a !== 'syndic'));
+  } else Object.assign(data, { authority: null, start: null, expiry: null });
   check(!data.cover.length || (data.from && data.until && data.from <= data.until));
   check([...data.entities, ...data.cover].every(key => ctx.entities.some(c => String(c._id) === key)));
   const key = { hoa: ctx.hoa._id, user: data.user };
@@ -122,7 +130,7 @@ function lines(items) {
 }
 
 export async function officeSummary(ctx) {
-  if (!ctx.types.includes('mandate')) return {};
+  if (!ctx.agent && !ctx.types.includes('mandate')) return {};
   const summary = await workspace(ctx, true);
   if (summary.activities.includes('syndic')) {
     const list = await records.find({ ...ctx.scope, kind: 'mandate' }, { projection: { end: 1, termination: 1 } });
@@ -133,8 +141,9 @@ export async function officeSummary(ctx) {
 
 export async function officeNavigation(ctx) {
   const full = !specialist(ctx.profile);
-  const agency = full && !ctx.visitsOnly ? await configuration(ctx) : undefined;
-  return { full, owner: ctx.owner, types: ctx.types, ...(agency && { agency }), ...(ctx.readOnly && { readOnly: true }) };
+  let agency = (full || ctx.agent) && !ctx.visitsOnly ? await configuration(ctx) : undefined;
+  if (ctx.agent && agency) agency = { brand: agency.brand, activities: agency.activities.filter(a => a !== 'syndic') };
+  return { full, ...(ctx.agent && { agent: true }), owner: ctx.owner, types: ctx.types, ...(agency && { agency }), ...(ctx.readOnly && { readOnly: true }) };
 }
 
 export async function office(ctx, includeCounts = true) {

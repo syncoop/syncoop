@@ -384,6 +384,313 @@ describe('Agency', () => {
     expect((await portal(undefined, '/' + mandate)).status).to.be.within(400, 499);
   });
 
+  it('serves RESO partner resources, changes and withdrawals without leaking private data', async () => {
+    const { default: container } = await import('../../container.js');
+    const modules = container.get('module');
+    const manage = async (data, status = 200) => {
+      const result = await call(data, '/reso');
+      expect(result.status, JSON.stringify(result.data)).to.equal(status);
+      return result.data;
+    };
+    const oauth = async client => fetch(context.baseUrl + '/reso/oauth/token', {
+      method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(client.client_id + ':' + client.client_secret).toString('base64') },
+      body: new URLSearchParams({ grant_type: 'client_credentials' })
+    });
+    const create = { action: 'create', transaction: 'rent', name: 'Site' };
+    await manage(create, 400);
+    try {
+      for (const id of ['listingexport', 'reso']) await modules.setActive(id, true);
+      await post('listing', { condo, label: 'Paris', property: c.property._id, rent: 85000, note: 'Private' });
+      const listing = (await call()).data.rows.find(r => r.kind === 'listing')._id;
+      const path = '/listing/' + listing;
+      const property = { city: 'Paris', postalCode: '75001', type: 'apartment', area: 50, rooms: 2, furnished: true,
+        charges: 5000, fees: 40000, payer: 2, included: false, photos: ['https://example.org/1.jpg', 'https://example.org/2.jpg'] };
+      const body = { action: 'publish', provider: 'listingexport', global: false, test: false, text: 'Public' };
+      expect((await call({ ...body, property }, path)).status).to.equal(200);
+      const client = await manage(create);
+      const other = await manage({ ...create, name: 'Other' });
+      await manage({ action: 'public', transaction: 'rent', listing, member: 'Lou Martin',
+        start: '2099-01-01T10:00:00+01:00', end: '2099-01-01T11:00:00+01:00' });
+      const feed = (await call(undefined, '/export/resorent/json')).data;
+      expect(feed['@reso.context']).to.equal('urn:reso:metadata:2.1:resource:property');
+      expect(feed.value[0].Media).to.have.length(2);
+      expect(JSON.stringify(feed)).not.to.include('Private');
+      expect((await oauth({ ...client, client_secret: other.client_secret })).status).to.equal(401);
+      const { access_token } = await (await oauth(client)).json();
+      const second = (await (await oauth(other)).json()).access_token;
+      const get = async (resource, status = 200, token = access_token, headers) => {
+        const response = await api('GET', '/reso/' + resource, { token, headers });
+        expect(response.status, resource + ' ' + JSON.stringify(response.data)).to.equal(status);
+        return response.data;
+      };
+      expect((await get('$metadata'))).to.include('EntityEventSequence');
+      expect((await get('')).value.some(r => r.name === 'Property')).to.equal(true);
+      const query = "Property?$filter=City eq 'Paris' and SyncoopMonthlyRent le 850&$select=ListingKey&$count=true";
+      const result = await get(query);
+      expect(result.value).to.eql([{ ListingKey: listing }]);
+      expect(result['@odata.count']).to.equal(1);
+      const single = "Property('" + listing + "')";
+      expect((await get("Property?$filter=ListingKey in ('missing','" + listing + "')")).value).to.have.length(1);
+      await get("Property?$filter=ListingKey in ('missing',)", 400);
+      await post('settings', { brand: 'Agence', activities: ['management', 'letting', 'sales'] });
+      const sales = await manage({ ...create, transaction: 'sale' });
+      const salesToken = (await (await oauth(sales)).json()).access_token;
+      expect((await get('Property', 200, salesToken)).value).to.eql([]);
+      await get(single, 404, salesToken);
+      await manage({ action: 'revoke', client: sales.client_id });
+      const foreign = await createSCI();
+      const foreignPath = '/hoa/' + foreign.hoa._id;
+      const token = foreign.admin.token;
+      await api('POST', foreignPath + '/properties', { token, body: { name: 'Other', profile: 'professional', siren: '552100554' } });
+      const agency = foreignPath + '/office/agency';
+      await api('POST', agency, { token, body: [{ kind: 'settings', data: { brand: 'Other', activities: ['letting'] } }] });
+      const outsider = await api('POST', agency + '/reso', { token, body: create });
+      expect(outsider.status).to.equal(200);
+      const outsiderToken = (await (await oauth(outsider.data)).json()).access_token;
+      await get(single, 404, outsiderToken);
+      expect((await get('EntityEvent', 200, outsiderToken)).value).to.eql([]);
+      await manage({ action: 'revoke', client: outsider.data.client_id }, 400);
+      const expanded = await get(single + '?$expand=Media,OpenHouse,ListAgent,ListOffice');
+      expect(expanded.ListAgent.MemberFullName).to.equal('Lou Martin');
+      expect(expanded.OpenHouse[0].OpenHouseType).to.equal('Public');
+      expect(expanded.ListOffice.OfficeName).to.equal('Agency');
+      expect(expanded.Media[1].Order).to.equal(2);
+      expect((await get('Field?$top=1')).value).to.have.length(1);
+      expect((await get('Lookup?$top=1')).value).to.have.length(1);
+      const first = await get('Media?$orderby=Order desc', 200, access_token, { Prefer: 'odata.maxpagesize=1' });
+      expect(first.value[0].Order).to.equal(2);
+      expect((await get(first['@odata.nextLink'].split('/reso/')[1])).value[0].Order).to.equal(1);
+      await get('Property?$filter=secret eq null', 400);
+      await get('Property?$select=constructor', 400);
+      const events = (await get('EntityEvent')).value;
+      const after = 'EntityEvent?$filter=EntityEventSequence gt ' + events.at(-1).EntityEventSequence;
+      expect((await get(after)).value).to.eql([]);
+      await call({ ...body, property, text: 'Updated' }, path);
+      expect((await get(after)).value.map(e => e.SyncoopAction)).to.eql(['update']);
+      expect((await get('EntityEvent', 200, second)).value).to.eql(events);
+      expect((await call({ ...body, action: 'withdraw' }, path)).status).to.equal(200);
+      expect((await get(after)).value.some(e => e.ResourceName === 'Property' && e.SyncoopAction === 'delete')).to.equal(true);
+      await get(single, 404);
+      const report = (await call(undefined, '/reso/rent')).data;
+      expect(report.access.length).to.be.greaterThan(2);
+      expect(JSON.stringify(report)).not.to.include(client.client_secret);
+      await manage({ action: 'revoke', client: client.client_id });
+      await get('Property', 401);
+      expect((await oauth(client)).status).to.equal(401);
+      expect((await get('Property', 200, second)).value).to.eql([]);
+      await modules.setActive('reso', false);
+      await get('Property', 401, second);
+      await manage({ action: 'revoke', client: other.client_id });
+    } finally {
+      for (const id of ['listingexport', 'reso']) await modules.setActive(id, false);
+    }
+  });
+
+  it('exports only the confirmed contact to a connected CRM and skips existing emails', async () => {
+    const { default: container } = await import('../../container.js');
+    const { useProviders } = await import('../connectors.js');
+    const modules = container.get('module');
+    const contact = (await call()).data.rows.find(r => r.kind === 'contact')._id;
+    const accounts = { hubspot: { token: 'test' }, pipedrive: { domain: 'team', token: 'test' },
+      salesforce: { domain: 'team', client: 'app', secret: 'test' } };
+    let found = [];
+    const created = [];
+    const mock = useProviders((url, opts) => {
+      if (url.endsWith('/oauth2/token')) return { body: { access_token: 'access' } };
+      if (url.endsWith('/contacts/search')) return { body: { results: found } };
+      if (url.includes('/persons/search?')) return { body: { data: { items: found } } };
+      if (url.includes('/query?q=')) return { body: { records: found } };
+      created.push(JSON.parse(opts.body));
+      return { body: url.endsWith('/persons') ? { data: { id: 1 } } : { id: '1' } };
+    });
+    try {
+      for (const [provider, body] of Object.entries(accounts)) {
+        found = [];
+        await modules.setActive(provider, true);
+        const account = '/hoa/' + c.hoa._id + '/office/agency/crmprovider/' + provider;
+        const result = await api('PUT', account, { token: c.admin.token, body });
+        expect(result.status, JSON.stringify(result.data)).to.equal(200);
+        const path = '/crm/' + provider + '/' + contact;
+        expect((await call({}, path)).status).to.equal(400);
+        expect((await call({ confirm: true }, path)).data).to.eql({ created: true });
+        found = [{ id: '1' }];
+        expect((await call({ confirm: true }, path)).data).to.eql({ created: false });
+        await modules.setActive(provider, false);
+        expect((await call({ confirm: true }, path)).status).not.to.equal(200);
+      }
+      expect(created).to.eql([{ properties: { lastname: 'Client', email: 'client@example.org' } },
+        { name: 'Client', emails: [{ value: 'client@example.org', primary: true }] },
+        { LastName: 'Client', Email: 'client@example.org' }]);
+    } finally {
+      mock.stop();
+      for (const provider of Object.keys(accounts)) await modules.setActive(provider, false);
+    }
+  });
+
+  it('restricts a dated agent to delegated commercial records and blocks books and lease drafts', async () => {
+    const agent = await createUser();
+    const root = '/hoa/' + c.hoa._id;
+    const token = c.admin.token;
+    await api('POST', root + '/manager', { token, body: { email: agent.email } });
+    const assign = expiry => api('PUT', root + '/office/portfolio', { token, body: { user: agent._id, job: 'agent', all: false,
+      entities: [condo], cover: [], authority: 'Network 123', start: '2020-01-01', expiry } });
+    expect((await assign('2099-12-31')).status).to.equal(200);
+    const contact = (await call()).data.rows.find(r => r.kind === 'contact')._id;
+    const asAgent = (body, path) => call(body, path, agent.token);
+    expect((await asAgent()).data.rows).to.eql([]);
+    expect((await asAgent(undefined, '/' + mandate + '/report')).status).to.equal(400);
+    expect((await asAgent(undefined, '/fees/2025-01')).status).to.equal(400);
+    const prospect = [{ kind: 'prospect', data: { condo, label: 'Buyer', person: agent._id, origin: 'Web', date: '2026-01-01', contact } }];
+    expect((await asAgent(prospect)).status).to.equal(400);
+    const cmd = { action: 'delegate', record: contact, version: 0, person: agent._id };
+    expect((await asAgent(cmd, '/trade')).status).to.equal(400);
+    expect((await call(cmd, '/trade')).status).to.equal(200);
+    expect((await asAgent(prospect)).status).to.equal(200);
+    const view = (await asAgent()).data;
+    expect(view.rows).to.have.length(2);
+    expect(view.properties).to.eql([]);
+    const record = view.rows.find(r => r.kind === 'prospect')._id;
+    expect((await asAgent({ record, action: 'submit', version: 0, note: 'Review' }, '/trade')).status).to.equal(200);
+    expect((await asAgent({ record, action: 'respond', version: 1, result: 'approved', note: 'OK' }, '/trade')).status).to.equal(400);
+    expect((await call({ record, action: 'respond', version: 1, result: 'approved', note: 'OK' }, '/trade')).status).to.equal(200);
+    expect((await asAgent([{ kind: 'receipt', data: { mandate, date: '2026-01-01', amount: 1000, charges: 0, label: 'Test' } }])).status).to.equal(400);
+    await assign('2021-01-01');
+    expect((await asAgent()).data.rows).to.eql([]);
+    expect((await asAgent({ record, action: 'follow', version: 2, date: '2026-04-04', note: 'Callback' }, '/trade')).status).to.equal(400);
+  });
+
+  it('restricts agent invoicing to their own share and issuer and preserves the network balance', async () => {
+    const { default: container } = await import('../../container.js');
+    const { admin: agent, hoa: issuer } = await createSCI();
+    const token = c.admin.token;
+    const root = '/hoa/' + c.hoa._id;
+    const billing = container.get('einvoice');
+    const original = billing.sendFee;
+    await post('settings', { brand: 'Agence', activities: ['management', 'sales'] });
+    await api('POST', root + '/manager', { token, body: { email: agent.email } });
+    const assign = tools.find(t => t.name === 'agency_agent_portfolio');
+    const date = '2025-01-01';
+    const end = '2099-12-31';
+    const assigned = await assign.run({ organisation: c.hoa._id, user: agent._id, authority: 'A', start: date, expiry: end, entities: [condo] },
+      { put: (path, body) => api('PUT', path, { token, body }) });
+    expect(assigned.status).to.equal(200);
+    expect((await api('POST', '/hoa/' + issuer._id + '/properties', { token: agent.token,
+      body: { profile: 'professional', name: 'Agent', siren: '552100554' } })).status).to.equal(200);
+    const seller = (await call()).data.rows.find(r => r.kind === 'contact')._id;
+    await post('contact', { condo, label: 'Buyer', email: 'buyer@example.org' });
+    const buyer = (await call()).data.rows.find(r => r.label === 'Buyer')._id;
+    const amount = 10000000;
+    await post('sale', { condo, contact: seller, label: 'Sale', amount, person: agent._id, date });
+    const record = (await call()).data.rows.find(r => r.kind === 'sale')._id;
+    let version = 0;
+    const run = async (action, data) => {
+      const result = await call({ action, record, version: version++, ...data }, '/trade');
+      expect(result.status, action + JSON.stringify(result.data)).to.equal(200);
+    };
+    await run('contract', { property: c.property._id, number: 'S2', date, end, mandateType: 'simple' });
+    await run('tariff', { rate: 600, upperRate: 300, threshold: amount });
+    await run('share', { role: 'agent', beneficiary: agent._id, rate: 5000 });
+    await run('share', { role: 'referrer', beneficiary: buyer, rate: 1000 });
+    await run('offer', { contact: buyer, date, end, amount });
+    await run('decide', { index: 0, date, result: 'accepted' });
+    await run('agreement', { form: 'compromise', date, end, notary: 'N' });
+    await run('finance', { date, result: 'cash' });
+    await run('deed', { date, number: 'ACT' });
+    const view = (await call(undefined, '', agent.token)).data;
+    expect(view.issuers.map(i => i._id)).to.include(issuer._id);
+    expect(view.rows[0].splits).to.have.length(1);
+    const bill = data => call({ version, number: 'F1', duedate: end, issuer: issuer._id, vatRate: 2000, amount: 300000, ...data },
+      '/trade/' + record + '/invoice', agent.token);
+    try {
+      billing.sendFee = async (org, invoice, reserve) => {
+        expect(String(org._id)).to.equal(issuer._id);
+        expect(invoice.amount).to.equal(2500);
+        const row = { _id: new ObjectId(), number: invoice.number, total: 3000 };
+        await reserve(row);
+        return row;
+      };
+      expect((await bill({ issuer: c.hoa._id })).status).to.equal(400);
+      expect((await bill({ amount: 400000 })).status).to.equal(400);
+      expect((await bill()).status).to.equal(200);
+      expect((await bill()).status).to.equal(400);
+      const sale = (await call()).data.rows.find(r => r.kind === 'sale');
+      expect(sale.splits[0].invoice.number).to.equal('F1');
+      expect(sale.splits[1].invoice).to.equal(undefined);
+    } finally { billing.sendFee = original; }
+  });
+
+  it('keeps sale publication separate and enforces offers, closing and splits', async () => {
+    const { default: container } = await import('../../container.js');
+    const modules = container.get('module');
+    await modules.setActive('listingexport', true);
+    try {
+      await post('settings', { brand: 'Agence', activities: ['management', 'letting', 'sales'] });
+      await post('contact', { condo, email: 'buyer@example.org', label: 'Buyer' });
+      const rows = async () => (await call()).data.rows;
+      const contacts = (await rows()).filter(r => r.kind === 'contact');
+      const seller = contacts.find(r => r.label === 'Client')._id;
+      const buyer = contacts.find(r => r.label === 'Buyer')._id;
+      const date = '2025-01-01';
+      const end = '2099-01-01';
+      const amount = 20000000;
+      const base = { condo, date, person: c.admin._id, label: 'Paris' };
+      await post('sale', { ...base, contact: seller, amount });
+      await post('prospect', { ...base, contact: buyer, origin: 'Web' });
+      const sale = (await rows()).find(r => r.kind === 'sale')._id;
+      const lead = (await rows()).find(r => r.kind === 'prospect')._id;
+      const run = async (action, data, status = 200, record = sale) => {
+        const version = (await rows()).find(r => r._id === record).version || 0;
+        const response = await call({ action, record, version, ...data }, '/trade');
+        expect(response.status, action + JSON.stringify(response.data)).to.equal(status);
+      };
+      await run('contract', { property: c.property._id, number: 'S1', date, end, mandateType: 'exclusive' });
+      const home = { city: 'Paris', area: 50, rooms: 2 };
+      await run('describe', home);
+      await run('criteria', { ...home, intent: 'buy', amount }, 200, lead);
+      expect((await rows()).find(r => r._id === lead).matches).to.eql([sale]);
+      await run('visit', { date, target: sale, note: 'Visited' }, 200, lead);
+      expect((await call(undefined, '/trade/' + lead + '/visit/1')).status).to.equal(200);
+      await run('tariff', { rate: 500, upperRate: 300, threshold: 10000000 });
+      const ad = { title: 'Sale', description: 'Flat', postalCode: '75001', amount, commission: 800000, payer: 'seller' };
+      await run('publish', { ...ad, transaction: 'rent' }, 400);
+      await run('publish', { ...ad, transaction: 'sale', monthlyRentCents: 50000 }, 400);
+      await run('publish', { ...ad, transaction: 'sale' });
+      expect((await call(undefined, '/export/salesexport/json')).data.sales[0].price.salePriceCents).to.equal(amount);
+      expect((await call(undefined, '/export/listingexport/json')).data.listings).to.eql([]);
+      await modules.setActive('reso', true);
+      const reso = (await call({ share: true, format: 'json' }, '/export/resosale')).data.path;
+      const published = (await api('GET', reso)).data.value;
+      expect(published[0]).to.include({ ListingKey: sale, PropertyType: 'Residential', ListPrice: 200000 });
+      expect(published[0]).not.to.have.property('SyncoopMonthlyRent');
+      expect((await call(undefined, '/export/resorent/json')).data.value).to.eql([]);
+      const link = (await call({ share: true }, '/export/salesexport')).data.path;
+      expect((await api('GET', link)).data).to.include('<transaction>sale</transaction>');
+      await run('offer', { contact: buyer, date, end, amount: 19000000 });
+      await run('counter', { index: 0, date, end, amount });
+      await run('decide', { index: 0, date, result: 'accepted' }, 400);
+      await run('decide', { index: 1, date, result: 'accepted' });
+      expect((await api('GET', link)).data).not.to.include(sale);
+      expect((await api('GET', reso)).data.value).to.eql([]);
+      expect((await rows()).find(r => r._id === lead).matches).to.eql([]);
+      await run('agreement', { form: 'promise', date, end, notary: 'N' });
+      await run('condition', { date, label: 'Loan' });
+      await run('finance', { date, result: 'approved' });
+      await run('share', { role: 'referrer', beneficiary: seller, rate: 3000 });
+      await run('share', { role: 'referrer', beneficiary: buyer, rate: 8000 }, 400);
+      await run('deed', { date, number: 'ACT' }, 400);
+      await run('resolve', { index: 0, result: 'met', date });
+      await run('deed', { date, number: 'ACT' });
+      const invoice = { date, beneficiary: seller, number: 'INV', amount: 240000 };
+      await run('payment', invoice, 400);
+      await run('invoice', invoice);
+      await run('archive', {}, 400);
+      await run('payment', { ...invoice, number: 'BANK' });
+      await run('payment', { ...invoice, number: 'BANK' }, 400);
+      await run('archive', {});
+      expect((await call()).data.movements).to.eql([]);
+    } finally { await modules.setActive('reso', false); await modules.setActive('listingexport', false); }
+  });
+
   it('limits each manager to assigned entities, including the report route', async () => {
     const manager = await createUser();
     const token = c.admin.token;
@@ -514,6 +821,16 @@ describe('Agency', () => {
       expect(xml).to.include(property.photos[0]).and.include(property.photos[1]);
       expect(xml).to.include('Public &lt;flat&gt;').and.not.include('Private');
       if (local) {
+        await modules.setActive('reso', true);
+        expect((await call(undefined, '/export/resorent/xml')).status).to.equal(400);
+        const linkReso = (await call({ share: true, format: 'json' }, '/export/resorent')).data.path;
+        const entry = (await api('GET', linkReso)).data.value[0];
+        expect(entry).to.include({ ListingKey: listing, PropertyType: 'Residential Lease', SyncoopMonthlyRent: 850, SyncoopMonthlyRentExcludingCharges: 800 });
+        expect(entry).not.to.have.property('ListPrice');
+        expect(JSON.stringify(entry)).not.to.include('Private');
+        await modules.setActive('reso', false);
+        expect((await api('GET', linkReso)).status).to.equal(404);
+        expect((await call({ revoke: true }, '/export/resorent')).status).to.equal(200);
         const token = (await call({ enable: true }, '/leads/' + provider)).data.token;
         expect(token).to.have.length(64);
         const lead = () => api('POST', '/listing-leads', { token, body: { reference: listing, externalId: 'ref1', email: 'tenant@example.org', name: 'Tenant' } });
@@ -562,7 +879,7 @@ describe('Agency', () => {
       expect((await call({ revoke: true }, '/export/' + provider)).status).to.equal(200);
       expect((await api('GET', next)).status).to.equal(404);
       expect((await download()).status).to.equal(local ? 200 : 400);
-    } finally { await modules.setActive('listingexport', false); }
+    } finally { await modules.setActive('reso', false); await modules.setActive('listingexport', false); }
   });
 
   it('only distributes approved rentals automatically, once, and retires them on closure', async () => {

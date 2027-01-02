@@ -10,6 +10,12 @@ const PUBLIC = [
   'get /plan/pricing', 'post /plan/estimate',
   'get /modules/public', 'get /demo/:profile', 'post /oauth/register', 'post /oauth/token', 'post /oauth/revoke'
 ];
+// These endpoints use partner credentials or a public token instead of a user session.
+const external = new Map([
+  ['post /listing-leads', 400], ['post /dossierfacile/webhook', 403], ['get /applications/:token', 400],
+  ['get /visits-public/:token', 400], ['post /visits-public/:token', 400], ['post /visits-public/:token/code', 400],
+  ['get /listing-feeds/:token', 404]
+]);
 // The CalDAV discovery redirect accepts every method. Its destination checks credentials.
 const isPublic = (route) => PUBLIC.includes(route) || route.endsWith(' /.well-known/caldav') || /^\w+ \/(vote|representative|delivery|sign|pay)\//.test(route);
 
@@ -44,7 +50,7 @@ describe('Isolation', function () {
 
   it('Should refuse everything without session', async () => {
     for (const route of routes.filter(({ name }) => !isPublic(name))) {
-      expect((await call(route)).status, route.name).to.equal(401);
+      expect((await call(route)).status, route.name).to.equal(external.get(route.name) ?? 401);
     }
   });
 

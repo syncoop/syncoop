@@ -1,4 +1,6 @@
 import * as z from 'zod';
+import { resoCommand } from '../../modules/reso/commands.js';
+import { tradeCommand } from '../agencyTradeRules.js';
 import { schemas } from '../agencyRules.js';
 
 /**
@@ -84,12 +86,17 @@ export const tools = [
     description: 'Use the organisation _id from agency_summary. List identifiers for agency imports and reconciliation. Amounts in EUR cents. No correspondence, bank references or contact details.',
     input: { organisation: objectid, kind: z.enum([...agencyRecords, 'property', 'lease', 'movement']), entity: entity.optional(), ...paging },
     async run({ organisation, kind, entity, ...args }, api) {
-      const { rows, properties, movements, rentals, stages } = await api.get(agencyPath(organisation));
+      const { rows, properties, movements, rentals, stages, issuers } = await api.get(agencyPath(organisation));
       const list = { property: properties, movement: movements, lease: rentals }[kind] || rows.filter(r => r.kind === kind);
       return page(list.filter(r => !entity || r.condo === entity).map(r => ({
         _id: r._id, entity: r.condo, kind: r.kind || kind, transaction: r.transaction, property: r.property, lease: r.lease, mandate: r.mandate,
         label: kind === 'movement' ? undefined : r.label, date: r.date || getDay(r.startdate), end: r.end || getDay(r.enddate),
-        balance: r.balance, billed: r.billed, amount: r.amount, commission: r.commission, revision: r.revision, charges: r.charges, stage: r.stage, operation: r.operation, original: r.original,
+        valuation: r.valuation?.amount, tariff: r.tariff,
+        events: r.events?.map(({ action, date, target, amount, result }, index) => ({ index, action, date, target, amount, result })),
+        version: r.version || 0, handoff: r.handoff, criteria: r.criteria, home: r.home, matches: r.matches,
+        contract: r.contract, offers: r.offers, accepted: r.accepted, conditions: r.conditions, finance: r.finance, splits: r.splits,
+        agreement: r.agreement && { date: r.agreement.date, end: r.agreement.end }, deed: r.deed?.date, archived: r.archived,
+        issuers: r.splits?.length ? issuers : undefined, salePublished: !!r.advert, balance: r.balance, billed: r.billed, amount: r.amount, commission: r.commission, revision: r.revision, charges: r.charges, stage: r.stage, operation: r.operation, original: r.original,
         transferable: r.transferable, retention: r.retention, basisPoints: r.basisPoints, vatRate: r.vatRate,
         sequence: r.sequence, feeNet: r.feeNet, feeVat: r.feeVat, lines: r.lines, reservation: r.reservation, closed: r.closed,
         applyUrl: r.applyUrl, application: r.application, intake: r.intake, bookingUrl: r.bookingUrl, signedDocuments: r.signed?.map(s => s.document), publications: r.publications?.map(({ provider, published, test, global }) => ({ provider, published, test, global })),
@@ -178,7 +185,12 @@ export const tools = [
     name: 'agency_channels', agency: true, title: 'List available agency providers',
     description: 'List available drafting and publication modules and their account scope without credentials.',
     input: { organisation: objectid },
-    run: async ({ organisation }, api) => (await api.get(agencyPath(organisation))).channels
+    async run({ organisation }, api) {
+      const { channels, saleExport, crm = [], extraFeeds = [] } = await api.get(agencyPath(organisation));
+      channels.push(...extraFeeds.map(({ provider, ...feed }) => ({ id: provider, ...feed, formats: ['json'] })));
+      channels.push(...crm.map(({ provider, name }) => ({ id: provider, name, kind: 'crmprovider' })));
+      return saleExport ? [...channels, { id: 'salesexport', transaction: 'sale', formats: ['xml', 'json'], ...saleExport }] : channels;
+    }
   },
   {
     name: 'agency_social_settings', agency: true, external: true, scope: 'write', title: 'Set rental social automation',
@@ -208,8 +220,53 @@ export const tools = [
     run: ({ organisation, ...body }, api) => api.post(agencyPath(organisation) + '/destinations', body)
   },
   {
+    name: 'agency_send_contact', agency: true, scope: 'write', external: true, title: 'Send a contact to the organisation CRM',
+    description: 'Owner only. Confirm the contact and destination first. Sends name, email and phone. Skips existing emails. Never retry an uncertain send without checking the CRM.',
+    input: { organisation: objectid, contact: objectid, provider: z.enum(['hubspot', 'pipedrive', 'salesforce']), confirm: z.literal(true) },
+    run: ({ organisation, provider, contact, confirm }, api) => api.post(agencyPath(organisation) + '/crm/' + provider + '/' + contact, { confirm })
+  },
+  {
+    name: 'agency_visit_report', agency: true, title: 'Download a visit report',
+    description: 'Returns the private visit PDF. Use the visit event index from agency_records for this prospect.',
+    input: { organisation: objectid, prospect: objectid, index: z.number().int().nonnegative() },
+    run: ({ organisation, prospect, index }, api) => api.get(agencyPath(organisation) + '/trade/' + prospect + '/visit/' + index)
+  },
+  {
+    name: 'agency_reso', agency: true, title: 'Review RESO partners and publication settings',
+    description: 'Owner only. Lists partner IDs, last access records and approved listings with public open houses. No secrets.',
+    input: { organisation: objectid, transaction: z.enum(['rent', 'sale']) },
+    run: ({ organisation, transaction }, api) => api.get(agencyPath(organisation) + '/reso/' + transaction)
+  },
+  {
+    name: 'agency_reso_manage', agency: true, external: true, scope: 'write', title: 'Manage RESO access and public information',
+    description: 'Owner only. Confirm partner and transaction before creating or revoking read access to all current and future published listings in that scope. Creation returns a one-time client secret. Keep it private. Public replaces all public agent and open house details for a listing. Dates include time and offset. Omit both times to remove an event.',
+    input: { organisation: objectid, command: resoCommand, confirm: z.literal(true) },
+    run: ({ organisation, command }, api) => api.post(agencyPath(organisation) + '/reso', command)
+  },
+  {
+    name: 'agency_agent_portfolio', agency: true, external: true, scope: 'write', title: 'Assign an agent portfolio',
+    description: 'Owner only. Confirm replacement of the existing staff role and scope. Empty entities revoke access. Dates inclusive.',
+    input: { organisation: objectid, user: objectid, authority: z.string().min(1).max(120), entities: z.array(objectid), start: day, expiry: day },
+    run: ({ organisation, ...body }, api) => api.put(agencyPath(organisation).replace(/agency$/, 'portfolio'), {
+      ...body, job: 'agent', all: false, cover: []
+    })
+  },
+  {
+    name: 'agency_trade', agency: true, external: true, scope: 'write', title: 'Update a commercial file',
+    description: 'Use agency_records for record and version. Amounts in cents, percentages in basis points. Offer and condition indexes start at zero. Confirm publication, handoff, signing milestones and payment references before recording them. Never signs a deed or transfers money.',
+    input: { organisation: objectid, command: tradeCommand },
+    run: ({ organisation, command }, api) => api.post(agencyPath(organisation) + '/trade', command)
+  },
+  {
+    name: 'agency_commission_invoice', agency: true, external: true, scope: 'write', title: 'Invoice a network for your commission',
+    description: 'Send a real invoice from your own professional issuer to the network after the deed. Confirm the number, amount in gross cents and VAT in basis points first.',
+    input: { organisation: objectid, sale: objectid, version: z.number().int(), issuer: objectid, number: z.string(), duedate: day,
+      amount: z.number().int().positive(), vatRate: z.number().int().positive() },
+    run: ({ organisation, sale, ...body }, api) => api.post(agencyPath(organisation) + '/trade/' + sale + '/invoice', body)
+  },
+  {
     name: 'agency_feed_link', agency: true, external: true, scope: 'write', title: 'Share or revoke a listing feed',
-    description: 'Owner only. Confirm first. Choose a supported format from agency_channels (default xml). Share creates or replaces a private live feed path relative to the API base, for all staged listings of this organisation and provider. Only give the path to the authorised portal. Revoking stops access without deleting listings at the portal.',
+    description: 'Owner only. Confirm first. Use salesexport for sales only. For RESO use resorent or resosale with format json, only when listed by agency_channels. For rentals choose a supported format from agency_channels (default xml). Share creates or replaces a private live feed path relative to the API base, for all staged listings of this organisation and provider. Only give the path to the authorised portal. Revoking stops access without deleting listings at the portal.',
     input: { organisation: objectid, provider: z.string().regex(/^[a-z][a-z0-9]*$/), action: z.enum(['share', 'revoke']), format: z.enum(['xml', 'json']).optional() },
     run: ({ organisation, provider, action, format }, api) => api.post(agencyPath(organisation) + '/export/' + provider, { [action]: true, format })
   },

@@ -20,6 +20,30 @@ class HOAService extends BaseService {
     return this.api.get(url, { responseType: 'blob' }).then(this.returnResponse)
   }
 
+  sendCrmContact (hoa, provider, contact) {
+    return this.office(hoa, '/agency/crm/' + provider + '/' + contact, { confirm: true })
+  }
+
+  agencyTrade (hoa, data) {
+    return this.office(hoa, '/agency/trade', data)
+  }
+
+  commissionInvoice (hoa, record, data) {
+    return this.office(hoa, '/agency/trade/' + record + '/invoice', data)
+  }
+
+  agencyVisitReport (hoa, record, index) {
+    return this.api.get(officeUrl(hoa) + '/agency/trade/' + record + '/visit/' + index, { responseType: 'blob' }).then(this.returnResponse)
+  }
+
+  resoPartners (hoa, transaction) {
+    return this.office(hoa, '/agency/reso/' + transaction)
+  }
+
+  resoAction (hoa, data) {
+    return this.office(hoa, '/agency/reso', data)
+  }
+
   agencyFeed (hoa, provider, format = 'xml') {
     return this.api.get(officeUrl(hoa) + '/agency/export/' + provider + '/' + format, { responseType: 'blob' }).then(this.returnResponse)
   }
