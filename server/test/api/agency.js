@@ -32,9 +32,19 @@ describe('Agency', () => {
     const manage = body => api(body ? 'POST' : 'GET', endpoint, { token, body });
     const turn = active => api('PUT', '/modules/externalapi', { token, body: { active } });
     const create = { action: 'create', name: 'Partner', scopes: ['contacts:read', 'organisation:read'] };
+    const { default: container } = await import('../../container.js');
+    const modules = container.get('module');
+    const docs = path => fetch(context.baseUrl + '/v1/docs/' + path);
+    expect((await api('GET', '/v1/openapi.json')).status).to.equal(404);
     expect((await manage(create)).status).not.to.equal(200);
     expect((await turn(true)).status).to.equal(200);
     try {
+      expect((await docs('')).status).to.equal(404);
+      await modules.saveSettings('externalapi', { swagger: true });
+      expect((await manage()).data.swagger).to.equal(true);
+      expect(await (await docs('')).text()).to.include('swagger-ui-init.js');
+      expect(await (await docs('swagger-ui-init.js')).text()).to.include('Syncoop Agency API');
+      expect((await docs('swagger-ui-bundle.js')).status).to.equal(200);
       const client = (await manage(create)).data;
       expect(client.client_secret).to.be.a('string');
       expect(JSON.stringify((await manage()).data)).not.to.include(client.client_secret);
@@ -90,12 +100,13 @@ describe('Agency', () => {
       expect((await get('listings?transaction=rent', partner)).data.items).to.eql([]);
       expect((await get('organisation', full)).status).to.equal(200);
       await turn(false);
+      expect((await docs('swagger-ui-init.js')).status).to.equal(404);
       expect((await get('contacts')).status).to.equal(401);
       await turn(true);
       expect((await manage({ action: 'revoke', client: client.client_id })).status).to.equal(200);
       expect((await get('contacts')).status).to.equal(401);
       expect((await exchange('contacts:read')).status).to.equal(401);
-    } finally { await turn(false); }
+    } finally { await modules.resetSettings('externalapi'); await turn(false); }
   });
 
   it('Rejects insecure CardDAV imports and previews folded contact fields', async () => {

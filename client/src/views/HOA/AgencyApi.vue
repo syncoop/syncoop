@@ -5,7 +5,8 @@
     </template>
     <v-card title="REST API v1">
       <v-card-text>
-        <a :href="data.root + '/openapi.json'" target="_blank" rel="noopener">OpenAPI 3.1</a>
+        <a v-if="data.enabled" :href="data.root + '/openapi.json'" target="_blank" rel="noopener">OpenAPI 3.1</a>
+        <a v-if="data.swagger" class="ml-4" :href="data.root + '/docs/'" target="_blank" rel="noopener">Swagger UI</a>
         <p class="my-2">{{ data.root }}/oauth/token</p>
         <v-alert v-if="error" type="error">{{ error }}</v-alert>
         <v-alert v-if="credentials" type="info" class="my-4">

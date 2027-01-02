@@ -1,14 +1,16 @@
 import { generate } from './scripts/public-site.mjs'
 import process from 'node:process'
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vuetify from 'vite-plugin-vuetify'
 
 // The assistants and the calendar applications use the address of the website, as in the Caddyfile
-const { VITE_API_BASE: target } = process.env
+const { VITE_API_BASE: target = 'http://localhost:4000' } = loadEnv(process.env.NODE_ENV || 'development', process.cwd(), 'VITE_API_BASE')
 const enabled = process.env.VITE_DEMO_ENABLED === 'true'
 const proxy = target?.startsWith('http') ? Object.fromEntries(['^/captcha/', '^/agence/', '^/mcp$', '^/oauth/', '^/\\.well-known/oauth-', '^/ca(?:l|rd)dav(/|$)', '^/\\.well-known/ca(?:l|rd)dav$'].map(path => [path, { target }])) : undefined
+// Caddy strips the public /api prefix before forwarding to Express.
+if (proxy) proxy['^/api/v1(?:/|$)'] = { target, rewrite: path => path.slice(4) }
 
 const landing = new Map([['/', 'index.html'], ['/index.html', 'index.html'], ['/home', 'index.html'], ['/about', 'about.html'], ['/help', 'help.html'], ['/tarifs', 'tarifs.html']])
 function redirectOldDemo (server) {
@@ -43,7 +45,7 @@ export default defineConfig({
           const path = req.url.split('?')[0]
           const file = landing.get(path)
           if (file) req.url = '/' + file
-          else if (!/^\/(?:fr|agence|captcha)(?:\/|$)/.test(path) && !path.includes('.') && req.headers.accept?.includes('text/html')) req.url = '/app.html'
+          else if (!/^\/(?:fr|agence|captcha|api)(?:\/|$)/.test(path) && !path.includes('.') && req.headers.accept?.includes('text/html')) req.url = '/app.html'
           next()
         })
       },

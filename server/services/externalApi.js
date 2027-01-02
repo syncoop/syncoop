@@ -1,4 +1,5 @@
 import { resources, apiCommand, scopes } from '../modules/externalapi/contract.js';
+import { getSettings } from '../modules/settings.js';
 import config from '../config.js';
 import db, { id } from '../db/connection.js';
 import { partnerAccess } from './oauth/partners.js';
@@ -34,14 +35,19 @@ export const access = partnerAccess({
   log: (client, resource, status) => audit.insert({ hoa: client.hoa, client: client._id, name: client.name, at: new Date(), resource, status })
 });
 
+export async function documentation(container) {
+  const enabled = !!await container.get('module').getFirst('externalapi');
+  return { enabled, swagger: enabled && getSettings('externalapi').swagger === true };
+}
+
 export async function accounts(ctx) {
   ensure(ctx.owner);
   const hoa = ctx.hoa._id;
-  const enabled = !!await ctx.container.get('module').getFirst('externalapi');
+  const { enabled, swagger } = await documentation(ctx.container);
   const accounts = await clients.find({ hoa }, { projection: { name: 1, scopes: 1, created: 1 } });
   if (!enabled && !accounts.length) return { enabled };
   const history = await audit.find({ hoa }, { sort: { at: -1 }, limit: 30, projection: { name: 1, at: 1, resource: 1, status: 1 } });
-  return { root, enabled, accounts, history, scopes: Object.keys(scopes) };
+  return { root, enabled, swagger, accounts, history, scopes: Object.keys(scopes) };
 }
 
 export async function manage(ctx, input) {

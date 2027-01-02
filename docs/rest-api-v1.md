@@ -48,6 +48,10 @@ Revoke a client in **API v1** to invalidate its secret and access tokens. To rot
 
 ## OpenAPI
 
+With the REST API v1 module active, the JSON specification is public. To offer interactive documentation, enable **Show Swagger UI for the external API** in the module settings. Open `/api/v1/docs/` or follow the Swagger UI link in the agency dialog. The UI is disabled by default. It uses local assets and shows only the external contract. Requests to agency resources still require a token.
+
+In local development, use `http://localhost:8080/api/v1/openapi.json` or `http://localhost:8080/api/v1/docs/`. Vite and Caddy strip the `/api` prefix before forwarding to the server.
+
 Import [OpenAPI 3.1](openapi-v1.json) or fetch `/api/v1/openapi.json` for the deployment-specific URLs. Both use the server’s request and response schemas.
 
 Regenerate the portable contract from the repository root with Node.js after installing server dependencies.

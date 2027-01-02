@@ -223,7 +223,7 @@ The server asks the providers for the result of a payment: there is no webhook t
 
 To try it without certificate, ask the register for a code of its test environment.
 
-**External REST API v1**. Enable REST API v1 in Administration > Modules. An agency owner can then open API v1 in the agency workspace and grant a partner read access to selected resources. See the [integration guide](docs/rest-api-v1.md) and [OpenAPI contract](docs/openapi-v1.json). The running instance serves its own contract at `/api/v1/openapi.json`.
+**External REST API v1**. Enable REST API v1 in Administration > Modules. An agency owner can then open API v1 in the agency workspace and grant a partner read access to selected resources. See the [integration guide](docs/rest-api-v1.md) and [OpenAPI contract](docs/openapi-v1.json). The active module serves its own contract at `/api/v1/openapi.json`. Enable Swagger UI in its settings to browse `/api/v1/docs/`.
 
 **OAuth integration guidelines**
 
