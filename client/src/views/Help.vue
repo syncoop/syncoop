@@ -49,6 +49,7 @@ const GROUPS = {
     { key: 'assembly', kinds: ['condo'], link: 'meeting' }, { key: 'sciassembly', kinds: ['sci'], link: 'meeting' }, { key: 'late', link: 'late', audit: true }, { key: 'matters', link: 'matters' },
     { key: 'sale', kinds: ['condo'], link: 'details' }, { key: 'jointestate', kinds: ['condo'], link: 'details' }, { key: 'halo' }
   ],
+  professional: [{ key: 'activities' }, { key: 'website' }, { key: 'conversations' }],
   messages: [{ key: 'mail', link: 'mail', audit: true }, { key: 'signature' }, { key: 'modules' }],
   member: [{ key: 'balance', kinds: ['condo'], link: 'dashboard' }, { key: 'vote', kinds: ['condo', 'sci'], link: 'meeting' }, { key: 'report', link: 'matters' }],
   account: [{ key: 'security', page: '/user/security' }, { key: 'drive', page: '/user/drive' }, { key: 'data', page: '/user/data' }, { key: 'limits' }]

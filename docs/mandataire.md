@@ -2,6 +2,8 @@
 
 La démonstration [Mandataire immobilier](/fr/#mandataire) suit Lou Martin, qui présente une maison à Tom Petit et informe Chloé Bernard de la visite. La démo interactive ouvre directement les annonces. Elle réutilise la mise en location de l’agence et les données fictives de location en nom propre. Elle ne crée aucun droit en production.
 
+Dans la démo, choisir **Recherche acquéreur** pour retrouver les critères d’Inès et le trois-pièces correspondant. **Vente et offre → Suivi commercial** montre son offre à 268 000 € pour un prix de 275 000 €. Les données sont fictives et les opérations restent en lecture seule. La démo agence présente en plus la boîte de réception et le dossier de gestion.
+
 ## Habiliter un mandataire
 
 Le propriétaire du réseau active la mise en location, la gestion locative ou la transaction dans l’espace agence. Dans **Équipe → Inviter un collaborateur**, choisir **Mandataire immobilier**, renseigner le titulaire, la référence et les dates de l’habilitation, puis sélectionner les dossiers accessibles. Les dates sont inclusives. Le réseau vérifie lui-même les justificatifs. Pour un collaborateur déjà présent, ouvrir **Équipe → Portefeuilles et habilitations**. Le profil **Commercial salarié** donne accès aux fiches attribuées sans habilitation de mandataire ni facturation de commissions au réseau.
@@ -17,6 +19,8 @@ Créer un contact puis un prospect. Indiquer le projet, le montant en euros, la 
 Une estimation conserve le montant daté et le commentaire. La relance fixe la prochaine échéance. Enregistrer les propositions et les visites effectuées sur le prospect. Chaque visite produit un bon PDF avec le compte rendu et un emplacement pour la signature. L’enregistrement d’une proposition ne déclenche aucun envoi.
 
 La prospection se limite à ces opérations immobilières. Pour les campagnes, la segmentation et les automatisations commerciales, privilégier un CRM externe. Voir les [connecteurs CRM facultatifs](agence.md#connecteurs-crm).
+
+Le mandataire peut télécharger le bon de visite de ses dossiers. La préparation du document pour signature, la tenue du registre des clés et l’envoi du compte rendu au propriétaire reviennent au gestionnaire habilité. Une demande de vitrine peut être convertie en prospect puis confiée au mandataire avec les fiches nécessaires.
 
 ## Suivi d’une vente
 

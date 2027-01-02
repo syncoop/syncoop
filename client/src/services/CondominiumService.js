@@ -219,9 +219,9 @@ class CondominiumService extends BaseService {
     }
   }
 
-  conversations (condoid, privateOnly, before) {
+  conversations (condoid, privateOnly, before, filters) {
     return this.api.get(API_URL + condoid + '/message', {
-      params: { threads: true, global: !privateOnly, private: privateOnly, before }
+      params: { threads: true, global: !privateOnly, private: privateOnly, before, ...filters }
     }).then(this.returnResponse)
   }
 
@@ -251,16 +251,22 @@ class CondominiumService extends BaseService {
     }
   }
 
-  sendMessage (condoid, message, foruser = undefined) {
-    if (foruser) {
-      return this.api
-        .post(API_URL + condoid + '/message/' + foruser, message)
-        .then(this.returnResponse)
-    } else {
-      return this.api
-        .post(API_URL + condoid + '/message', message)
-        .then(this.returnResponse)
-    }
+  sendMessage (condoid, message, foruser, file) {
+    const path = API_URL + condoid + '/message' + (foruser ? '/' + foruser : '')
+    if (!file) return this.api.post(path, message).then(this.returnResponse)
+    const data = new FormData()
+    for (const [key, value] of Object.entries(message)) data.append(key, value)
+    data.append('file', file)
+    return this.api.post(path, data, { headers: { 'Content-Type': 'multipart/form-data' } }).then(this.returnResponse)
+  }
+
+  markMessage (row, state) {
+    return this.api.put(API_URL + row.condo + '/message/' + row._id + '/state', { state }).then(this.returnResponse)
+  }
+
+  async messageAttachment (row) {
+    const { data } = await this.api.get(API_URL + row.condo + '/message/' + row._id + '/attachment', { responseType: 'blob' })
+    download('document.' + row.attachment, data, 'application/octet-stream')
   }
 
   deleteMessage (condoid, msgid) {

@@ -67,6 +67,19 @@ describe('Modules', () => {
     } finally { mock.stop(); }
   });
 
+  it('requires an authenticated inbound email gateway and exact reply addresses', async () => {
+    const secret = 'a'.repeat(48);
+    const domain = 'replies.example.org';
+    expect((await configure('agencyreply', { domain, secret })).status).to.equal(200);
+    await turn('agencyreply', true);
+    const provider = await service.getFirst('agencyreply');
+    const key = 'b'.repeat(48);
+    const body = { from: 'client@example.org', to: provider.address(key), text: 'Reply' };
+    expect(provider.receive('Bearer wrong', body)).to.equal(undefined);
+    expect(provider.receive('Bearer ' + secret, { ...body, to: body.to + '.other' })).to.equal(undefined);
+    expect(provider.receive('Bearer ' + secret, body)).to.equal(key);
+  });
+
   it('uses Claude for generic text generation independently of invoice reading', async () => {
     expect(await find('anthropicai')).to.include({ active: false, kind: 'aiprovider' });
     const mock = useProviders(() => ({ body: { id: 'm', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'Appartement à louer' }],

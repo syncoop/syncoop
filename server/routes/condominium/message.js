@@ -1,3 +1,4 @@
+import { receiveFile } from './route.js';
 import { InvalidRequestError } from '../../services/errors.js';
 import { sendError } from '../errors.js';
 
@@ -35,26 +36,37 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/message/:userid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), (req, res) => {
+  app.post('/condominium/:condoid/message/:userid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), receiveFile, (req, res) => {
     condominiums.getMember(req.condo, req.params.userid).then((member) => {
       if (!member) {
         throw new InvalidRequestError('Unknown member.');
       }
-      return messages.sendMessage(req.params.condoid, req.user._id, req.body, req.params.userid);
+      return messages.sendMessage(req.params.condoid, req.user._id, req.body, req.params.userid, req.file);
     }).then((message) => {
       res.json(message);
       track(req, message._id, 'created');
     }).catch((error) => sendError(res, error));
   });
 
-  app.post('/condominium/:condoid/message', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), (req, res) => {
+  app.post('/condominium/:condoid/message', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'participate'), receiveFile, (req, res) => {
     if (!broadcast(req)) {
       return res.sendStatus(401);
     }
-    messages.sendMessage(req.params.condoid, req.user._id, req.body).then((message) => {
+    messages.sendMessage(req.params.condoid, req.user._id, req.body, undefined, req.file).then((message) => {
       res.json(message);
       track(req, message._id, 'created');
     }).catch((error) => sendError(res, error));
+  });
+
+  const read = (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read');
+  app.put('/condominium/:condoid/message/:msgid/state', authService.authenticateAccessToken, read, (req, res) => {
+    messages.mark(req.params.condoid, req.user._id, req.params.msgid, req.body?.state)
+      .then(result => res.json(result)).catch(error => sendError(res, error));
+  });
+  app.get('/condominium/:condoid/message/:msgid/attachment', authService.authenticateAccessToken, read, (req, res) => {
+    messages.attachment(req.params.condoid, req.user._id, req.params.msgid)
+      .then(file => file ? res.set('Cache-Control', 'no-store').attachment('document.' + file.type).send(file.content) : res.sendStatus(404))
+      .catch(error => sendError(res, error));
   });
 
   app.delete('/condominium/:condoid/message/:msgid', authService.authenticateAccessToken, (req, res, next) => condominiums.checkCondoPermissions(req, res, next, 'read'), (req, res) => {

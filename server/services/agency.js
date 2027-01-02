@@ -901,6 +901,79 @@ export async function tradeReport(ctx, body, { key, index }) {
   return visitReport(ctx, scope(ctx, true), key, index);
 }
 
+const keyLog = db.get('agencykeys');
+keyLog.createIndex({ hoa: 1, condo: 1, property: 1, tag: 1 }, { unique: true });
+
+export async function keyRegister(ctx, body, { key }) {
+  ensure(/^[a-f0-9]{24}$/.test(key));
+  const row = await records.findOne({ ...scope(ctx), _id: id(key), kind: { $in: ['listing', 'sale', 'mandate'] } });
+  ensure(row?.property);
+  const target = { hoa: row.hoa, condo: row.condo, property: row.property };
+  if (body) {
+    ensure(ctx.write);
+    const data = validate(Joi.object({
+      tag: Joi.string().trim().uppercase().max(40).required(),
+      action: Joi.string().valid('receive', 'lend', 'recover', 'return').required(),
+      holder: Joi.string().trim().max(120).required(),
+      version: Joi.number().integer().min(0).required()
+    }), body);
+    await db.transaction(async () => {
+      const match = { ...target, tag: data.tag };
+      const current = await keyLog.findOne(match);
+      ensure((current?.version || 0) === data.version);
+      const transitions = { outside: { receive: 'office' }, office: { lend: 'loan', return: 'outside' }, loan: { recover: 'office' } };
+      const state = transitions[current?.state || 'outside'][data.action];
+      ensure(state);
+      const event = { action: data.action, holder: data.holder, actor: ctx.actor, at: new Date() };
+      await keyLog.update(match, { $inc: { version: 1 }, $set: { state }, $push: { events: event } }, { upsert: true });
+    });
+  }
+  return keyLog.find(target, { sort: { tag: 1 } });
+}
+
+export async function followVisit(ctx, body, { key, index }) {
+  const query = scope(ctx);
+  ensure(ctx.write && /^[a-f0-9]{24}$/.test(key) && /^(0|[1-9][0-9]{0,5})$/.test(index));
+  const row = await linked(query, key, 'prospect');
+  const event = row.events?.[Number(index)];
+  ensure(event?.action === 'visit');
+  const field = 'events.' + index;
+  if (body?.action === 'signature') {
+    if (event.document) return { document: event.document };
+    const { content } = await tradeReport(ctx, null, { key, index });
+    const service = ctx.container.get('document');
+    const document = await service.writeFile(row.condo, content, 'pdf');
+    try {
+      await service.create(row.condo, document, { filetype: 'pdf', name: 'Bon de visite · ' + event.date + ' · ' + event.label.slice(0, 100),
+        category: 'contracts', forusers: [] }, async () => {
+        ensure((await records.update({ _id: row._id, [field + '.document']: { $exists: false } },
+          { $set: { [field + '.document']: document } })).matched);
+      });
+      return { document };
+    } catch (error) {
+      if (!await db.get('documents').findOne({ _id: document })) await service.removeFile(row.condo, document, 'pdf');
+      throw error;
+    }
+  }
+  ensure(body?.action === 'report');
+  return db.transaction(async () => {
+    const target = await records.findOne({ ...query, condo: row.condo, _id: id(event.target), kind: { $in: ['listing', 'sale'] } });
+    ensure(target);
+    const mandate = target.kind === 'listing' && await records.findOne({ hoa: row.hoa, condo: row.condo, kind: 'mandate',
+      property: target.property, date: { $lte: event.date }, end: { $gte: event.date } });
+    const contact = target.kind === 'sale' ? target.contact : mandate?.contact;
+    ensure(contact && contact === body.contact);
+    const owner = await linked({ ...query, condo: row.condo }, contact, 'contact');
+    ensure(owner.reader);
+    const sent = { at: new Date(), actor: ctx.actor, contact };
+    ensure((await records.update({ _id: row._id, [field + '.sentReport']: { $exists: false } },
+      { $set: { [field + '.sentReport']: sent } })).matched);
+    await changeAgency(ctx, [{ kind: 'message', data: { condo: String(row.condo), contact, note: body.text,
+      label: ('Compte rendu de visite · ' + event.date + ' · ' + event.label).slice(0, 160) } }]);
+    return { sent: true };
+  });
+}
+
 export async function splitBill(ctx, body, { key }) {
   ensure(ctx.write && (await configuration(ctx)).activities.includes('sales'));
   return issueSplit(ctx, scope(ctx, true), key, body);

@@ -1,3 +1,4 @@
+import { prepareFile } from './files.js';
 import { InvalidRequestError } from './errors.js';
 import { id } from '../db/connection.js';
 import * as messages from '../db/messages.js';
@@ -36,7 +37,7 @@ export default class MessageService {
 
   async conversations(condo, actor, query) {
     return this.withNames(await messages.conversations(id(String(condo)), id(String(actor)), cursor(query),
-      query.private !== 'false', query.global !== 'false'));
+      query.private !== 'false', query.global !== 'false', query.q, query.state));
   }
 
   async conversation(condo, actor, thread, query) {
@@ -44,7 +45,17 @@ export default class MessageService {
     return { more: rows.length > 30, rows: await this.withNames(rows.slice(0, 30).reverse()) };
   }
 
-  async sendMessage(condoid, fromuser, message, foruser) {
+  async mark(condo, user, message, state) {
+    if (!['read', 'unread', 'done', 'archived'].includes(state) ||
+        !await messages.mark(id(condo), id(String(user)), id(message), state)) throw new InvalidRequestError('Unknown message.');
+    return { state };
+  }
+
+  attachment(condo, user, message) {
+    return messages.attachment(id(condo), id(String(user)), id(message));
+  }
+
+  async sendMessage(condoid, fromuser, message, foruser, upload) {
     if (!message || typeof message.text !== 'string' || !message.text.trim()) throw new InvalidRequestError('Missing message.');
     if (message.thread) {
       if (typeof message.thread !== 'string') throw new InvalidRequestError('Invalid thread.');
@@ -66,7 +77,11 @@ export default class MessageService {
       message.thread = id().toString();
     }
 
-    return messages.create(message).then((nmessage) => {
+    delete message.attachment;
+    if (upload?.size > 5 * 1024 * 1024) throw new InvalidRequestError('File exceeds 5 MB.');
+    const file = upload && await prepareFile(upload.buffer, ['pdf', 'jpg']);
+    if (file) message.attachment = file.filetype;
+    return messages.create(message, file).then((nmessage) => {
       const notif = {
         title: 'notif.newmsg',
         description: 'notif.newmsg_descr',

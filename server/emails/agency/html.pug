@@ -6,6 +6,9 @@ block title
 block content
   if greeting
     p(style=text)= greeting
-  p(style=text)= message
+  p(style=text + ';white-space:pre-wrap')= message
   if portal
-    a(href=link) Ouvrir Syncoop
+    a(href=link)= typeof action === 'string' ? action : 'Ouvrir Syncoop'
+  if typeof stop === 'string'
+    p
+      a(href=stop) Me désabonner

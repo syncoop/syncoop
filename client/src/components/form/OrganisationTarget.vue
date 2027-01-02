@@ -43,7 +43,7 @@ export default {
   },
   watch: {
     selected (id) {
-      this.$emit('selected', id)
+      this.$emit('selected', id, this.owned.find(item => item._id === id)?.profile)
     }
   },
   async mounted () {

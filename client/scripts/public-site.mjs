@@ -11,22 +11,25 @@ const subjects = {
   copro: ['Copropriété', 'Résidence des Lilas', ['lots', 'calls', 'papers']],
   sci: ['SCI', 'SCI du Rhin', ['rentals', 'operations', 'results']],
   location: ['Location en nom propre', 'Locations de Chloé', ['lease', 'seasonal', 'furnished']],
-  mandataire: ['Mandataire immobilier', 'Lou Martin', ['applications', 'messages']],
-  agence: ['Agence immobilière', 'Agence des Tilleuls', ['applications', 'messages', 'mandate']]
+  mandataire: ['Mandataire immobilier', 'Lou Martin', ['applications', 'messages', 'sale']],
+  agence: ['Agence immobilière', 'Agence des Tilleuls', ['applications', 'messages', 'mandate', 'sale', 'inbox']]
 }
 const tours = {
   mandataire: {
-    overview: 'Vous travaillez seul ou pour un réseau ? Suivez vos contacts, organisez les visites et transmettez les candidatures au responsable du dossier.',
-    visit: 'Lou Martin accompagne Chloé Bernard pour louer sa maison avec jardin. Retrouvez le rendez-vous de Tom Petit dans les visites et sa candidature dans le même dossier.',
+    overview: 'Retrouvez les recherches, les visites et les offres de votre portefeuille. Suivez une mise en location et une vente avec Lou Martin.',
+    visit: 'Lou accompagne Tom pour louer une maison. Dans « Recherche acquéreur », ouvrez le suivi commercial d’Inès puis « Vente et offre » pour retrouver sa proposition.',
     steps: {
+      sale: 'Inès recherche au moins 60 m² à Strasbourg pour 285 000 € maximum. Le trois-pièces de 68 m² correspond à ses critères. Après la visite, elle propose 268 000 € pour ce bien affiché à 275 000 €.',
       applications: 'La maison est proposée à 1 100 € par mois. Lou retrouve la candidature de Tom et prépare la visite du 12 juin à 14 h 30.',
       messages: 'Lou confirme le rendez-vous à Chloé. Le message reste consultable dans le portail de la propriétaire.'
     }
   },
   agence: {
-    overview: 'Votre agence fait de la location, du syndic ou les deux ? Activez les activités de votre équipe, puis attribuez à chaque gestionnaire les dossiers qu’il suit. L’agenda regroupe les tâches et les visites du portefeuille. Pour le syndic, préparez un projet de contrat depuis le mandat et joignez-le aux convocations d’assemblée générale.',
-    visit: 'À l’Agence des Tilleuls, Lou Martin prépare une visite pour la maison de Chloé Bernard et suit une réparation dans son deux-pièces. Parcourez les trois écrans pour retrouver la candidature, le message à la propriétaire et le calcul du reversement.',
+    overview: 'Confiez chaque portefeuille à votre équipe. Explorez la location, la transaction et les échanges clients. Une agence peut aussi activer le syndic et publier une vitrine à ses couleurs.',
+    visit: 'Partez du mandat G-104, retrouvez les échanges avec Chloé et consultez la demande reçue depuis la vitrine. Dans « Vente et offre », ouvrez le suivi commercial du trois-pièces.',
     steps: {
+      sale: 'Inès recherche au moins 60 m² à Strasbourg pour 285 000 € maximum. Le trois-pièces de 68 m² correspond à ses critères. Après la visite, elle propose 268 000 € pour ce bien affiché à 275 000 €.',
+      inbox: 'Inès demande une seconde visite. Retrouvez sa demande et la réponse de l’agence dans l’onglet Vitrine. La démo ne transmet aucun e-mail.',
       applications: 'Tom Petit souhaite louer la maison avec jardin proposée à 1 100 € par mois. Sa candidature est au stade « Visite ». Dans l’agenda, Lou retrouve le rendez-vous du 12 juin à 14 h 30. Si la candidature est acceptée, elle peut préparer le bail avec le bien, le loyer et les coordonnées déjà renseignés.',
       messages: 'Le plombier a réparé la fuite le 8 juin. Dans la messagerie du dossier, Lou confirme la fin de l’intervention à Chloé. La propriétaire invitée peut répondre depuis son portail et y télécharger son compte rendu de gestion.',
       mandate: 'Sur les 950 € encaissés, 100 € correspondent aux charges. Les honoraires de 7 % portent sur les 850 € de loyer, soit 59,50 €. Après les 120 € de plomberie, il reste 770,50 € pour Chloé. La somme est réservée. L’agence confirmera le reversement après vérification du virement sur son relevé bancaire.'
@@ -47,7 +50,9 @@ const tours = {
 }
 const labels = {
   applications: 'De la candidature à la visite',
-  messages: 'Suivi d’une intervention avec la propriétaire',
+  messages: 'Échanges avec la propriétaire',
+  sale: 'Une offre pour le trois-pièces',
+  inbox: 'De la vitrine à la boîte de réception',
   mandate: 'Détail du reversement pour le mandat G-104',
   dashboard: 'Tableau de bord',
   accounting: 'Comptabilité',
@@ -75,7 +80,7 @@ function picture (name, lazy = false) {
   if (!subjects[type] || !labels[screen]) throw new Error('Unknown screenshot: ' + name)
   const caption = labels[screen] + ' · ' + subjects[type][1]
   const src = '/visuels/fr/' + name + '.webp'
-  const panelHeight = { 'location-payouts': 171, 'mandataire-applications': 445, 'mandataire-messages': 445, 'agence-applications': 445, 'agence-messages': 445, 'agence-mandate': 698 }[name]
+  const panelHeight = { 'location-payouts': 171, 'mandataire-applications': 509, 'mandataire-messages': 497, 'agence-applications': 509, 'agence-messages': 497, 'agence-mandate': 777 }[name]
   const dimensions = panelHeight ? `width="1128" height="${panelHeight}"` : 'width="1440" height="970"'
   return `<figure><a href="${src}"><img ${dimensions} ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} src="${src}" alt="${caption} dans Syncoop"></a><figcaption>${caption} · Données fictives</figcaption></figure>`
 }
@@ -126,7 +131,7 @@ function landingPages () {
   }).join('')
   const name = about.name
   return [
-    ['/', 'Logiciel libre de gestion immobilière pour copropriétés, SCI, bailleurs et agences', home.catchMsg,
+    ['/', 'Logiciel libre de gestion immobilière pour copropriétés, SCI, bailleurs, mandataires et agences', home.catchMsg,
       `<h1>${home.title}</h1><p class="lead">${home.catchMsg}</p><a class="cta" href="/fr/">${home.explore}</a>
        <div class="grid profiles">${profiles}</div><h2>${home.both_title}</h2><div class="grid">${cards(home.both)}</div>
        <p>${home.optional}</p><h2>${home.values_title}</h2><div class="grid profiles">${cards(home.values)}</div>
@@ -167,8 +172,8 @@ export function generate (enabled = false) {
     files.set(path(slug).slice(1) + 'index.html', layout(slug, ...args))
   }
   const links = pages.map(([slug, title]) => anchor(slug, title))
-  const title = 'Gestion immobilière libre pour les copropriétés, SCI, bailleurs et agences'
-  const lead = 'Choisissez votre activité pour découvrir les comptes, les assemblées et les locations dans Syncoop, en ligne ou sur votre serveur.'
+  const title = 'Gestion immobilière libre pour les copropriétés, SCI, bailleurs, mandataires et agences'
+  const lead = 'Explorez cinq parcours sur des données fictives. Suivez un budget de copropriété, les comptes d’une SCI, un bail, une offre d’achat ou un mandat de gestion.'
   add('', title, lead, 'copro-dashboard', `<h1>${title}</h1><p class="lead">${lead}</p>
   ${enabled ? '<p>Essayez Syncoop sans inscription pendant deux heures, en lecture seule sur des données fictives.</p>' : ''}
   <nav>${Object.entries(subjects).map(([key, [name]]) => `<a href="#${key}">${name}</a>`).join('')}</nav>
@@ -176,6 +181,10 @@ export function generate (enabled = false) {
   <a class="cta" href="${examplePath(type, enabled)}">${enabled ? 'Essayer' : 'Voir l’exemple'} · ${name}</a>
   ${pages.map((p, i) => p[3].startsWith(type) ? links[i] : '').join('')}</article>`).join('')}</div>
   ${Object.keys(subjects).map(gallery).join('')}
+  <h2>Adapter Syncoop à votre activité</h2>
+  <div class="grid"><article><h3>Votre vitrine</h3><p>Une agence peut publier une sélection de biens à vendre ou à louer sur son propre domaine. Les visiteurs peuvent contacter l’équipe, réserver une visite locative ou confirmer une alerte par e-mail.</p></article>
+  <article><h3>Vos outils</h3><p>Selon les modules activés, connectez un CRM, diffusez vos annonces ou utilisez un assistant IA via MCP. Les services tiers peuvent nécessiter un contrat et des identifiants.</p></article>
+  <article><h3>Votre hébergement</h3><p>Installez le logiciel libre sur votre serveur ou choisissez une offre hébergée. Les démonstrations restent en lecture seule et ne sollicitent aucun partenaire.</p></article></div>
   <p>Pour gérer vos propres biens, <a href="/register">créez votre espace</a>.</p>
   <h2>Installer Syncoop</h2>${links.at(-1)}`)
   for (const [slug, title, lead, image, heading, example, question, answer] of pages) {

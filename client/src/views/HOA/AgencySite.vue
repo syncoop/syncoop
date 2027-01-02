@@ -19,12 +19,15 @@
         <v-textarea v-for="service in services" :key="service.key" v-model.trim="site[service.key]" rows="3" maxlength="1800"
           :label="service.label" :placeholder="service.intro" persistent-placeholder />
       </details>
+      <v-textarea v-model.trim="site.team" rows="2" maxlength="2500" :label="tr('Équipe et mandataires · présentation publique facultative', 'Team and agents · optional public presentation')" />
+      <v-textarea v-model.trim="site.fees" rows="2" maxlength="2500" :label="tr('Barème des honoraires', 'Fee schedule')" />
+      <v-checkbox v-if="catalogues" v-model="site.alerts" :label="tr('Proposer les alertes par e-mail sur les recherches', 'Offer email alerts on property searches')" hide-details />
       <v-textarea v-model.trim="site.legal" rows="2" maxlength="2500" :label="tr('Mentions légales et informations professionnelles', 'Legal and professional information')" />
       <div class="d-flex flex-wrap ga-4 align-center mb-3">
         <label>{{ tr('Couleur', 'Colour') }} <input type="color" v-model="site.color"></label>
         <SiteImage v-model="site.logo" label="Logo" />
       </div>
-      <v-checkbox v-model="site.enabled" :label="tr('Activer le site vitrine de cette agence', 'Enable this agency website')" hide-details />
+      <v-checkbox name="site-enabled" v-model="site.enabled" :label="tr('Activer le site vitrine de cette agence', 'Enable this agency website')" hide-details />
       <v-btn type="submit" class="my-3" color="primary" :disabled="busy || !office.write">{{ tr('Enregistrer la vitrine', 'Save website') }}</v-btn>
     </form>
     <v-divider class="my-4" />

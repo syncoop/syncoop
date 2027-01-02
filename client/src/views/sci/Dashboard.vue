@@ -2,9 +2,13 @@
   <div>
     <v-card v-if="exampleOffice" variant="outlined" class="mb-6 pa-4">
       <h2 class="text-headline-small">{{ exampleOffice.agency.brand }}</h2>
-      <Agency :office="exampleOffice" :hoa="condoid" />
+      <div class="d-flex flex-wrap ga-2 my-3">
+        <v-btn v-for="entry in exampleSections" :key="entry[0]" :variant="exampleSection === entry[0] ? 'tonal' : 'text'" size="small" @click="exampleSection = entry[0]">{{ entry[1] }}</v-btn>
+      </div>
+      <AgencyInbox v-if="exampleSection === 'inbox'" :office="exampleOffice" :hoa="condoid" />
+      <Agency v-else-if="exampleSection !== 'property'" :key="exampleSection" :office="{ ...exampleOffice, start: exampleSection || exampleOffice.start }" :hoa="condoid" />
     </v-card>
-    <template v-if="!exampleOffice?.standalone">
+    <template v-if="!exampleOffice || exampleSection === 'property'">
       <div class="d-flex align-center ga-2 mb-5">
         <h3 data-tour="entity" class="text-headline-large">{{ condoStore.properties.name }}</h3>
         <GuidedTour :key="condoid" :tour="isOwner ? 'rental' : 'sci'" />
@@ -12,8 +16,8 @@
       <GuideCard ref="guide" :condoid="condoid" />
       <ContactSharing class="mb-5" />
       <v-tabs v-model="view" color="primary" data-tour="views" class="mb-4">
-        <v-tab value="investor">{{ $t('sci.performance.investor') }}</v-tab>
-        <v-tab value="accounting">{{ $t('sci.performance.accounting') }}</v-tab>
+        <v-tab value="investor">{{ $t(exampleOffice || parentHOA?.profile === 'professional' ? 'office.performanceView' : 'sci.performance.investor') }}</v-tab>
+        <v-tab value="accounting">{{ $t(exampleOffice || parentHOA?.profile === 'professional' ? 'office.booksView' : 'sci.performance.accounting') }}</v-tab>
       </v-tabs>
       <InvestorPanel v-if="view === 'investor'" :key="preference" class="mb-5" />
       <v-row>
@@ -53,14 +57,16 @@ import { formatAmount } from '@/plugins/format'
 import sci from '@/utils/sci'
 import InvestorPanel from '@/components/sci/InvestorPanel.vue'
 import { demo } from '@/demo'
+import AgencyInbox from '../HOA/AgencyInbox.vue'
 import Agency from '../HOA/Agency.vue'
 import { useAuthStore } from '@/store/auth'
 
 export default {
   name: 'SCIDashboard',
+  inject: { parentHOA: { default: null } },
   mixins: [sci],
   components: {
-    Agency,
+    AgencyInbox, Agency,
     InvestorPanel,
     ReferenceDocuments,
     ContactSharing,
@@ -71,6 +77,9 @@ export default {
   },
   data: () => ({
     exampleOffice: demo.office,
+    exampleSection: '',
+    exampleSections: [['', demo.office?.standalone ? 'Mise en location' : 'Gestion locative'], ['prospect', 'Recherche acquéreur'], ['sale', 'Vente et offre'],
+      ...(demo.office?.enquiries ? [['inbox', 'Boîte de réception'], ['property', 'Dossier de Chloé']] : [])],
     choices: {},
     overview: {},
     suggestions: [],

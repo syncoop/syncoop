@@ -22,6 +22,7 @@ export const CONTRACTS = {
   application: {},
   listingformat: { functions: ['convert'] },
   crmprovider: { account: true, functions: ['sendContact'] },
+  agencyreply: { single: true, functions: ['address', 'receive'] },
   captcha: { single: true, functions: ['challenge', 'verify'] },
   aiprovider: { account: true, functions: ['generate'] },
   listingfeed: { account: true, functions: module => module.social ? (module.manual ? [] : ['publish']) : ['publish', 'withdraw'] },

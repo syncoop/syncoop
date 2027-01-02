@@ -95,7 +95,8 @@
             <v-btn :disabled="!r.application.sharedAt && !r.application.complete && (!!r.application.dfc || !r.application.received.includes(-1))" @click="intake(r, { share: !r.application.sharedAt })">{{ r.application.sharedAt ? tr('Révoquer le partage', 'Revoke sharing') : tr('Partager avec le bailleur du mandat actif', 'Share with current landlord') }}</v-btn>
             <v-btn @click="intake(r, { purge: true })">{{ tr('Supprimer les pièces', 'Delete documents') }}</v-btn>
           </template>
-          <div v-if="!office.example && office.agency.activities.some(a => a !== 'syndic') && ['task', 'contact', 'prospect', 'sale', 'listing', 'candidate', 'viewing'].includes(tab)">
+          <AgencyKeys :example="office.keys" v-if="(!office.example || office.keys) && !office.agent && r.property && ['listing', 'sale', 'mandate'].includes(r.kind)" :key="r._id" :record="r" :hoa="hoa" :write="office.write" />
+          <div v-if="office.agency.activities.some(a => a !== 'syndic') && ['task', 'contact', 'prospect', 'sale', 'listing', 'candidate', 'viewing'].includes(tab)">
             <v-btn size="small" variant="tonal" @click="tradeId = r._id">{{ tr('Suivi commercial', 'Commercial file') }}</v-btn>
             <template v-if="tab === 'contact' && office.owner">
               <v-btn v-for="crm in data.crm" :key="crm.provider" size="small" variant="text" :disabled="busy" @click="sendContact(r, crm)">
@@ -188,6 +189,7 @@ import AgencyLedger from './AgencyLedger.vue'
 import AgencyMonth from './AgencyMonth.vue'
 import AgencyPublication from './AgencyPublication.vue'
 import ConnectorAccounts from '@/components/ConnectorAccounts.vue'
+const AgencyKeys = defineAsyncComponent(() => import('./AgencyKeys.vue'))
 const AgencyTrade = defineAsyncComponent(() => import('./AgencyTrade.vue'))
 const tradeId = ref()
 const tradeRecord = computed(() => rows.value.find(r => r._id === tradeId.value))

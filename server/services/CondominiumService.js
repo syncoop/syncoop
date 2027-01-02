@@ -120,7 +120,9 @@ export default class CondominiumService {
     const [owned, companies, organisations] = await Promise.all([estates.getCurrentlyOwnedEstates(user), this.container.get('sci').getAllByUser(userid), hoas.getAllByUser(user)]);
     const own = await Promise.all([...new Set(owned.map(({ condo }) => condo.toString()))].map((condoid) => this.getById(condoid)));
     const managed = await Promise.all(organisations.map(async hoa => visible(hoa, user, await condominiums.getAllByHOA(hoa._id))));
-    const found = new Map([...own, ...companies, ...managed.flat()].filter((condo) => condo && !condo.archived).map((condo) => [condo._id.toString(), condo]));
+    const files = managed.flatMap((rows, i) => organisations[i].profile === 'professional'
+      ? rows.map(row => row?.company?.regime === 'bic' ? { ...row, managedRental: true } : row) : rows);
+    const found = new Map([...own, ...companies, ...files].filter((condo) => condo && !condo.archived).map((condo) => [condo._id.toString(), condo]));
     // The organisation asks for the two-step sign-in: only what is needed to open the page which explains it
     const isLocked = ({ hoa }) => !secured && organisations.some(({ _id, twofactor }) => twofactor && String(_id) === String(hoa));
     return [...found.values()].map((condo) => (isLocked(condo) ? { _id: condo._id, name: condo.name, type: condo.type } : condo)).sort((a, b) => a.name.localeCompare(b.name));

@@ -2,8 +2,8 @@
   <div class="w-100">
     <div class="d-flex align-center ga-2 mb-5">
       <v-tabs v-model="tab" color="primary" data-tour="spaces">
-        <v-tab value="structures">{{ $t('home.entities') }}</v-tab>
-        <v-tab value="assets">{{ $t('home.assets') }}</v-tab>
+        <v-tab value="structures">{{ $t(professional ? 'office.files' : 'home.entities') }}</v-tab>
+        <v-tab value="assets">{{ $t(professional ? 'office.managedAssets' : 'home.assets') }}</v-tab>
       </v-tabs>
       <slot name="tour" />
     </div>
@@ -14,18 +14,18 @@
     <ListFilter v-if="loaded && tab === 'structures'" v-model="shown" :items="allStructures" :texts="structureTexts" :selects="typeFilter" :min="0" />
     <p v-if="loaded && tab === 'structures' && allStructures.length && !shown.length" class="mb-4">{{ $t('home.noMatchingStructures') }}</p>
     <div v-show="tab === 'structures'" class="card-grid">
-      <LinkCard v-for="condo in visibleStructures" :key="condo._id" :title="condo.name" :text="getEntityLabel($t, condo)" :icon="getIcon(condo)" :to="'/condominium/' + condo._id">
+      <LinkCard v-for="condo in visibleStructures" :key="condo._id" :title="condo.name" :text="entityLabel(condo)" :icon="getIcon(condo)" :to="'/condominium/' + condo._id">
         <template v-if="condo.cover" v-slot:media="{ to }"><BuildingPicture :to="to" :condoid="condo._id" :target="condo.cover.target" :picture="condo.cover" :height="140" /></template>
       </LinkCard>
-      <LinkCard data-tour="new-condominium" v-if="isOwner || personalEnabled" :title="$t('condo.new.title')" :text="$t('condo.new.description', { rental: $t('sci.owner.new.title') })" icon="mdi-plus" :to="hoaid ? '/hoa/' + hoaid + '/create' : '/user/create/condominium'" :action="$t('form.create')" />
-      <LinkCard data-tour="new-sci" v-if="isOwner || !hoaid" :title="$t('sci.new.title')" :text="$t('sci.new.description')" icon="mdi-plus" :to="hoaid ? '/hoa/' + hoaid + '/create-sci' : '/user/create/sci'" :action="$t('form.create')" />
-      <LinkCard data-tour="new-owner" v-if="isOwner || !hoaid" :title="$t('sci.owner.new.title')" :text="$t('sci.owner.new.description')" icon="mdi-plus" :to="(hoaid ? '/hoa/' + hoaid + '/create-owner' : '/user/create/owner')" :action="$t('form.create')" />
+      <LinkCard data-tour="new-condominium" v-if="isOwner || personalEnabled" :title="$t('condo.new.title')" :text="$t(professional ? 'office.buildingDescription' : 'condo.new.description', { rental: $t(professional ? 'office.landlordTitle' : 'sci.owner.new.title') })" icon="mdi-plus" :to="hoaid ? '/hoa/' + hoaid + '/create' : '/user/create/condominium'" :action="$t('form.create')" />
+      <LinkCard data-tour="new-sci" v-if="isOwner || !hoaid" :title="$t(professional ? 'office.companyTitle' : 'sci.new.title')" :text="$t(professional ? 'office.companyDescription' : 'sci.new.description')" icon="mdi-plus" :to="hoaid ? '/hoa/' + hoaid + '/create-sci' : '/user/create/sci'" :action="$t('form.create')" />
+      <LinkCard data-tour="new-owner" v-if="isOwner || !hoaid" :title="$t(professional ? 'office.landlordTitle' : 'sci.owner.new.title')" :text="$t(professional ? 'office.landlordDescription' : 'sci.owner.new.description')" icon="mdi-plus" :to="(hoaid ? '/hoa/' + hoaid + '/create-owner' : '/user/create/owner')" :action="$t('form.create')" />
     </div>
 
     <template v-if="tab === 'structures' && visibleArchives.length > 0">
       <h4 class="text-headline-small mt-8 mb-2">{{ $t('books.archived') }}</h4>
       <v-list>
-        <v-list-item v-for="condo in visibleArchives" :key="condo._id" :title="condo.name" :subtitle="getEntityLabel($t, condo)">
+        <v-list-item v-for="condo in visibleArchives" :key="condo._id" :title="condo.name" :subtitle="entityLabel(condo)">
           <template v-slot:append>
             <v-btn v-if="authStore.status.isAdmin" variant="text" :to="'/condominium/' + condo._id">{{ $t('form.view') }}</v-btn>
             <v-btn v-if="isOwner" variant="text" color="primary" @click="restore(condo)">{{ $t('books.restore') }}</v-btn>
@@ -77,13 +77,14 @@ export default {
       return this.shown.filter(c => c.archived)
     },
     typeFilter () {
-      const types = [...new Set(this.allStructures.map(c => getEntityLabel(this.$t, c)))]
+      const types = [...new Set(this.allStructures.map(c => this.entityLabel(c)))]
       return types.length < 2 ? [] : [{
         key: 'type', label: this.$t('home.structureType'),
         items: types.map(label => ({ label, value: label })),
-        test: (c, value) => getEntityLabel(this.$t, c) === value
+        test: (c, value) => this.entityLabel(c) === value
       }]
     },
+    professional () { return this.hoa?.profile === 'professional' },
     hoaid () {
       return this.hoa?._id
     },
@@ -94,9 +95,9 @@ export default {
   },
   methods: {
     structureTexts (c) {
-      return [c.name, getEntityLabel(this.$t, c), c.siren, c.company?.siren, c.archived ? this.$t('books.archived') : '']
+      return [c.name, this.entityLabel(c), c.siren, c.company?.siren, c.archived ? this.$t('books.archived') : '']
     },
-    getEntityLabel,
+    entityLabel (row) { return getEntityLabel(this.$t, row, this.professional) },
     getIcon: getEntityIcon,
     async loadArchives () {
       if (this.isOwner || this.authStore.status.isAdmin) {

@@ -2533,6 +2533,12 @@ try {
     const created = await call('POST', base + '/sci', { name: 'SCI du Parc', company: { regime: 'is', siren: '732829320', capital: 1000, manager: 'Camille Test', address }, exercise: { fromdate: YEAR + '-01-01' }, associates: [{ firstname: 'Camille', lastname: 'Test', email: 'manager@example.com', shares: 100 }] });
     const property = await call('POST', '/condominium/' + created._id + '/sci/property', { label: 'Appartement', type: 'dwelling' });
     await user.go(base + '/dashboard');
+    await user.expect('Nouveau dossier bailleur');
+    await user.expect('Nouveau dossier SCI');
+    await user.go(base + '/create-owner');
+    await user.expect('Nom du dossier bailleur');
+    await user.expect('Adresse du bailleur');
+    await user.go(base + '/dashboard');
     await user.press('Équipe');
     await user.press('Inviter un collaborateur');
     await user.fill('E-mail du collaborateur', 'commercial@example.org');
@@ -2648,7 +2654,7 @@ try {
     await user.fill('Adresse permanente', 'agence-du-parc');
     await user.fill('E-mail public', 'contact@example.org');
     await user.fill('Présentation', 'Découvrez notre sélection de logements à Strasbourg.');
-    await user.page.click('.v-checkbox input');
+    await user.page.click('input[name="site-enabled"]');
     await user.press('Enregistrer la vitrine');
     await user.expect('Annonces de la vitrine');
     await user.pick('Bien à présenter', 'Appartement du Parc');

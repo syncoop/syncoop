@@ -16,7 +16,7 @@
         <tr v-for="entity in entities" :key="entity._id">
           <td>
             <router-link :to="'/condominium/' + entity._id + '/dashboard'">{{ entity.name }}</router-link>
-            <div class="text-medium-emphasis">{{ getEntityLabel($t, entity) }}</div>
+            <div class="text-medium-emphasis">{{ getEntityLabel($t, entity, organisation?.profile === 'professional') }}</div>
           </td>
           <td class="text-right text-no-wrap" :class="{ 'text-red': getBalance(entity) < 0 }">{{ formatAmount(getBalance(entity)) }} €</td>
           <td class="text-right text-no-wrap">
@@ -50,6 +50,7 @@ import { getSuggestionLink } from '@/utils/suggestions'
 /** Everything the association manages, on a single page. */
 export default {
   name: 'Overview',
+  inject: { organisation: { default: null } },
   props: {
     hoaid: { type: String, required: true }
   },

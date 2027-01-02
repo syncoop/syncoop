@@ -6,6 +6,8 @@ Les pages françaises commencent sous `/fr/`. Le contenu des dix fiches se trouv
 
 La page `/fr/` regroupe les cinq profils et les galeries de captures. Caddy et Vite redirigent définitivement `/fr/demonstration/` vers `/fr/`. Les ancres `#copro`, `#sci`, `#location`, `#mandataire` et `#agence` restent valables pour les anciens favoris.
 
+Les parcours professionnels s’appuient sur les mêmes composants que le logiciel. **Recherche acquéreur** et **Vente et offre** illustrent les critères, la visite et la proposition d’Inès. **Boîte de réception** montre une demande de seconde visite et une réponse. Le dossier locatif de Chloé reste accessible dans la démo agence. L’activation d’un fournisseur, l’envoi d’e-mails et la signature ne sont pas simulés comme des opérations réelles.
+
 ## Mettre à jour les captures
 
 Depuis la racine du dépôt, après installation des dépendances du client et du serveur, lancer les commandes suivantes.
@@ -13,9 +15,16 @@ Depuis la racine du dépôt, après installation des dépendances du client et d
 ```sh
 node server/scripts/test-browser.js client/public/visuels/fr captures
 node server/scripts/test-browser.js client/public/visuels/fr guides
+export VITE_API_BASE=/api VITE_DEMO_ENABLED=true
 npm --prefix client run build
+node server/scripts/test-demo.js --agency-screens
+node server/scripts/test-demo.js --agent-screens
+npm --prefix client run build
+node server/scripts/test-demo.js
 node server/scripts/test-public-pages.js
 ```
+
+Sous PowerShell, remplacer la ligne `export` par `$env:VITE_API_BASE='/api'` et `$env:VITE_DEMO_ENABLED='true'` sur deux lignes. Le serveur de test intercepte les données fictives sous `/api/demo/`. La deuxième compilation intègre les nouvelles images dans la galerie.
 
 Les deux premières commandes utilisent Puppeteer sur une base temporaire. La première renouvelle les vues générales, la seconde génère les douze vues détaillées, dont le tableau des versements et la fiche de visite. Le schéma d’auto-hébergement se trouve dans `client/public/visuels/fr/installation.svg`. Vérifier visuellement les images avant publication. Ne jamais utiliser un compte ou un export de production pour illustrer ces pages.
 

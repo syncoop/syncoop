@@ -42,6 +42,33 @@ try {
     console.log(profile, pages.length, 'example views');
     await page.waitForSelector('.demo-banner', { timeout: 3000 });
     assert.equal(await page.$eval('.demo-banner select', select => select.value), profile);
+    if (['agence', 'mandataire'].includes(profile)) {
+      const choose = async label => {
+        await page.waitForFunction(label => [...document.querySelectorAll('button')].some(b => b.textContent.trim() === label), {}, label);
+        await page.evaluate(label => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === label).click(), label);
+      };
+      const example = async (label, text, view) => {
+        await choose(label);
+        await page.waitForFunction(text => document.body.innerText.includes(text), {}, text);
+        if (capture && view) {
+          await new Promise(resolve => setTimeout(resolve, 600));
+          await page.screenshot({ path: path.resolve(import.meta.dirname, '../../client/public/visuels/fr/' + profile + '-' + view + '.webp'), quality: 90 });
+        }
+      };
+      await example('Recherche acquéreur', 'Achat à Strasbourg');
+      await example('Vente et offre', 'Trois pièces avec balcon');
+      await choose('Suivi commercial');
+      await page.waitForSelector('.v-dialog .v-card', { visible: true });
+      await page.waitForFunction(() => document.querySelector('.v-dialog')?.innerText.includes('268'));
+      if (capture) {
+        await new Promise(resolve => setTimeout(resolve, 600));
+        await page.screenshot({ path: path.resolve(import.meta.dirname, '../../client/public/visuels/fr/' + profile + '-sale.webp'), quality: 90 });
+      }
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.v-dialog', { hidden: true });
+      if (profile === 'agence') await example('Boîte de réception', 'Peut-on revoir le bien', 'inbox');
+      await choose(profile === 'agence' ? 'Gestion locative' : 'Mise en location');
+    }
     if (profile === 'mandataire') {
       await page.waitForFunction(() => document.body.innerText.includes('Maison avec jardin'), { timeout: 5000 });
       const panel = await page.$('.v-card:has(.v-tabs)');

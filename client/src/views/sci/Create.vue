@@ -1,9 +1,9 @@
 <template>
   <v-form class="w-100" @submit.prevent="$validated($event, onSubmit)">
     <v-card>
-      <v-card-title>{{ $t(isOwner ? 'sci.owner.new.title' : 'sci.new.title') }}</v-card-title>
+      <v-card-title>{{ $t(titleKey) }}</v-card-title>
       <v-card-text>
-        <v-alert v-if="isOwner" type="info" variant="tonal" density="compact" class="mb-4">{{ $t('sci.owner.help') }}</v-alert>
+        <v-alert v-if="isOwner" type="info" variant="tonal" density="compact" class="mb-4">{{ $t(professional ? 'office.landlordHelp' : 'sci.owner.help') }}</v-alert>
         <v-text-field v-model="form.name" :label="nameLabel" :rules="$rules('required', nameLabel)" :disabled="sending"></v-text-field>
         <template v-if="source">
           <v-alert v-if="sourceError" type="error">{{ $t('error.codes.link_refused') }}</v-alert>
@@ -36,7 +36,7 @@
           <template #actions="{ person }">
             <v-checkbox-btn v-if="!isOwner" :model-value="managerPerson === person" :label="$t('sci.manager')"
               :disabled="sending" @update:model-value="managerPerson = $event ? person : null" />
-            <v-btn v-if="!person.email" type="button" variant="text" color="primary" size="small" prepend-icon="mdi-account-check-outline"
+            <v-btn v-if="!professional && !person.email" type="button" variant="text" color="primary" size="small" prepend-icon="mdi-account-check-outline"
               :disabled="sending || loadingProfile" @click="useProfile(person)">{{ $t('sci.owner.me') }}</v-btn>
           </template>
         </PeopleFields>
@@ -45,12 +45,12 @@
         <v-text-field v-else-if="managerIndex < 0" v-model="form.company.manager" :label="$t('sci.manager')" :disabled="sending" />
 
         <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-2">
-          <span class="text-medium-emphasis">{{ $t(isOwner ? 'sci.owner.address' : 'sci.address') }}</span>
-          <ProfileAddress :disabled="sending" @load="form.company.address = $event" />
+          <span class="text-medium-emphasis">{{ $t(isOwner && professional ? 'office.landlordAddress' : isOwner ? 'sci.owner.address' : 'sci.address') }}</span>
+          <ProfileAddress v-if="!professional" :disabled="sending" @load="form.company.address = $event" />
         </div>
         <Address :address="form.company.address" :sending="sending" :optional="!!($route.params.hoaid || selected)" />
         <OrganisationTarget v-if="!$route.params.hoaid" ref="target" :agreement="$t(isOwner ? 'legal.accept_processing_owner' : 'legal.accept_processing_sci')"
-          :disabled="sending" @ready="ready = true" @selected="selected = $event" />
+          :disabled="sending" @ready="ready = true" @selected="selectTarget" />
         <v-switch v-if="!isOwner" v-model="reference" :label="$t('docs.after_articles')" hide-details density="compact" />
       </v-card-text>
       <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -74,6 +74,7 @@ import UIService from '@/services/UIService'
 
 export default {
   name: 'SCICreate',
+  inject: { organisation: { default: null } },
   components: {
     Address,
     OrganisationTarget,
@@ -97,10 +98,18 @@ export default {
     annexes: [],
     ready: false,
     selected: undefined,
+    targetProfile: null,
     reference: false,
     sending: false
   }),
   computed: {
+    professional () {
+      return (this.organisation?.profile || this.targetProfile) === 'professional'
+    },
+    titleKey () {
+      if (this.professional) return this.isOwner ? 'office.landlordTitle' : 'office.companyTitle'
+      return this.isOwner ? 'sci.owner.new.title' : 'sci.new.title'
+    },
     managerIndex () {
       return this.form.associates.indexOf(this.managerPerson)
     },
@@ -112,6 +121,7 @@ export default {
       return new Intl.ListFormat('fr').format(this.form.associates.map(({ firstname, lastname }) => [firstname, lastname].filter(Boolean).join(' ').trim()).filter(Boolean))
     },
     nameLabel () {
+      if (this.professional && this.isOwner) return this.$t('office.landlordName')
       return this.$t(this.isOwner ? 'sci.owner.name' : 'sci.name')
     },
     columns () {
@@ -140,6 +150,10 @@ export default {
     }
   },
   methods: {
+    selectTarget (id, profile) {
+      this.selected = id
+      this.targetProfile = profile
+    },
     async loadLots () {
       const { source, lots } = this.$route.query
       this.source = source

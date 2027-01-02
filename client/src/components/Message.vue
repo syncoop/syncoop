@@ -27,12 +27,14 @@
             <v-btn v-if="mine(row)" variant="text" size="x-small" icon="mdi-delete-outline" :disabled="busy" :aria-label="$t('form.delete.title')" @click="remove(row)" />
           </div>
           <p class="py-1" style="white-space: pre-wrap">{{ row.text }}</p>
+          <v-btn v-if="row.attachment" variant="text" size="small" prepend-icon="mdi-download" @click="api.messageAttachment(row).catch(UIService.showRestError)">{{ $t('message.file') }}</v-btn>
         </article>
       </div>
       <form v-if="canReply" class="mt-4" @submit.prevent="reply">
         <v-textarea v-model="draft" :disabled="sending" rows="2" auto-grow max-rows="8" variant="outlined"
           :label="peer ? $t('message.reply') + ' · ' + peerName : $t('message.replyAll')" hide-details
           @keydown.ctrl.enter.prevent="reply" @keydown.meta.enter.prevent="reply" />
+        <v-file-input v-model="file" density="compact" class="mt-2" :disabled="sending" accept="image/jpeg,application/pdf" hide-details :label="$t('message.file')" />
         <div class="d-flex justify-end mt-2">
           <v-btn color="primary" type="submit" prepend-icon="mdi-send-outline" :disabled="busy || !draft.trim()" :loading="sending">
             {{ peer ? $t('message.reply') : $t('message.replyAll') }}
@@ -67,6 +69,7 @@ const rows = ref([])
 const more = ref(false)
 const busy = ref(false)
 const sending = ref(false)
+const file = ref()
 const draft = ref('')
 const direct = ref()
 const canParticipate = ref(false)
@@ -101,7 +104,8 @@ async function reply () {
   if (busy.value || !canReply.value || !draft.value.trim()) return
   sending.value = busy.value = true
   try {
-    await api.sendMessage(props.condo, { thread: props.thread, text: draft.value.trim() }, peer.value)
+    await api.sendMessage(props.condo, { thread: props.thread, text: draft.value.trim() }, peer.value, file.value)
+    file.value = null
     draft.value = ''
     await load()
   } catch (error) {

@@ -94,6 +94,60 @@ describe('Agency', () => {
     expect((await read('?service=syndic')).status).to.equal(404);
   });
 
+  it('follows enquiries, converts once and confirms filtered alerts', async () => {
+    const { default: container } = await import('../../container.js');
+    const { sendSiteAlerts } = await import('../../services/agencySite.js');
+    const mail = container.get('externalcontact');
+    const original = mail.sendAgencyNotice;
+    const sent = [];
+    mail.sendAgencyNotice = async (email, values) => { sent.push({ email, ...values }); return true; };
+    try {
+      const slug = 'alerts-' + condo;
+      const url = '/agence/' + slug;
+      const root = '/hoa/' + c.hoa._id + '/office/site';
+      const edit = (body, path = '') => api('POST', root + path, { token: c.admin.token, body });
+      const contact = (body, path = '') => api('POST', url + path, { body });
+      const site = { enabled: true, alerts: true, slug, name: 'Agency', color: '#315840', email: 'info@example.org', team: 'Alice', fees: 'Barème' };
+      expect((await edit({ site })).status).to.equal(200);
+      const email = 'visitor@example.org';
+      expect((await contact({ name: 'Visitor', email, text: 'Projet', city: 'Paris', area: 60 }, '?service=gestion')).status).to.equal(204);
+      const key = (await api('GET', root + '/messages', { token: c.admin.token })).data[0]._id;
+      const change = data => edit({ key, ...data }, '/messages');
+      expect((await change({ state: 'done' })).status).to.equal(200);
+      expect((await change({ text: 'Réponse' })).status).to.equal(200);
+      const reply = sent.pop().link.split('#reply=')[1];
+      expect((await contact({ reply, text: 'Merci' })).status).to.equal(204);
+      expect((await contact({ reply, text: 'Bis' })).status).to.equal(400);
+      expect((await change({ condo })).status).to.equal(200);
+      expect((await change({ condo })).status).to.equal(400);
+      expect((await call()).data.rows.some(r => r.origin === 'Vitrine')).to.equal(true);
+      expect((await contact({ alert: 'subscribe', email }, '?type=rent&city=paris&rooms=2&budget=900')).status).to.equal(204);
+      const confirmation = sent.pop().link.split('#confirm=')[1];
+      expect((await contact({ alert: 'confirm', key: confirmation })).status).to.equal(204);
+      await post('listing', { condo, label: 'Private', property: c.property._id, rent: 85000 });
+      const record = (await call()).data.rows.find(r => r.kind === 'listing')._id;
+      const advert = { title: 'T2 Paris', city: 'Paris', rooms: 2, transaction: 'rent', price: 85000, description: 'Au calme' };
+      expect((await edit({ record, advert })).status).to.equal(200);
+      expect((await api('GET', url + '?type=rent&rooms=3')).data).not.to.include(advert.title);
+      expect((await api('GET', url + '?sitemap=xml')).data).to.include('?bien=');
+      await sendSiteAlerts(container);
+      await sendSiteAlerts(container);
+      expect(sent).to.have.length(1);
+      expect((await contact({ alert: 'stop', key: sent[0].stop.split('#stop=')[1] })).status).to.equal(204);
+    } finally { mail.sendAgencyNotice = original; }
+  });
+
+  it('tracks custody of a property key set and rejects stale updates', async () => {
+    const path = '/keys/' + (await call()).data.rows.find(r => r.kind === 'mandate')._id;
+    const move = (action, version) => call({ tag: 'K-1', action, holder: 'Lou', version }, path);
+    expect((await move('receive', 0)).data[0].state).to.equal('office');
+    expect((await move('lend', 0)).status).to.equal(400);
+    expect((await move('lend', 1)).data[0].state).to.equal('loan');
+    expect((await move('return', 2)).status).to.equal(400);
+    expect((await move('recover', 2)).status).to.equal(200);
+    expect((await move('return', 3)).data[0].events).to.have.length(4);
+  });
+
   it('publishes only selected active rentals on an opt-in agency site', async () => {
     const url = '/agence/parc-' + condo;
     const site = { enabled: false, slug: url.split('/').pop(), name: 'Agence du Parc', color: '#315840', email: 'info@example.org' };
@@ -796,7 +850,16 @@ describe('Agency', () => {
       expect((await website({ record: sale, advert })).status).to.equal(200);
       expect(await readSite()).to.include('Vente Paris').and.not.include('/ mois');
       await run('visit', { date, target: sale, note: 'Visited' }, 200, lead);
-      expect((await call(undefined, '/trade/' + lead + '/visit/1')).status).to.equal(200);
+      const path = '/trade/' + lead + '/visit/1';
+      expect((await call(undefined, path)).status).to.equal(200);
+      const signature = await call({ action: 'signature' }, path);
+      expect(signature.status, JSON.stringify(signature.data)).to.equal(200);
+      expect((await call({ action: 'signature' }, path)).data.document).to.equal(signature.data.document);
+      const report = { action: 'report', contact: seller, text: 'Retour de visite' };
+      expect((await call(report, path)).status).to.equal(400);
+      await context.db.collection('agencyrecords').updateOne({ _id: new ObjectId(seller) }, { $set: { reader: String(c.admin._id) } });
+      expect((await call(report, path)).status).to.equal(200);
+      expect((await call(report, path)).status).to.equal(400);
       await run('tariff', { rate: 500, upperRate: 300, threshold: 10000000 });
       const ad = { title: 'Sale', description: 'Flat', postalCode: '75001', amount, commission: 800000, payer: 'seller' };
       await run('publish', { ...ad, transaction: 'rent' }, 400);

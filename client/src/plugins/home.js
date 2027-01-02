@@ -35,18 +35,18 @@ export const en = {
     no_notification: 'No notification.',
     calm: 'All is well, breathe.',
     read_all: 'Mark all as read',
-    title: 'Manage your property portfolio',
+    title: 'Real estate management for France',
     agent: {
       title: 'For independent real estate agents',
-      text: 'Follow each property from the first conversation with its owner through to signing.',
-      features: ['Contacts and prospect follow-up', 'Mandates and sales milestones', 'Rental listing distribution', 'Online viewing bookings', 'Application and offer tracking']
+      text: 'Track buyers, viewings and offers across your assigned portfolio.',
+      features: ['Lead criteria and matching properties', 'Viewing records and follow-ups', 'Sales mandates, offers and commissions', 'Rental listings and applications', 'Handoffs to your network']
     },
     agency: {
       title: 'For property agencies',
-      text: 'Choose condominium management, rental management or letting for your team.',
-      features: ['Shared portfolios, calendar and client messages', 'Contact import from Excel or CSV', 'Listings, applications and viewings', 'Management mandates and PDF statements', 'French management contract drafts for meeting notices', 'Fee tracking and manual transfer confirmation']
+      text: 'Bring sales, letting, rental management and condominium management together. Choose the activities your team needs.',
+      features: ['Team roles and property portfolios', 'Branded website, enquiries and alerts', 'Client portal and shared inbox', 'Viewing bookings and applications', 'Sales, mandates and fee tracking', 'Owner statements and bank reconciliation']
     },
-    catchMsg: 'Accounts, assemblies, rents, letters and taxes in one place, with the French rules built in. For volunteers, families and professionals who like transparency. Freely.',
+    catchMsg: 'From a first rental to a portfolio of buildings, manage leases, accounts, assemblies and sales with open-source software built for France.',
     explore: 'Discover Syncoop',
     action_button: 'Create an account',
     login_button: 'Sign in',
@@ -101,7 +101,7 @@ export const en = {
       assistant: { title: 'AI assistants', text: 'Connect your AI assistant: it reads what you can read, and can prepare a task or an expense if you accept it. It never pays or votes.' },
       phone: { title: 'On a phone', text: 'Everything also works on a small screen, and the site can be installed like an application.' }
     },
-    optional: 'The external services (bank connection, letters, card payments, electronic invoices, artificial intelligence) are optional: everything can be done without them. Some depend on the settings of this site.',
+    optional: 'Choose modules for your work. Banking, signatures, listing distribution, CRM and AI assistants depend on your setup. Self-hosting is free. External providers may charge fees.',
     values_title: 'Our principles',
     values: {
       freedom: { title: 'Free software', text: 'Open source, with the AGPL license. Export your data, leave when you want, or host your own instance.' },
@@ -113,7 +113,7 @@ export const en = {
     start_text: 'Create your account, then your first condominium, SCI or rental. The help shows the steps.'
   },
   about: {
-    text: 'Syncoop is free software for managing French condominiums, property companies (SCI) and furnished or unfurnished rentals. Agencies can combine condominium management, rental management and letting, assign portfolios and share management statements through a client portal.',
+    text: 'Syncoop is free software for managing French condominiums, property companies (SCI) and furnished or unfurnished rentals. Agencies and agents can follow prospects, viewings, sales and commissions. Teams can also manage rentals and condominiums, publish a branded website and communicate through a client portal.',
     license: 'Its source code is open, with the AGPL license: anybody can read it, improve it and host it.',
     limits: 'It prepares the accounts, the documents and the figures of the declarations, but does not replace the advice of an accountant or a lawyer.',
     name: {
@@ -126,7 +126,7 @@ export const en = {
     title: 'A short syncope', text: 'This page does not exist, or not anymore. Nothing is lost: your data is fine.', back: 'Come round on the home page'
   },
   help: {
-    intro: 'The main steps, for a condominium, an SCI or rentals in your own name.',
+    intro: 'Get started with a condominium, SCI or rental, then explore questions for landlords, agencies and agents.',
     condo: 'Condominium',
     sci: 'SCI',
     owner: 'Rentals in your own name',
@@ -189,18 +189,18 @@ export const fr = {
     no_notification: 'Aucune notification.',
     calm: 'Tout va bien, respirez.',
     read_all: 'Tout marquer comme lu',
-    title: 'Gérez votre portefeuille immobilier',
+    title: 'La gestion immobilière en logiciel libre',
     agent: {
       title: 'Pour les mandataires immobiliers',
-      text: 'Suivez chaque bien du premier échange avec le propriétaire jusqu’à la signature.',
-      features: ['Contacts et suivi des prospects', 'Mandats et étapes de la vente', 'Diffusion des annonces de location', 'Réservation de visites en ligne', 'Suivi des candidatures et des offres']
+      text: 'Retrouvez les biens qui correspondent à chaque recherche et suivez les offres avec votre réseau.',
+      features: ['Contacts, critères et biens compatibles', 'Rendez-vous et bons de visite', 'Mandats de vente, offres et commissions', 'Annonces locatives et candidatures', 'Transmission des dossiers au réseau']
     },
     agency: {
       title: 'Pour les agences',
-      text: 'Activez les activités de votre équipe parmi le syndic, la gestion locative et la mise en location.',
-      features: ['Portefeuilles, agenda partagé et messagerie client', 'Import des contacts depuis Excel ou CSV', 'Annonces, candidatures et visites', 'Mandats de gestion et comptes rendus PDF', 'Projets de contrat de syndic à joindre aux convocations d’AG', 'Suivi des honoraires et confirmation manuelle des reversements']
+      text: 'Transaction, location, gestion locative, syndic… Choisissez les activités de votre agence.',
+      features: ['Équipe, rôles et portefeuilles', 'Site vitrine, demandes et alertes', 'Messagerie et portail client', 'Visites en ligne et candidatures', 'Ventes, mandats et honoraires', 'Comptes rendus et rapprochement bancaire']
     },
-    catchMsg: 'Comptes, assemblées, loyers, courriers et fiscalité au même endroit, avec les règles françaises intégrées. Pour les bénévoles, les familles et les professionnels qui aiment la transparence. Libre et gratuit.',
+    catchMsg: 'Du premier logement à la gestion d’un parc immobilier, suivez vos locations, vos comptes, vos assemblées et vos ventes. Syncoop s’adapte aux pratiques françaises.',
     explore: 'Découvrir Syncoop',
     action_button: 'Créer un compte',
     login_button: 'Se connecter',
@@ -255,7 +255,7 @@ export const fr = {
       assistant: { title: 'Assistants IA', text: 'Connectez votre assistant IA : il lit ce que vous pouvez lire, et peut préparer une tâche ou une dépense si vous l\'acceptez. Il ne paie et ne vote jamais.' },
       phone: { title: 'Sur téléphone', text: 'Tout fonctionne aussi sur un petit écran, et le site peut s\'installer comme une application.' }
     },
-    optional: 'Les services externes (connexion bancaire, courrier, paiement par carte, factures électroniques, intelligence artificielle) sont facultatifs : tout peut se faire sans eux. Certains dépendent des réglages de ce site.',
+    optional: 'Activez les modules utiles à votre activité. Banque, signature, diffusion, CRM et assistants IA dépendent des services configurés. L’auto-hébergement est gratuit. Les services tiers peuvent être payants.',
     values_title: 'Nos principes',
     values: {
       freedom: { title: 'Logiciel libre', text: 'Open source, sous licence AGPL. Exportez vos données, partez quand vous voulez, ou hébergez votre propre instance.' },
@@ -267,7 +267,7 @@ export const fr = {
     start_text: 'Créez votre compte, puis votre première copropriété, SCI ou location. L\'aide montre les étapes.'
   },
   about: {
-    text: 'Syncoop est un logiciel libre de gestion des copropriétés, des SCI à l’IR ou à l’IS et des locations en nom propre, meublées ou vides. Les agences peuvent combiner syndic, gestion locative et mise en location, répartir les portefeuilles et partager les comptes rendus de gestion dans un portail client.',
+    text: 'Syncoop est un logiciel libre de gestion des copropriétés, des SCI à l’IR ou à l’IS et des locations en nom propre, meublées ou vides. Les agences et les mandataires suivent les prospects, les visites, les ventes et les commissions. Les équipes peuvent aussi gérer les locations et les copropriétés, publier une vitrine et échanger avec leurs clients depuis le portail.',
     license: 'Son code source est ouvert, sous licence AGPL : chacun peut le lire, l\'améliorer et l\'héberger.',
     limits: 'Il prépare les comptes, les documents et les montants des déclarations, mais ne remplace pas les conseils d\'un comptable ou d\'un avocat.',
     name: {
@@ -280,7 +280,7 @@ export const fr = {
     title: 'Petite syncope', text: 'Cette page n\'existe pas, ou plus. Rien n\'est perdu : vos données vont bien.', back: 'Revenir à soi, sur l\'accueil'
   },
   help: {
-    intro: 'Les principales étapes, pour une copropriété, une SCI ou des locations en nom propre.',
+    intro: 'Démarrer en copropriété, en SCI ou en location, puis retrouver les questions des bailleurs, agences et mandataires.',
     condo: 'Copropriété',
     sci: 'SCI',
     owner: 'Locations en nom propre',

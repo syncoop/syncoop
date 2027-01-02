@@ -4,6 +4,12 @@
 
 Pour une agence ayant activé la mise en location, la gestion locative ou la transaction, **Espace commercial** remplace **Espace agence**. Le journal des mandants, les mandats locatifs et les interventions se trouvent dans **Gestion locative**. Les autres organisations conservent leur navigation habituelle.
 
+### Dossiers du portefeuille
+
+Le tableau de bord d’une organisation professionnelle distingue **Dossiers gérés** et **Biens gérés**. Choisir **Nouveau dossier bailleur** pour une personne physique ou une indivision, **Nouveau dossier SCI** pour une société civile immobilière et la création d’une copropriété pour un mandat de syndic. Le nom du dossier sert au classement interne. Saisir l’identité et l’adresse du bailleur pour les documents destinés aux locataires. Le dossier et le mandat sont distincts. La création d’un dossier ne vaut pas signature d’un mandat.
+
+Le parcours d’un bailleur particulier conserve l’intitulé **Location en nom propre**. Le changement de vocabulaire pour les agences ne modifie ni le régime fiscal, ni la propriété des biens, ni les permissions.
+
 ### Équipe
 
 Le propriétaire choisit **Équipe → Inviter un collaborateur**, renseigne son adresse, son métier et ses dossiers. Le commercial salarié suit ses fiches sans accès à la comptabilité. Le mandataire indépendant doit également disposer d’une habilitation datée. Une invitation pour la même adresse remplace le code précédent.
@@ -37,11 +43,30 @@ Dans **Personnaliser les pages de services**, saisir les textes pour la vente, l
 
 Sélectionner un bien dans **Annonces de la vitrine**, rédiger le titre et le descriptif publics et ajouter éventuellement une photo. Les notes internes restent privées. Pour une location, cocher les liens de visite et de candidature à afficher si ces services sont ouverts. Contrôler les informations et les mentions à publier avant de cocher **Activer le site vitrine de cette agence** et d’enregistrer.
 
+### Rechercher un bien et recevoir des alertes
+
+Dans **Site vitrine**, renseigner si nécessaire la présentation publique de l’équipe, le barème et les mentions légales. La présentation est un texte libre. Les collaborateurs et leurs coordonnées privées ne sont jamais publiés automatiquement. Le plan XML se trouve à `/agence/identifiant?sitemap=xml`. Les fiches portent un titre, une description, une URL canonique et des métadonnées Open Graph.
+
+Dans **Acheter** ou **Louer**, filtrer par commune, budget en euros, surface et nombre de pièces minimum. Appliquer les filtres avant de demander une alerte. Si l’agence active cette option, un visiteur peut enregistrer sa recherche par e-mail. Le lien de confirmation expire sous 24 h. Une recherche confirmée dure six mois. Le traitement `jobs/agencyNotices.js` vérifie les fiches publiques disponibles et propose au plus un nouveau bien par recherche et par passage. Chaque alerte contient un lien de désabonnement. La vente et la location restent distinctes.
+
 ### Boîte de réception
 
-Le formulaire **Contact** demande le nom, l’adresse e-mail et le message. Le téléphone est facultatif. La demande reprend le service ou la fiche consultée. Le propriétaire de l’organisation reçoit une notification selon ses préférences de messagerie. Dans **Boîte de réception → Vitrine**, lui seul peut consulter les demandes, répondre par sa messagerie électronique ou supprimer une demande. Les coordonnées sont déclaratives, même en cas de connexion. La désactivation de la vitrine coupe les nouveaux envois et conserve les messages reçus.
+- **Vitrine** reçoit les demandes générales, les demandes liées à une fiche et les projets d’estimation, de gestion ou de syndic. Nom, e-mail et message sont obligatoires. La commune, la surface, le type de bien, l’occupation ou le nombre de lots précisent le projet selon le service. Les coordonnées sont déclaratives. Le propriétaire reçoit une notification suivant ses préférences.
+- Le propriétaire peut rechercher une demande par contact, texte, statut ou responsable, la confier à un gestionnaire habilité, la convertir une fois en prospect dans un dossier ou la supprimer. Un gestionnaire voit les demandes qui lui sont affectées. Les statuts sont **Non lu**, **Lu**, **Traité** et **Archivé**. Une nouvelle réponse remet le fil en non lu. Une conversion réutilise le contact du dossier si son adresse existe déjà.
+- **Tous les biens** regroupe les messages collectifs des biens autorisés et les échanges privés auxquels le lecteur participe. Filtrer par bien ou rechercher dans les objets, noms et messages. Le menu de chaque conversation permet de la marquer comme lue, non lue, traitée ou archivée pour son propre compte. Une nouvelle réponse reçue rouvre le fil. Les messages des biens acceptent un PDF ou un JPEG de 5 Mo maximum accessible aux seuls lecteurs du message. **Répondre à tous** nécessite le droit de diffusion. **Écrire en privé** ouvre un échange distinct avec l’auteur du dernier message collectif.
+- **Portail client** regroupe les échanges par contact dans les dossiers autorisés. Répondre sur le portail, demander un justificatif ou ouvrir celui reçu. Les pièces ne sont jamais reprises dans les fiches publiques.
 
-**Tous les biens** regroupe les messages collectifs des biens autorisés et les échanges privés auxquels le lecteur participe. Chaque ligne présente le dernier message et le nombre de messages du fil. Ouvrir la conversation pour consulter son historique et répondre sur place. **Répondre à tous** nécessite le droit de diffusion. **Écrire en privé** ouvre un échange distinct avec l’auteur du dernier message collectif. Les contacts de la vitrine reçoivent une réponse par e-mail via votre logiciel de messagerie. L’outil MCP `agency_inbox` applique les mêmes permissions. `message_conversation` lit un fil par pages de 30 messages.
+Pour une réponse de vitrine, vérifier l’adresse et le contenu avant envoi. Un PDF ou JPEG peut être joint au courriel. Le fil conserve le nom de la pièce envoyée. La réponse part via le serveur SMTP configuré. Le dernier lien envoyé permet une réponse pendant 30 jours, une seule fois. Désactiver la vitrine coupe les réponses publiques et conserve les messages. Les outils MCP `agency_inbox` et `message_conversation` respectent les permissions du lecteur.
+
+### Passerelle de réponses par e-mail
+
+Le module facultatif **Inbound email · Syncoop** ajoute une adresse de réponse propre au dernier envoi. Il ne relève aucune boîte IMAP. Configurer dans l’administration un domaine de réception et un secret aléatoire de 32 à 128 caractères. Configurer chez le prestataire la réception de `reply+…@domaine` puis la transmission HTTPS vers `/api/agency-replies` avec `Authorization: Bearer <secret>` et un corps JSON.
+
+```json
+{"to":"reply+<identifiant>@reponses.exemple.fr","from":"visiteur@example.org","text":"Samedi à 10 h me convient."}
+```
+
+La passerelle doit vérifier l’expéditeur, conserver l’adresse destinataire complète et extraire au plus 3 000 caractères de texte sans citation. Syncoop vérifie l’adresse du contact, le domaine, la durée de validité et l’identifiant avant d’ajouter la réponse. Les pièces entrantes de la passerelle ne sont pas importées. Utiliser le portail pour les justificatifs. Tester d’abord sur un domaine de démonstration.
 
 ### Protection des formulaires publics
 
@@ -126,6 +151,14 @@ Dans les paramètres de l’agence, activer les traitements souhaités. Les quat
 - Pour chaque mois clôturé, un avis avec accès au compte rendu est déposé une seule fois sur le portail du mandant déjà invité et connecté. Si la clôture est tardive, relancer le mois concerné. Aucun courriel ne part de ce traitement.
 
 Aucune clôture, facture ou opération bancaire n’est déclenchée par le traitement planifié.
+
+### Clés, visites et comptes rendus
+
+Dans un mandat de gestion, une annonce ou une vente rattachée à un bien, ouvrir **Registre des clés**. Identifier chaque trousseau par un repère neutre. Ne jamais saisir de code d’accès. Enregistrer la réception, le prêt, le retour du prêt puis la restitution. Le registre est commun aux fiches du même bien et conserve la chronologie. Les outils MCP `agency_keys` et `agency_keys_record` consultent le registre et enregistrent les mouvements confirmés. Un prêt en cours doit revenir à l’agence avant restitution.
+
+Dans le **Suivi commercial** du prospect, enregistrer une visite effectuée. **Document et signature** crée une fois le PDF dans les documents réservés aux gestionnaires puis ouvre le parcours de signature existant. Vérifier le contenu, le signataire et le fournisseur avant envoi. Le PDF inclut la note de visite. Pour le propriétaire, rédiger séparément le compte rendu. L’envoi se fait sur le portail lié au vendeur ou au bailleur du mandat applicable le jour de la visite. La note interne ne part pas automatiquement.
+
+Le rapprochement des critères d’un prospect avec les biens du dossier reste interne. Les alertes publiques reposent sur une recherche confirmée par le visiteur. Créer un prospect ne l’inscrit à aucune liste.
 
 ### Réservation publique d’une visite
 
@@ -316,7 +349,7 @@ Les messages sont visibles sur le portail, y compris les échanges antérieurs a
 
 Le rapprochement des fonds détenus nécessite une confirmation manuelle de chaque affectation. Faire contrôler le journal et les reprises par le professionnel comptable de l’agence, et tester le fichier SEPA auprès de la banque avant tout dépôt réel. La facturation et la comptabilité générale de l’agence restent distinctes du journal auxiliaire.
 
-Les échanges utilisent le portail. La synchronisation de boîte mail et l’envoi périodique automatique des comptes rendus restent à développer.
+Les échanges du portail et les demandes de vitrine ont des destinataires différents. Les comptes rendus clôturés peuvent être envoyés automatiquement aux bailleurs liés si l’option correspondante est activée. La passerelle entrante couvre les réponses aux demandes de vitrine uniquement.
 
 ## Rapprocher le compte mandants
 

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { cursor } from '../services/MessageService.js';
 import { specialist } from '../services/portfolio.js';
 import { officeMessages } from '../db/messages.js';
-import { siteInbox, receiveContact, editSite, publicSite, siteSettings } from '../services/agencySite.js';
+import { siteMap, inbound, siteInbox, receiveContact, editSite, publicSite, siteSettings } from '../services/agencySite.js';
 import { inviteTeam, joinTeam, pendingTeam } from '../services/officeTeam.js';
 import { socialLogin } from '../services/agencyOAuth.js';
 import { applications, applicationFile, intake, dossierWebhook } from '../services/agencyApplications.js';
@@ -17,7 +17,7 @@ import { receiveFile } from './condominium/route.js';
 import { contract } from '../services/syndic/contract.js';
 import { officeContext, office, officeNavigation, officeSummary, assign, batch, previewMandates, search, saveRecord, history, incident, issue, propose, attachment, report } from '../services/office.js';
 import { sendError } from './errors.js';
-import { sendCrmContact, commercialAction, tradeReport, splitBill, configureNotices, receiveLead, leadKey, socialPublication, destinationAction, shareFeed, sharedFeed, exportListings, publicVisit, configureVisits, configureRoutines, changeProvider, signedMandate, automateMonth, changeAgency, exportTransfers, issueAgencyFee, invite, leaseDraft, listingAction, mandateDraft, monthlyFees, monthlyRentals, portal, preview, statement, unmatchedRents, workspace } from '../services/agency.js';
+import { keyRegister, followVisit, sendCrmContact, commercialAction, tradeReport, splitBill, configureNotices, receiveLead, leadKey, socialPublication, destinationAction, shareFeed, sharedFeed, exportListings, publicVisit, configureVisits, configureRoutines, changeProvider, signedMandate, automateMonth, changeAgency, exportTransfers, issueAgencyFee, invite, leaseDraft, listingAction, mandateDraft, monthlyFees, monthlyRentals, portal, preview, statement, unmatchedRents, workspace } from '../services/agency.js';
 import { agencyProviders } from '../services/agencyProviders.js';
 import { Connectors } from '../services/connectors.js';
 
@@ -44,11 +44,24 @@ export function officeRoutes(app, container) {
   app.get('/agence/:slug', limitVisits(600), async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     try {
+      if (req.query.sitemap === 'xml') {
+        const xml = await siteMap(container, req.params.slug);
+        return xml ? res.type('application/xml').send(xml) : res.sendStatus(404);
+      }
       if (req.query.form === 'script') return res.type('js').send(contactScript);
       const html = await publicSite(container, req.params.slug, req.query);
       if (!html) return res.sendStatus(404);
       res.type('html').send(html);
     } catch (error) { next(error); }
+  });
+  app.post('/agency-replies', limitVisits(100), async (req, res) => {
+    try {
+      const provider = await container.get('module').getFirst('agencyreply');
+      const key = provider?.receive(req.headers.authorization, req.body);
+      if (!key) return res.sendStatus(403);
+      await inbound(container, key, req.body.text, null, req.body.from);
+      res.sendStatus(204);
+    } catch { res.sendStatus(400); }
   });
   app.post('/listing-leads', limitVisits(100), async (req, res) => {
     try {
@@ -156,6 +169,9 @@ export function officeRoutes(app, container) {
   route('get', '/navigation', ctx => officeNavigation(ctx));
   route('get', '/agency', ctx => workspace(ctx));
   route('post', '/agency/trade', commercialAction);
+  route('get', '/agency/keys/:key', (ctx, _, params) => keyRegister(ctx, null, params));
+  route('post', '/agency/keys/:key', keyRegister);
+  route('post', '/agency/trade/:key/visit/:index', followVisit);
   route('get', '/agency/trade/:key/visit/:index', tradeReport);
   route('post', '/agency/trade/:key/invoice', splitBill);
   route('get', '/agency/candidate/:key', leaseDraft);
@@ -201,15 +217,16 @@ export function officeRoutes(app, container) {
   route('post', '/search', search);
   route('put', '/portfolio', assign, true);
   route('get', '/team', pendingTeam, true);
-  route('post', '/site/messages', siteInbox, true);
-  route('get', '/site/messages', (ctx, _, params, file, query) => siteInbox(ctx, { before: query.before }), true);
+  route('post', '/site/messages', siteInbox, false, true);
+  route('get', '/site/messages', (ctx, _, params, file, query) => siteInbox(ctx, null, params, file, query));
   route('get', '/messages', async (ctx, _, params, file, query) => {
     // officeContext already limits entities to the assigned portfolio. Neither
     // support grants nor specialist roles give access to the agency inbox.
     const members = [ctx.hoa.owner, ...(ctx.hoa.users || []), ...(ctx.hoa.accountants || [])];
     if (specialist(ctx.profile) || !members.some(user => String(user) === String(ctx.actor))) return [];
     const grouped = query.threads === 'true';
-    const rows = await officeMessages(ctx.entities, ctx.actor, cursor(query), grouped);
+    const entities = query.property ? ctx.entities.filter(c => String(c._id) === query.property) : ctx.entities;
+    const rows = await officeMessages(entities, ctx.actor, cursor(query), grouped, query.q, query.state);
     return grouped ? container.get('message').withNames(rows) : rows;
   });
   route('get', '/site', siteSettings, true);

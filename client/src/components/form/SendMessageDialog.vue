@@ -9,6 +9,7 @@
           <v-textarea v-model="form.text" :disabled="sending" :label="$t('message.text')"
             :rules="$rules('required', $t('message.text'))" required></v-textarea>
 
+          <v-file-input v-model="file" :disabled="sending" accept="image/jpeg,application/pdf" :label="$t('message.file')" />
           <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
         </v-card-text>
         <v-card-actions>
@@ -34,6 +35,7 @@ export default {
       subject: null,
       text: null
     },
+    file: null,
     showSendDialog: false,
     valid: false,
     sending: false
@@ -46,7 +48,7 @@ export default {
     onSubmit () {
       this.sending = true
 
-      CondominiumService.sendMessage(this.condoid, this.form, this.userid).then(
+      CondominiumService.sendMessage(this.condoid, this.form, this.userid, this.file).then(
         (msg) => {
           this.sending = false
           this.showSendDialog = false

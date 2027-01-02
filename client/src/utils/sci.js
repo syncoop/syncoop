@@ -34,12 +34,12 @@ export function getEntityIcon ({ type, company }) {
 }
 
 /** What an entity is, for the lists. */
-export function getEntityLabel (t, { type, regime, company }) {
+export function getEntityLabel (t, { type, regime, company, managedRental }, professional = false) {
   if (type !== 'sci') {
     return t('condo.title')
   }
   const tax = regime || company?.regime
-  return tax === 'bic' ? t('sci.owner.short') : t('sci.short') + (regime ? ' ' + regime.toUpperCase() : '')
+  return tax === 'bic' ? t(professional || managedRental ? 'office.landlord' : 'sci.owner.short') : t('sci.short') + (regime ? ' ' + regime.toUpperCase() : '')
 }
 
 // Lines of the form 2044, for the ones of the form 2072

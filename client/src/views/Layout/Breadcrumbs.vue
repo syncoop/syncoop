@@ -32,7 +32,8 @@ export default {
         pages.shift()
       }
       return items.concat(pages.map((record, idx) => ({
-        title: this.$t(record.meta.breadCrumb),
+        title: this.$t(this.section?.hoa?.profile === 'professional' && record.meta.managedTitle
+          ? record.meta.managedTitle : record.meta.breadCrumb),
         to: idx === pages.length - 1 ? undefined : record.path.replace(/:(\w+)/g, (_, param) => this.$route.params[param])
       })))
     }

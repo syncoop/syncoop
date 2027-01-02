@@ -12,7 +12,7 @@
 </template>
 
 <script>
-import { profile } from '@/demo'
+import { demo, profile } from '@/demo'
 import { computed } from 'vue'
 import { getEntityIcon, getEntityLabel } from '@/utils/sci'
 import { mapStores } from 'pinia'
@@ -45,9 +45,14 @@ export default {
     section () {
       const store = this.condoStore
       if (!this.loaded || store.id !== this.$route.params.condoid) return null
+      if (demo.office && this.$route.path.endsWith('/dashboard')) {
+        return { name: demo.office.agency.brand, type: this.$t('office.commercial'),
+          icon: demo.office.standalone ? 'mdi-account-tie-outline' : 'mdi-briefcase-outline',
+          to: '/condominium/' + store.id + '/dashboard' }
+      }
       return {
         name: store.properties.name,
-        type: getEntityLabel(this.$t, store.properties),
+        type: getEntityLabel(this.$t, store.properties, this.parent?.profile === 'professional' || !!demo.office),
         icon: getEntityIcon(store.properties),
         to: '/condominium/' + store.id + '/dashboard',
         parent: this.parent && {

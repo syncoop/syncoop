@@ -26,7 +26,17 @@
           <strong>{{ word(event.action) }}</strong> · {{ event.date || event.at.slice(0, 10) }}
           {{ event.label || event.number }} {{ event.amount && money(event.amount) }} {{ word(event.result) }}
           <p>{{ event.note }}</p>
-          <v-btn v-if="event.action === 'visit'" size="small" variant="text" @click="emit('report', index)">{{ tr('Bon de visite PDF', 'Visit report PDF') }}</v-btn>
+          <div v-if="event.action === 'visit' && !office.agent && office.write && !office.example">
+            <v-btn size="small" variant="tonal" :disabled="busyVisit" @click="follow(index, 'signature')">{{ tr('Document et signature', 'Document and signature') }}</v-btn>
+            <p v-if="event.sentReport">{{ tr('Compte rendu transmis le', 'Report shared on') }} {{ new Date(event.sentReport.at).toLocaleDateString() }}</p>
+            <details v-else-if="recipient(event)?.reader">
+              <summary class="cursor-pointer">{{ tr('Compte rendu au propriétaire', 'Owner report') }} · {{ recipient(event).label }}</summary>
+              <v-textarea v-model.trim="reports[index]" rows="3" maxlength="3000" :label="tr('Texte à transmettre sans note interne', 'Client report without private notes')" />
+              <v-btn :disabled="busyVisit || !reports[index]" @click="follow(index, 'report', recipient(event)._id)">{{ tr('Envoyer sur le portail', 'Send to portal') }}</v-btn>
+            </details>
+            <p v-else>{{ tr('Compte rendu disponible avec un vendeur ou bailleur lié au portail.', 'Link the seller or landlord to the portal to send a report.') }}</p>
+          </div>
+          <v-btn v-if="event.action === 'visit' && !office.example" size="small" variant="text" @click="emit('report', index)">{{ tr('Bon de visite PDF', 'Visit report PDF') }}</v-btn>
         </div>
       </v-card-text>
       <v-card-actions><v-spacer /><v-btn @click="emit('close')">{{ tr('Fermer', 'Close') }}</v-btn></v-card-actions>
@@ -37,6 +47,8 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import UIService from '@/services/UIService'
 import api from '@/services/HOAService'
 import FormDialog from '@/components/FormDialog.vue'
 import { today } from './officeText'
@@ -47,6 +59,27 @@ const emit = defineEmits(['close', 'refresh', 'report'])
 const { tr, money, name } = useAgency()
 const dialog = ref()
 const receipt = ref()
+const router = useRouter()
+const reports = ref({})
+const busyVisit = ref(false)
+function recipient (event) {
+  const target = props.rows.find(r => r._id === event.target)
+  if (!target) return
+  const source = target.kind === 'sale' ? target : props.rows.find(r => r.kind === 'mandate' &&
+    r.condo === target.condo && r.property === target.property && r.date <= event.date && r.end >= event.date)
+  return props.rows.find(r => r.kind === 'contact' && r._id === source?.contact)
+}
+async function follow (index, action, contact) {
+  busyVisit.value = true
+  try {
+    const result = await api.office(props.hoa, '/agency/trade/' + props.record._id + '/visit/' + index,
+      { action, contact, text: reports.value[index] })
+    if (result.document) {
+      emit('close')
+      router.push('/condominium/' + props.record.condo + '/document/' + result.document + '?sign=1')
+    } else emit('refresh')
+  } catch (error) { UIService.showRestError(error) } finally { busyVisit.value = false }
+}
 const home = computed(() => props.record.home || props.record.criteria)
 const matches = computed(() => props.rows.filter(r => props.record.matches?.includes(r._id)))
 const history = computed(() => (props.record.events || []).map((event, index) => ({ event, index })).reverse())

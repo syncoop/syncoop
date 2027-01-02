@@ -39,8 +39,8 @@ const tab = computed({
   get: () => route.query.tab === 'private' ? 'private' : 'global',
   set: tab => router.replace({ query: { ...route.query, tab } })
 })
-function page (before) {
-  return api.conversations(condo.value, tab.value === 'private', before)
+function page (before, filters) {
+  return api.conversations(condo.value, tab.value === 'private', before, filters)
 }
 function open (row) {
   router.push({ name: 'Condo Message Thread', params: { condoid: condo.value, thread: row.thread } })

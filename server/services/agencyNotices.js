@@ -1,3 +1,4 @@
+import { sendSiteAlerts } from './agencySite.js';
 import db, { id } from '../db/connection.js';
 import { statement, futureSlot } from './agency.js';
 import { subscribed } from './subscriptions.js';
@@ -60,6 +61,7 @@ export async function processNotices(container) {
   await records.updateAll({ kind: 'candidate', 'application.expires': { $lte: new Date() } }, { $unset: { application: '', applicant: '' } });
   if (!container.get('externalcontact').sendAgencyNotice) return;
   const failures = [];
+  try { await sendSiteAlerts(container); } catch (error) { failures.push(error); }
   for (const config of await db.get('agencysettings').find({ 'settings.notices.0': { $exists: true } })) {
     const hoa = await db.get('hoas').findOne({ _id: config._id, profile: 'professional' });
     if (!hoa || !await subscribed(hoa._id, true)) continue;

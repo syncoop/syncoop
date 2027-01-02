@@ -5,10 +5,20 @@ html(lang="fr")
     meta(name="viewport" content="width=device-width, initial-scale=1")
     - const heading = detail ? detail.title : service ? service.label : filter === 'sale' ? 'Acheter' : filter === 'rent' ? 'Louer' : ''
     meta(name="description" content=(detail ? detail.description : service ? site[service.key] || service.intro : site.intro || site.name).slice(0, 170))
+    link(rel="canonical" href=canonical)
+    link(rel="sitemap" type="application/xml" href="?sitemap=xml")
+    meta(property="og:url" content=canonical)
+    meta(property="og:type" content="website")
+    meta(property="og:site_name" content=site.name)
+    meta(property="og:title" content=heading || site.name)
+    meta(property="og:description" content=(detail ? detail.description : service ? site[service.key] || service.intro : site.intro || site.name).slice(0, 170))
     title= heading ? heading + ' · ' + site.name : site.name
     link(rel="icon" href=site.logo || 'data:,')
     style.
       *{box-sizing:border-box}body{margin:0;background:#f8f7f3;color:#202b2a;font:16px/1.55 system-ui,sans-serif;overflow-wrap:anywhere}
+      .criteria{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:14px;align-items:end;margin:24px 0}
+      .criteria input,#contact select{width:100%;display:block;border:1px solid #87978b;border-radius:8px;padding:10px;font:inherit}
+      .criteria button{border:0;cursor:pointer;font:inherit}
       #contact{max-width:680px;margin:42px auto;padding:24px;background:white;border-radius:16px}
       #contact label{display:block;font-weight:600;margin:14px 0}
       #contact input,#contact textarea{display:block;width:100%;margin-top:5px;border:1px solid #87978b;border-radius:8px;padding:10px;font:inherit}
@@ -77,6 +87,21 @@ html(lang="fr")
           h1= site.name
           if site.intro
             p= site.intro
+      if !service && !detail && filter
+        form.criteria(method="get")
+          input(type="hidden" name="type" value=filter)
+          label Commune
+            input(name="city" maxlength=100 value=search.city)
+          label= filter === 'rent' ? 'Loyer max. (€)' : 'Budget max. (€)'
+            input(type="number" min=1 name="budget" value=search.budget)
+          label Surface min. (m²)
+            input(type="number" min=1 name="area" value=search.area)
+          label Pièces min.
+            input(type="number" min=1 name="rooms" value=search.rooms)
+          button.button(type="submit") Rechercher
+          a(href='?type=' + filter) Réinitialiser
+        if site.alerts
+          a(href="#contact" id="subscribe") Recevoir les nouvelles annonces de cette recherche
       if !service && !detail && (rent || sale) && !listings.length
         p Aucun bien disponible pour le moment. Contactez-nous pour nous confier votre recherche.
       section
@@ -109,18 +134,47 @@ html(lang="fr")
       if pages > 1
         nav.actions(aria-label="Pagination")
           if page > 1
-            a(href='?type=' + filter + '&page=' + (page - 1)) ← Précédent
+            a(href=pageLink(page - 1)) ← Précédent
           span= page + ' / ' + pages
           if page < pages
-            a(href='?type=' + filter + '&page=' + (page + 1)) Suivant →
+            a(href=pageLink(page + 1)) Suivant →
       if !service && !detail && !filter && sections.length
         section.services(aria-label="Accompagnement")
           each entry in sections
             a(href='?service=' + entry.key)
               h2= entry.label
               span= entry.action + ' →'
+      if site.team && !detail && !service && !filter
+        .info
+          h2 Notre équipe
+          p.copy= site.team
       form#contact(method="post" data-account=account)
-        h2 Contacter l’agence
+        h2= service ? service.action : 'Contacter l’agence'
+        if site.alerts && filter
+          label
+            input(type="checkbox" name="alert" value="subscribe" style="width:auto;display:inline")
+            |  Recevoir pendant six mois les nouveautés de cette recherche par e-mail
+        if service
+          label Commune du bien
+            input(name="city" maxlength=100)
+          if service.key === 'syndic'
+            label Nombre de lots
+              input(type="number" name="lots" min=1 max=100000)
+          else
+            label Type de bien
+              select(name="propertyType")
+                option(value="") Sélectionner
+                option Appartement
+                option Maison
+                option Autre
+            label Surface (m²)
+              input(type="number" name="area" min=1)
+            if service.key === 'gestion'
+              label Occupation
+                select(name="occupancy")
+                  option(value="") Sélectionner
+                  option Libre
+                  option Loué
         if heading
           p= heading
         label Nom
@@ -143,5 +197,8 @@ html(lang="fr")
         if site.phone
           = ' · '
           a(href='tel:' + site.phone)= site.phone
+      if site.fees
+        h3 Honoraires
+        p= site.fees
       if site.legal
         p= site.legal

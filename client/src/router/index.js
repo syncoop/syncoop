@@ -314,13 +314,13 @@ const routes = [
       {
         path: 'create-sci',
         name: 'Organisation SCI Create',
-        meta: { breadCrumb: 'sci.new.title' },
+        meta: { breadCrumb: 'sci.new.title', managedTitle: 'office.companyTitle' },
         component: () => import('../views/sci/Create.vue')
       },
       {
         path: 'create-owner',
         name: 'Organisation Owner Create',
-        meta: { breadCrumb: 'sci.owner.new.title', owner: true },
+        meta: { breadCrumb: 'sci.owner.new.title', managedTitle: 'office.landlordTitle', owner: true },
         component: () => import('../views/sci/Create.vue')
       },
       {

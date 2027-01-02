@@ -2,10 +2,12 @@
 
 [![Build on main](https://github.com/syncoop/syncoop/actions/workflows/checks.yml/badge.svg?branch=main&event=push)](https://github.com/syncoop/syncoop/actions/workflows/checks.yml?query=branch%3Amain)
 
-Syncoop helps property agencies, condominium managers, property companies (SCI) and individual landlords manage French real estate.
+Syncoop is open-source property management software for France. Individuals and families manage their own rentals, companies and condominiums. Professional teams choose the activities and portfolios they manage. Self-hosting is free. Hosted plans and third-party services can have separate costs.
 
-- **Agencies** can combine condominium management, rental management and letting in one professional organisation. Existing portfolios control access to contacts, tasks, applications and mandates. The [agency guide](docs/agence.md) explains the client portal, the separate management journal and its limits. Transfers are recorded manually. With demos enabled, visit `/demo/agence` from the French home page.
+Explore the [five French walkthroughs](https://syncoop.org/fr/) or enable the [read-only demos](docs/pages-publiques.md) on your instance. They use fictional data and require no account.
 
+- **Agencies** combine sales, letting, rental management and condominium management. Assign portfolios, publish selected properties on an optional branded website, receive enquiries, organise viewings and follow owner statements. The [agency guide](docs/agence.md) covers the inbox, website domains, client portal, integrations and the limits of the management ledger.
+- **Independent agents** track prospects, property matches, viewings, offers and commissions. A network can restrict access to assigned records and dates. See the [agent guide](docs/mandataire.md).
 - **Condominiums**: accounting and its five statements, budgets, calls for funds, works fund and plan, assemblies with votes in the room, by correspondence or by a representative, sales of estates (figures before the promise, statement for the notary, opposition to the price), national register
 - **SCI**, with income tax (IR) or corporate tax (IS): leases, rents, receipts, revisions, associates, figures of the declarations 2072, 2065 and 2033, VAT
 - **Rentals in one's own name**, furnished (LMNP, LMP) or not: the same leases and accounts, flat rate and real expenses compared, depreciation and its limit, deficits, figures of the declarations 2031, 2033 and 2044
@@ -14,6 +16,14 @@ Syncoop helps property agencies, condominium managers, property companies (SCI) 
 - **All of them**: bank statements and direct debits, reading of the invoices, late payments with interest, letters with proof, electronic invoices, incidents, meters, calendar, documents, messages, AI assistants
 
 The external services are all optional.
+
+### Professional workflows and optional modules
+
+A professional organisation can run without a website or an external listing feed. Enabling one does not publish to the other. Rental applications and public booking links belong to rentals. Sales have a separate publication lifecycle tied to the mandate.
+
+The website inbox accepts enquiries and can reply by email. Configure SMTP for delivery. The optional inbound email module connects a trusted gateway. A single-use reply link works without that gateway. Property conversations and client portal exchanges retain their own access rules. Enable local CAPTCHA or Google reCAPTCHA v2 at instance level if needed.
+
+CRM, social publishing, listing feeds, RESO, DossierFacile and AI providers depend on configured modules and partner access. See the [integration notes](docs/agence.md) before connecting production accounts. MCP tools use the caller’s permissions. The assistant can read a conversation, while a person confirms and sends replies in Syncoop.
 
 ### Personal organisations
 

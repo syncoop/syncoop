@@ -1,11 +1,14 @@
 import { cursor } from './MessageService.js';
-import { randomBytes } from 'node:crypto';
+import { specialist } from './portfolio.js';
+import { getToday } from './scirules.js';
+import { prepareFile } from './files.js';
+import { randomBytes, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import Joi from 'joi';
 import pug from 'pug';
 import db, { id } from '../db/connection.js';
 import config from '../config.js';
-import { configuration } from './agency.js';
+import { configuration, changeAgency } from './agency.js';
 import { ensure } from './agencyRules.js';
 import { liveSale } from './agencyTrade.js';
 import { rentalListing } from './agencyProviders.js';
@@ -34,6 +37,7 @@ const activeServices = activities => services.filter(s => activities.includes(s.
 const settings = Joi.object({
   enabled: Joi.boolean().required(), slug: text(60).min(3).pattern(slug).required(),
   name: text(100).required(), intro: text(700), email: text(254).email().required(),
+  fees: text(2500), team: text(2500), alerts: Joi.boolean(),
   phone: text(30).pattern(/^[+0-9 ().-]+$/), legal: text(2500), color: text(7).pattern(/^#[a-f0-9]{6}$/i).required(),
   logo: image, ...Object.fromEntries(serviceKeys.map(key => [key, text(1800)]))
 });
@@ -70,7 +74,7 @@ export async function editSite(ctx, input) {
       const current = await sites.findOne({ _id: hoa });
       ensure(!current || current.slug === site.slug, 'L’adresse de cette vitrine est déjà définie.');
       ensure(!await sites.findOne({ slug: site.slug, _id: { $ne: hoa } }), 'Adresse indisponible.');
-      const unset = Object.fromEntries(['logo', 'phone', 'intro', 'legal', ...serviceKeys].filter(k => !site[k]).map(k => [k, '']));
+      const unset = Object.fromEntries(['logo', 'phone', 'intro', 'legal', 'fees', 'team', 'alerts', ...serviceKeys].filter(k => !site[k]).map(k => [k, '']));
       await sites.update({ _id: hoa }, { $set: site, ...(Object.keys(unset).length && { $unset: unset }) }, { upsert: true });
     });
   } else {
@@ -91,12 +95,35 @@ export async function editSite(ctx, input) {
 
 let template;
 const euro = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 0 });
-export async function publicSite(container, name, query) {
-  const view = await siteView(container, name, query);
-  return view && template(view);
+const baseUrl = site => config.websiteRoot + '/agence/' + site.slug;
+const criteria = Joi.object({ city: text(100).allow(''), budget: Joi.number().positive().max(1e10).empty(''),
+  area: Joi.number().positive().max(1000000).empty(''), rooms: Joi.number().integer().positive().max(1000).empty('') });
+const criteriaKeys = ['city', 'budget', 'area', 'rooms'];
+const searchFor = query => Object.fromEntries(criteriaKeys.filter(key => query[key]).map(key => [key, query[key]]));
+const matches = (advert, filter) => (!filter.city || advert.city.toLocaleLowerCase('fr').includes(filter.city.toLocaleLowerCase('fr'))) &&
+  (!filter.budget || advert.price <= Math.round(filter.budget * 100)) && (!filter.rooms || advert.rooms >= filter.rooms) &&
+  (!filter.area || advert.area >= filter.area);
+
+export async function siteMap(container, name) {
+  const view = await siteView(container, name, {}, false, true);
+  if (!view) return;
+  const paths = ['', ...(view.sale ? ['?type=sale'] : []), ...(view.rent ? ['?type=rent'] : []),
+    ...view.sections.map(s => '?service=' + s.key), ...(view.visible || []).map(item => '?bien=' + item.key)];
+  return '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+    paths.map(path => '<url><loc>' + baseUrl(view.site) + path + '</loc></url>').join('') + '</urlset>';
 }
 
-async function siteView(container, name, query, contact = false) {
+export async function publicSite(container, name, query) {
+  const view = await siteView(container, name, query);
+  if (!view) return;
+  const search = new URLSearchParams({ ...(view.filter && { type: view.filter }), ...view.search });
+  const path = view.detail ? '?bien=' + view.detail.key : view.service ? '?service=' + view.service.key :
+    (view.filter ? '?type=' + view.filter : '');
+  return template({ ...view, canonical: baseUrl(view.site) + path,
+    pageLink: page => '?' + new URLSearchParams([...search, ['page', page]]) });
+}
+
+async function siteView(container, name, query, contact = false, all = false) {
   if (!slug.test(name) || name.length > 60) return;
   const site = await sites.findOne({ slug: name, enabled: true });
   if (!site) return;
@@ -110,7 +137,9 @@ async function siteView(container, name, query, contact = false) {
   const sale = activities.includes('sales');
   if ((query.type === 'rent' && !rent) || (query.type === 'sale' && !sale)) return;
   template ??= pug.compileFile(fileURLToPath(new URL('./agencySite.pug', import.meta.url)), { compileDebug: false });
-  const layout = { owner: hoa.owner, site, sections, service, rent, sale, account: config.websiteRoot + '/user/dashboard' };
+  const { value: search, error } = criteria.validate(query.bien || service ? {} : searchFor(query));
+  if (error) return;
+  const layout = { search, owner: hoa.owner, site, sections, service, rent, sale, account: config.websiteRoot + '/user/dashboard' };
   if (contact && query.bien === undefined) return layout;
   if (service || (!rent && !sale)) {
     if (query.bien !== undefined || query.type) return;
@@ -121,7 +150,7 @@ async function siteView(container, name, query, contact = false) {
   const filter = ['rent', 'sale'].includes(query.type) && !query.bien ? query.type : '';
   const selected = await cards.find({ hoa: hoa._id, ...(query.bien && { key: query.bien }),
     ...(filter && { 'advert.transaction': filter }) }, { sort: { _id: -1 },
-    projection: { record: 1, key: 1, 'advert.transaction': 1, 'advert.price': 1 } });
+    projection: { record: 1, key: 1, 'advert.transaction': 1, 'advert.price': 1, 'advert.area': 1, 'advert.rooms': 1, 'advert.city': 1 } });
   const rows = await db.get('agencyrecords').find({ hoa: hoa._id, _id: { $in: selected.map(c => id(c.record)) },
     condo: { $in: entities.map(e => e._id) } }, { projection: { kind: 1, transaction: 1, stage: 1, amount: 1, rent: 1,
     sale: 1, salePrice: 1, contract: 1, accepted: 1, terminated: 1, archived: 1, bookingToken: 1, applyToken: 1 } });
@@ -132,7 +161,8 @@ async function siteView(container, name, query, contact = false) {
     const current = row && available(row, activities);
     return current && current.transaction === advert.transaction && current.price === advert.price;
   };
-  const visible = selected.filter(eligible);
+  const visible = selected.filter(item => eligible(item) && matches(item.advert, search));
+  if (all) return { ...layout, visible };
   const pages = Math.ceil(visible.length / 12);
   const page = Math.max(1, Math.min(pages, typeof query.page === 'string' ? parseInt(query.page, 10) || 1 : 1));
   const items = visible.slice((page - 1) * 12, page * 12);
@@ -152,34 +182,191 @@ async function siteView(container, name, query, contact = false) {
 
 const inbox = db.get('agencysitemessages');
 inbox.createIndex({ hoa: 1, _id: -1 });
+const hash = value => createHash('sha256').update(value).digest('hex');
+const ref = Joi.string().pattern(/^[a-f0-9]{24}$/);
+const token = Joi.string().pattern(/^[a-f0-9]{48}$/);
 const contactForm = Joi.object({
   name: Joi.string().trim().max(100).required(),
   email: Joi.string().trim().email().max(254).required(),
   phone: Joi.string().trim().max(30).allow(''),
+  city: text(100), area: Joi.number().positive().max(1000000), lots: Joi.number().integer().positive().max(100000),
+  occupancy: Joi.string().valid('Libre', 'Loué'), propertyType: Joi.string().valid('Appartement', 'Maison', 'Autre'),
   text: Joi.string().trim().max(3000).required()
 }).required();
 
 export async function receiveContact(container, name, query, user, body) {
+  if (body?.alert) return manageAlert(container, name, query, body);
+  if (body?.reply) {
+    const site = await sites.findOne({ slug: name, enabled: true });
+    ensure(site);
+    return inbound(container, body.reply, body.text, site._id);
+  }
   const { error, value } = contactForm.validate(body);
   ensure(!error);
   const view = await siteView(container, name, query, true);
   ensure(view);
   const { site, service, detail } = view;
   const subject = detail?.title || service?.label || (query.type === 'rent' ? 'Louer' : query.type === 'sale' ? 'Acheter' : site.name);
-  await inbox.insert({ ...value, hoa: site._id, created: new Date(), subject,
+  const project = {};
+  if (service) {
+    const keys = service.key === 'syndic' ? ['city', 'lots'] : ['city', 'propertyType', 'area', ...(service.key === 'gestion' ? ['occupancy'] : [])];
+    for (const k of keys) if (value[k]) project[k] = value[k] + (k === 'area' ? ' m²' : k === 'lots' ? ' lots' : '');
+  }
+  const { name: visitor, email, phone, text } = value;
+  await inbox.insert({ name: visitor, email, phone, text, project, state: 'unread', hoa: site._id, created: new Date(), subject,
     ...(detail && { listing: detail.key }), ...(user && { user: user._id }) });
+  await notify(container, site, view.owner);
+}
+
+async function notify(container, site, user) {
   await container.get('notification').pushNotificationToUser({
-    user: view.owner, title: 'notif.newmsg', description: 'notif.newmsg_descr',
+    user, title: 'notif.newmsg', description: 'notif.newmsg_descr',
     icon: 'message', category: 'message', label: site.name, route: '/hoa/' + site._id + '/office?section=inbox'
   }).catch(error => container.get('logger').error(error));
 }
 
-export async function siteInbox(ctx, body) {
-  ensure(ctx.owner);
-  const hoa = ctx.hoa._id;
-  if (body?.remove) {
-    ensure(ctx.write && typeof body.remove === 'string' && /^[a-f0-9]{24}$/.test(body.remove));
-    await inbox.remove({ hoa, _id: id(body.remove) });
+export async function inbound(container, key, text, hoa, sender) {
+  Joi.assert(key, token.required());
+  const message = Joi.attempt(text, contactForm.extract('text'));
+  const query = { replyHash: hash(key), expires: { $gt: new Date() }, ...(hoa && { hoa }) };
+  const row = await inbox.findOne(query);
+  ensure(row && (!sender || row.email.toLowerCase() === sender.toLowerCase()));
+  const site = await sites.findOne({ _id: row.hoa, enabled: true });
+  const org = await db.get('hoas').findOne({ _id: row.hoa, profile: 'professional' });
+  ensure(site && org && await subscribed(row.hoa, true));
+  const result = await inbox.update(query, { $unset: { replyHash: '', expires: '' }, $set: { state: 'unread' },
+    $push: { history: { incoming: true, text: message, at: new Date() } } });
+  ensure(result.matched);
+  await notify(container, site, org.owner);
+  if (row.person && org.users?.some(u => String(u) === row.person)) await notify(container, site, id(row.person));
+}
+
+async function convert(ctx, row, condo) {
+  ensure(ctx.owner && ctx.entities.some(c => String(c._id) === condo));
+  await db.transaction(async () => {
+    const query = { _id: row._id, hoa: ctx.hoa._id, converted: { $exists: false } };
+    ensure((await inbox.update(query, { $set: { converted: condo } })).matched);
+    const local = { hoa: ctx.hoa._id, condo: id(condo), kind: 'contact', email: row.email.toLowerCase() };
+    const records = db.get('agencyrecords');
+    if (!await records.findOne(local)) await changeAgency(ctx, [{ kind: 'contact', data: {
+      condo, label: row.name, email: row.email, ...(row.phone && { phone: row.phone }) } }]);
+    const contact = await records.findOne(local);
+    await changeAgency(ctx, [{ kind: 'prospect', data: { contact: String(contact._id), condo, origin: 'Vitrine',
+      date: getToday().toISOString().slice(0, 10), person: row.person || String(ctx.actor),
+      label: row.subject, note: [Object.values(row.project || {}).join(' · '), row.text].filter(Boolean).join('\n').slice(0, 3000) } }]);
+  });
+}
+
+async function answer(ctx, row, text, file) {
+  const site = await sites.findOne({ _id: ctx.hoa._id, enabled: true });
+  ensure(site);
+  const files = [];
+  if (file) {
+    const { content, filetype } = await prepareFile(file.buffer, ['pdf', 'jpg']);
+    files.push({ filename: 'document.' + filetype, content });
   }
-  return inbox.find({ hoa, ...cursor(body || {}) }, { sort: { _id: -1 }, limit: 30 });
+  const key = randomBytes(24).toString('hex');
+  const provider = await ctx.container.get('module').getFirst('agencyreply');
+  const replyTo = provider?.address(key);
+  const sent = await ctx.container.get('externalcontact').sendAgencyNotice(row.email, {
+    brand: site.name, greeting: row.subject, message: text, portal: true, replyTo,
+    link: config.websiteRoot + '/agence/' + site.slug + '#reply=' + key, action: 'Répondre à l’agence'
+  }, files);
+  ensure(sent, 'Envoi impossible.');
+  const result = await inbox.update({ _id: row._id, hoa: row.hoa }, {
+    $push: { history: { text, at: new Date(), actor: ctx.actor, file: files[0]?.filename } },
+    $set: { state: 'read', replyHash: hash(key), expires: new Date(Date.now() + 30 * 86400000) }
+  });
+  ensure(result.matched);
+}
+
+export async function siteInbox(ctx, body, params, file, query = {}) {
+  const hoa = ctx.hoa._id;
+  const actor = String(ctx.actor);
+  const filter = { hoa };
+  if (!ctx.owner) {
+    ensure(!specialist(ctx.profile) && ctx.hoa.users?.some(u => String(u) === actor));
+    filter.person = actor;
+  }
+  if (body?.remove) {
+    ensure(ctx.owner && ctx.write);
+    await inbox.remove({ hoa, _id: id(Joi.attempt(body.remove, ref.required())) });
+  } else if (body?.key) {
+    ensure(ctx.write);
+    const data = Joi.attempt(body, Joi.object({ key: ref.required(), person: ref.allow(''), condo: ref,
+      state: Joi.string().valid('read', 'unread', 'done', 'archived'), text: contactForm.extract('text').optional()
+    }).xor('person', 'condo', 'state', 'text'));
+    const target = { ...filter, _id: id(data.key) };
+    const row = await inbox.findOne(target);
+    ensure(row);
+    if (data.text) await answer(ctx, row, data.text, file);
+    else if (data.condo) await convert(ctx, row, data.condo);
+    else if (data.person !== undefined) {
+      ensure(ctx.owner && (!data.person || (ctx.hoa.users?.some(u => String(u) === data.person) &&
+        !specialist(ctx.profiles.find(p => p.user === data.person)))));
+      await inbox.update(target, { $set: { person: data.person } });
+      if (data.person) await notify(ctx.container, await sites.findOne({ _id: hoa }), id(data.person));
+    } else await inbox.update(target, { $set: { state: data.state } });
+  }
+  if (typeof query.state === 'string' && query.state) filter.state = query.state;
+  if (ctx.owner && query.person) filter.person = Joi.attempt(query.person, ref.required());
+  if (typeof query.q === 'string' && query.q.trim()) {
+    const term = new RegExp(query.q.slice(0, 80).replace(/[^a-zA-Z0-9À-ÿ ]/g, c => '\\' + c), 'i');
+    filter.$or = ['name', 'email', 'text', 'subject', 'history.text'].map(field => ({ [field]: term }));
+  }
+  return inbox.find({ ...filter, ...cursor(query) }, { sort: { _id: -1 }, limit: 30, projection: { replyHash: 0, expires: 0 } });
+}
+
+const alerts = db.get('agencysitealerts');
+alerts.createIndex({ expires: 1 }, { expireAfterSeconds: 0 });
+alerts.createIndex({ token: 1 }, { unique: true });
+const day = 86400000;
+
+async function manageAlert(container, name, query, body) {
+  const site = await sites.findOne({ slug: name });
+  ensure(site);
+  if (body.alert === 'stop' || body.alert === 'confirm') {
+    const filter = { hoa: site._id, token: hash(Joi.attempt(body.key, token.required())) };
+    if (body.alert === 'stop') return alerts.remove({ hoa: site._id, stops: filter.token });
+    ensure(site.enabled && site.alerts && (await alerts.update({ ...filter, active: false, expires: { $gt: new Date() } },
+      { $set: { active: true, expires: new Date(Date.now() + 180 * day) } })).matched);
+    return;
+  }
+  ensure(site.alerts && body.alert === 'subscribe' && ['sale', 'rent'].includes(query.type) && !query.bien && !query.service);
+  const view = await siteView(container, name, query, false, true);
+  ensure(view?.visible);
+  const email = Joi.attempt(body.email, contactForm.extract('email'));
+  const key = randomBytes(24).toString('hex');
+  const alert = await alerts.insert({ hoa: site._id, email, active: false, type: query.type, search: view.search,
+    seen: view.visible.map(item => item.key), token: hash(key), expires: new Date(Date.now() + day) });
+  const sent = await container.get('externalcontact').sendAgencyNotice(email, { brand: site.name, portal: true,
+    message: 'Confirmez votre alerte ' + (query.type === 'rent' ? 'location' : 'achat') + ' pour six mois. Ignorez ce message si vous n’êtes pas à l’origine de la demande.',
+    action: 'Confirmer mon alerte', link: baseUrl(site) + '#confirm=' + key }, []);
+  if (!sent) await alerts.remove({ _id: alert._id });
+  ensure(sent);
+}
+
+export async function sendSiteAlerts(container) {
+  const errors = [];
+  for (const site of await sites.find({ enabled: true, alerts: true }, { projection: { slug: 1, name: 1 } })) {
+    const rows = await alerts.find({ hoa: site._id, active: true, expires: { $gt: new Date() } });
+    if (!rows.length) continue;
+    const view = await siteView(container, site.slug, {}, false, true);
+    for (const row of rows) {
+      const item = view?.visible?.find(c => c.advert.transaction === row.type && !row.seen.includes(c.key) && matches(c.advert, row.search));
+      if (!item) continue;
+      const key = randomBytes(24).toString('hex');
+      const target = { _id: row._id, active: true, seen: { $ne: item.key } };
+      if (!(await alerts.update(target, { $addToSet: { seen: item.key, stops: hash(key) } })).matched) continue;
+      try {
+        ensure(await container.get('externalcontact').sendAgencyNotice(row.email, { brand: site.name, portal: true,
+          message: [row.type === 'rent' ? 'Nouvelle location' : 'Nouvelle vente', item.advert.city, euro.format(item.advert.price / 100)].join(' · '),
+          link: baseUrl(site) + '?bien=' + item.key, action: 'Voir le bien', stop: baseUrl(site) + '#stop=' + key }, []));
+      } catch (error) {
+        await alerts.update({ _id: row._id }, { $pull: { seen: item.key, stops: hash(key) } });
+        errors.push(error);
+      }
+    }
+  }
+  if (errors.length) throw new AggregateError(errors, 'Agency listing alerts failed');
 }

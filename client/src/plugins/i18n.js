@@ -863,6 +863,13 @@ const messages = {
       newmsg_descr: 'You received a new message.'
     },
     message: {
+      file: 'PDF or JPEG attachment (5 MB)',
+      state: 'Status',
+      unread: 'Unread',
+      read: 'Read',
+      done: 'Done',
+      archived: 'Archived',
+      search: 'Subject, participant or message',
       empty: 'No conversations yet.',
       older: 'Older messages',
       reply: 'Reply',
@@ -1826,6 +1833,13 @@ const messages = {
       newmsg_descr: 'Vous avez reçu un nouveau message.'
     },
     message: {
+      file: 'Pièce jointe PDF ou JPEG (5 Mo)',
+      state: 'Statut',
+      unread: 'Non lu',
+      read: 'Lu',
+      done: 'Traité',
+      archived: 'Archivé',
+      search: 'Objet, participant ou message',
       empty: 'Aucune conversation pour le moment.',
       older: 'Messages précédents',
       reply: 'Répondre',

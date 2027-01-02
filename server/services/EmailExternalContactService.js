@@ -144,6 +144,8 @@ export default class EmailExternalContactService {
   }
 
   sendAgencyNotice(email, locals, files) {
+    this.prepare();
+    if (!this.smtp && process.env.NODE_ENV === 'production') return Promise.resolve(false);
     return this.send(email, 'agency', { ...locals, user: { contact: {} } }, 'fr', files);
   }
 
@@ -222,6 +224,7 @@ export default class EmailExternalContactService {
 
   async deliver(to, model, locals, files) {
     const email = { from: this.from, to, ...render(model, locals), attachments: [LOGO, ...files] };
+    if (model === 'agency' && locals.replyTo) email.replyTo = locals.replyTo;
     if (this.smtp) {
       return this.smtp.sendMail(email);
     }
