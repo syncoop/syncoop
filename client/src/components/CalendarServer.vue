@@ -1,7 +1,7 @@
 <template>
-  <v-card v-if="access" class="mb-8" :title="$t('agenda.server.title')">
+  <v-card v-if="access" class="mb-8" :title="title">
     <v-card-text>
-      <p class="mb-4">{{ $t('agenda.server.help') }}</p>
+      <p class="mb-4">{{ $t(hoa ? 'agenda.server.contacts' : 'agenda.server.help') }}</p>
       <dl class="values mb-4">
         <dt>{{ $t('agenda.providers.caldav.url') }}</dt><dd>{{ access.address }}</dd>
         <dt>{{ $t('agenda.providers.caldav.username') }}</dt><dd>{{ access.username }}</dd>
@@ -23,6 +23,7 @@
 <script>
 import FormDialog from '@/components/FormDialog.vue'
 import UIService from '@/services/UIService'
+import HOAService from '@/services/HOAService'
 import UserService from '@/services/UserService'
 
 const PATH = 'calendarserver'
@@ -30,6 +31,13 @@ const PATH = 'calendarserver'
 /** Access of the calendar applications to the dates of the user. Nothing is shown when an administrator turned it off. */
 export default {
   name: 'CalendarServer',
+  props: { hoa: String },
+  emits: ['client'],
+  computed: {
+    title () {
+      return this.hoa ? 'CardDAV' : this.$t('agenda.server.title')
+    }
+  },
   components: {
     FormDialog
   },
@@ -43,7 +51,11 @@ export default {
   methods: {
     async refresh () {
       try {
-        this.access = await UserService.call('get', PATH)
+        if (this.hoa) {
+          const result = await HOAService.addressBook(this.hoa)
+          this.access = result.access
+          this.$emit('client', result.client)
+        } else this.access = await UserService.call('get', PATH)
       } catch (error) {
         if (error.response?.status !== 404) {
           UIService.showRestError(error)
@@ -51,7 +63,7 @@ export default {
       }
     },
     async save () {
-      const { password } = await UserService.call('post', PATH)
+      const { password } = this.hoa ? await HOAService.addressBook(this.hoa, 'create') : await UserService.call('post', PATH)
       this.password = password
       await this.refresh()
     },
@@ -68,8 +80,9 @@ export default {
     },
     remove () {
       this.$refs.dialog.open({
-        title: this.$t('agenda.server.title'), text: this.$t('agenda.server.remove'), confirm: true, save: async () => {
-          await UserService.call('delete', PATH)
+        title: this.title, text: this.$t(this.hoa ? 'agenda.server.disconnect' : 'agenda.server.remove'), confirm: true, save: async () => {
+          if (this.hoa) await HOAService.addressBook(this.hoa, 'remove')
+          else await UserService.call('delete', PATH)
           this.password = undefined
           await this.refresh()
         }

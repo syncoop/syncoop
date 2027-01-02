@@ -1,3 +1,4 @@
+import { authorizationCode, authorizationUrl, tokenRequest } from './oauthClient.js';
 import config from '../config.js';
 import { RuleError } from '../services/errors.js';
 import { getSettings } from './settings.js';
@@ -19,10 +20,7 @@ export const APPLICATION = [{ key: 'client' }, { key: 'secret', secret: true, bo
  */
 export function createAccess({ id, http, authorize, token, scope, scopes = scope, parameters }) {
   const ask = async (values, { client, secret } = getSettings(id)) => {
-    const response = await http.request(token, {
-      method: 'POST', max: 100000, headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: client, client_secret: secret, ...values }).toString()
-    }).catch((error) => {
+    const response = await http.request(token, tokenRequest({ client, secret }, values, { max: 100000 })).catch((error) => {
       throw Object.assign(fail('drive_unreachable', error.message), { cause: error });
     });
     return { status: response.status, answer: await response.json().catch(() => ({})) };
@@ -45,12 +43,12 @@ export function createAccess({ id, http, authorize, token, scope, scopes = scope
   return {
     /** To be copied by the administrator in the application, at the service. */
     redirect: config.websiteRoot + REDIRECT,
-    connect: ({ state, challenge }) => authorize + '?' + new URLSearchParams({
-      client_id: getSettings(id).client, redirect_uri: config.websiteRoot + REDIRECT, response_type: 'code', scope: scopes, state, code_challenge: challenge, code_challenge_method: 'S256', ...parameters
+    connect: ({ state, challenge }) => authorizationUrl(authorize, {
+      client: getSettings(id).client, redirect: config.websiteRoot + REDIRECT, scope: scopes, state, challenge, parameters
     }),
     /** With the code that the service gave to the user. */
     async exchange(code, verifier) {
-      const answer = await getTokens({ grant_type: 'authorization_code', code, redirect_uri: config.websiteRoot + REDIRECT, code_verifier: verifier }, 'drive_state');
+      const answer = await getTokens(authorizationCode(code, config.websiteRoot + REDIRECT, verifier), 'drive_state');
       // The user can refuse a part of what is asked
       if (!answer.refresh_token || (answer.scope && !answer.scope.toLowerCase().includes(scope.toLowerCase()))) {
         throw fail('drive_consent', 'access not given');
@@ -89,7 +87,7 @@ export function createAccess({ id, http, authorize, token, scope, scopes = scope
     },
     /** A code which does not exist is enough to know whether the service accepts the application. */
     async checkSettings(settings) {
-      const { answer } = await ask({ grant_type: 'authorization_code', code: 'none', redirect_uri: config.websiteRoot + REDIRECT, code_verifier: 'none' }, settings);
+      const { answer } = await ask(authorizationCode('none', config.websiteRoot + REDIRECT, 'none'), settings);
       if (OPERATOR.includes(answer.error)) {
         throw Object.assign(new RuleError('module_refused', 'The service refused the application.'), { details: { reason: answer.error } });
       }

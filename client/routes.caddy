@@ -26,7 +26,7 @@
 		import backend
 	}
 	# The calendar applications of the users, when the server allows them
-	@calendars path /caldav /caldav/* /.well-known/caldav
+	@calendars path /carddav /carddav/* /.well-known/carddav /caldav /caldav/* /.well-known/caldav
 	handle @calendars {
 		import backend
 	}

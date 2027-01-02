@@ -26,6 +26,120 @@ describe('Agency', () => {
     mandate = (await call()).data.rows.find(r => r.kind === 'mandate')._id;
   });
 
+  it('Scopes REST v1 to one organisation and checks the published OpenAPI contract', async () => {
+    const token = c.admin.token;
+    const endpoint = '/hoa/' + c.hoa._id + '/office/agency/externalapi';
+    const manage = body => api(body ? 'POST' : 'GET', endpoint, { token, body });
+    const turn = active => api('PUT', '/modules/externalapi', { token, body: { active } });
+    const create = { action: 'create', name: 'Partner', scopes: ['contacts:read', 'organisation:read'] };
+    expect((await manage(create)).status).not.to.equal(200);
+    expect((await turn(true)).status).to.equal(200);
+    try {
+      const client = (await manage(create)).data;
+      expect(client.client_secret).to.be.a('string');
+      expect(JSON.stringify((await manage()).data)).not.to.include(client.client_secret);
+      const exchange = scope => fetch(context.baseUrl + '/v1/oauth/token', {
+        method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(client.client_id + ':' + client.client_secret).toString('base64') },
+        body: new URLSearchParams({ grant_type: 'client_credentials', scope })
+      });
+      expect((await exchange('entities:read')).status).to.equal(401);
+      const { access_token } = await (await exchange('contacts:read')).json();
+      const get = (path, key = access_token) => api('GET', '/v1/' + path, { token: key });
+      expect((await get('organisation')).status).to.equal(403);
+      expect((await get('contacts', token)).status).to.equal(401);
+      expect((await get('contacts?limit=101')).status).to.equal(400);
+      expect((await get('contacts?hoa=' + new ObjectId())).status).to.equal(400);
+      await post('contact', { condo, label: 'Other', email: 'other@example.org' });
+      const first = await get('contacts?limit=1');
+      expect(first.status, JSON.stringify(first.data)).to.equal(200);
+      expect(first.data.items[0]).to.have.all.keys('id', 'name', 'email');
+      const second = await get('contacts?after=' + first.data.next);
+      expect(second.data.next).to.equal(null);
+      expect(second.data.items[0].id).not.to.equal(first.data.items[0].id);
+      const spec = (await api('GET', '/v1/openapi.json')).data;
+      const { readFile } = await import('node:fs/promises');
+      const { openapi } = await import('../../modules/externalapi/openapi.js');
+      const published = JSON.parse(await readFile(new URL('../../../docs/openapi-v1.json', import.meta.url), 'utf8'));
+      expect(published).to.eql(openapi('/api/v1'));
+      expect(spec.paths['/contacts'].get.security[0].partner).to.eql(['contacts:read']);
+      const schema = spec.paths['/contacts'].get.responses[200].content['application/json'].schema;
+      expect(schema.properties.items.items.required).to.eql(['id', 'name', 'email']);
+      const full = (await (await exchange(create.scopes.join(' '))).json()).access_token;
+      expect((await get('organisation', full)).data.id).to.equal(String(c.hoa._id));
+      const another = (await manage({ ...create, scopes: ['entities:read', 'listings:read'] })).data;
+      const response = await fetch(context.baseUrl + '/v1/oauth/token', { method: 'POST', body: new URLSearchParams({
+        grant_type: 'client_credentials', client_id: another.client_id, client_secret: another.client_secret
+      }) });
+      const partner = (await response.json()).access_token;
+      expect((await get('entities', partner)).data.items.map(e => e.id)).to.include(String(condo));
+      expect((await get('listings', partner)).status).to.equal(400);
+      expect((await get('listings?transaction=rent', partner)).data.items).to.eql([]);
+      expect((await get('contacts', partner)).status).to.equal(403);
+      const website = body => api('POST', '/hoa/' + c.hoa._id + '/office/site', { token, body });
+      const site = { enabled: true, slug: 'api-' + condo, name: 'Agency', color: '#315840', email: 'info@example.org' };
+      expect((await website({ site })).status).to.equal(200);
+      await post('listing', { condo, label: 'Private', property: c.property._id, rent: 85000 });
+      const record = (await call()).data.rows.find(r => r.kind === 'listing')._id;
+      const advert = { title: 'T2 Paris', city: 'Paris', transaction: 'rent', price: 85000, description: 'Au calme' };
+      expect((await website({ record, advert })).status).to.equal(200);
+      const rental = (await get('listings?transaction=rent', partner)).data.items[0];
+      expect(rental).to.include({ title: advert.title, priceCents: advert.price, transaction: 'rent' });
+      expect(rental).to.have.all.keys('id', 'title', 'priceCents', 'transaction', 'city', 'url');
+      expect((await get('listings?transaction=sale', partner)).data.items).to.eql([]);
+      expect((await website({ record, remove: true })).status).to.equal(200);
+      expect((await get('listings?transaction=rent', partner)).data.items).to.eql([]);
+      expect((await get('organisation', full)).status).to.equal(200);
+      await turn(false);
+      expect((await get('contacts')).status).to.equal(401);
+      await turn(true);
+      expect((await manage({ action: 'revoke', client: client.client_id })).status).to.equal(200);
+      expect((await get('contacts')).status).to.equal(401);
+      expect((await exchange('contacts:read')).status).to.equal(401);
+    } finally { await turn(false); }
+  });
+
+  it('Rejects insecure CardDAV imports and previews folded contact fields', async () => {
+    const token = c.admin.token;
+    const endpoint = '/hoa/' + c.hoa._id + '/office/addressbook';
+    const turn = active => api('PUT', '/modules/carddav', { token, body: { active } });
+    expect((await turn(true)).status).to.equal(200);
+    try {
+      expect((await api('GET', endpoint, { token })).data.client).to.equal(true);
+      const body = { condo, username: 'name', password: 'pass', url: 'http://example.org/book' };
+      expect((await api('POST', endpoint + '/import', { token, body })).status).to.equal(400);
+      const { readCards } = await import('../../services/addressBooks.js');
+      const card = 'BEGIN:VCARD\r\nFN:Mar\r\n ie\r\nEMAIL;TYPE=HOME:m@example.org\r\nTEL:tel:+33123456789\r\nEND:VCARD';
+      expect(readCards('<multistatus><response><propstat><status>HTTP/1.1 200 OK</status><prop><address-data>' + card +
+        '</address-data></prop></propstat></response></multistatus>')).to.deep.equal([['Marie', 'm@example.org', '+33123456789']]);
+    } finally { await turn(false); }
+  });
+
+  it('Only reads the selected agency with its own revocable CardDAV password', async () => {
+    const token = c.admin.token;
+    const endpoint = '/hoa/' + c.hoa._id + '/office/addressbook';
+    const turn = active => api('PUT', '/modules/carddavserver', { token, body: { active } });
+    expect((await turn(true)).status).to.equal(200);
+    try {
+      expect((await api('GET', endpoint, { token })).data.access.address).to.match(/[/]carddav[/]$/);
+      const manage = action => api('POST', endpoint, { token, body: { action } });
+      const { password } = (await manage('create')).data;
+      expect(password).to.be.a('string');
+      const path = '/carddav/addressbooks/' + c.hoa._id + '/';
+      const request = (method, url = path, body) => fetch(context.baseUrl + url, {
+        method, headers: { Authorization: 'Basic ' + Buffer.from('user:' + password).toString('base64') }, body
+      });
+      const result = await request('REPORT', path, '<c:addressbook-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><d:prop><c:address-data/></d:prop><c:filter/></c:addressbook-query>');
+      expect(result.status).to.equal(207);
+      const { readCards } = await import('../../services/addressBooks.js');
+      expect(readCards(await result.text())).to.deep.equal([['Client', 'client@example.org', '']]);
+      expect((await request('PUT')).status).to.equal(403);
+      expect((await request('GET', '/caldav/')).status).to.equal(401);
+      expect((await request('GET', '/carddav/addressbooks/' + new ObjectId() + '/')).status).to.equal(404);
+      await manage('remove');
+      expect((await request('GET')).status).to.equal(401);
+    } finally { await turn(false); }
+  });
+
   it('avoids conflicting bank suggestions and rejects stale exclusion reversals', async () => {
     await post('receipt', { mandate, date: '2025-01-03', label: 'Rent', amount: 95000, charges: 0 });
     const csv = 'Date;Libelle;Montant\n03/01/2025;A;950,00\n04/01/2025;B;950,00';
@@ -107,7 +221,7 @@ describe('Agency', () => {
       const root = '/hoa/' + c.hoa._id + '/office/site';
       const edit = (body, path = '') => api('POST', root + path, { token: c.admin.token, body });
       const contact = (body, path = '') => api('POST', url + path, { body });
-      const site = { enabled: true, alerts: true, slug, name: 'Agency', color: '#315840', email: 'info@example.org', team: 'Alice', fees: 'Barème' };
+      const site = { enabled: true, alerts: true, rss: true, atom: true, slug, name: 'Agency', color: '#315840', email: 'info@example.org', team: 'Alice', fees: 'Barème' };
       expect((await edit({ site })).status).to.equal(200);
       const email = 'visitor@example.org';
       expect((await contact({ name: 'Visitor', email, text: 'Projet', city: 'Paris', area: 60 }, '?service=gestion')).status).to.equal(204);
@@ -129,6 +243,16 @@ describe('Agency', () => {
       const advert = { title: 'T2 Paris', city: 'Paris', rooms: 2, transaction: 'rent', price: 85000, description: 'Au calme' };
       expect((await edit({ record, advert })).status).to.equal(200);
       expect((await api('GET', url + '?type=rent&rooms=3')).data).not.to.include(advert.title);
+      for (const format of ['rss', 'atom']) {
+        const feed = url + '?feed=' + format;
+        expect((await api('GET', feed)).status).to.equal(404);
+        const result = await api('GET', feed + '&type=rent');
+        expect(result.data).to.include(advert.title).and.to.include('?bien=').and.not.to.include('Private');
+        expect(String((await api('GET', feed + '&type=sale')).data)).not.to.include(advert.title);
+      }
+      expect((await edit({ site: { ...site, rss: false, atom: false } })).status).to.equal(200);
+      expect((await api('GET', url + '?feed=rss&type=rent')).status).to.equal(404);
+      expect((await api('GET', url + '?feed=atom&type=rent')).status).to.equal(404);
       expect((await api('GET', url + '?sitemap=xml')).data).to.include('?bien=');
       await sendSiteAlerts(container);
       await sendSiteAlerts(container);
@@ -557,9 +681,9 @@ describe('Agency', () => {
       expect(result.status, JSON.stringify(result.data)).to.equal(status);
       return result.data;
     };
-    const oauth = async client => fetch(context.baseUrl + '/reso/oauth/token', {
+    const oauth = async (client, fields) => fetch(context.baseUrl + '/reso/oauth/token', {
       method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(client.client_id + ':' + client.client_secret).toString('base64') },
-      body: new URLSearchParams({ grant_type: 'client_credentials' })
+      body: new URLSearchParams({ grant_type: 'client_credentials', ...fields })
     });
     const create = { action: 'create', transaction: 'rent', name: 'Site' };
     await manage(create, 400);
@@ -582,6 +706,26 @@ describe('Agency', () => {
       expect(JSON.stringify(feed)).not.to.include('Private');
       expect((await oauth({ ...client, client_secret: other.client_secret })).status).to.equal(401);
       const { access_token } = await (await oauth(client)).json();
+      expect((await oauth(client, { client_id: client.client_id })).status).to.equal(400);
+      expect((await oauth(client, { grant_type: 'refresh_token' })).status).to.equal(400);
+      const { tokenEngine, digest, secretValue } = await import('../../services/oauth/tokens.js');
+      const mcp = tokenEngine('mcp');
+      const partner = tokenEngine('reso');
+      const grant = (await partner.read(access_token, 'access')).grant;
+      expect(await mcp.read(access_token, 'access')).not.to.exist;
+      const old = secretValue();
+      const legacy = context.db.collection('resotokens');
+      await legacy.insertOne({ _id: digest(old), client: grant, expires: new Date(Date.now() + 60000) });
+      expect(String((await partner.read(old, 'access')).grant)).to.equal(String(grant));
+      expect(await mcp.read(old, 'access')).not.to.exist;
+      await legacy.updateOne({ _id: digest(old) }, { $set: { expires: new Date(0) } });
+      expect(await partner.read(old, 'access')).not.to.exist;
+      const assistant = await mcp.bearer(grant, 'read');
+      await context.db.collection('oauthtokens').updateOne({ hash: digest(assistant.access_token) }, { $unset: { audience: '' } });
+      expect(await mcp.read(assistant.access_token, 'access')).to.exist;
+      expect(await partner.read(assistant.access_token, 'access')).not.to.exist;
+      await mcp.revoke([grant]);
+      expect(await partner.read(access_token, 'access')).to.exist;
       const second = (await (await oauth(other)).json()).access_token;
       const get = async (resource, status = 200, token = access_token, headers) => {
         const response = await api('GET', '/reso/' + resource, { token, headers });

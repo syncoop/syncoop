@@ -6,6 +6,7 @@
         <v-btn :value="true">{{ tr('Mon activité', 'My activity') }}</v-btn>
       </v-btn-toggle>
       <strong v-if="office.agent">{{ tr('Mon activité', 'My activity') }}</strong>
+      <AgencyApi v-if="office.owner && !office.example" :key="'api-' + hoa" :hoa="hoa" :write="office.write" />
       <AgencyBank v-if="office.owner && tab === 'mandate' && !office.example" :key="hoa" :hoa="hoa" :write="office.write" />
       <v-btn v-if="office.owner" variant="text" prepend-icon="mdi-cog" @click="edit('settings', office.agency)">{{ name('settings') }}</v-btn>
       <template v-if="office.owner && office.write && tab === 'mandate' && office.agency.automation?.length && !office.example">
@@ -21,6 +22,7 @@
         <AgencySocialRules :key="'social-' + hoa" :channels="data.channels" :error="error" :busy="busy" @save="rule => run(async () => { await api.agencySocialSettings(hoa, rule); await load() })" />
         <ConnectorAccounts v-for="kind in ['aiprovider', 'listingfeed']" :key="kind" :kind="kind" :hoaid="hoa" @change="run(load)" />
       </template>
+      <CalendarServer v-if="tab === 'contact' && office.write && !office.example" :key="hoa" :hoa="hoa" @client="bookClient = $event" />
       <ConnectorAccounts v-if="tab === 'contact' && office.owner && !office.example && office.agency.activities.some(a => a !== 'syndic')"
         :key="hoa" kind="crmprovider" :hoaid="hoa" @change="run(load)" />
       <v-snackbar v-model="crmNotice">{{ crmResult }}</v-snackbar>
@@ -65,6 +67,14 @@
       <p v-if="!condo" class="text-medium-emphasis">{{ tr('Sélectionnez un dossier pour ajouter des éléments.', 'Select an entity to add items.') }}</p>
       <p v-else-if="needsProperty && !properties.length">{{ tr('Choisissez un dossier locatif contenant un bien.', 'Choose a rental entity with a property.') }}</p>
       <template v-if="canImport && importing">
+        <details v-if="bookClient && tab === 'contact'" class="mb-3">
+          <summary>CardDAV</summary>
+          <p>{{ tr('Lecture unique du carnet HTTPS, 500 contacts maximum. Identifiants non enregistrés.', 'Read an HTTPS address book once, up to 500 contacts. Credentials are not saved.') }}</p>
+          <v-text-field v-model="book.url" :label="tr('URL du carnet', 'Address book URL')" />
+          <v-text-field v-model="book.username" :label="$t('agenda.providers.caldav.username')" />
+          <v-text-field v-model="book.password" type="password" autocomplete="off" :label="$t('agenda.server.password')" />
+          <v-btn :disabled="busy || !book.url || !book.username || !book.password" @click="previewBook">{{ tr('Prévisualiser', 'Preview') }}</v-btn>
+        </details>
         <v-file-input :key="condo + tab" accept=".csv,.xlsx" density="compact" :label="tab === 'contact' ? tr('Importer CSV ou Excel · Nom, Email, Téléphone', 'Import CSV or Excel · Nom, Email, Téléphone') : tr('Importer les encaissements', 'Import receipts')" @update:model-value="preview" />
         <p v-if="tab === 'mandate'">CSV / Excel · Mandat, Date (AAAA-MM-JJ), Référence, Montant (€), Charges (€) · {{ tr('Facultatifs', 'Optional') }} · Bail, Opération</p>
         <template v-if="lines.length">
@@ -180,6 +190,7 @@ import { useRoute } from 'vue-router'
 import api from '@/services/HOAService'
 import AgencySocialRules from './AgencySocialRules.vue'
 import AgencyDocuments from './AgencyDocuments.vue'
+import AgencyApi from './AgencyApi.vue'
 import AgencyBank from './AgencyBank.vue'
 import AgencyDistribution from './AgencyDistribution.vue'
 import { useAgency, statement } from './agency'
@@ -188,6 +199,7 @@ import AgencyForm from './AgencyForm.vue'
 import AgencyLedger from './AgencyLedger.vue'
 import AgencyMonth from './AgencyMonth.vue'
 import AgencyPublication from './AgencyPublication.vue'
+import CalendarServer from '@/components/CalendarServer.vue'
 import ConnectorAccounts from '@/components/ConnectorAccounts.vue'
 const AgencyKeys = defineAsyncComponent(() => import('./AgencyKeys.vue'))
 const AgencyTrade = defineAsyncComponent(() => import('./AgencyTrade.vue'))
@@ -228,6 +240,8 @@ const form = ref()
 const search = ref('')
 const token = ref('')
 const lines = ref([])
+const bookClient = ref(false)
+const book = ref({})
 const importing = ref(false)
 const canImport = computed(() => !props.office.agent && condo.value && ((tab.value === 'contact' && props.office.write) || (tab.value === 'mandate' && props.office.owner)))
 const importKind = computed(() => tab.value === 'contact' ? 'contact' : 'receipt')
@@ -376,9 +390,21 @@ function save (batch) {
     await api.agency(props.hoa, batch)
     form.value = null
     importing.value = false
+    book.value = {}
     lines.value = []
     if (batch[0].kind === 'settings') emit('refresh')
     else await load()
+  })
+}
+function previewBook () {
+  const target = condo.value
+  const agency = props.hoa
+  const credentials = book.value
+  book.value = {}
+  lines.value = []
+  run(async () => {
+    const result = await api.previewBook(agency, target, credentials)
+    if (agency === props.hoa && target === condo.value && tab.value === 'contact') lines.value = result
   })
 }
 function preview (file) {
@@ -408,6 +434,7 @@ function invite (r, revoke) {
   })
 }
 watch([tab, condo], ([kind, entity], [, previous]) => {
+  book.value = {}
   if (kind !== 'task') onlyOpen.value = false
   importing.value = false
   if (entity !== previous || kind !== alertKind.value) alertKind.value = null

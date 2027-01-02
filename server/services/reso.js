@@ -1,27 +1,23 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { resoCommand, ref } from '../modules/reso/commands.js';
+import { partnerAccess } from './oauth/partners.js';
+import { digest } from './oauth/tokens.js';
+import { resoCommand } from '../modules/reso/commands.js';
 import db, { id } from '../db/connection.js';
 import { ensure } from './agencyRules.js';
 import { configuration, exportListings } from './agency.js';
-import { subscribed } from './subscriptions.js';
 import { discovery, keyOf, tracked, relations } from '../modules/reso/schema.js';
 import config from '../config.js';
 
 const clients = db.get('resoclients');
-const tokens = db.get('resotokens');
 const cache = db.get('resocatalog');
 const journal = db.get('resoevents');
 const audit = db.get('resoaccess');
 const details = db.get('resopublic');
 clients.createIndex({ hoa: 1, transaction: 1 });
-tokens.createIndex({ expires: 1 }, { expireAfterSeconds: 0 });
 cache.createIndex({ client: 1, name: 1, key: 1 }, { unique: true });
 journal.createIndex({ client: 1, 'row.EntityEventSequence': 1 }, { unique: true });
 audit.createIndex({ at: 1 }, { expireAfterSeconds: 90 * 86400 });
 audit.createIndex({ hoa: 1, transaction: 1, at: -1 });
 details.createIndex({ hoa: 1, listing: 1 }, { unique: true });
-const random = () => randomBytes(32).toString('hex');
-const digest = value => createHash('sha256').update(value).digest('hex');
 export const root = (process.env.RESO_ROOT || config.websiteRoot + '/api/reso').replace(/\/+$/, '');
 async function log(client, resource, status) {
   await audit.insert({ client: client._id, hoa: client.hoa, transaction: client.transaction, name: client.name, resource, status, at: new Date() });
@@ -40,7 +36,7 @@ export async function partners(ctx, body, { transaction }) {
   const published = await approved(ctx, transaction).catch(() => null);
   const listings = published?.map(p => ({ listing: p.ListingKey, title: p.PublicRemarks, member: p.ListAgentFullName,
     start: p.OpenHouse[0]?.OpenHouseStartTime, end: p.OpenHouse[0]?.OpenHouseEndTime })) || [];
-  return { accounts, access, listings, enabled: !!published, root, tokenEndpoint: root + '/oauth/token' };
+  return { accounts, access, listings, enabled: !!published, root, tokenEndpoint: accessService.tokenEndpoint };
 }
 
 export async function manage(ctx, body) {
@@ -49,25 +45,11 @@ export async function manage(ctx, body) {
   const data = parsed.data;
   const hoa = ctx.hoa._id;
   if (data.action === 'revoke') {
-    return db.transaction(async () => {
-      const client = id(data.client);
-      const item = await clients.findOne({ _id: client, hoa });
-      ensure(item);
-      await clients.remove({ _id: client, hoa });
-      for (const collection of [tokens, cache, journal]) await collection.remove({ client });
-      await log(item, 'revoke', 200);
-      return { revoked: true };
-    });
+    return accessService.revoke(hoa, id(data.client), [cache, journal]);
   }
   if (data.action === 'create') {
     await approved(ctx, data.transaction);
-    const secret = random();
-    const item = { _id: id(), hoa, name: data.name, transaction: data.transaction, secret: digest(secret), sequence: 0, created: new Date() };
-    await db.transaction(async () => {
-      await clients.insert(item);
-      await log(item, 'create', 200);
-    });
-    return { client_id: String(item._id), client_secret: secret, scope: data.transaction, root, tokenEndpoint: root + '/oauth/token' };
+    return accessService.create(hoa, data.name, { transaction: data.transaction, sequence: 0 });
   }
   const { listing, member, start, end } = data;
   ensure((!start && !end) ||
@@ -85,35 +67,17 @@ export async function manage(ctx, body) {
   });
 }
 
-async function context(container, client) {
-  const hoa = await db.get('hoas').findOne({ _id: client.hoa, profile: 'professional' });
-  ensure(hoa && await subscribed(client.hoa, true));
-  const ctx = { hoa, owner: true, container };
+const accessService = partnerAccess({ audience: 'reso', clients, root, scopes: client => [client.transaction], check: context, log });
+export const { exchange: issueToken, authorize } = accessService;
+
+async function context(ctx, client) {
+  const { container } = ctx;
   const { activities } = await configuration(ctx);
   ensure(activities.includes(client.transaction === 'rent' ? 'letting' : 'sales'));
   await container.get('module').check('listingformat', 'reso');
   await container.get('module').check('listingfeed', 'listingexport');
   ctx.entities = await container.get('hoa').getAllCondominiums(client.hoa);
   return ctx;
-}
-
-export async function issueToken(container, clientId, secret, scope) {
-  ensure(ref.safeParse(clientId).success && typeof secret === 'string' && /^[a-f0-9]{64}$/.test(secret));
-  const client = await clients.findOne({ _id: id(clientId), secret: digest(secret) });
-  ensure(client && (!scope || scope === client.transaction));
-  await context(container, client);
-  const token = random();
-  await tokens.insert({ _id: digest(token), client: client._id, expires: new Date(Date.now() + 3600000) });
-  await log(client, 'oauth/token', 200);
-  return { access_token: token, token_type: 'Bearer', expires_in: 3600, scope: client.transaction };
-}
-
-export async function authorize(container, token) {
-  ensure(/^[a-f0-9]{64}$/.test(token));
-  const access = await tokens.findOne({ _id: digest(token), expires: { $gt: new Date() } });
-  const client = access && await clients.findOne({ _id: access.client });
-  ensure(client);
-  return { client, ctx: await context(container, client), log: (resource, status) => log(client, resource, status) };
 }
 
 // Reconcile public snapshots only. No private records in the replica or event log.

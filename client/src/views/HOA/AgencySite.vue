@@ -21,6 +21,7 @@
       </details>
       <v-textarea v-model.trim="site.team" rows="2" maxlength="2500" :label="tr('Équipe et mandataires · présentation publique facultative', 'Team and agents · optional public presentation')" />
       <v-textarea v-model.trim="site.fees" rows="2" maxlength="2500" :label="tr('Barème des honoraires', 'Fee schedule')" />
+      <v-checkbox v-for="format in (catalogues ? ['rss', 'atom'] : [])" :key="format" v-model="site[format]" :label="tr('Publier les annonces du site en ', 'Publish website listings as ') + format.toUpperCase()" hide-details />
       <v-checkbox v-if="catalogues" v-model="site.alerts" :label="tr('Proposer les alertes par e-mail sur les recherches', 'Offer email alerts on property searches')" hide-details />
       <v-textarea v-model.trim="site.legal" rows="2" maxlength="2500" :label="tr('Mentions légales et informations professionnelles', 'Legal and professional information')" />
       <div class="d-flex flex-wrap ga-4 align-center mb-3">

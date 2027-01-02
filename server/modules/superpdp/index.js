@@ -1,3 +1,4 @@
+import { clientCredentials } from '../oauthClient.js';
 import { createHttp, refuse } from '../http.js';
 import { LIFECYCLE } from '../lifecycle.js';
 
@@ -14,7 +15,7 @@ const STATES = {
 };
 
 async function getToken({ client, secret }) {
-  const response = await request(API + '/oauth2/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'client_credentials', client_id: client, client_secret: secret }) });
+  const response = await request(API + '/oauth2/token', clientCredentials({ client, secret }));
   const answer = await response.json().catch(() => ({}));
   if (!response.ok || !answer.access_token) {
     throw refuse(answer.error_description || answer.message || response.status);

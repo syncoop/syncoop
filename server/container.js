@@ -158,6 +158,7 @@ Container.set('meterimport', new MeterImportService(Container));
 Container.set('vault', new VaultService(Container));
 Container.set('drive', new DriveService(Container));
 Container.set('calendarsync', new CalendarSyncService(Container));
+Container.set('addressbookserver', new CalendarServerService(Container, true));
 Container.set('calendarserver', new CalendarServerService(Container));
 Container.set('life', new LifeService(Container));
 Container.set('guide', new GuideService(Container));

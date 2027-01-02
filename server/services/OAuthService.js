@@ -1,20 +1,20 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import config from '../config.js';
 import { id } from '../db/connection.js';
-import { clients, grants, tokens } from '../db/oauth.js';
+import { clients, grants } from '../db/oauth.js';
+import { tokenEngine, refreshLifetime } from './oauth/tokens.js';
 import * as users from '../db/users.js';
 import { RuleError } from './errors.js';
 import { fetchClient, isLocal, isMetadataUrl, isSameRedirect, readClient } from './oauth/metadata.js';
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;
-const LIFETIMES = { code: MINUTE, access: 60 * MINUTE, refresh: 90 * DAY };
+const tokens = tokenEngine('mcp');
 const CACHE_TIME = 60 * MINUTE;
 const CACHE_SIZE = 200;
 
 export const SCOPES = ['read', 'write'];
 
-const hash = (value) => createHash('sha256').update(value).digest('hex');
 const text = (value) => (typeof value === 'string' ? value : '');
 
 /** An error of the protocol, with the codes of OAuth instead of the ones of this API. */
@@ -150,7 +150,7 @@ export default class OAuthService {
       return { location: this.getLocation(redirect, state, { error: 'access_denied' }) };
     }
     const user = await users.getById(id(userid));
-    const code = await this.createToken('code', id(), {
+    const code = await tokens.issue('code', id(), {
       challenge, redirect, values: {
         user: user._id, version: user.sessionversion || 0, ...(secured && { strong: true }), client: client.client, name: client.name, scopes: SCOPES.filter((scope) => scope === 'read' || (Array.isArray(scopes) && scopes.includes(scope)))
       }
@@ -160,26 +160,17 @@ export default class OAuthService {
 
   /* ---- Tokens ---- */
 
-  async createToken(kind, grant, values = {}) {
-    const value = randomBytes(32).toString('base64url');
-    await tokens.insert({ kind, grant, hash: hash(value), expires: new Date(Date.now() + LIFETIMES[kind]), ...values });
-    return value;
-  }
-
   async createTokens({ _id, scopes }) {
-    return {
-      access_token: await this.createToken('access', _id), token_type: 'Bearer', expires_in: LIFETIMES.access / 1000,
-      refresh_token: await this.createToken('refresh', _id), scope: scopes.join(' ')
-    };
+    return tokens.bearer(_id, scopes.join(' '), { refresh: true });
   }
 
   /** Each code and each refresh token is used once. The second time, somebody else has it: everything which comes from it stops. */
   async useToken(kind, value) {
-    const token = await tokens.findOne({ hash: hash(text(value)), kind });
-    if (!token || token.expires <= new Date()) {
+    const token = await tokens.read(value, kind);
+    if (!token) {
       throw new OAuthRequestError('invalid_grant', 'It is not valid, or expired.');
     }
-    if ((await tokens.update({ _id: token._id, spent: { $exists: false } }, { $set: { spent: new Date() } })).matched === 0) {
+    if (!await tokens.consume(token)) {
       this.logger.warn('A token was used twice, the access #' + token.grant + ' is removed');
       await this.removeGrants({ _id: token.grant }, token.grant);
       throw new OAuthRequestError('invalid_grant', 'It was already used.');
@@ -230,8 +221,8 @@ export default class OAuthService {
 
   /** The access of a token of an application, or undefined. */
   async verify(value) {
-    const token = await tokens.findOne({ hash: hash(text(value)), kind: 'access' });
-    const grant = token && token.expires > new Date() && await grants.findOne({ _id: token.grant });
+    const token = await tokens.read(value, 'access');
+    const grant = token && await grants.findOne({ _id: token.grant });
     const user = grant && await this.getActiveUser(grant);
     if (!user) {
       return undefined;
@@ -244,7 +235,7 @@ export default class OAuthService {
 
   /** By the application itself (RFC 7009). */
   async revoke(value) {
-    const token = await tokens.findOne({ hash: hash(text(value)), kind: { $in: ['access', 'refresh'] } });
+    const token = await tokens.read(value, ['access', 'refresh'], { expired: true });
     if (token) {
       await this.removeGrants({ _id: token.grant });
     }
@@ -269,14 +260,14 @@ export default class OAuthService {
   /** Also with an access which does not exist yet: its code could still be used. */
   async removeGrants(query, unknown = undefined) {
     const list = (await grants.find(query)).map(({ _id }) => _id);
-    await tokens.remove({ grant: { $in: unknown ? [...list, unknown] : list } });
+    await tokens.revoke(unknown ? [...list, unknown] : list);
     return grants.remove({ _id: { $in: list } });
   }
 
   /** Every day: what cannot be used anymore. */
   async applyRetention(now = new Date()) {
-    const old = new Date(now - LIFETIMES.refresh);
+    const old = new Date(now - refreshLifetime);
     await clients.remove({ created: { $lt: new Date(now - DAY) }, client: { $nin: (await grants.find()).map(({ client }) => client) }, $or: [{ used: { $exists: false } }, { used: { $lt: old } }] });
-    return this.removeGrants({ _id: { $nin: (await tokens.find({ kind: 'refresh', spent: { $exists: false }, expires: { $gt: now } })).map(({ grant }) => grant) }, created: { $lt: new Date(now - DAY) } });
+    return this.removeGrants({ _id: { $nin: await tokens.refreshable(now) }, created: { $lt: new Date(now - DAY) } });
   }
 }

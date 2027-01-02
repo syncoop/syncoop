@@ -1,3 +1,4 @@
+import { tokenRequest } from '../oauthClient.js';
 import { RuleError } from '../../services/errors.js';
 import { getName, toLines } from '../../services/mail/address.js';
 import { createHttp, refuse } from '../http.js';
@@ -11,9 +12,8 @@ const getHost = ({ test }) => (test ? 'https://api.sandbox.maileva.net' : 'https
 
 async function getToken(credentials) {
   const { username, password, client, secret } = credentials;
-  const response = await request(getHost(credentials) + '/authentication/oauth2/token', {
-    method: 'POST', body: new URLSearchParams({ grant_type: 'password', username, password, client_id: client, client_secret: secret })
-  });
+  const response = await request(getHost(credentials) + '/authentication/oauth2/token',
+    tokenRequest({ client, secret }, { grant_type: 'password', username, password }));
   const { access_token: token, error_description: reason, error } = await response.json().catch(() => ({}));
   if (!token) {
     throw refuse(reason || error || response.status);

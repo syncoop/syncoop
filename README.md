@@ -144,6 +144,13 @@ DocuSign needs an application of its "Apps and Keys" page: its integration key, 
 
 **Calendars of the users**: optional. A user connects their own calendar in their account with CalDAV: [Nextcloud](https://nextcloud.com), [iCloud](https://www.icloud.com), [Infomaniak](https://www.infomaniak.com) and others, with an application password. The dates they can see here are sent every hour to a separate calendar, "Syncoop". Nothing is read from it, and only what Syncoop wrote is changed or removed. Google Calendar and Outlook do not accept CalDAV: the page "Calendar" gives a file for them.
 
+**Agency address books**. Administrators can enable the two CardDAV modules separately under Administration > Modules. Both start disabled.
+
+- To read agency contacts on a device, open Contacts in the agency workspace and generate a CardDAV password. Use the displayed address, username and password. Each password is specific to one user and agency. Replacing or removing it stops future access. The device may retain downloaded names, email addresses and phone numbers. Serve `/carddav/` and `/.well-known/carddav` over HTTPS through the same proxy as CalDAV. The server provides read-only vCards and supports discovery, basic queries and multiget.
+- To import contacts, select a portfolio entity and open Contacts > Import > CardDAV. Enter the full HTTPS collection URL, username and an application password. Syncoop reads the book once and previews up to 500 contacts within a 1 MiB response. Review validation and duplicate warnings before importing valid rows. Only the name, first email address and first telephone number are used. No credentials are saved and later changes do not propagate.
+
+**Public listing feeds**. Agency owners can enable RSS and Atom separately in the website settings. Subscribe using the links in the website footer. Each feed contains at most 50 currently eligible public listings, ordered by the last publication edit. For example, `/agence/my-agency?feed=atom&type=rent` lists rentals and `/agence/my-agency?feed=rss&type=sale` lists sales. Switching off a format or the website stops access.
+
 **Calendar server**: on by default, an administrator turns it off in "Administration > Modules". The calendar application of a user (iPhone, Mac, Thunderbird, DAVx⁵) reads their dates with CalDAV at `<WEBSITE_ROOT>/caldav/`, with a password made in their account, which gives nothing else. Nothing can be changed this way. It needs a website in HTTPS at the root of its address, whose proxy sends `/caldav` and `/.well-known/caldav` to the server, as in the `Caddyfile`.
 
 **Copies on a drive**: optional. An organisation connects its own drive in its settings, and gets the documents of everything it manages. A user connects theirs in their account, and only gets what they can read as a co-owner or an associate: the shared documents, the ones for them, or both. The new documents are copied every hour, in a folder for each condominium or SCI and each year. Nothing is read from the drive, and nothing is removed from it.
@@ -215,6 +222,16 @@ The server asks the providers for the result of a payment: there is no webhook t
 3. In the properties of a condominium, open "Direct declaration" and paste the certificate with its private key. They are encrypted with `SECRETS_KEY`, and used for all the condominiums of the organisation.
 
 To try it without certificate, ask the register for a code of its test environment.
+
+**External REST API v1**. Enable REST API v1 in Administration > Modules. An agency owner can then open API v1 in the agency workspace and grant a partner read access to selected resources. See the [integration guide](docs/rest-api-v1.md) and [OpenAPI contract](docs/openapi-v1.json). The running instance serves its own contract at `/api/v1/openapi.json`.
+
+**OAuth integration guidelines**
+
+Syncoop issues tokens through the shared [token engine](server/services/oauth/tokens.js) and [OAuth routes](server/routes/oauth.js). MCP uses user consent with PKCE and rotating refresh tokens. RESO uses partner credentials and limits access to the configured agency and transaction type. Each endpoint selects its audience on the server. Audience checks apply to lookup and revocation as well as issuance.
+
+When adding an API, register its audience explicitly, reuse the existing grant flow and check current organisation permissions in the shared business services. Give external callers an explicit set of operations and fields. Keep the public contract versioned independently of the internal routes. Test rejection of tokens from every other audience.
+
+When Syncoop connects to another provider, use the [OAuth client helpers](server/modules/oauthClient.js) with the module’s restricted HTTP transport. The provider adapter supplies its endpoints, scopes and any provider-specific processing.
 
 **AI assistants**: off by default. An administrator turns them on in Administration > Modules, without a restart, or `MCP=true` does it on the server. The same page lists the connected assistants of all the users, and can disconnect them. A user can connect an assistant which supports the [Model Context Protocol](https://modelcontextprotocol.io) with the address `https://<address>/mcp`, and see or remove it in "Security". The website needs HTTPS.
 

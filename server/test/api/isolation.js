@@ -17,7 +17,7 @@ const external = new Map([
   ['get /listing-feeds/:token', 404]
 ]);
 // The CalDAV discovery redirect accepts every method. Its destination checks credentials.
-const isPublic = (route) => PUBLIC.includes(route) || route.endsWith(' /.well-known/caldav') || /^\w+ \/(vote|representative|delivery|sign|pay)\//.test(route);
+const isPublic = (route) => PUBLIC.includes(route) || route.endsWith(' /.well-known/caldav') || route.endsWith(' /.well-known/carddav') || /^\w+ \/(vote|representative|delivery|sign|pay)\//.test(route);
 
 /** Every route of the server is called: a new one without the right check makes these tests fail. */
 describe('Isolation', function () {

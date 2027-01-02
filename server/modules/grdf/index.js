@@ -1,3 +1,4 @@
+import { cachedCredentials } from '../oauthClient.js';
 import { RuleError } from '../../services/errors.js';
 import { createHttp } from '../http.js';
 import { getSettings } from '../settings.js';
@@ -22,23 +23,11 @@ const simplify = (value) => String(value ?? '').normalize('NFD').replace(/\p{M}/
 const getDay = (value) => (/^\d{4}-\d{2}-\d{2}/.test(value ?? '') ? value.slice(0, 10) : undefined);
 const fail = (code, reason, values = {}) => Object.assign(new RuleError(code, 'GRDF refused: ' + reason), { details: { reason: String(reason).slice(0, 300) }, ...values });
 
-let token;
+const accessToken = cachedCredentials(request, { scope: '/adict/v2' }, reason =>
+  fail('metering_refused', reason, { whole: true }));
 
-async function getToken({ client, secret, token: url }) {
-  const key = [client, secret, url].join(' ');
-  if (token?.key === key && token.until > Date.now()) {
-    return token.value;
-  }
-  const response = await request(url, {
-    method: 'POST', max: 100000, headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: client, client_secret: secret, scope: '/adict/v2' }).toString()
-  });
-  const answer = await response.json().catch(() => ({}));
-  if (!response.ok || !answer.access_token) {
-    throw fail('metering_refused', answer.error_description || answer.error || response.status, { whole: true });
-  }
-  token = { key, value: answer.access_token, until: Date.now() + (Number(answer.expires_in) || 3600) * 1000 - 60000 };
-  return token.value;
+function getToken(settings) {
+  return accessToken(settings.token, settings);
 }
 
 /** One object, or one by line. */
@@ -74,7 +63,7 @@ async function call(method, path, body = undefined, retry = true) {
     list = [];
   }
   if (response.status === 401 && retry) {
-    token = undefined;
+    accessToken.clear();
     return call(method, path, body, false);
   }
   if (!response.ok) {

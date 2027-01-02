@@ -1,3 +1,4 @@
+import { clientCredentialsRoute } from './oauth.js';
 import express from 'express';
 import { createLimiter } from './limits.js';
 import { authorize, issueToken, manage, partners, readCatalog, root } from '../services/reso.js';
@@ -14,23 +15,7 @@ export function resoRoutes(app, route, container) {
     res.set({ 'Cache-Control': 'private, no-store', Pragma: 'no-cache', 'X-Robots-Tag': 'noindex, nofollow' });
     next();
   });
-  router.post('/oauth/token', limit(60), express.urlencoded({ extended: false, limit: '4kb' }), async (req, res) => {
-    if (!req.is('application/x-www-form-urlencoded') || req.body?.grant_type !== 'client_credentials') {
-      return res.status(400).json({ error: 'unsupported_grant_type' });
-    }
-    let { client_id, client_secret, scope } = req.body;
-    if (req.headers.authorization) {
-      if (client_id || client_secret || !/^Basic [a-z0-9+/]+=*$/i.test(req.headers.authorization)) {
-        return res.status(400).json({ error: 'invalid_request' });
-      }
-      [client_id, client_secret] = Buffer.from(req.headers.authorization.slice(6), 'base64').toString().split(/:(.*)/s);
-    }
-    try {
-      res.json(await issueToken(container, client_id, client_secret, scope));
-    } catch {
-      res.set('WWW-Authenticate', 'Basic realm="RESO"').status(401).json({ error: 'invalid_client' });
-    }
-  });
+  clientCredentialsRoute(router, limit(60), 'RESO', (client, secret, scope) => issueToken(container, client, secret, scope));
   router.get(['/', '/:resource'], limit(600), async (req, res) => {
     const auth = await authorize(container, /^Bearer ([a-f0-9]{64})$/i.exec(req.headers.authorization)?.[1]).catch(() => null);
     if (!auth) return res.set('WWW-Authenticate', 'Bearer realm="RESO"').status(401).json({ error: { code: 'Unauthorized', message: 'Invalid access token.' } });

@@ -13,3 +13,6 @@ export const tokens = db.get('oauthtokens');
 tokens.createIndex({ hash: 1 }, { unique: true });
 tokens.createIndex({ grant: 1 });
 tokens.createIndex({ expires: 1 }, { expireAfterSeconds: 0 });
+
+// Read-only compatibility with RESO access tokens issued before unification.
+export const legacyReso = db.get('resotokens');

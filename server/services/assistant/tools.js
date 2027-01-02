@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { apiCommand } from '../../modules/externalapi/contract.js';
 import { resoCommand } from '../../modules/reso/commands.js';
 import { tradeCommand } from '../agencyTradeRules.js';
 import { schemas } from '../agencyRules.js';
@@ -53,7 +54,7 @@ const salesRole = {
   authority: z.string().max(120).optional(), start: day.optional(), expiry: day.optional()
 };
 const siteFields = {
-  fees: z.string().optional(), team: z.string().optional(), alerts: z.boolean().optional(),
+  fees: z.string().optional(), team: z.string().optional(), alerts: z.boolean().optional(), rss: z.boolean().optional(), atom: z.boolean().optional(),
   vendre: z.string().optional(), gestion: z.string().optional(), syndic: z.string().optional(),
   enabled: z.boolean(), slug: z.string(), name: z.string(), intro: z.string().optional(), email: z.string(),
   color: z.string(), legal: z.string().optional(), phone: z.string().optional(), logo: z.string().max(80000).optional()
@@ -260,6 +261,18 @@ export const tools = [
     description: 'Returns the private visit PDF. Use the visit event index from agency_records for this prospect.',
     input: { organisation: objectid, prospect: objectid, index: z.number().int().nonnegative() },
     run: ({ organisation, prospect, index }, api) => api.get(agencyPath(organisation) + '/trade/' + prospect + '/visit/' + index)
+  },
+  {
+    name: 'agency_api_clients', agency: true, title: 'Review external API access',
+    description: 'Owner only. Review API clients, their scopes and recent activity without secrets.',
+    input: { organisation: objectid },
+    run: ({ organisation }, api) => api.get(agencyPath(organisation) + '/externalapi')
+  },
+  {
+    name: 'agency_api_manage', agency: true, external: true, scope: 'write', title: 'Manage external API access',
+    description: 'Owner only. Confirm the organisation, client and read scopes before creating or revoking access. Scopes cover the whole organisation. Creation returns a one-time secret. Keep it private.',
+    input: { organisation: objectid, command: apiCommand, confirm: z.literal(true) },
+    run: ({ organisation, command }, api) => api.post(agencyPath(organisation) + '/externalapi', command)
   },
   {
     name: 'agency_reso', agency: true, title: 'Review RESO partners and publication settings',

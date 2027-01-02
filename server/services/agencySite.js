@@ -37,7 +37,7 @@ const activeServices = activities => services.filter(s => activities.includes(s.
 const settings = Joi.object({
   enabled: Joi.boolean().required(), slug: text(60).min(3).pattern(slug).required(),
   name: text(100).required(), intro: text(700), email: text(254).email().required(),
-  fees: text(2500), team: text(2500), alerts: Joi.boolean(),
+  fees: text(2500), team: text(2500), alerts: Joi.boolean(), rss: Joi.boolean(), atom: Joi.boolean(),
   phone: text(30).pattern(/^[+0-9 ().-]+$/), legal: text(2500), color: text(7).pattern(/^#[a-f0-9]{6}$/i).required(),
   logo: image, ...Object.fromEntries(serviceKeys.map(key => [key, text(1800)]))
 });
@@ -74,8 +74,9 @@ export async function editSite(ctx, input) {
       const current = await sites.findOne({ _id: hoa });
       ensure(!current || current.slug === site.slug, 'L’adresse de cette vitrine est déjà définie.');
       ensure(!await sites.findOne({ slug: site.slug, _id: { $ne: hoa } }), 'Adresse indisponible.');
-      const unset = Object.fromEntries(['logo', 'phone', 'intro', 'legal', 'fees', 'team', 'alerts', ...serviceKeys].filter(k => !site[k]).map(k => [k, '']));
-      await sites.update({ _id: hoa }, { $set: site, ...(Object.keys(unset).length && { $unset: unset }) }, { upsert: true });
+      const unset = Object.fromEntries(['logo', 'phone', 'intro', 'legal', 'fees', 'team', 'alerts', 'rss', 'atom', ...serviceKeys].filter(k => !site[k]).map(k => [k, '']));
+      const values = Object.fromEntries(Object.entries(site).filter(([key]) => !Object.hasOwn(unset, key)));
+      await sites.update({ _id: hoa }, { $set: values, ...(Object.keys(unset).length && { $unset: unset }) }, { upsert: true });
     });
   } else {
     const record = Joi.attempt(input?.record, Joi.string().hex().length(24).required());
@@ -87,7 +88,7 @@ export async function editSite(ctx, input) {
       const current = row && available(row, activities);
       ensure(current && current.price === value.price && current.transaction === value.transaction);
       ensure(current.transaction === 'rent' || !(value.visits || value.applications));
-      await cards.update({ hoa, record }, { $set: { advert: value }, $setOnInsert: { key: randomBytes(10).toString('hex') } }, { upsert: true });
+      await cards.update({ hoa, record }, { $set: { advert: value, updated: new Date() }, $setOnInsert: { key: randomBytes(10).toString('hex') } }, { upsert: true });
     }
   }
   return siteSettings(ctx);
@@ -104,6 +105,49 @@ const matches = (advert, filter) => (!filter.city || advert.city.toLocaleLowerCa
   (!filter.budget || advert.price <= Math.round(filter.budget * 100)) && (!filter.rooms || advert.rooms >= filter.rooms) &&
   (!filter.area || advert.area >= filter.area);
 
+const xml = value => String(value).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const formats = { rss: 'application/rss+xml', atom: 'application/atom+xml' };
+
+function subscriptions({ site, rent, sale }) {
+  return Object.entries(formats).flatMap(([feed, mime]) => !site[feed] ? [] :
+    Object.entries({ rent, sale }).filter(([, active]) => active).map(([type]) => ({
+      feed, mime, type, title: site.name + ' \u00b7 ' + (type === 'sale' ? 'Acheter' : 'Louer'),
+      url: baseUrl(site) + '?feed=' + feed + '&type=' + type
+    })));
+}
+
+export async function publishedListings(container, hoa, type) {
+  const site = await sites.findOne({ _id: hoa, enabled: true }, { projection: { slug: 1 } });
+  const view = site && await siteView(container, site.slug, { type }, false, true);
+  if (!view || String(view.site._id) !== String(hoa)) return [];
+  return view.visible.map(({ key, advert }) => ({ id: key, title: advert.title, city: advert.city,
+    transaction: advert.transaction, priceCents: advert.price, url: baseUrl(site) + '?bien=' + key }));
+}
+
+export async function siteFeed(container, name, { feed, type }) {
+  if (!['rent', 'sale'].includes(type) || typeof feed !== 'string' || !Object.hasOwn(formats, feed)) return;
+  const view = await siteView(container, name, { type }, false, true);
+  const channel = view && subscriptions(view).find(f => f.feed === feed && f.type === type);
+  if (!channel) return;
+  const base = baseUrl(view.site);
+  const link = xml(base + '?type=' + type);
+  const title = xml(channel.title);
+  const entries = view.visible.map(({ _id, key, advert, updated }) => ({
+    date: updated || _id.getTimestamp(), url: xml(base + '?bien=' + key),
+    label: xml(advert.title + ' \u00b7 ' + advert.city + ' \u00b7 ' + (advert.price / 100).toLocaleString('fr-FR') + (type === 'sale' ? ' \u20ac' : ' \u20ac/mois'))
+  })).sort((a, b) => b.date - a.date).slice(0, 50);
+  const head = '<?xml version="1.0" encoding="UTF-8"?>';
+  const self = xml(channel.url);
+  const updated = (entries[0]?.date || new Date()).toISOString();
+  const content = feed === 'rss'
+    ? '<rss version="2.0"><channel><title>' + title + '</title><link>' + link + '</link><description>' + title + '</description>' +
+      entries.map(e => '<item><title>' + e.label + '</title><link>' + e.url + '</link><guid>' + e.url + '</guid><pubDate>' + e.date.toUTCString() + '</pubDate></item>').join('') + '</channel></rss>'
+    : '<feed xmlns="http://www.w3.org/2005/Atom"><id>' + self + '</id><title>' + title + '</title><author><name>' + xml(view.site.name) +
+      '</name></author><updated>' + updated + '</updated><link rel="self" href="' + self + '"/><link href="' + link + '"/>' +
+      entries.map(e => '<entry><id>' + e.url + '</id><title>' + e.label + '</title><link href="' + e.url + '"/><updated>' + e.date.toISOString() + '</updated></entry>').join('') + '</feed>';
+  return { type: channel.mime, content: head + content };
+}
+
 export async function siteMap(container, name) {
   const view = await siteView(container, name, {}, false, true);
   if (!view) return;
@@ -119,7 +163,7 @@ export async function publicSite(container, name, query) {
   const search = new URLSearchParams({ ...(view.filter && { type: view.filter }), ...view.search });
   const path = view.detail ? '?bien=' + view.detail.key : view.service ? '?service=' + view.service.key :
     (view.filter ? '?type=' + view.filter : '');
-  return template({ ...view, canonical: baseUrl(view.site) + path,
+  return template({ ...view, feeds: subscriptions(view), canonical: baseUrl(view.site) + path,
     pageLink: page => '?' + new URLSearchParams([...search, ['page', page]]) });
 }
 
@@ -150,7 +194,7 @@ async function siteView(container, name, query, contact = false, all = false) {
   const filter = ['rent', 'sale'].includes(query.type) && !query.bien ? query.type : '';
   const selected = await cards.find({ hoa: hoa._id, ...(query.bien && { key: query.bien }),
     ...(filter && { 'advert.transaction': filter }) }, { sort: { _id: -1 },
-    projection: { record: 1, key: 1, 'advert.transaction': 1, 'advert.price': 1, 'advert.area': 1, 'advert.rooms': 1, 'advert.city': 1 } });
+    projection: { record: 1, key: 1, updated: 1, 'advert.title': 1, 'advert.transaction': 1, 'advert.price': 1, 'advert.area': 1, 'advert.rooms': 1, 'advert.city': 1 } });
   const rows = await db.get('agencyrecords').find({ hoa: hoa._id, _id: { $in: selected.map(c => id(c.record)) },
     condo: { $in: entities.map(e => e._id) } }, { projection: { kind: 1, transaction: 1, stage: 1, amount: 1, rent: 1,
     sale: 1, salePrice: 1, contract: 1, accepted: 1, terminated: 1, archived: 1, bookingToken: 1, applyToken: 1 } });

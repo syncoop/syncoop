@@ -68,6 +68,11 @@ function scope(ctx, commercial = false) {
     ...(ctx.agent && { person: String(ctx.actor), $and: [{ kind: { $in: commercialKinds } }] }) };
 }
 
+export async function addressContacts(ctx) {
+  if (ctx.agent && !commercialActivity((await configuration(ctx)).activities)) return [];
+  return records.find({ ...scope(ctx, true), kind: 'contact' }, { projection: { label: 1, email: 1, phone: 1 } });
+}
+
 async function entries(hoa, mandate) {
   return journal.find({ hoa, mandate }, { sort: { sequence: 1 } });
 }
@@ -1073,6 +1078,12 @@ export async function preview(ctx, body, params, file) {
       return { line: i + 2, data, number, error };
     });
   }
+  return previewContacts(ctx, body, rows, fields);
+}
+
+export async function previewContacts(ctx, body, rows, fields = ['nom', 'email', 'téléphone']) {
+  const query = scope(ctx);
+  ensure(ctx.write && query.condo.$in.some(c => String(c) === body.condo) && rows.length <= 500);
   const names = ['nom', 'email', 'téléphone'].map(name => fields.indexOf(name));
   ensure(names[0] >= 0 && names[1] >= 0, 'Colonnes requises : Nom, Email, Téléphone (facultatif).');
   const seen = new Set((await records.find({ hoa: query.hoa, condo: id(body.condo), kind: 'contact' })).map(c => c.email));

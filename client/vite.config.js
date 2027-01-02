@@ -8,7 +8,7 @@ import vuetify from 'vite-plugin-vuetify'
 // The assistants and the calendar applications use the address of the website, as in the Caddyfile
 const { VITE_API_BASE: target } = process.env
 const enabled = process.env.VITE_DEMO_ENABLED === 'true'
-const proxy = target?.startsWith('http') ? Object.fromEntries(['^/captcha/', '^/agence/', '^/mcp$', '^/oauth/', '^/\\.well-known/oauth-', '^/caldav(/|$)', '^/\\.well-known/caldav$'].map(path => [path, { target }])) : undefined
+const proxy = target?.startsWith('http') ? Object.fromEntries(['^/captcha/', '^/agence/', '^/mcp$', '^/oauth/', '^/\\.well-known/oauth-', '^/ca(?:l|rd)dav(/|$)', '^/\\.well-known/ca(?:l|rd)dav$'].map(path => [path, { target }])) : undefined
 
 const landing = new Map([['/', 'index.html'], ['/index.html', 'index.html'], ['/home', 'index.html'], ['/about', 'about.html'], ['/help', 'help.html'], ['/tarifs', 'tarifs.html']])
 function redirectOldDemo (server) {

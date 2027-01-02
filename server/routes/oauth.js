@@ -66,21 +66,7 @@ export default function (app, container) {
   }
 
   // For the applications, with the errors of OAuth
-  const form = express.urlencoded({ extended: false, limit: '20kb' });
-  const route = (path, action, limit, status = 200) => app.post(path, form, limit, async (req, res) => {
-    res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
-    try {
-      const result = await action(req.body ?? {});
-      res.status(status);
-      return result ? res.json(result) : res.end();
-    } catch (error) {
-      if (error instanceof OAuthRequestError) {
-        return res.status(error.status).json({ error: error.code, error_description: error.message });
-      }
-      console.log(error);
-      return res.status(500).json({ error: 'server_error' });
-    }
-  });
+  const route = oauthRoutes(app);
   route('/oauth/register', (body) => oauth.register(body), limits.register, 201);
   route('/oauth/token', (body) => oauth.exchange(body), limits.token);
   route('/oauth/revoke', (body) => oauth.revoke(body.token), limits.token);
@@ -98,4 +84,46 @@ export default function (app, container) {
     return assistant.handle(req, res, req.body);
   }];
   app.route('/mcp').get(handlers).post(handlers).delete(handlers);
+}
+
+/** Shared protocol handling. Each endpoint selects its own allowed grant types and audience. */
+function oauthRoutes(app, size = '20kb') {
+  const form = express.urlencoded({ extended: false, limit: size });
+  return (path, action, limit, status = 200) => app.post(path, form, limit, async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
+    try {
+      const result = await action(req.body ?? {}, req);
+      res.status(status);
+      return result ? res.json(result) : res.end();
+    } catch (error) {
+      if (error instanceof OAuthRequestError) {
+        if (error.realm) res.set('WWW-Authenticate', 'Basic realm="' + error.realm + '"');
+        return res.status(error.status).json({ error: error.code, error_description: error.message });
+      }
+      console.log(error);
+      return res.status(500).json({ error: 'server_error' });
+    }
+  });
+}
+
+export function clientCredentialsRoute(router, limit, realm, exchange) {
+  oauthRoutes(router, '4kb')('/oauth/token', async (body, req) => {
+    if (!req.is('application/x-www-form-urlencoded') || body?.grant_type !== 'client_credentials') {
+      throw new OAuthRequestError('unsupported_grant_type', 'Expected client credentials.');
+    }
+    let { client_id, client_secret, scope } = body;
+    if (req.headers.authorization) {
+      if (client_id !== undefined || client_secret !== undefined || !/^Basic [a-z0-9+/]+=*$/i.test(req.headers.authorization)) {
+        throw new OAuthRequestError('invalid_request', 'Use one client authentication method.');
+      }
+      [client_id, client_secret] = Buffer.from(req.headers.authorization.slice(6), 'base64').toString().split(/:(.*)/s);
+    }
+    try {
+      return await exchange(client_id, client_secret, scope);
+    } catch {
+      const error = new OAuthRequestError('invalid_client', 'Client authentication failed.', 401);
+      error.realm = realm;
+      throw error;
+    }
+  }, limit);
 }

@@ -95,6 +95,18 @@ class HOAService extends BaseService {
     return this.api.get(base + key + '/' + slot, { responseType: slot === -1 ? 'json' : 'blob' }).then(this.returnResponse)
   }
 
+  externalApi (hoa, command) {
+    return this.office(hoa, '/agency/externalapi', command)
+  }
+
+  addressBook (hoa, action) {
+    return this.office(hoa, '/addressbook', action ? { action } : undefined)
+  }
+
+  previewBook (hoa, condo, credentials) {
+    return this.office(hoa, '/addressbook/import', { condo, ...credentials })
+  }
+
   agency (hoa, actions) {
     return this.office(hoa, '/agency', actions)
   }

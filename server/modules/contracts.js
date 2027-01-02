@@ -125,6 +125,9 @@ export const CONTRACTS = {
   /** What the users connect to this server: `accepts(origin)` tells if a page of this website can use it. */
   assistant: { single: true, functions: ['accepts'] },
   /** The calendar applications of the users can read their dates, on this server. */
+  addressbook: { single: true, functions: [] },
+  addressbookserver: { single: true, functions: [] },
+  externalapi: { single: true, functions: [] },
   calendarserver: { single: true, functions: [] }
 };
 

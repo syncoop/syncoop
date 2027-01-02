@@ -1,10 +1,13 @@
+import { ensure } from '../services/agencyRules.js';
+import { importBook } from '../services/addressBooks.js';
 import { captcha } from './captcha.js';
+import { externalRoutes } from './externalApi.js';
 import { resoRoutes } from './reso.js';
 import { readFileSync } from 'node:fs';
 import { cursor } from '../services/MessageService.js';
 import { specialist } from '../services/portfolio.js';
 import { officeMessages } from '../db/messages.js';
-import { siteMap, inbound, siteInbox, receiveContact, editSite, publicSite, siteSettings } from '../services/agencySite.js';
+import { siteFeed, siteMap, inbound, siteInbox, receiveContact, editSite, publicSite, siteSettings } from '../services/agencySite.js';
 import { inviteTeam, joinTeam, pendingTeam } from '../services/officeTeam.js';
 import { socialLogin } from '../services/agencyOAuth.js';
 import { applications, applicationFile, intake, dossierWebhook } from '../services/agencyApplications.js';
@@ -44,6 +47,10 @@ export function officeRoutes(app, container) {
   app.get('/agence/:slug', limitVisits(600), async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     try {
+      if (req.query.feed !== undefined) {
+        const feed = await siteFeed(container, req.params.slug, req.query);
+        return feed ? res.type(feed.type).send(feed.content) : res.sendStatus(404);
+      }
       if (req.query.sitemap === 'xml') {
         const xml = await siteMap(container, req.params.slug);
         return xml ? res.type('application/xml').send(xml) : res.sendStatus(404);
@@ -165,6 +172,7 @@ export function officeRoutes(app, container) {
       });
   };
   resoRoutes(app, route, container);
+  externalRoutes(app, route, container);
   route('get', '', ctx => office(ctx));
   route('get', '/navigation', ctx => officeNavigation(ctx));
   route('get', '/agency', ctx => workspace(ctx));
@@ -192,6 +200,20 @@ export function officeRoutes(app, container) {
   route('get', '/agency/fees/:month', monthlyFees);
   route('post', '/agency/fees/:month/:mandate', issueAgencyFee, true);
   route('post', '/agency', changeAgency);
+  route('post', '/addressbook/import', importBook);
+  route('get', '/addressbook', async ctx => {
+    const server = container.get('addressbookserver');
+    if (!ctx.write || (specialist(ctx.profile) && !ctx.agent)) return {};
+    return { client: !specialist(ctx.profile) && !!await container.get('module').getFirst('addressbook'),
+      access: await server.isActive() ? await server.getAccess(ctx.actor, ctx.hoa._id) : undefined };
+  });
+  route('post', '/addressbook', async (ctx, body) => {
+    const server = container.get('addressbookserver');
+    ensure(ctx.write && (!specialist(ctx.profile) || ctx.agent) && await server.isActive());
+    if (body.action === 'create') return server.createAccess(ctx.actor, ctx.hoa._id);
+    if (body.action === 'remove') await server.removeAccess(ctx.actor, ctx.hoa._id);
+    return {};
+  });
   route('post', '/agency/transfers', exportTransfers, true);
   route('post', '/agency/leads/:provider', leadKey, true);
   route('post', '/agency/destinations', destinationAction, true);

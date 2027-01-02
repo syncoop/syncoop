@@ -12,6 +12,8 @@ html(lang="fr")
     meta(property="og:site_name" content=site.name)
     meta(property="og:title" content=heading || site.name)
     meta(property="og:description" content=(detail ? detail.description : service ? site[service.key] || service.intro : site.intro || site.name).slice(0, 170))
+    each subscription in feeds
+      link(rel="alternate" type=subscription.mime title=subscription.title href=subscription.url)
     title= heading ? heading + ' · ' + site.name : site.name
     link(rel="icon" href=site.logo || 'data:,')
     style.
@@ -191,6 +193,9 @@ html(lang="fr")
         p(role="status" aria-live="polite")
       script(src="?form=script" defer)
     footer
+      each subscription in feeds
+        p
+          a(href=subscription.url)= subscription.title + ' · ' + subscription.feed.toUpperCase()
       strong= site.name
       p
         a(href='mailto:' + site.email)= site.email

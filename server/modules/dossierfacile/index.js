@@ -1,3 +1,4 @@
+import { authorizationCode, authorizationUrl, tokenRequest } from '../oauthClient.js';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createHttp, refuse } from '../http.js';
 import { getSettings } from '../settings.js';
@@ -44,10 +45,9 @@ export async function dossierConfig(container) {
 export function authorization(settings) {
   const state = randomBytes(32).toString('hex');
   const verifier = randomBytes(48).toString('base64url');
-  const params = new URLSearchParams({ client_id: settings.client, redirect_uri: redirect, state,
-    response_type: 'code', scope: 'openid', code_challenge_method: 'S256',
-    code_challenge: createHash('sha256').update(verifier).digest('base64url') });
-  return { url: settings.base + 'auth?' + params, verifier, hash: digest(state) };
+  const url = authorizationUrl(settings.base + 'auth', { client: settings.client, redirect, state, scope: 'openid',
+    challenge: createHash('sha256').update(verifier).digest('base64url') });
+  return { url, verifier, hash: digest(state) };
 }
 
 const number = value => Number.isSafeInteger(value) && value > 0;
@@ -70,10 +70,7 @@ export async function exchange(settings, code, verifier) {
     check(response.ok);
     return response.json();
   };
-  const basic = Buffer.from(settings.client + ':' + settings.secret).toString('base64');
-  const { access_token: token } = await request(settings.base + 'token', { method: 'POST',
-    headers: { Authorization: 'Basic ' + basic, 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'authorization_code', redirect_uri: redirect, code, code_verifier: verifier }).toString() });
+  const { access_token: token } = await request(settings.base + 'token', tokenRequest(settings, authorizationCode(code, redirect, verifier), { basic: true }));
   check(typeof token === 'string' && token);
   const profile = await request(new URL('/dfc/tenant/profile', settings.api).href, { headers: { Authorization: 'Bearer ' + token } });
   const result = snapshot(settings, profile);

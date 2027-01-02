@@ -1,12 +1,11 @@
+import { clientCredentials } from '../oauthClient.js';
 import { crm, host, tenant, refuse } from '../crm.js';
 
 export default crm('salesforce', 'Salesforce', 'my.salesforce.com',
   [tenant, { key: 'client' }, { key: 'secret', secret: true, boundTo: 'domain' }],
   async ({ domain, client, secret }, json) => {
     const url = host(domain, 'my.salesforce.com');
-    const auth = await json(url + '/services/oauth2/token', {
-      method: 'POST', body: new URLSearchParams({ grant_type: 'client_credentials', client_id: client, client_secret: secret })
-    });
+    const auth = await json(url + '/services/oauth2/token', clientCredentials({ client, secret }));
     if (!auth.access_token) throw refuse('Missing access token');
     return { base: url + '/services/data/v62.0', headers: { Authorization: 'Bearer ' + auth.access_token } };
   },

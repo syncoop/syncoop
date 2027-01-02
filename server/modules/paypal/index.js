@@ -1,3 +1,4 @@
+import { clientCredentials } from '../oauthClient.js';
 import { createHttp, refuse } from '../http.js';
 
 const service = { id: 'paypal', domains: ['paypal.com'] };
@@ -8,9 +9,7 @@ const getApi = ({ test }) => (test ? 'https://api-m.sandbox.paypal.com' : 'https
 const WAITING_HOURS = 6; // Approved or not, an order does not live longer
 
 async function getToken(credentials) {
-  const response = await request(getApi(credentials) + '/v1/oauth2/token', {
-    method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(credentials.client + ':' + credentials.secret).toString('base64') }, body: new URLSearchParams({ grant_type: 'client_credentials' })
-  });
+  const response = await request(getApi(credentials) + '/v1/oauth2/token', clientCredentials(credentials, { basic: true }));
   const answer = await response.json().catch(() => ({}));
   if (!response.ok || !answer.access_token) {
     throw refuse(answer.error_description || response.status);

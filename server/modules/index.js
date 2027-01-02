@@ -12,6 +12,9 @@ import ar24 from './ar24/index.js';
 import b2brouter from './b2brouter/index.js';
 import brevo from './brevo/index.js';
 import caldav from './caldav/index.js';
+import carddav from './carddav/index.js';
+import carddavserver from './carddavserver/index.js';
+import externalapi from './externalapi/index.js';
 import caldavserver from './caldavserver/index.js';
 import cecurity from './cecurity/index.js';
 import openaiinvoice from './openaiinvoice/index.js';
@@ -81,7 +84,7 @@ export const modules = [
   ...await loadPrivate(config.modules.directory),
   agencyreply, localcaptcha, recaptcha, dossierfacile, hubspot, pipedrive, salesforce, reso, anthropicai, openai, mistral, listingexport, socialshare, facebook, instagram, linkedin,
   digiposte, cecurity, commune, georisques, dpe, cadastre, urbanisme, proximite, rentpeers, loyers, dvf, notairesinsee, buildingprices, rentalyield,
-  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, mistralinvoice, openaiinvoice, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, caldavserver
+  ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, mistralinvoice, openaiinvoice, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, externalapi, caldavserver, carddavserver, carddav
 ].map(describeModule).map(checkModule);
 
 for (const module of modules) {

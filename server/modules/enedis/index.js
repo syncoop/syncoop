@@ -1,3 +1,4 @@
+import { authorizationUrl, cachedCredentials } from '../oauthClient.js';
 import config from '../../config.js';
 import { RuleError } from '../../services/errors.js';
 import { createHttp } from '../http.js';
@@ -21,25 +22,11 @@ const REDIRECT = config.websiteRoot + '/meters/callback';
 const getHosts = ({ sandbox }) => (sandbox ? { login: 'https://ext.hml.api.enedis.fr', data: 'https://gw.ext.prod-sandbox.api.enedis.fr' } : { login: 'https://mon-compte-particulier.enedis.fr', data: 'https://gw.ext.prod.api.enedis.fr' });
 const fail = (code, reason, values = {}) => Object.assign(new RuleError(code, 'Enedis refused: ' + reason), { details: { reason: String(reason).slice(0, 300) }, ...values });
 
-let token;
+const accessToken = cachedCredentials(request, { basic: true }, (reason, status) =>
+  fail('metering_refused', reason, { whole: true, refused: status < 500 }));
 
-async function getToken(settings) {
-  const { client, secret } = settings;
-  const url = getHosts(settings).data + '/oauth2/v3/token';
-  const key = [client, secret, url].join(' ');
-  if (token?.key === key && token.until > Date.now()) {
-    return token.value;
-  }
-  const response = await request(url, {
-    method: 'POST', max: 100000, headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + Buffer.from(client + ':' + secret).toString('base64') },
-    body: new URLSearchParams({ grant_type: 'client_credentials' }).toString()
-  });
-  const answer = await response.json().catch(() => ({}));
-  if (!response.ok || !answer.access_token) {
-    throw fail('metering_refused', answer.error_description || answer.error || response.status, { whole: true, refused: response.status < 500 });
-  }
-  token = { key, value: answer.access_token, until: Date.now() + (Number(answer.expires_in) || 3600) * 1000 - 60000 };
-  return token.value;
+function getToken(settings) {
+  return accessToken(getHosts(settings).data + '/oauth2/v3/token', settings);
 }
 
 async function call(path, body = undefined, retry = true) {
@@ -56,7 +43,7 @@ async function call(path, body = undefined, retry = true) {
   });
   const { status } = response;
   if (status === 401 && retry) {
-    token = undefined;
+    accessToken.clear();
     return call(path, body, false);
   }
   const text = await response.text();
@@ -97,13 +84,13 @@ export default {
   redirect: REDIRECT,
   isDefault: () => false,
   async checkSettings(settings) {
-    token = undefined;
+    accessToken.clear();
     await getToken(settings);
   },
   readNumber: readPrm,
   connect(state) {
     const settings = getSettings(service.id);
-    return getHosts(settings).login + '/dataconnect/v2/oauth2/authorize?' + new URLSearchParams({ client_id: settings.client, state, duration: DURATION, response_type: 'code' });
+    return authorizationUrl(getHosts(settings).login + '/dataconnect/v2/oauth2/authorize', { client: settings.client, state, parameters: { duration: DURATION } });
   },
   async finish({ autorisation_id: id }) {
     const reference = String(id ?? '');

@@ -1,3 +1,4 @@
+import { authorizationCode, authorizationUrl, tokenRequest } from '../modules/oauthClient.js';
 import { randomBytes, createHash } from 'node:crypto';
 import db from '../db/connection.js';
 import config from '../config.js';
@@ -29,7 +30,7 @@ export async function socialLogin(ctx, body, { provider }) {
     const state = randomBytes(32).toString('hex');
     await states.insert({ ...binding, state: digest(state), account: body.account, expires: new Date(Date.now() + 600000) });
     const url = linked ? 'https://www.linkedin.com/oauth/v2/authorization' : 'https://www.facebook.com/v25.0/dialog/oauth';
-    return { url: url + '?' + new URLSearchParams({ client_id: client, redirect_uri: redirect, state, scope: scopes[provider], response_type: 'code' }) };
+    return { url: authorizationUrl(url, { client, redirect, state, scope: scopes[provider] }) };
   }
   ensure(typeof body.state === 'string' && /^[a-f0-9]{64}$/.test(body.state) && typeof body.code === 'string' && body.code.length <= 4096);
   const match = await states.findOne({ ...binding, state: digest(body.state), expires: { $gt: new Date() } });
@@ -42,10 +43,8 @@ export async function socialLogin(ctx, body, { provider }) {
     ensure(response.ok);
     return response.json();
   };
-  const params = new URLSearchParams({ client_id: client, client_secret: secret, redirect_uri: redirect, code: body.code, grant_type: 'authorization_code' });
-  const access = await api(linked ? '/oauth/v2/accessToken' : '/v25.0/oauth/access_token', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: params.toString()
-  });
+  const access = await api(linked ? '/oauth/v2/accessToken' : '/v25.0/oauth/access_token',
+    tokenRequest({ client, secret }, authorizationCode(body.code, redirect)));
   let token = access.access_token;
   ensure(typeof token === 'string' && token);
   if (!linked) {

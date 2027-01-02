@@ -1,3 +1,4 @@
+import { basicAuth } from '../oauthClient.js';
 import { createHash } from 'node:crypto';
 import { createHttp, refuse } from '../http.js';
 import { getSettings } from '../settings.js';
@@ -10,7 +11,7 @@ let token;
 async function call(settings, method, path, body, expected) {
   const { key, client, secret, partner } = settings;
   const headers = { 'X-Okapi-Key': key };
-  const basic = 'Basic ' + Buffer.from(client + ':' + secret).toString('base64');
+  const basic = basicAuth({ client, secret });
   if (token?.basic !== basic || token.key !== key || token.until <= Date.now()) {
     const response = await request(base + '/oauth/token?grant_type=client_credentials', {
       method: 'POST', headers: { ...headers, Authorization: basic }

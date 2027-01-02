@@ -8,7 +8,13 @@ const READING = ['GET', 'HEAD', 'PROPFIND', 'REPORT'];
  * browsers: OPTIONS is a question of the protocol here, and no page of another website can read the answers.
  */
 export default function (app, container) {
-  const server = container.get('calendarserver');
+  mount(app, container, 'caldav', 'calendarserver', 'calendar-access');
+  mount(app, container, 'carddav', 'addressbookserver', 'addressbook');
+}
+
+function mount(app, container, protocol, kind, capability) {
+  const server = container.get(kind);
+  const base = '/' + protocol;
   const send = (task) => async (req, res) => {
     try {
       await task(req, res);
@@ -19,11 +25,11 @@ export default function (app, container) {
   };
   const check = async (req, res, next) => (await server.isActive() ? next() : res.sendStatus(404));
   // The passwords are made here, and too long to be guessed
-  const limit = createLimiter({ minutes: 1, limit: 600, key: () => ['caldav'] });
+  const limit = createLimiter({ minutes: 1, limit: 600, key: () => [protocol] });
 
-  app.all('/.well-known/caldav', check, (req, res) => res.redirect(301, '/caldav/'));
-  app.use('/caldav', check, limit, express.text({ type: () => true, limit: '200kb' }), send(async (req, res) => {
-    res.set({ DAV: '1, calendar-access', Allow: ['OPTIONS', ...READING].join(', '), 'Cache-Control': 'private, no-cache' });
+  app.all('/.well-known' + base, check, (req, res) => res.redirect(301, base + '/'));
+  app.use(base, check, limit, express.text({ type: () => true, limit: '200kb' }), send(async (req, res) => {
+    res.set({ DAV: '1, ' + capability, Allow: ['OPTIONS', ...READING].join(', '), 'Cache-Control': 'private, no-cache' });
     if (req.method === 'OPTIONS') {
       return res.status(200).end();
     }
@@ -35,7 +41,7 @@ export default function (app, container) {
       // Not 401: the application would ask for the password again
       return res.sendStatus(403);
     }
-    const { status, type, content = '', etag } = await server.handle(user, { method: req.method, path: '/caldav' + req.path, depth: req.headers.depth, body: typeof req.body === 'string' ? req.body : '' });
+    const { status, type, content = '', etag } = await server.handle(user, { method: req.method, path: base + req.path, depth: req.headers.depth, body: typeof req.body === 'string' ? req.body : '' });
     if (etag) {
       res.set('ETag', etag);
       if (req.headers['if-none-match'] === etag) {
