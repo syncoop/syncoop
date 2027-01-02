@@ -31,6 +31,8 @@ export default {
   components: { SectionHeader },
   data: () => ({
     icons: {
+      inbox: 'mdi-inbox-outline', site: 'mdi-web',
+      commercial: 'mdi-briefcase-outline', management: 'mdi-home-city-outline', team: 'mdi-account-group-outline',
       overview: 'mdi-chart-box-outline', mandate: 'mdi-file-sign', visit: 'mdi-calendar-check-outline',
       extra: 'mdi-clipboard-text-outline', dispute: 'mdi-scale-balance', fees: 'mdi-cash-multiple',
       workspace: 'mdi-domain', portfolio: 'mdi-account-group-outline'

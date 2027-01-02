@@ -1,10 +1,10 @@
 <template>
   <div class="my-4">
-    <v-btn variant="text" prepend-icon="mdi-account-key-outline" @click="join = !join">{{ tr('Rejoindre le portail de mon agence', 'Join my agency portal') }}</v-btn>
+    <v-btn variant="text" prepend-icon="mdi-account-key-outline" @click="join = !join">{{ tr('Rejoindre mon agence', 'Join my agency') }}</v-btn>
     <v-alert v-if="error" type="warning">{{ tr('Accès indisponible ou code expiré.', 'Access unavailable or code expired.') }}</v-alert>
     <form v-if="join" @submit.prevent="send({ token })">
       <v-text-field v-model.trim="token" autocomplete="off" required :label="tr('Code personnel de l’agence', 'Agency invitation code')" />
-      <v-btn type="submit" :disabled="busy">{{ tr('Activer', 'Activate') }}</v-btn>
+      <v-btn type="submit" :disabled="busy">{{ token.startsWith('team-') ? tr('Rejoindre l’équipe', 'Join the team') : tr('Activer', 'Activate') }}</v-btn>
     </form>
     <v-card v-for="card in cards" :key="card.contact" class="my-4 pa-4" variant="outlined" :style="{ borderTopColor: card.color, borderTopWidth: '4px' }">
       <h3>{{ card.brand }}</h3>
@@ -48,11 +48,13 @@
 </template>
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import AgencyDocuments from '../HOA/AgencyDocuments.vue'
 import api from '@/services/HOAService'
 import { useAgency, statement } from '../HOA/agency'
 import { today } from '../HOA/officeText'
 const { tr, name, when, euro, money } = useAgency()
+const router = useRouter()
 const months = ref({})
 const cards = ref([])
 const join = ref(false)
@@ -79,6 +81,10 @@ function upload (event, contact, request) {
 }
 function send (data) {
   run(async () => {
+    if (data.token?.startsWith('team-')) {
+      const { organisation } = await api.joinTeam(data.token)
+      return router.push({ name: 'HOA Office', params: { hoaid: organisation }, query: { section: 'commercial' } })
+    }
     await api.agencyPortal(data)
     draft.value = null
     join.value = false

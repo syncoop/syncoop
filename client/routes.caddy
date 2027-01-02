@@ -1,16 +1,23 @@
 (site) {
 	header Strict-Transport-Security "max-age=31536000"
 	encode zstd gzip
-	header {
+	@ordinary not path /captcha/*
+	header @ordinary {
 		-Server
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer
 		Permissions-Policy "camera=(), geolocation=(), microphone=()"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	}
 	# The API is on the same address as the website
 	handle_path /api/* {
+		import backend
+	}
+	handle /captcha/* {
+		import backend
+	}
+	handle /agence/* {
 		import backend
 	}
 	# The assistants, when the server allows them

@@ -23,6 +23,7 @@
           <p>{{ tr('Vos réponses sont transmises à l’agence pour organiser la visite.', 'Your answers go to the agency to arrange the viewing.') }}</p>
           <p v-if="matched">{{ tr('Cette visite sera liée à votre compte Syncoop.', 'This viewing will be linked to your Syncoop account.') }}</p>
           <v-checkbox v-else-if="!options.verify" v-model="optIn" :label="tr('Vérifier mon email pour retrouver la visite sur mon compte Syncoop', 'Verify my email to see the viewing in my Syncoop account')" />
+          <CaptchaField v-if="!offer.profile && !(needsCode && challenge)" ref="captcha" purpose="viewing" />
           <template v-if="needsCode">
             <p>{{ tr('La vérification associe la visite au compte Syncoop correspondant, s’il existe.', 'Verification links this booking to the matching Syncoop account, if any.') }}</p>
             <v-btn class="my-3" type="button" :disabled="busy || !slot || !email" @click="sendCode">{{ tr('Recevoir un code par email', 'Email me a code') }}</v-btn>
@@ -35,6 +36,7 @@
   </v-container>
 </template>
 <script setup>
+import CaptchaField from '@/components/CaptchaField.vue'
 import { useAuthStore } from '@/store/auth'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -42,6 +44,7 @@ import PublicService from '@/services/PublicService'
 import { useOfficeText } from './HOA/officeText'
 const { tr } = useOfficeText()
 const route = useRoute()
+const captcha = ref()
 const offer = ref()
 const result = ref()
 const slot = ref('')
@@ -64,7 +67,7 @@ async function request (body, suffix = '', accessToken = auth.user?.accessToken)
   error.value = false
   busy.value = true
   try {
-    const value = await PublicService.viewing(token, body, suffix, !body || offer.value?.profile ? accessToken : null)
+    const value = await PublicService.viewing(token, body && { ...body, captcha: captcha.value?.proof }, suffix, !body || offer.value?.profile ? accessToken : null)
     if (attempt === current) {
       if (suffix) {
         if (body.slot === slot.value && body.email === email.value) challenge.value = value.challenge
@@ -82,6 +85,7 @@ async function request (body, suffix = '', accessToken = auth.user?.accessToken)
       }
     }
   } catch (e) {
+    if (body && attempt === current) captcha.value?.reset(e)
     if (!body && accessToken && e.status === 401 && attempt === current) return request(undefined, '', null)
     if (attempt === current) error.value = true
   } finally { if (attempt === current) busy.value = false }

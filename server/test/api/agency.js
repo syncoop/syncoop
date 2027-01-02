@@ -44,6 +44,87 @@ describe('Agency', () => {
     expect((await change({ action: 'unlink', version })).status).to.equal(200);
   });
 
+  it('keeps private conversations and other organisations out of the combined inbox', async () => {
+    const row = { condo: new ObjectId(condo), fromuser: new ObjectId(), created: new Date(), text: 'hello' };
+    await context.db.collection('messages').insertMany([
+      { ...row, subject: 'group' },
+      { ...row, subject: 'mine', foruser: new ObjectId(c.hoa.owner) },
+      { ...row, subject: 'private', foruser: new ObjectId() },
+      { ...row, subject: 'outside', condo: new ObjectId() }
+    ]);
+    const result = await api('GET', '/hoa/' + c.hoa._id + '/office/messages', { token: c.admin.token });
+    expect(result.status).to.equal(200);
+    expect(result.data.map(m => m.subject)).to.deep.equal(['mine', 'group']);
+    const grouped = await api('GET', '/hoa/' + c.hoa._id + '/office/messages?threads=true', { token: c.admin.token });
+    expect(grouped.data.map(m => m.subject)).to.deep.equal(['mine', 'group']);
+  });
+
+  it('shows only enabled services and always links the private account', async () => {
+    const slug = 'services-' + condo;
+    const site = { enabled: true, slug, name: 'Agence', color: '#315840', email: 'contact@example.org',
+      syndic: 'Notre accompagnement personnalisé', vendre: 'Estimation sur place' };
+    const read = suffix => api('GET', '/agence/' + slug + suffix);
+    // The usual fixture already has a rental mandate, so use a separate syndic-only organisation.
+    const { hoa, admin } = await createSCI();
+    const root = '/hoa/' + hoa._id;
+    const send = (path, body) => api('POST', root + path, { token: admin.token, body });
+    expect((await send('/properties', { name: 'Syndic', profile: 'professional', siren: '732829320' })).status).to.equal(200);
+    const response = await send('/office/site', { site });
+    expect(response.status, JSON.stringify(response.data)).to.equal(200);
+    const contact = { name: 'Jean', email: 'jean@example.org', text: 'Renseignements' };
+    const contactUrl = '/agence/' + slug + '?service=syndic';
+    expect((await api('POST', contactUrl, { body: contact })).status).to.equal(204);
+    expect((await api('POST', contactUrl, { body: { ...contact, user: 'spoof' } })).status).to.equal(400);
+    expect(await context.db.collection('notifications').findOne({ route: root + '/office?section=inbox' })).to.exist;
+    const inbox = root + '/office/site/messages';
+    const received = await api('GET', inbox, { token: admin.token });
+    expect(received.data[0]).to.include({ ...contact, subject: 'Syndic' });
+    expect((await api('GET', inbox, { token: c.admin.token })).status).not.to.equal(200);
+    expect((await send('/office/site/messages', { remove: received.data[0]._id })).data).to.deep.equal([]);
+    const home = await read('');
+    expect(home.data).to.include('Mon Espace').and.include('/user/dashboard').and.include('Syndic')
+      .and.not.include('Acheter').and.not.include('Louer').and.not.include('Vendre').and.not.include('Gestion locative');
+    expect((await read('?service=syndic')).data).to.include(site.syndic);
+    expect((await read('?service=vendre')).status).to.equal(404);
+    expect((await read('?type=rent')).status).to.equal(404);
+    const activities = ['management', 'sales', 'letting'];
+    expect((await send('/office/agency', [{ kind: 'settings', data: { brand: 'Agence', activities } }])).status).to.equal(200);
+    expect((await read('')).data).to.include('Acheter').and.include('Louer').and.include('Vendre').and.include('Gestion locative').and.not.include('Syndic');
+    expect((await read('?service=vendre')).data).to.include(site.vendre).and.include('mailto:');
+    expect((await read('?service=syndic')).status).to.equal(404);
+  });
+
+  it('publishes only selected active rentals on an opt-in agency site', async () => {
+    const url = '/agence/parc-' + condo;
+    const site = { enabled: false, slug: url.split('/').pop(), name: 'Agence du Parc', color: '#315840', email: 'info@example.org' };
+    const change = body => api('POST', '/hoa/' + c.hoa._id + '/office/site', { token: c.admin.token, body });
+    const other = await createUser();
+    expect((await api('POST', '/hoa/' + c.hoa._id + '/office/site', { token: other.token, body: { site } })).status).not.to.equal(200);
+    const read = () => api('GET', url);
+    expect((await read()).status).to.equal(404);
+    expect((await change({ site })).status).to.equal(200);
+    expect((await read()).status).to.equal(404);
+    await post('listing', { condo, label: 'Private label', property: c.property._id, rent: 85000, note: 'Internal only' });
+    const record = (await call()).data.rows.find(r => r.kind === 'listing')._id;
+    const advert = { title: 'Appartement du Parc', city: 'Paris', transaction: 'rent', price: 85000, description: '<script>private()</script>' };
+    expect((await change({ record, advert: { ...advert, transaction: 'sale' } })).status).to.equal(400);
+    expect((await change({ record, advert: { ...advert, price: 1 } })).status).to.equal(400);
+    expect((await change({ record, advert })).status).to.equal(200);
+    expect((await change({ site: { ...site, enabled: true } })).status).to.equal(200);
+    const result = await read();
+    expect(result.status, String(result.data).slice(0, 100)).to.equal(200);
+    expect(result.data).to.include(advert.title).and.include('/ mois').and.not.include('Internal only').and.not.include('Private label').and.not.include(record);
+    const detail = url + result.data.match(/\?bien=[a-f0-9]+/)[0];
+    expect((await api('GET', url + '?type=sale')).data).not.to.include(advert.title);
+    expect((await api('GET', url + '?type=rent')).data).to.include(advert.title);
+    expect((await api('GET', detail)).data).to.include('&lt;script&gt;').and.not.include('<script>');
+    await post('stage', { record, previous: 'open', stage: 'closed' });
+    expect((await api('GET', detail)).status).to.equal(404);
+    expect((await read()).data).not.to.include(advert.title);
+    await change({ disable: true });
+    expect((await read()).status).to.equal(404);
+  });
+
   it('reconciles an imported bank line only once', async () => {
     await post('receipt', { mandate, date: '2025-01-03', label: 'Rent', amount: 95000, charges: 0 });
     const upload = confirm => {
@@ -557,6 +638,34 @@ describe('Agency', () => {
     }
   });
 
+  it('binds a one-time team invitation to the intended account and scoped sales role', async () => {
+    const root = '/hoa/' + c.hoa._id + '/office';
+    const team = body => api(body ? 'POST' : 'GET', root + '/team', { token: c.admin.token, body });
+    const employee = await createUser();
+    const profile = { job: 'salesperson', entities: [condo], all: false, cover: [] };
+    const invite = () => team({ email: employee.email, profile });
+    const join = (code, token = employee.token) => api('POST', '/team/join', { token, body: { token: code } });
+    expect((await team({ email: employee.email, profile: { ...profile, all: true } })).status).to.equal(400);
+    const first = await invite();
+    expect(first.status, JSON.stringify(first.data)).to.equal(200);
+    const [pending] = (await team()).data;
+    expect(pending).not.to.have.property('digest');
+    await team({ revoke: pending._id });
+    expect((await join(first.data.token)).status).to.equal(400);
+    const { token } = (await invite()).data;
+    expect((await join(token, c.associate.token)).status).to.equal(400);
+    const joined = await join(token);
+    expect(joined.status, JSON.stringify(joined.data)).to.equal(200);
+    expect((await join(token)).status).to.equal(400);
+    expect((await team()).data).to.eql([]);
+    const office = (await api('GET', root, { token: employee.token })).data;
+    expect(office.agent).to.equal(true);
+    expect(office.entities.map(e => e.id)).to.eql([condo]);
+    expect((await call(undefined, '', employee.token)).data.rows).to.eql([]);
+    expect((await call(undefined, '/fees/2025-01', employee.token)).status).to.equal(400);
+    expect((await api('POST', root + '/team', { token: employee.token, body: { profile, email: c.admin.email } })).status).not.to.equal(200);
+  });
+
   it('restricts a dated agent to delegated commercial records and blocks books and lease drafts', async () => {
     const agent = await createUser();
     const root = '/hoa/' + c.hoa._id;
@@ -678,6 +787,14 @@ describe('Agency', () => {
       await run('describe', home);
       await run('criteria', { ...home, intent: 'buy', amount }, 200, lead);
       expect((await rows()).find(r => r._id === lead).matches).to.eql([sale]);
+      const website = body => api('POST', '/hoa/' + c.hoa._id + '/office/site', { token: c.admin.token, body });
+      const slug = 'vente-' + condo;
+      const readSite = async () => (await api('GET', '/agence/' + slug)).data;
+      expect((await website({ site: { slug, enabled: true, name: 'Agence', color: '#315840', email: 'sale@example.org' } })).status).to.equal(200);
+      const advert = { title: 'Vente Paris', transaction: 'sale', price: amount, description: 'En vente', city: 'Paris' };
+      expect((await website({ record: sale, advert: { ...advert, visits: true } })).status).to.equal(400);
+      expect((await website({ record: sale, advert })).status).to.equal(200);
+      expect(await readSite()).to.include('Vente Paris').and.not.include('/ mois');
       await run('visit', { date, target: sale, note: 'Visited' }, 200, lead);
       expect((await call(undefined, '/trade/' + lead + '/visit/1')).status).to.equal(200);
       await run('tariff', { rate: 500, upperRate: 300, threshold: 10000000 });
@@ -704,6 +821,7 @@ describe('Agency', () => {
       expect(await readSale()).to.include({ saleAvailable: true, salePublished: true, saleExpired: false });
       const setEnd = value => context.db.collection('agencyrecords').updateOne({ _id: new ObjectId(sale) }, { $set: { 'contract.end': value } });
       await setEnd('2025-01-02');
+      expect(await readSite()).not.to.include('Vente Paris');
       expect(await readSale()).to.include({ saleAvailable: false, salePublished: false, saleExpired: true, saleAdvertSaved: true });
       expect((await rows()).find(r => r._id === lead).matches).to.eql([]);
       expect((await api('GET', link)).data).not.to.include(sale);
@@ -713,6 +831,7 @@ describe('Agency', () => {
       await run('counter', { index: 0, date, end, amount });
       await run('decide', { index: 0, date, result: 'accepted' }, 400);
       await run('decide', { index: 1, date, result: 'accepted' });
+      expect(await readSite()).not.to.include('Vente Paris');
       expect(await readSale()).to.include({ saleAvailable: false, salePublished: false, saleExpired: false, saleAdvertSaved: false });
       expect((await api('GET', link)).data).not.to.include(sale);
       expect((await api('GET', reso)).data.value).to.eql([]);

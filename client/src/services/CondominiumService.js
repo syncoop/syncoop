@@ -219,6 +219,18 @@ class CondominiumService extends BaseService {
     }
   }
 
+  conversations (condoid, privateOnly, before) {
+    return this.api.get(API_URL + condoid + '/message', {
+      params: { threads: true, global: !privateOnly, private: privateOnly, before }
+    }).then(this.returnResponse)
+  }
+
+  conversation (condoid, thread, before) {
+    return this.api.get(API_URL + condoid + '/message/' + encodeURIComponent(thread), {
+      params: { conversation: true, before }
+    }).then(this.returnResponse)
+  }
+
   getPrivateMessages (condoid, withRefs = false, limit = 50) {
     return this.getMessages(condoid, withRefs, undefined, limit, true, false)
   }

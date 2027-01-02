@@ -35,6 +35,38 @@ describe('Modules', () => {
   });
   afterEach(() => context.db.collection('modules').deleteMany({}));
 
+  it('requires a one-time local CAPTCHA for anonymous submissions only', async () => {
+    expect((await turn('localcaptcha', true)).status).to.equal(200);
+    const widget = await api('GET', '/captcha/contact');
+    expect(widget.data).to.include('data:image/png');
+    const key = widget.data.match(/data-key="([a-f0-9]+)"/)[1];
+    const { answer } = await context.db.collection('captchachallenges').findOne({ key });
+    const body = { captcha: { id: key, answer } };
+    expect((await api('POST', '/auth/register', { body })).data.code).to.equal('captcha');
+    expect((await api('PUT', '/auth/lostpassword/test@example.org', { body: {} })).data.code).to.equal('captcha');
+    expect((await api('POST', '/visits-public/token/code', { body: {} })).data.code).to.equal('captcha');
+    const post = token => api('POST', '/agence/test', { token, body });
+    expect((await post(admin.token)).data?.code).not.to.equal('captcha');
+    expect((await post()).data?.code).not.to.equal('captcha');
+    expect((await post()).data.code).to.equal('captcha');
+  });
+
+  it('keeps reCAPTCHA secrets on the server and checks hostnames', async () => {
+    expect((await configure('recaptcha', { sitekey: 'public-key', secret: 'private-key' })).status).to.equal(200);
+    await turn('recaptcha', true);
+    const widget = await api('GET', '/captcha/register');
+    expect(widget.data).to.include('public-key').and.not.include('private-key');
+    let hostname = 'unrelated.example.org';
+    const mock = useProviders(() => ({ body: { success: true, hostname } }));
+    try {
+      const provider = await service.getFirst('captcha');
+      expect(await provider.verify('register', { token: 'test' })).to.equal(false);
+      hostname = new URL(config.websiteRoot).hostname;
+      expect(await provider.verify('register', { token: 'test' })).to.equal(true);
+      expect(mock.calls[0].url).to.equal('https://www.google.com/recaptcha/api/siteverify');
+    } finally { mock.stop(); }
+  });
+
   it('uses Claude for generic text generation independently of invoice reading', async () => {
     expect(await find('anthropicai')).to.include({ active: false, kind: 'aiprovider' });
     const mock = useProviders(() => ({ body: { id: 'm', type: 'message', role: 'assistant', content: [{ type: 'text', text: 'Appartement à louer' }],

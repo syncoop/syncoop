@@ -1,4 +1,8 @@
 const labels = {
+  inbox: ['Boîte de réception', 'Inbox'],
+  site: ['Site vitrine', 'Public website'],
+  commercial: ['Espace commercial', 'Sales workspace'], management: ['Gestion locative', 'Rental management'],
+  team: ['Équipe', 'Team'], salesperson: ['Commercial salarié', 'Employed sales representative'],
   enclose: ['Projet de contrat de syndic à joindre', 'Management contract to enclose'],
   encloseHint: ['Le projet sélectionné sera imprimé dans chaque convocation.', 'The selected draft will be included in every letter.'],
   overview: ['Suivi du cabinet', 'Office overview'], workspace: ['Espace agence', 'Agency workspace'],

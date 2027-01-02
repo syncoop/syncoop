@@ -1,3 +1,4 @@
+import { InvalidRequestError } from './errors.js';
 import { id } from '../db/connection.js';
 import * as messages from '../db/messages.js';
 
@@ -25,7 +26,33 @@ export default class MessageService {
     });
   }
 
-  sendMessage(condoid, fromuser, message, foruser) {
+  async withNames(rows) {
+    const people = [...new Map(rows.flatMap(row => [row.fromuser, row.foruser]).filter(Boolean).map(user => [String(user), user])).values()];
+    if (!people.length) return rows;
+    const users = await this.container.get('user').getPeople(people, rows[0].condo);
+    const names = new Map(users.map(({ _id, contact }) => [String(_id), [contact.firstname, contact.lastname].filter(Boolean).join(' ')]));
+    return rows.map(row => ({ ...row, sender: names.get(String(row.fromuser)), recipient: names.get(String(row.foruser)) }));
+  }
+
+  async conversations(condo, actor, query) {
+    return this.withNames(await messages.conversations(id(String(condo)), id(String(actor)), cursor(query),
+      query.private !== 'false', query.global !== 'false'));
+  }
+
+  async conversation(condo, actor, thread, query) {
+    const rows = await messages.conversation(id(String(condo)), id(String(actor)), thread, cursor(query));
+    return { more: rows.length > 30, rows: await this.withNames(rows.slice(0, 30).reverse()) };
+  }
+
+  async sendMessage(condoid, fromuser, message, foruser) {
+    if (!message || typeof message.text !== 'string' || !message.text.trim()) throw new InvalidRequestError('Missing message.');
+    if (message.thread) {
+      if (typeof message.thread !== 'string') throw new InvalidRequestError('Invalid thread.');
+      const [last] = await messages.conversation(id(String(condoid)), id(String(fromuser)), message.thread, {}, 1);
+      const peer = last?.foruser && (String(last.fromuser) === String(fromuser) ? last.foruser : last.fromuser);
+      if (!last || String(peer) !== String(foruser)) throw new InvalidRequestError('Invalid thread.');
+      message.subject = last.subject;
+    }
     this.logger.info('Sending message from ' + fromuser + ' to ' + foruser);
     message.created = new Date();
     message.condo = id(condoid.toString());
@@ -63,8 +90,14 @@ export default class MessageService {
     return messages.getById(id(condoid.toString()), id(userid.toString()), id(msgid.toString()));
   }
 
-  remove(userid, msgid) {
+  remove(condo, userid, msgid) {
     this.logger.info('Removing message #' + msgid);
-    return messages.removeById(id(userid.toString()), id(msgid.toString()));
+    return messages.removeById(id(String(condo)), id(userid.toString()), id(msgid.toString()));
   }
+}
+
+export function cursor(query) {
+  if (!query.before) return {};
+  if (typeof query.before !== 'string' || !/^[a-f0-9]{24}$/.test(query.before)) throw new InvalidRequestError('Invalid cursor.');
+  return { _id: { $lt: id(query.before) } };
 }

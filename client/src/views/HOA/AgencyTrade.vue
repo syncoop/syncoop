@@ -151,7 +151,8 @@ function open (action) {
   function field (key, values) {
     let list = choices[key]
     if (key === 'beneficiary') {
-      list = action === 'share' ? items(values.role === 'agent' ? office.members.filter(m => !m.owner && !m.accountant) : contacts)
+      list = action === 'share' ? items(values.role === 'agent' ? office.members.filter(m => !m.owner && !m.accountant &&
+        !office.profiles?.some(p => p.user === m.id && p.job === 'salesperson')) : contacts)
         : shares.map(s => ({ value: s.beneficiary, label: lookup(s.beneficiary) + ' · ' + money(due(s) - (s.paid || 0)) }))
     }
     const type = list ? 'select' : ['date', 'end', 'duedate'].includes(key) ? 'date'

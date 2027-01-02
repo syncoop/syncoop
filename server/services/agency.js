@@ -153,7 +153,7 @@ export async function workspace(ctx, summary = false) {
     }
   }
   const saleExport = salesFeed && { shared: (await feeds.findOne({ hoa: query.hoa, provider: 'salesexport' }))?.format || null };
-  const issuers = rows.some(r => r.splits?.some(s => s.beneficiary === String(ctx.actor))) ?
+  const issuers = ctx.profile?.job !== 'salesperson' && rows.some(r => r.splits?.some(s => s.beneficiary === String(ctx.actor))) ?
     await db.get('hoas').find({ owner: id(String(ctx.actor)), profile: 'professional', _id: { $ne: query.hoa } }, { projection: { name: 1 } }) : [];
   if (ctx.owner && !summary && activities.includes('letting')) {
     const byId = new Map(rows.filter(r => r.kind === 'listing').map(r => [String(r._id), r]));
@@ -673,6 +673,7 @@ async function save(ctx, query, activities, kind, data, books) {
     changes.$unset = { tariff: '' };
     changes.$inc.version = 1;
     await records.update({ _id: sale._id }, changes);
+    await db.get('agencysitecards').remove({ hoa, record: data.record });
     return;
   }
   if (kind === 'stage') {
@@ -692,6 +693,7 @@ async function save(ctx, query, activities, kind, data, books) {
     if (row.kind === 'listing' && data.stage === 'closed') ensure(!isPublished(row), 'Retirez d’abord les publications actives.');
     if (row.kind === 'listing' && data.stage === 'closed') {
       await retireListing(row, true);
+      await db.get('agencysitecards').remove({ hoa, record: data.record });
       await records.updateAll({ hoa, kind: 'candidate', listing: String(row._id), 'application.reader': { $exists: true } },
         { $unset: { 'application.reader': '', 'application.sharedAt': '' } });
       await revokeSlots(row);
@@ -842,7 +844,7 @@ export async function publicVisit(container, user, token, body, sendCode) {
   }
   const proof = data.challenge && { ...binding, _id: id(data.challenge) };
   // Count failed attempts outside the transaction. Only consume a code on successful booking.
-  if (proof) ensure(await checkCode(codes, proof, 'code', data.code));
+  if (body.challenge) ensure(proof && await checkCode(codes, proof, 'code', data.code));
   const signedIn = profile?.email && key(profile.email) === visitor;
   ensure(!visits.verify || proof || signedIn);
   const owner = signedIn ? account : proof && await users.getByEmail(visitor);

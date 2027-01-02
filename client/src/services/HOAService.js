@@ -56,6 +56,10 @@ class HOAService extends BaseService {
     return this.api.get(officeUrl(hoa) + '/agency/' + mandate + '/draft', { responseType: 'blob' }).then(this.returnResponse)
   }
 
+  joinTeam (token) {
+    return this.api.post(config.VITE_API_BASE + '/team/join', { token }).then(this.returnResponse)
+  }
+
   agencyPortal (data) {
     const headers = data instanceof FormData ? { 'Content-Type': 'multipart/form-data' } : {}
     return this.api({ url: config.VITE_API_BASE + '/agency-portal', headers, method: data ? 'post' : 'get', data }).then(this.returnResponse)

@@ -1,6 +1,11 @@
 <template>
   <div class="mb-4">
     <div class="d-flex flex-wrap ga-2 align-center">
+      <v-btn-toggle v-if="office.owner && section === 'commercial'" v-model="mine" mandatory color="primary" variant="tonal" density="compact">
+        <v-btn :value="false">{{ tr('Toute l’équipe', 'Whole team') }}</v-btn>
+        <v-btn :value="true">{{ tr('Mon activité', 'My activity') }}</v-btn>
+      </v-btn-toggle>
+      <strong v-if="office.agent">{{ tr('Mon activité', 'My activity') }}</strong>
       <AgencyBank v-if="office.owner && tab === 'mandate' && !office.example" :key="hoa" :hoa="hoa" :write="office.write" />
       <v-btn v-if="office.owner" variant="text" prepend-icon="mdi-cog" @click="edit('settings', office.agency)">{{ name('settings') }}</v-btn>
       <template v-if="office.owner && office.write && tab === 'mandate' && office.agency.automation?.length && !office.example">
@@ -19,7 +24,8 @@
       <ConnectorAccounts v-if="tab === 'contact' && office.owner && !office.example && office.agency.activities.some(a => a !== 'syndic')"
         :key="hoa" kind="crmprovider" :hoaid="hoa" @change="run(load)" />
       <v-snackbar v-model="crmNotice">{{ crmResult }}</v-snackbar>
-      <v-alert v-if="!office.entities.length" variant="tonal">{{ tr('Ajoutez un premier dossier dans votre organisation.', 'Add a first entity to your organisation.') }}</v-alert>
+      <v-alert v-if="!office.entities.length" variant="tonal">{{ office.agent ? tr('Aucun dossier accessible. Contactez le responsable de votre agence.', 'No accessible files. Contact your agency manager.') : tr('Ajoutez un premier dossier dans votre organisation.', 'Add a first entity to your organisation.') }}</v-alert>
+      <v-alert v-else-if="office.agent && !data.rows.length" variant="tonal">{{ tr('Votre agence ne vous a encore attribué aucune fiche.', 'Your agency has not assigned any records to you yet.') }}</v-alert>
       <v-autocomplete v-model="condo" class="mt-3" :items="office.entities" item-value="id" item-title="name" clearable :label="tr('Dossier du portefeuille', 'Portfolio entity')" />
       <div v-if="alerts.length || onlyOpen" class="d-flex flex-wrap ga-2 mb-3">
         <v-chip v-if="onlyOpen" closable @click:close="onlyOpen = false">{{ tr('Tâches ouvertes', 'Open tasks') }}</v-chip>
@@ -50,7 +56,7 @@
       </v-tabs>
       <div class="my-3 d-flex align-center flex-wrap ga-2">
         <v-text-field v-model="search" hide-details density="compact" clearable prepend-inner-icon="mdi-magnify" :label="tr('Rechercher', 'Search')" />
-        <v-select v-if="assigned" v-model="person" :items="office.members" item-value="id" item-title="name" :label="name('person')" clearable density="compact" hide-details />
+        <v-select v-if="assigned && !mine && !office.agent" v-model="person" :items="office.members" item-value="id" item-title="name" :label="name('person')" clearable density="compact" hide-details />
         <v-btn v-if="condo && rental && !office.standalone" :to="'/condominium/' + condo + '/rentals'" variant="tonal">{{ tr('Baux et loyers', 'Leases and rent') }}</v-btn>
         <AgencyMonth v-if="tab === 'mandate' && rental && !office.example" :key="condo" :hoa="hoa" :entity="condo" :mandates="shown" :write="office.write" />
         <v-btn v-if="canImport" variant="tonal" prepend-icon="mdi-file-upload-outline" @click="importing = !importing">{{ tr('Importer', 'Import') }}</v-btn>
@@ -70,7 +76,7 @@
       <AgencyLedger @refresh="run(load)" v-if="tab === 'mandate'" :hoa="hoa" :example="office.example" :mandates="shown" :movements="data.movements" :owner="office.owner" :describe="describe"
         @edit="edit" @save="save" @report="(m, month) => run(() => statement(m, hoa, month))"
         @draft="m => run(async () => downloadFile(await api.agencyMandate(hoa, m._id), m.label + '.pdf'))" />
-      <div v-else-if="assigned && workload.length" class="d-flex flex-wrap ga-2 my-3">
+      <div v-else-if="assigned && workload.length && !mine && !office.agent" class="d-flex flex-wrap ga-2 my-3">
         <v-chip v-for="item in workload" :key="item.id" :variant="person === item.id ? 'flat' : 'tonal'" @click="person = person === item.id ? null : item.id">
           {{ item.name }} · {{ item.open }} {{ tr('en cours', 'active') }} · {{ item.late }} {{ tr('en retard', 'overdue') }}
         </v-chip>
@@ -187,7 +193,8 @@ const tradeId = ref()
 const tradeRecord = computed(() => rows.value.find(r => r._id === tradeId.value))
 const AgencyFeed = defineAsyncComponent(() => import('./AgencyFeed.vue'))
 const AgencySales = defineAsyncComponent(() => import('./AgencySales.vue'))
-const props = defineProps({ office: Object, hoa: String })
+const props = defineProps({ office: Object, hoa: String, section: String })
+const mine = ref(false)
 const emit = defineEmits(['refresh'])
 const { tr, name, label, money, when } = useAgency()
 const active = key => props.office.agency.activities.includes(key)
@@ -210,7 +217,7 @@ function intake (record, body) {
   if (!window.confirm(tr('Confirmer cette action ?', 'Confirm this action?'))) return
   run(async () => { await api.intake(props.hoa, record._id, body); await load() })
 }
-const tab = ref(props.office.example ? (props.office.start || 'mandate') : 'task')
+const tab = ref(props.section === 'management' ? 'mandate' : props.office.example ? (props.office.start || 'mandate') : 'task')
 const { query } = useRoute()
 const onlyOpen = ref(query.tasks === 'open')
 const condo = ref(props.office.entities.find(c => c.id === query.condo)?.id || (props.office.entities.length === 1 ? props.office.entities[0].id : null))
@@ -243,15 +250,15 @@ const alerts = computed(() => [
   { kind: 'mandate', title: tr('Échéance sous 90 jours', 'Ending within 90 days') },
   { kind: 'candidate', title: tr('Nouvelles candidatures', 'New applications') },
   ...['prospect', 'intervention', 'viewing', 'sale'].map(kind => ({ kind, title: name(kind) + tr(' à traiter', ' due') }))
-].map(item => ({ ...item, count: byKind(item.kind).filter(priority[item.kind]).length })).filter(item => item.count))
+].filter(item => tabs.value.includes(item.kind)).map(item => ({ ...item, count: byKind(item.kind).filter(priority[item.kind]).length })).filter(item => item.count))
 function focus (kind) {
   alertKind.value = alertKind.value === kind ? null : kind
   person.value = null
   search.value = ''
   tab.value = kind
 }
-const tabs = computed(() => ['task', 'contact', ...(props.office.agent ? [] : ['message']), ...(active('management') || active('sales') || active('letting') ? ['prospect'] : []),
-  ...(active('management') && !props.office.agent ? ['mandate', 'intervention'] : []),
+const tabs = computed(() => props.section === 'management' ? ['mandate', 'intervention', 'contact', 'message'] : ['task', 'contact', ...(props.office.agent ? [] : ['message']), ...(active('management') || active('sales') || active('letting') ? ['prospect'] : []),
+  ...(props.section !== 'commercial' && active('management') && !props.office.agent ? ['mandate', 'intervention'] : []),
   ...(active('letting') ? ['listing', 'candidate', 'viewing'] : []), ...(active('sales') ? ['sale'] : [])])
 const assigned = computed(() => ['task', 'prospect', 'intervention', 'viewing', 'sale'].includes(tab.value))
 const rental = computed(() => !props.office.agent && props.office.entities.some(e => e.id === condo.value && e.type === 'sci'))
@@ -259,7 +266,11 @@ const needsProperty = computed(() => ['mandate', 'listing', 'intervention'].incl
 const matches = r => !condo.value || r.condo === condo.value
 const properties = computed(() => data.value?.properties.filter(matches) || [])
 const rows = computed(() => data.value?.rows.filter(matches) || [])
-const byKind = k => rows.value.filter(r => r.kind === k)
+const byKind = k => rows.value.filter(r => r.kind === k && (!mine.value || r.person === props.office.members.find(m => m.owner)?.id))
+watch(mine, () => {
+  person.value = alertKind.value = tradeId.value = null
+  search.value = ''
+})
 const metrics = computed(() => {
   const mandates = byKind('mandate')
   const sales = byKind('sale')

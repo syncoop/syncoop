@@ -4,7 +4,7 @@ La démonstration [Mandataire immobilier](/fr/#mandataire) suit Lou Martin, qui 
 
 ## Habiliter un mandataire
 
-Le propriétaire du réseau active la mise en location, la gestion locative ou la transaction dans l’espace agence. Ajouter le collaborateur avec un portefeuille restreint dès son arrivée. Dans **Portefeuille**, choisir **Mandataire immobilier**, renseigner le titulaire, la référence et les dates de l’habilitation, puis sélectionner les dossiers accessibles. Les dates sont inclusives. Le réseau vérifie lui-même les justificatifs.
+Le propriétaire du réseau active la mise en location, la gestion locative ou la transaction dans l’espace agence. Dans **Équipe → Inviter un collaborateur**, choisir **Mandataire immobilier**, renseigner le titulaire, la référence et les dates de l’habilitation, puis sélectionner les dossiers accessibles. Les dates sont inclusives. Le réseau vérifie lui-même les justificatifs. Pour un collaborateur déjà présent, ouvrir **Équipe → Portefeuilles et habilitations**. Le profil **Commercial salarié** donne accès aux fiches attribuées sans habilitation de mandataire ni facturation de commissions au réseau.
 
 Dans **Suivi commercial → Attribuer**, confier séparément chaque fiche utile, y compris les contacts et les biens proposés. Le mandataire retrouve ses fiches dans les dossiers autorisés. Pour retirer l’accès à une fiche, la réattribuer. Pour suspendre tout accès commercial, vider le portefeuille et les remplacements. La fin de l’habilitation bloque l’accès même si une attribution subsiste.
 

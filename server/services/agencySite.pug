@@ -1,0 +1,147 @@
+doctype html
+html(lang="fr")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    - const heading = detail ? detail.title : service ? service.label : filter === 'sale' ? 'Acheter' : filter === 'rent' ? 'Louer' : ''
+    meta(name="description" content=(detail ? detail.description : service ? site[service.key] || service.intro : site.intro || site.name).slice(0, 170))
+    title= heading ? heading + ' · ' + site.name : site.name
+    link(rel="icon" href=site.logo || 'data:,')
+    style.
+      *{box-sizing:border-box}body{margin:0;background:#f8f7f3;color:#202b2a;font:16px/1.55 system-ui,sans-serif;overflow-wrap:anywhere}
+      #contact{max-width:680px;margin:42px auto;padding:24px;background:white;border-radius:16px}
+      #contact label{display:block;font-weight:600;margin:14px 0}
+      #contact input,#contact textarea{display:block;width:100%;margin-top:5px;border:1px solid #87978b;border-radius:8px;padding:10px;font:inherit}
+      #contact button{cursor:pointer;border:none;font:inherit}iframe{width:100%;height:164px;border:0}
+      header,main,footer{width:min(1120px,91%);margin:auto}header,nav,.actions,.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+      header{padding:22px 0;justify-content:space-between;border-bottom:1px solid #d5dad5}
+      a{color:inherit;text-underline-offset:4px}a:hover{text-decoration:underline}
+      .brand{font-weight:700;font-size:1.2rem;text-decoration:none}.brand img{width:64px;height:52px;object-fit:contain}
+      .hero{padding:clamp(28px,6vw,78px) 0 32px}.hero p,.copy{white-space:pre-line;max-width:70ch}
+      h1,h2{font-family:Georgia,serif;line-height:1.1;font-weight:400;margin:12px 0}
+      h1{font-size:clamp(2.2rem,5vw,4.2rem);letter-spacing:-.03em}h2{font-size:1.65rem}
+      .tag{font-weight:700;font-size:.75rem;letter-spacing:.13em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+      .tag:before{content:'';background:var(--accent);height:3px;width:28px}
+      .button{border-radius:32px;padding:10px 18px;font-size:.92rem;font-weight:600;background:#203331;color:white;box-shadow:inset 0 -3px var(--accent);text-decoration:none}
+      nav{gap:10px 23px}nav a{font-size:.94rem;font-weight:600;text-decoration:none;padding:7px 0}
+      nav [aria-current]{box-shadow:inset 0 -3px var(--accent)}.button.account{display:inline-flex;align-items:center;gap:8px}
+      .services{margin-top:42px}.services a{background:#fff;text-decoration:none;border:1px solid #dfe1da;border-top:4px solid var(--accent);border-radius:14px;padding:24px}
+      .services a:hover{border-color:var(--accent)}.services h2{margin-top:0}.services span{font-size:.94rem}
+      @media(max-width:980px){header nav{order:3;width:100%;gap:3px 18px}nav a{font-size:.88rem}.button.account{padding:9px 12px}}
+      section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:22px}
+      article{background:#fff;border-radius:16px;overflow:hidden;border:1px solid #dfe1da;display:flex;flex-direction:column}
+      article img,.picture{width:100%;aspect-ratio:1.65;object-fit:cover;display:block}
+      .picture{background:var(--accent);color:white}.info{padding:24px;flex:1;display:flex;flex-direction:column;align-items:flex-start}
+      .info p{margin:4px 0 14px}.price{font-size:1.2rem;margin-top:auto}.info a{margin-top:16px}
+      .full{display:grid;grid-template-columns:1.1fr 1fr;align-items:start}.full img{aspect-ratio:auto}
+      .featured{align-items:stretch}.featured .picture,.featured img{height:100%;object-fit:cover;aspect-ratio:1.8}
+      .actions{margin-top:20px}footer{margin-top:60px;padding:28px 0 52px;border-top:1px solid #d5dad5}
+      footer p{white-space:pre-line;font-size:.9rem}@media(max-width:720px){.full{display:flex}.brand{font-size:1rem}header{padding:14px 0}.info{padding:18px}}
+  body(style='--accent:' + site.color)
+    header
+      a.brand(href="?")
+        if site.logo
+          img(src=site.logo alt="")
+        = site.name
+      nav(aria-label="Services de l’agence")
+        if sale
+          a(href="?type=sale" aria-current=filter === 'sale' || (detail && !detail.rental) ? 'page' : null) Acheter
+        if rent
+          a(href="?type=rent" aria-current=filter === 'rent' || (detail && detail.rental) ? 'page' : null) Louer
+        each entry in sections
+          a(href='?service=' + entry.key aria-current=service === entry ? 'page' : null)= entry.label
+        a(href="#contact") Contact
+      a.button.account(href=account)
+        svg(width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true")
+          circle(cx="12" cy="7" r="4")
+          path(d="M4 21v-2a8 6 0 0 1 16 0v2")
+        | Mon Espace
+    main
+      .hero
+        if detail
+          a(href=detail.rental ? '?type=rent' : '?type=sale')= detail.rental ? '← Biens à louer' : '← Biens à acheter'
+          h1= detail.title
+        else if service
+          span.tag= service.label
+          h1= service.title
+          p= site[service.key] || service.intro
+          .actions
+            a.button(href='#contact')= service.action
+            if site.phone
+              a(href='tel:' + site.phone)= site.phone
+        else if filter
+          a(href="?") ← Accueil
+          h1= filter === 'sale' ? 'Biens à acheter' : 'Biens à louer'
+        else
+          span.tag Immobilier
+          h1= site.name
+          if site.intro
+            p= site.intro
+      if !service && !detail && (rent || sale) && !listings.length
+        p Aucun bien disponible pour le moment. Contactez-nous pour nous confier votre recherche.
+      section
+        each item in (detail ? [detail] : listings)
+          article(class=detail ? 'full' : listings.length === 1 ? 'full featured' : '')
+            if item.photo
+              img(src=item.photo alt=item.title loading="lazy")
+            else
+              svg.picture(viewBox="0 0 400 240" aria-hidden="true")
+                circle(cx="295" cy="73" r="43" fill="white" opacity=".16")
+                path(d="M0 213h400M36 213V113l84-54 84 54v100M78 213V124h75v89M204 213V82l53 32v99M257 137h94v76M280 161h46v25h-46zM119 124v89M78 167h75" fill="none" stroke="white" stroke-width="2" opacity=".8")
+            .info
+              span.tag= item.rental ? 'Location' : 'Vente'
+              if !detail
+                h2= item.title
+              p= [item.city, item.area && item.area + ' m²', item.rooms && item.rooms + (item.rooms === 1 ? ' pièce' : ' pièces')].filter(Boolean).join(' · ')
+              strong.price= item.amount + (item.rental ? ' / mois' : '')
+                if !detail && listings.length === 1
+                  p= item.description.length > 200 ? item.description.slice(0, 200) + '…' : item.description
+              if detail
+                p.copy= item.description
+                .actions
+                  if item.visit
+                    a.button(href=item.visit) Réserver une visite
+                  if item.apply
+                    a.button(href=item.apply) Déposer ma candidature
+                  a(href='#contact') Demander des renseignements
+              else
+                a(href='?bien=' + item.key aria-label='Voir le bien · ' + item.title) Voir le bien →
+      if pages > 1
+        nav.actions(aria-label="Pagination")
+          if page > 1
+            a(href='?type=' + filter + '&page=' + (page - 1)) ← Précédent
+          span= page + ' / ' + pages
+          if page < pages
+            a(href='?type=' + filter + '&page=' + (page + 1)) Suivant →
+      if !service && !detail && !filter && sections.length
+        section.services(aria-label="Accompagnement")
+          each entry in sections
+            a(href='?service=' + entry.key)
+              h2= entry.label
+              span= entry.action + ' →'
+      form#contact(method="post" data-account=account)
+        h2 Contacter l’agence
+        if heading
+          p= heading
+        label Nom
+          input(name="name" required maxlength=100 autocomplete="name")
+        label Adresse e-mail
+          input(name="email" type="email" required maxlength=254 autocomplete="email")
+        label Téléphone (facultatif)
+          input(name="phone" type="tel" maxlength=30 autocomplete="tel")
+        label Message
+          textarea(name="text" required maxlength=3000 rows=5)
+        iframe(title="CAPTCHA" hidden)
+        p Vos coordonnées et votre message seront transmis à l’agence pour vous répondre.
+        button.button(type="submit" disabled) Envoyer le message
+        p(role="status" aria-live="polite")
+      script(src="?form=script" defer)
+    footer
+      strong= site.name
+      p
+        a(href='mailto:' + site.email)= site.email
+        if site.phone
+          = ' · '
+          a(href='tel:' + site.phone)= site.phone
+      if site.legal
+        p= site.legal

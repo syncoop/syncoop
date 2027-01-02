@@ -12,6 +12,9 @@
 
 import routes.caddy
 
+# Optional dedicated agency hosts, mounted by the operator.
+import sites/*.caddy
+
 http://{$SITE_ADDRESS}:8081 {
 	redir https://{$SITE_ADDRESS}{uri} 308
 }

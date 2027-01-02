@@ -28,32 +28,24 @@ import UIService from '@/services/UIService'
 
 export default {
   name: 'MessageForm',
-  props: ['condoid', 'thread', 'userid'],
+  props: ['condoid', 'userid'],
   data: () => ({
     form: {
       subject: null,
-      text: null,
-      thread: null
+      text: null
     },
     showSendDialog: false,
     valid: false,
-    showSuccess: false,
     sending: false
   }),
   methods: {
     showDialog (subject) {
+      if (subject) this.form.subject = subject
       this.showSendDialog = true
     },
-    setSubject (subject) {
-      this.form.subject = subject
-    },
     onSubmit () {
-      this.showSuccess = false
       this.sending = true
 
-      if (this.thread) {
-        this.form.thread = this.thread
-      }
       CondominiumService.sendMessage(this.condoid, this.form, this.userid).then(
         (msg) => {
           this.sending = false

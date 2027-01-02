@@ -9,10 +9,12 @@
     <v-alert v-if="error" type="warning">{{ label('error') }}</v-alert>
     <template v-if="data">
       <v-alert v-if="data.readOnly" type="info" class="mb-3">{{ tr('Cabinet en lecture seule. La gestion professionnelle nécessite une offre Pro active.', 'The office is read-only. Professional management requires an active Pro subscription.') }}</v-alert>
-      <OfficePlan v-if="data.plan && ['overview', 'workspace', 'portfolio'].includes(section)" :plan="data.plan" :entities="data.entities" :hoa="hoa" />
-      <Agency v-if="section === 'workspace'" :office="data" :hoa="hoa" @refresh="refresh" />
+      <OfficePlan v-if="data.plan && ['overview', 'workspace', 'portfolio', 'team'].includes(section)" :plan="data.plan" :entities="data.entities" :hoa="hoa" />
+      <Agency v-if="['workspace', 'commercial', 'management'].includes(section)" :key="section" :section="section" :office="data" :hoa="hoa" @refresh="refresh" />
+      <AgencyInbox v-else-if="section === 'inbox'" :key="hoa" :office="data" :hoa="hoa" />
+      <AgencySite v-else-if="section === 'site'" :key="hoa" :office="data" :hoa="hoa" />
       <template v-else>
-      <v-row v-if="section !== 'portfolio'" density="compact">
+      <v-row v-if="tab !== 'portfolio'" density="compact">
         <v-col cols="12" sm="6"><v-autocomplete v-model="condo" :items="condos" item-title="name" item-value="id" :label="label('condo')" clearable density="compact" hide-details /></v-col>
         <v-col cols="12" sm="6"><v-select v-model="person" :items="data.members" item-title="name" item-value="id" :label="label('person')" clearable density="compact" hide-details /></v-col>
       </v-row>
@@ -31,8 +33,25 @@
       </v-row>
       </template>
       <div v-if="tab === 'portfolio'" class="mt-4">
+        <template v-if="section === 'team'">
+          <div class="d-flex flex-wrap ga-2 mb-4">
+            <v-btn v-if="data.write" color="primary" prepend-icon="mdi-account-plus" @click="invite">{{ tr('Inviter un collaborateur', 'Invite a team member') }}</v-btn>
+            <v-btn variant="tonal" :to="'/hoa/' + hoa + '/settings'">{{ tr('Gérer les collaborateurs', 'Manage team members') }}</v-btn>
+          </div>
+          <v-alert v-if="invitation" type="info" variant="tonal" closable class="mb-3" @click:close="invitation = null">
+            {{ tr('Code à transmettre au collaborateur, valable 7 jours. Aucun e-mail automatique.', 'Share this code with the team member within 7 days. No automatic email.') }}
+            <v-text-field readonly hide-details :model-value="invitation.token" @focus="$event.target.select()" />
+            <v-btn variant="text" :href="mailLink">{{ tr('Préparer l’e-mail', 'Draft email') }}</v-btn>
+          </v-alert>
+          <div v-for="item in pending" :key="item._id" class="mb-2 text-break">
+            {{ item.email }} · {{ label(item.profile.job) }} · {{ tr('Invitation valable jusqu’au', 'Invitation expires') }} {{ when(item.expires) }}
+            <v-btn v-if="data.write" variant="text" size="small" :disabled="busy" @click="revoke(item)">{{ tr('Révoquer', 'Revoke') }}</v-btn>
+          </div>
+          <h5 class="text-title-medium mb-3">{{ tr('Portefeuilles et habilitations', 'Portfolios and authorisations') }}</h5>
+        </template>
         <v-alert variant="tonal" class="mb-3">{{ tr('Le rôle habituel reste défini dans les paramètres. Les profils spécialisés ouvrent uniquement les rubriques indiquées du cabinet. Les droits personnels de copropriétaire sont conservés.', 'Regular roles are defined in settings. Specialists only access the indicated office sections. Personal ownership rights remain unchanged.') }}</v-alert>
-        <v-select :items="data.members.filter(m => !m.owner)" item-value="id" item-title="name" :label="label('person')" :model-value="profile?.user" @update:model-value="selectProfile" />
+        <v-text-field v-if="inviting" v-model.trim="email" type="email" required :label="tr('E-mail du collaborateur', 'Team member email')" />
+        <v-select v-else :items="data.members.filter(m => !m.owner)" item-value="id" item-title="name" :label="label('person')" :model-value="profile?.user" @update:model-value="selectProfile" />
         <template v-if="profile">
           <v-select v-model="profile.job" :items="options(jobs, label)" :label="label('job')" />
           <template v-if="profile.job === 'agent'">
@@ -40,13 +59,15 @@
             <v-text-field v-model="profile.start" type="date" :label="tr('Début de l’habilitation', 'Authorised from')" />
             <v-text-field v-model="profile.expiry" type="date" :label="tr('Fin de l’habilitation', 'Authorised until')" />
           </template>
-          <v-checkbox v-else v-model="profile.all" :label="label('all')" />
-          <template v-if="!profile.all || profile.job === 'agent'">
+          <v-checkbox v-if="!commercialJobs.includes(profile.job)" v-model="profile.all" :label="label('all')" />
+          <template v-if="!profile.all || commercialJobs.includes(profile.job)">
             <v-autocomplete v-model="profile.entities" multiple chips :items="data.entities" item-title="name" item-value="id" :label="label('portfolio')" />
-            <v-autocomplete v-model="profile.cover" multiple chips :items="data.entities" item-title="name" item-value="id" :label="label('cover')" />
+            <v-autocomplete v-if="!inviting" v-model="profile.cover" multiple chips :items="data.entities" item-title="name" item-value="id" :label="label('cover')" />
             <v-row v-if="profile.cover.length"><v-col v-for="key in ['from', 'until']" :key="key"><v-text-field v-model="profile[key]" type="date" :label="label(key)" /></v-col></v-row>
           </template>
-          <v-btn color="primary" :disabled="busy" @click="saveProfile">{{ label('save') }}</v-btn>
+          <p v-if="commercialJobs.includes(profile.job)" class="mb-3">{{ tr('Attribuez ensuite chaque fiche depuis Suivi commercial → Attribuer. Un portefeuille vide ne donne accès à aucun dossier.', 'Then assign each record from the commercial file. An empty portfolio gives no access.') }}</p>
+          <v-btn color="primary" :disabled="busy || !data.write || (inviting && !email)" @click="saveProfile">{{ inviting ? tr('Créer l’invitation', 'Create invitation') : label('save') }}</v-btn>
+          <v-btn variant="text" @click="profile = null">{{ tr('Annuler', 'Cancel') }}</v-btn>
         </template>
       </div>
       <OfficeFees v-else-if="tab === 'fees'" :data="data" :rows="fees" :billed="billed" :hoa="hoa" @refresh="refresh" />
@@ -96,7 +117,7 @@
 
 <script setup>
 import { useRoute } from 'vue-router'
-import { ref, computed, inject, onMounted, watch } from 'vue'
+import { ref, computed, inject, onMounted, watch, defineAsyncComponent } from 'vue'
 import api from '@/services/HOAService'
 import { clean, csv, officeSections, options, today, useOfficeText } from './officeText'
 import OfficePlan from './OfficePlan.vue'
@@ -106,6 +127,8 @@ import OfficeSearch from './OfficeSearch.vue'
 import OfficeRecord from './OfficeRecord.vue'
 import OfficeFees from './OfficeFees.vue'
 import Agency from './Agency.vue'
+const AgencyInbox = defineAsyncComponent(() => import('./AgencyInbox.vue'))
+const AgencySite = defineAsyncComponent(() => import('./AgencySite.vue'))
 
 const props = defineProps({ hoa: { type: String, required: true } })
 const { label, tr, when, euro } = useOfficeText()
@@ -117,7 +140,33 @@ const condo = ref()
 const person = ref()
 const selected = ref()
 const profile = ref()
-const jobs = computed(() => ['standard', 'assistant', 'technical', 'litigation', ...(data.value?.agency?.activities.some(a => a !== 'syndic') || profile.value?.job === 'agent' ? ['agent'] : [])])
+const commercialJobs = ['salesperson', 'agent']
+const pending = ref([])
+const invitation = ref()
+const email = ref('')
+const inviting = computed(() => profile.value && !profile.value.user)
+const jobs = computed(() => inviting.value ? commercialJobs : ['standard', 'assistant', 'technical', 'litigation',
+  ...(section.value === 'team' || commercialJobs.includes(profile.value?.job) ? commercialJobs : [])])
+const mailLink = computed(() => {
+  const { email, token } = invitation.value
+  const body = tr('Créez ou ouvrez votre compte Syncoop avec cette adresse. Dans le tableau de bord, cliquez sur « Rejoindre mon agence » et entrez ce code sous 7 jours.',
+    'Create or open your Syncoop account with this address. On the dashboard choose “Join my agency” and enter this code within 7 days.')
+  return 'mailto:' + encodeURIComponent(email) + '?subject=Invitation%20Syncoop&body=' + encodeURIComponent(body + '\n' + location.origin + '\n' + token)
+})
+function invite () {
+  email.value = ''
+  invitation.value = null
+  profile.value = { job: 'salesperson', entities: [], cover: [], all: false }
+}
+async function revoke (item) {
+  if (!window.confirm(tr('Révoquer cette invitation ?', 'Revoke this invitation?'))) return
+  busy.value = true
+  try {
+    await api.office(props.hoa, '/team', { revoke: item._id })
+    if (invitation.value?.email === item.email) invitation.value = null
+    await loadTeam()
+  } catch { error.value = true } finally { busy.value = false }
+}
 const condos = computed(() => data.value.entities.filter(c => c.type !== 'sci'))
 const tasks = computed(() => data.value.tasks.filter(t => (!condo.value || t.condo === condo.value) && (!person.value || t.person === person.value)))
 const assigned = computed(() => new Set(data.value.items.filter(i => i.person === person.value).map(i => i.condo)))
@@ -132,11 +181,15 @@ const route = useRoute()
 const section = computed(() => {
   if (!data.value) return
   const sections = officeSections(data.value)
-  return sections.includes(route.query.section) ? route.query.section : sections[0]
+  const key = route.query.section
+  const alias = { workspace: 'commercial', portfolio: 'team' }[key]
+  return sections.includes(key) ? key : sections.includes(alias) ? alias : sections[0]
 })
 watch(section, key => {
   selected.value = null
-  tab.value = key === 'overview' ? '' : key
+  tab.value = key === 'overview' ? '' : key === 'team' ? 'portfolio' : key
+  profile.value = invitation.value = null
+  if (key === 'team') loadTeam()
 })
 const end = m => m.termination || m.end
 const visits = m => data.value.items.filter(v => v.kind === 'visit' && v.condo === m.condo && v.done && v.date >= m.date && v.date <= end(m)).length
@@ -215,6 +268,9 @@ function link (r) {
 function edit (r) {
   selected.value = r || { kind: tab.value, condo: condo.value || condos.value[0].id, person: person.value, date: today() }
 }
+async function loadTeam () {
+  try { pending.value = await api.office(props.hoa, '/team') } catch { error.value = true }
+}
 async function refresh () {
   busy.value = true
   error.value = false
@@ -234,8 +290,13 @@ async function saveProfile () {
   busy.value = true
   try {
     const p = { ...profile.value }
-    if (p.job === 'agent') p.all = false
-    await api.office(props.hoa, '/portfolio', clean(p.all ? { ...p, cover: [], entities: [], from: null, until: null } : p))
+    if (commercialJobs.includes(p.job)) p.all = false
+    const values = clean(p.all ? { ...p, cover: [], entities: [], from: null, until: null } : p)
+    if (inviting.value) {
+      const result = await api.office(props.hoa, '/team', { email: email.value, profile: values })
+      invitation.value = { ...result, email: email.value.toLowerCase() }
+      await loadTeam()
+    } else await api.office(props.hoa, '/portfolio', values)
     profile.value = null
     await refresh()
   } catch { error.value = true } finally { busy.value = false }

@@ -12,7 +12,7 @@ const PUBLIC = [
 ];
 // These endpoints use partner credentials or a public token instead of a user session.
 const external = new Map([
-  ['post /listing-leads', 400], ['post /dossierfacile/webhook', 403], ['get /applications/:token', 400],
+  ['get /captcha/:purpose', 404], ['post /agence/:slug', 400], ['get /agence/:slug', 404], ['post /listing-leads', 400], ['post /dossierfacile/webhook', 403], ['get /applications/:token', 400],
   ['get /visits-public/:token', 400], ['post /visits-public/:token', 400], ['post /visits-public/:token/code', 400],
   ['get /listing-feeds/:token', 404]
 ]);

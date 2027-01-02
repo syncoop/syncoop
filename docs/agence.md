@@ -1,5 +1,84 @@
 # Agences immobilières
 
+## Accès rapide
+
+Pour une agence ayant activé la mise en location, la gestion locative ou la transaction, **Espace commercial** remplace **Espace agence**. Le journal des mandants, les mandats locatifs et les interventions se trouvent dans **Gestion locative**. Les autres organisations conservent leur navigation habituelle.
+
+### Équipe
+
+Le propriétaire choisit **Équipe → Inviter un collaborateur**, renseigne son adresse, son métier et ses dossiers. Le commercial salarié suit ses fiches sans accès à la comptabilité. Le mandataire indépendant doit également disposer d’une habilitation datée. Une invitation pour la même adresse remplace le code précédent.
+
+Transmettre le code privé par un canal adapté ou choisir **Préparer l’e-mail** pour ouvrir sa messagerie. Aucun message ne part automatiquement. Le collaborateur crée ou active son compte à cette adresse, puis utilise **Tableau de bord → Rejoindre mon agence**. Le code est à usage unique et expire après sept jours. Le propriétaire peut le révoquer dans **Équipe**.
+
+Après acceptation, attribuer les fiches dans **Suivi commercial → Attribuer**. Les deux profils commerciaux ne voient que les fiches attribuées dans leur portefeuille. Le propriétaire peut basculer entre **Toute l’équipe** et **Mon activité**. Modifier un périmètre dans **Équipe → Portefeuilles et habilitations**. Pour retirer un membre, ouvrir **Gérer les collaborateurs**.
+
+### Liens publics et diffusion
+
+Dans **Espace commercial → Annonces**, le propriétaire choisit une annonce locative ouverte.
+
+- **Candidatures publiques** permet de saisir les justificatifs et la durée de conservation, puis **Activer le lien** génère la page de candidature.
+- **Visites publiques** permet de sélectionner un responsable, une date et une heure. **Ouvrir le créneau** affiche le lien de réservation.
+- Avec le module **Diffusion externe des annonces**, sélectionner les fiches via **Diffusion** puis choisir **Générer mon flux**. Réserver ce lien privé à l’intégrateur. Dans **Ventes**, utiliser **Créer le lien privé** pour le flux de vente distinct.
+
+## Site vitrine
+
+Le site est désactivé par défaut. Le propriétaire d’une organisation professionnelle ouvre **Site vitrine**. Renseigner une adresse permanente unique, un nom et un e-mail publics. Personnaliser la couleur, le logo, la présentation, le téléphone et les mentions professionnelles. Enregistrer hors ligne pour préparer les fiches.
+
+Le menu suit les activités configurées par l’agence.
+
+| Activité | Rubriques publiques |
+| --- | --- |
+| Transaction immobilière | **Acheter** affiche les ventes et **Vendre** propose une demande d’estimation. |
+| Mise en location | **Louer** affiche les locations disponibles. |
+| Gestion locative | **Gestion locative** présente les services aux propriétaires. |
+| Syndic | **Syndic** propose une prise de contact pour la copropriété. |
+
+Dans **Personnaliser les pages de services**, saisir les textes pour la vente, la gestion ou le syndic. Un texte par défaut est proposé si le champ reste vide. La prise de contact ouvre la messagerie du visiteur avec un objet prérempli. Le lien **Mon Espace** reste présent pour tous et ouvre le tableau de bord sécurisé du compte Syncoop.
+
+Sélectionner un bien dans **Annonces de la vitrine**, rédiger le titre et le descriptif publics et ajouter éventuellement une photo. Les notes internes restent privées. Pour une location, cocher les liens de visite et de candidature à afficher si ces services sont ouverts. Contrôler les informations et les mentions à publier avant de cocher **Activer le site vitrine de cette agence** et d’enregistrer.
+
+### Boîte de réception
+
+Le formulaire **Contact** demande le nom, l’adresse e-mail et le message. Le téléphone est facultatif. La demande reprend le service ou la fiche consultée. Le propriétaire de l’organisation reçoit une notification selon ses préférences de messagerie. Dans **Boîte de réception → Vitrine**, lui seul peut consulter les demandes, répondre par sa messagerie électronique ou supprimer une demande. Les coordonnées sont déclaratives, même en cas de connexion. La désactivation de la vitrine coupe les nouveaux envois et conserve les messages reçus.
+
+**Tous les biens** regroupe les messages collectifs des biens autorisés et les échanges privés auxquels le lecteur participe. Chaque ligne présente le dernier message et le nombre de messages du fil. Ouvrir la conversation pour consulter son historique et répondre sur place. **Répondre à tous** nécessite le droit de diffusion. **Écrire en privé** ouvre un échange distinct avec l’auteur du dernier message collectif. Les contacts de la vitrine reçoivent une réponse par e-mail via votre logiciel de messagerie. L’outil MCP `agency_inbox` applique les mêmes permissions. `message_conversation` lit un fil par pages de 30 messages.
+
+### Protection des formulaires publics
+
+Dans **Administration → Modules → CAPTCHA**, activer un seul fournisseur. Les deux sont désactivés par défaut pour toute l’instance. Le CAPTCHA local est prioritaire si les deux sont actifs. Son code visuel expire après cinq minutes et une tentative. Pour Google reCAPTCHA v2, utiliser les clés du mode case à cocher, déclarer les domaines dans Google et inscrire les domaines supplémentaires séparés par des virgules dans le module. Le navigateur communique alors avec Google. Prévoir cette information sur la vitrine.
+
+Le contrôle s’applique à l’inscription, à la récupération du mot de passe et, sans session, au contact, à la demande du code de visite et à la réservation. Un domaine dédié doit également relayer `/captcha/*`. Une connexion à Syncoop sur un autre domaine ne se transmet pas à la vitrine.
+
+### Accès public
+
+Le site est accessible sans compte à `/agence/identifiant`. Les coordonnées de l’agence sont publiques. Les visiteurs peuvent partager le lien d’une fiche. Une location fermée, une vente acceptée ou un mandat expiré ne sont plus proposés. Une révision des conditions de vente demande une nouvelle sélection. Désactiver le site conserve les fiches et coupe immédiatement leur accès public. Le site et les flux partenaires sont indépendants.
+
+### Domaine dédié facultatif
+
+L’exploitant doit contrôler le domaine, faire pointer son DNS vers le serveur HTTPS et configurer le proxy. Avec le déploiement Caddy HTTPS du projet, monter un répertoire en lecture seule sur `/etc/caddy/sites` du service `web`. Y créer un fichier par agence, par exemple `parc.caddy`. Remplacer le domaine fictif et l’identifiant par ceux de l’agence.
+
+```caddyfile
+http://biens.exemple.fr:8081 {
+    redir https://biens.exemple.fr{uri} 308
+}
+https://biens.exemple.fr:8443 {
+    handle /captcha/* {
+        import backend
+    }
+    handle / {
+        rewrite * /agence/agence-du-parc
+        import backend
+    }
+    respond 404
+}
+```
+
+Recréer le service web après vérification de la configuration. Contrôler le certificat et tester l’accueil et une fiche avec sa chaîne de requête. Seule la racine du domaine est reliée à cette vitrine. Les formulaires de réservation et de candidature restent sur l’adresse sécurisée de l’application. Retirer le domaine du serveur lors de sa résiliation.
+
+### Assistant
+
+Les outils `agency_team`, `agency_salesperson_portfolio` et `agency_agent_portfolio` gèrent les invitations et les affectations. `agency_website` présente la sélection et `agency_website_manage` remplace les paramètres ou une fiche complète, retire une fiche ou désactive le site. Confirmer toute publication et conserver les codes d’invitation confidentiels.
+
 ## Contrat de syndic
 
 Dans **Mandats**, enregistrer les conditions, rouvrir le mandat et choisir **Contrat de syndic**. Le modèle vise les sociétés exerçant comme syndics professionnels en France. Il adapte les données publiques DILA, base LEGI, [annexe 1 du décret du 17 mars 1967](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053191406), version du 25 décembre 2025, licence ouverte 2.0. Les champs adaptés concernent la personne morale, les choix du forfait et la présentation des tarifs. Contrôler les mentions et l’actualité du modèle avant utilisation.

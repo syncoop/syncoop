@@ -65,9 +65,9 @@ class AuthService {
     return axios.put(API_URL + 'confirmemail/' + encodeURIComponent(code)).then(response => response.data)
   }
 
-  lostPassword (email) {
+  lostPassword (email, captcha) {
     return axios
-      .put(API_URL + 'lostpassword/' + encodeURIComponent(email))
+      .put(API_URL + 'lostpassword/' + encodeURIComponent(email), { captcha })
       .then(response => {
         return response.data
       })

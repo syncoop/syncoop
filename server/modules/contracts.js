@@ -3,7 +3,7 @@ import { validGenerators } from './documentGenerators.js';
 const TYPES = ['text', 'textarea', 'number', 'checkbox', 'url'];
 
 /** What the services can be told, for the administrators and the privacy policy. */
-export const DATA = ['identity', 'email', 'phone', 'address', 'letter', 'document', 'message', 'smsText', 'aiInput', 'listingData', 'postText', 'socialAccount', 'photoUrl', 'payment', 'invoice', 'bank', 'condominium', 'place', 'position', 'hash', 'meter'];
+export const DATA = ['captchaResponse', 'identity', 'email', 'phone', 'address', 'letter', 'document', 'message', 'smsText', 'aiInput', 'listingData', 'postText', 'socialAccount', 'photoUrl', 'payment', 'invoice', 'bank', 'condominium', 'place', 'position', 'hash', 'meter'];
 
 /**
  * What a module of each kind gives. With `account`, a customer connects its own account: the module also describes the `fields` of this account
@@ -22,6 +22,7 @@ export const CONTRACTS = {
   application: {},
   listingformat: { functions: ['convert'] },
   crmprovider: { account: true, functions: ['sendContact'] },
+  captcha: { single: true, functions: ['challenge', 'verify'] },
   aiprovider: { account: true, functions: ['generate'] },
   listingfeed: { account: true, functions: module => module.social ? (module.manual ? [] : ['publish']) : ['publish', 'withdraw'] },
   /**

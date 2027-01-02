@@ -1,3 +1,4 @@
+import { captcha, captchaRoute } from './captcha.js';
 import { sendError } from './errors.js';
 import { withPreferences } from '../services/notificationPreferences.js';
 import { hasAgencyNotices } from '../services/agencyNotices.js';
@@ -209,7 +210,8 @@ export default function (app, container) {
    *        500:
    *          description: Unexpected error server side.
    */
-  app.post('/auth/register', limits.address, (req, res) => {
+  captchaRoute(app, container);
+  app.post('/auth/register', limits.address, captcha(container, 'register'), (req, res) => {
     users.register(req.body ?? {}).then((user) => {
         res.json(req.query.confirmation === 'true' ? { id: user._id, confirmation: user.confirmation } : user._id);
         track(req, user._id, 'created');
@@ -235,7 +237,7 @@ export default function (app, container) {
     }).catch((error) => sendError(res, error));
   });
 
-  app.put('/auth/lostpassword/:email', limits.address, limits.email, (req, res) => {
+  app.put('/auth/lostpassword/:email', limits.address, limits.email, captcha(container, 'reset'), (req, res) => {
     users.lostPassword(req.params.email).then((sent) => {
       if (!sent) {
         logger.warn('Lost password of an unknown account');

@@ -1,4 +1,11 @@
+import { captcha } from './captcha.js';
 import { resoRoutes } from './reso.js';
+import { readFileSync } from 'node:fs';
+import { cursor } from '../services/MessageService.js';
+import { specialist } from '../services/portfolio.js';
+import { officeMessages } from '../db/messages.js';
+import { siteInbox, receiveContact, editSite, publicSite, siteSettings } from '../services/agencySite.js';
+import { inviteTeam, joinTeam, pendingTeam } from '../services/officeTeam.js';
 import { socialLogin } from '../services/agencyOAuth.js';
 import { applications, applicationFile, intake, dossierWebhook } from '../services/agencyApplications.js';
 import { bankReview, bankMatch, bankImport } from '../services/agencyBank.js';
@@ -27,6 +34,22 @@ export function officeRoutes(app, container) {
     }
   };
   const limitVisits = limit => createLimiter({ minutes: 15, limit, key: () => [] });
+  const contactScript = readFileSync(new URL('../services/agencyContact.js', import.meta.url), 'utf8');
+  app.post('/agence/:slug', limitVisits(10), optionalSession, captcha(container, 'contact', true), async (req, res) => {
+    try {
+      await receiveContact(container, req.params.slug, req.query, req.user, req.body);
+      res.sendStatus(204);
+    } catch { res.sendStatus(400); }
+  });
+  app.get('/agence/:slug', limitVisits(600), async (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      if (req.query.form === 'script') return res.type('js').send(contactScript);
+      const html = await publicSite(container, req.params.slug, req.query);
+      if (!html) return res.sendStatus(404);
+      res.type('html').send(html);
+    } catch (error) { next(error); }
+  });
   app.post('/listing-leads', limitVisits(100), async (req, res) => {
     try {
       await receiveLead(container, req.headers.authorization, req.body);
@@ -55,8 +78,16 @@ export function officeRoutes(app, container) {
     } catch { res.sendStatus(404); }
   });
   app.get('/visits-public/:token', limitVisits(100), optionalSession, visit(false));
-  app.post('/visits-public/:token', limitVisits(10), optionalSession, visit(false));
-  app.post('/visits-public/:token/code', limitVisits(10),
+  const verifyViewing = captcha(container, 'viewing', true);
+  // A booking with a challenge must redeem the code issued by the protected /code route.
+  app.post('/visits-public/:token', limitVisits(10), optionalSession, (req, res, next) => {
+    if (typeof req.body?.challenge === 'string' && /^[a-f0-9]{24}$/.test(req.body.challenge)) {
+      delete req.body.captcha;
+      return next();
+    }
+    return verifyViewing(req, res, next);
+  }, visit(false));
+  app.post('/visits-public/:token/code', limitVisits(10), optionalSession, verifyViewing,
     createLimiter({ minutes: 15, limit: 3, shared: true, key: req => [typeof req.body?.email === 'string' && req.body.email.trim().toLowerCase()] }),
     visit(true));
   app.get('/listing-feeds/:token', createLimiter({ minutes: 15, limit: 60, key: () => [] }), async (req, res) => {
@@ -82,6 +113,11 @@ export function officeRoutes(app, container) {
   app.get('/agency-portal/:report', auth.authenticateAccessToken, client);
   app.get('/agency-portal/:report/:month', auth.authenticateAccessToken, client);
   app.post('/agency-portal', auth.authenticateAccessToken, receiveFile, client);
+  app.post('/team/join', auth.authenticateAccessToken, async (req, res) => {
+    try {
+      res.json(await joinTeam(container, req.user._id, req.body?.token));
+    } catch (error) { sendError(res, error); }
+  });
   const route = (method, path, handler, owner = false, upload = false) => {
     const paths = ['/hoa/:hoaid/office' + path];
     if (!path || (path.startsWith('/record') && !path.endsWith('/agenda'))) paths.push('/hoa/:hoaid/visits/:condoid' + path);
@@ -107,7 +143,7 @@ export function officeRoutes(app, container) {
             ctx.scope = { condo: condo._id, kind: 'visit' };
             ctx.visitsOnly = true;
           }
-          const data = await handler(ctx, req.body, req.params, req.file);
+          const data = await handler(ctx, req.body, req.params, req.file, req.query);
           if (data.content) return res.set('Cache-Control', 'no-store').type(data.type).send(data.content);
           res.set('Cache-Control', 'no-store').json(data);
         } catch (error) {
@@ -164,6 +200,21 @@ export function officeRoutes(app, container) {
   route('get', '/agency/:key/report/:month', statement);
   route('post', '/search', search);
   route('put', '/portfolio', assign, true);
+  route('get', '/team', pendingTeam, true);
+  route('post', '/site/messages', siteInbox, true);
+  route('get', '/site/messages', (ctx, _, params, file, query) => siteInbox(ctx, { before: query.before }), true);
+  route('get', '/messages', async (ctx, _, params, file, query) => {
+    // officeContext already limits entities to the assigned portfolio. Neither
+    // support grants nor specialist roles give access to the agency inbox.
+    const members = [ctx.hoa.owner, ...(ctx.hoa.users || []), ...(ctx.hoa.accountants || [])];
+    if (specialist(ctx.profile) || !members.some(user => String(user) === String(ctx.actor))) return [];
+    const grouped = query.threads === 'true';
+    const rows = await officeMessages(ctx.entities, ctx.actor, cursor(query), grouped);
+    return grouped ? container.get('message').withNames(rows) : rows;
+  });
+  route('get', '/site', siteSettings, true);
+  route('post', '/site', editSite, true);
+  route('post', '/team', inviteTeam, true);
   route('post', '/record', saveRecord);
   route('post', '/batch', batch);
   route('post', '/preview', previewMandates, false, true);

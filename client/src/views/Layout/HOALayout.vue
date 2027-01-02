@@ -47,7 +47,12 @@ export default {
           if (!cancelled) this.hoa = hoa
           if (!cancelled && hoa.profile === 'professional' && this.$route.name !== 'HOA Office') {
             const navigation = await HOAService.office(id, '/navigation')
-            if (!cancelled) this.sections = officeSections(navigation)
+            if (!cancelled) {
+              this.sections = officeSections(navigation)
+              if (navigation.agent && this.sections.includes('commercial') && this.$route.path === '/hoa/' + id + '/dashboard') {
+                this.$router.replace({ name: 'HOA Office', params: { hoaid: id }, query: { section: 'commercial' } })
+              }
+            }
           }
         } catch (error) {
           if (!cancelled) UIService.showRestError(error)

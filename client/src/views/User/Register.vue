@@ -28,6 +28,7 @@
               :rules="$rules('required|email', $t('user.email'))" required></v-text-field>
             </div>
           </div>
+          <CaptchaField ref="captcha" purpose="register" />
           <LegalAcceptance v-model="form.terms" name="terms" :links="['terms', 'privacy']" :disabled="sending" />
         </v-card-text>
 
@@ -42,6 +43,7 @@
 </template>
 
 <script>
+import CaptchaField from '@/components/CaptchaField.vue'
 import { mapStores } from 'pinia'
 import { useAuthStore } from '@/store/auth'
 import LegalAcceptance from '@/components/LegalAcceptance.vue'
@@ -50,7 +52,7 @@ import UIService from '@/services/UIService'
 export default {
   name: 'Register',
   components: {
-    LegalAcceptance
+    CaptchaField, LegalAcceptance
   },
   data: () => ({
     form: {
@@ -74,11 +76,12 @@ export default {
       this.showError = false
       this.sending = true
 
-      this.authStore.register(this.form).then(
+      this.authStore.register({ ...this.form, captcha: this.$refs.captcha.proof }).then(
         () => {
           this.$router.push('/login')
         },
         error => {
+          this.$refs.captcha?.reset(error)
           UIService.showRestError(error.response?.data?.code ? error.response : error, this.$t('error.user.registration'))
           this.sending = false
         }

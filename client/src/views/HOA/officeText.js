@@ -2,14 +2,18 @@ import { useLangStore } from '@/store/lang'
 
 import { useI18n } from 'vue-i18n'
 
-export function officeSections ({ agency, types, owner, full }) {
+export function officeSections ({ agency, types, owner, full, agent }) {
   const sections = []
   if (!agency || agency.activities.includes('syndic')) {
     sections.push('overview', ...types)
     if (full) sections.push('fees')
   }
-  if (agency) sections.push('workspace')
-  if (owner) sections.push('portfolio')
+  const commercial = agency?.activities.some(a => a !== 'syndic')
+  if (agency) sections.push(commercial ? 'commercial' : 'workspace')
+  if (commercial && !agent && agency.activities.includes('management')) sections.push('management')
+  if (agency && !agent) sections.push('inbox')
+  if (owner && agency) sections.push('site')
+  if (owner) sections.push(commercial ? 'team' : 'portfolio')
   return sections
 }
 

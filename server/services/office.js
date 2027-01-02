@@ -7,7 +7,7 @@ import { resolutions } from './worksfund.js';
 import Joi from 'joi';
 import db, { id } from '../db/connection.js';
 import { currentOwner, getPeople } from './owners.js';
-import { allows, canAssign, permissions, specialist, portfolios } from './portfolio.js';
+import { allows, canAssign, permissions, specialist, portfolios, commercialProfile } from './portfolio.js';
 import { InvalidRequestError } from './errors.js';
 import { runAlone } from './lock.js';
 import { getToday } from './scirules.js';
@@ -73,28 +73,39 @@ export async function officeContext(container, hoa, actor) {
   const write = owner || hoa.users?.some(u => String(u) === String(actor)) || false;
   const entities = (await container.get('hoa').getAllCondominiums(hoa._id)).filter(c => allows(profile, c._id));
   const types = permissions[profile?.job] || Object.keys(kinds);
-  const agent = profile?.job === 'agent';
+  const agent = commercialProfile(profile);
   const condos = agent ? [] : entities.filter(c => c.type !== 'sci');
   return { container, hoa, actor, owner, write, members: agent ? members.filter(m => String(m._id) === String(actor)) : members,
     agent, profiles, profile, entities, condos, types,
     scope: { condo: { $in: condos.map(c => c._id) }, kind: { $in: types } } };
 }
 
-export async function assign(ctx, input) {
+export async function validatePortfolio(ctx, input, invitation = false) {
   const list = Joi.array().items(ref).unique().max(5000).required();
-  const data = valid(Joi.object({ user: ref.required(), all: Joi.boolean().required(), entities: list, cover: list, from: date, until: date,
+  const data = valid(Joi.object({ user: invitation ? Joi.forbidden() : ref.required(), all: Joi.boolean().required(), entities: list, cover: list, from: date, until: date,
     authority: text(120), start: date, expiry: date,
-    job: text().valid('agent', 'standard', 'technical', 'litigation', 'assistant').required() }), input);
-  check(ctx.owner && ctx.members.some(m => !m.owner && String(m._id) === data.user));
+    job: text().valid('standard', ...Object.keys(permissions)).required() }), input);
+  check(ctx.owner && (invitation || ctx.members.some(m => !m.owner && String(m._id) === data.user)));
+  if (invitation || commercialProfile(data)) {
+    check(!data.all && (await configuration(ctx)).activities.some(a => a !== 'syndic'));
+    if (!invitation) check(ctx.hoa.users.some(u => String(u) === data.user));
+  }
   if (data.job === 'agent') {
-    check(!data.all && data.authority && data.start && data.expiry && data.start <= data.expiry &&
-      ctx.hoa.users.some(u => String(u) === data.user) &&
-      (await configuration(ctx)).activities.some(a => a !== 'syndic'));
-  } else Object.assign(data, { authority: null, start: null, expiry: null });
+    check(data.authority && data.start && data.expiry && data.start <= data.expiry);
+  } else {
+    delete data.authority;
+    delete data.start;
+    delete data.expiry;
+  }
   check(!data.cover.length || (data.from && data.until && data.from <= data.until));
   check([...data.entities, ...data.cover].every(key => ctx.entities.some(c => String(c._id) === key)));
+  return data;
+}
+
+export async function assign(ctx, input) {
+  const data = await validatePortfolio(ctx, input);
   const key = { hoa: ctx.hoa._id, user: data.user };
-  await portfolios.update(key, { $set: { ...data, from: data.from || null, until: data.until || null, actor: ctx.actor, updated: new Date() } }, { upsert: true });
+  await portfolios.update(key, { $set: { authority: null, start: null, expiry: null, ...data, from: data.from || null, until: data.until || null, actor: ctx.actor, updated: new Date() } }, { upsert: true });
   return { saved: true };
 }
 

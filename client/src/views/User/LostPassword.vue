@@ -9,6 +9,7 @@
             <v-text-field autocomplete="email" v-model="email" :disabled="sending" :label="$t('user.email')"
             :rules="$rules('required|email', $t('user.email'))" required></v-text-field>
           </div>
+          <CaptchaField ref="captcha" purpose="reset" />
         </v-card-text>
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -25,11 +26,13 @@
 </template>
 
 <script>
+import CaptchaField from '@/components/CaptchaField.vue'
 import AuthService from '@/services/AuthService'
 import UIService from '@/services/UIService'
 
 export default {
   name: 'LostPassword',
+  components: { CaptchaField },
   data: () => ({
     email: null,
     showSuccess: false,
@@ -37,10 +40,14 @@ export default {
   }),
   methods: {
     onSubmit () {
-      AuthService.lostPassword(this.email).then(() => {
+      this.sending = true
+      AuthService.lostPassword(this.email, this.$refs.captcha.proof).then(() => {
         this.showSuccess = true
       },
-      UIService.showRestError)
+      error => {
+        this.$refs.captcha?.reset(error)
+        UIService.showRestError(error)
+      }).finally(() => { this.sending = false })
     }
   }
 }

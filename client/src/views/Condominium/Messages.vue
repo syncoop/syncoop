@@ -14,60 +14,35 @@
         {{ $t('message.private') }}
       </v-tab>
     </v-tabs>
-    <v-tabs-window v-model="tab">
-      <v-tabs-window-item value="global">
-        <div v-if="condoStore.canBroadcast" class="d-flex justify-center ma-5">
-          <v-btn color="primary" @click="$refs.sendDialog.showDialog()">{{ $t('message.sendcondo') }}</v-btn>
-        </div>
-        <SendMessageDialog ref="sendDialog" :condoid="$route.params.condoid" />
-
-        <Messages v-if="globalmsgs && globalmsgs.length > 0" :messages="globalmsgs" />
-      </v-tabs-window-item>
-      <v-tabs-window-item value="private">
-        <Messages v-if="privatemsgs && privatemsgs.length > 0" :messages="privatemsgs" />
-      </v-tabs-window-item>
-    </v-tabs-window>
+    <div v-if="tab === 'global' && condoStore.canBroadcast" class="my-4">
+      <v-btn color="primary" prepend-icon="mdi-message-plus-outline" @click="$refs.sendDialog.showDialog()">{{ $t('message.sendcondo') }}</v-btn>
+      <SendMessageDialog ref="sendDialog" :condoid="condo" />
+    </div>
+    <Messages :key="condo + tab" :fetch-page="page" @select="open" />
   </div>
 </template>
-<script>
-import { mapStores } from 'pinia'
-import { useCondoStore } from '@/store/condo'
-import Messages from '../../components/Messages.vue'
-import SendMessageDialog from '../../components/form/SendMessageDialog.vue'
-import CondominiumService from '@/services/CondominiumService'
-import UIService from '@/services/UIService'
 
-export default {
-  name: 'CondoMessages',
-  components: {
-    Messages,
-    SendMessageDialog
-  },
-  computed: {
-    ...mapStores(useCondoStore),
-    manager () {
-      return this.condoStore.properties.refs?.manager
-    }
-  },
-  data: () => ({
-    tab: 'global',
-    globalmsgs: [],
-    privatemsgs: [],
-    showSendDialog: false
-  }),
-  mounted: function () {
-    CondominiumService.getGlobalMessages(this.$route.params.condoid, true).then(
-      (messages) => {
-        this.globalmsgs = messages
-      },
-      UIService.showRestError
-    )
-    CondominiumService.getPrivateMessages(this.$route.params.condoid, true).then(
-      (messages) => {
-        this.privatemsgs = messages
-      },
-      UIService.showRestError
-    )
-  }
+<script setup>
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useCondoStore } from '@/store/condo'
+import Messages from '@/components/Messages.vue'
+import SendMessageDialog from '@/components/form/SendMessageDialog.vue'
+import api from '@/services/CondominiumService'
+
+const route = useRoute()
+const router = useRouter()
+const condoStore = useCondoStore()
+const condo = computed(() => route.params.condoid)
+const manager = computed(() => condoStore.canParticipate && condoStore.properties.refs?.manager)
+const tab = computed({
+  get: () => route.query.tab === 'private' ? 'private' : 'global',
+  set: tab => router.replace({ query: { ...route.query, tab } })
+})
+function page (before) {
+  return api.conversations(condo.value, tab.value === 'private', before)
+}
+function open (row) {
+  router.push({ name: 'Condo Message Thread', params: { condoid: condo.value, thread: row.thread } })
 }
 </script>

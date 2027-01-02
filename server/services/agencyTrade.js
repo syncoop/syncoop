@@ -162,7 +162,7 @@ export async function trade(ctx, query, activities, body) {
   } else if (action === 'share' || action === 'unshare') {
     const splits = (row.splits || []).filter(s => s.beneficiary !== beneficiary);
     if (action === 'share') {
-      if (data.role === 'agent') ensure(canAssign(ctx, beneficiary, row.condo, 'sale') &&
+      if (data.role === 'agent') ensure(!ctx.profiles.some(p => p.user === beneficiary && p.job === 'salesperson') && canAssign(ctx, beneficiary, row.condo, 'sale') &&
         ctx.hoa.users?.some(u => String(u) === beneficiary));
       else await ref(beneficiary, 'contact');
       ensure(rate > 0);
@@ -219,6 +219,7 @@ export async function visitReport(ctx, query, record, index) {
 
 // The agent invoices from an organisation they own. Never issue in the network's name.
 export async function issueSplit(ctx, query, key, body) {
+  ensure(ctx.profile?.job !== 'salesperson');
   const valid = value => typeof value === 'string' && /^[a-f0-9]{24}$/.test(value);
   ensure(valid(key) && valid(body?.issuer) && body.issuer !== String(query.hoa));
   const issuer = await db.get('hoas').findOne({ _id: id(body.issuer), owner: id(String(ctx.actor)), profile: 'professional' });

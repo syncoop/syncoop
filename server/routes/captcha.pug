@@ -1,0 +1,32 @@
+doctype html
+html(lang=en ? 'en' : 'fr')
+  head
+    title CAPTCHA
+    style.
+      body{margin:0;font:15px system-ui;color-scheme:light dark}
+      input,button{padding:7px;font:inherit;border:1px solid #888;border-radius:6px}
+      img{vertical-align:middle;border-radius:6px}
+      button{cursor:pointer;margin-left:6px}
+      label{display:block;margin:6px 0}
+  body
+    if image
+      img(src=image alt="CAPTCHA")
+      button(type="button" aria-label=en ? 'New code' : 'Nouveau code') ↻
+      label(for="answer")= en ? 'Enter the image code' : 'Recopiez le code de l’image'
+      input#answer(data-key=id maxlength=6 autocomplete="off" spellcheck="false")
+      script(nonce=nonce).
+        const field = document.querySelector('input')
+        document.querySelector('button').onclick = () => location.reload()
+        field.oninput = () => { window.proof = { id: field.dataset.key, answer: field.value } }
+    else
+      .g-recaptcha(data-sitekey=sitekey data-callback="solved" data-expired-callback="expired" data-size="compact")
+      script(nonce=nonce).
+        function solved(token) { window.proof = { token } }
+        // Allow the image/audio challenge to expand within the same-origin wrapper.
+        new MutationObserver(() => {
+          const open = Array.from(document.querySelectorAll('iframe')).some(frame =>
+            !frame.closest('.g-recaptcha') && getComputedStyle(frame).visibility === 'visible')
+          if (window.frameElement) window.frameElement.style.height = open ? '650px' : '164px'
+        }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] })
+        function expired() { window.proof = null }
+      script(nonce=nonce src="https://www.google.com/recaptcha/api.js" async defer)
