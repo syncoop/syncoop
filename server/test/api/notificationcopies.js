@@ -3,6 +3,45 @@ import { ObjectId } from 'mongodb';
 import { api, createCondominium, createUser } from '../helpers.js';
 import { render } from '../../services/email/render.js';
 
+describe('Notification preferences', () => {
+  it('inherits legacy choices and applies topic overrides to the inbox and email', async () => {
+    const { default: container } = await import('../../container.js');
+    const { token, _id } = await createUser();
+    const save = notifications => api('POST', '/user/profile', { token, body: { notifications } });
+    const profile = async () => (await api('GET', '/user/profile', { token })).data.notifications;
+    const muted = { enabled: false, email: false };
+    const inbox = { enabled: true, email: false };
+    const both = { enabled: true, email: true };
+    expect((await save({ document: muted, other: inbox })).status).to.equal(200);
+    const before = await profile();
+    expect(before.signature).to.eql(muted);
+    expect(before.call).to.eql(muted);
+    expect(before.bank).to.eql(inbox);
+    expect((await save({ ...before, signature: both, rent: muted })).status).to.equal(200);
+    await save({ bank: both });
+    expect((await profile()).rent).to.eql(muted);
+    const mail = container.get('externalcontact');
+    const original = mail.sendToUser;
+    const sent = [];
+    mail.sendToUser = (user, model, event) => sent.push(event.title);
+    try {
+      const push = (title, send = true) => container.get('notification').pushNotificationToUser({
+        title, description: title + '_descr', category: 'other', user: new ObjectId(_id)
+      }, send);
+      await push('notif.signature_signed');
+      await push('notif.laterent');
+      await push('notif.aidurgent');
+      await push('notif.bankended', false);
+      expect(sent).to.eql(['notif.signature_signed']);
+      const received = (await api('GET', '/notification/user', { token })).data.map(n => n.title);
+      expect(received).to.include.members(['notif.signature_signed', 'notif.aidurgent', 'notif.bankended']);
+      expect(received).not.to.include('notif.laterent');
+    } finally {
+      mail.sendToUser = original;
+    }
+  });
+});
+
 describe('Co-owner notification copies', () => {
   it('requires active ownership and confirmation, sends only information and supports opt-out', async () => {
     const { default: container } = await import('../../container.js');

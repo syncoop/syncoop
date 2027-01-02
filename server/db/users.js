@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import { notificationKeys } from '../services/notificationPreferences.js';
 import db from './connection.js';
 import * as models from './models.js';
 import config from '../config.js';
@@ -17,11 +18,7 @@ const pubschema = Joi.object().keys({
   username: Joi.string().pattern(/^[\p{L}0-9._-]+$/u).min(3).max(30).required(),
   contact: models.contact.fork(['email'], (s) => s.required()),
   language: Joi.string(),
-  notifications: Joi.object().keys({
-    document: notificationentry,
-    message: notificationentry,
-    other: notificationentry
-  })
+  notifications: Joi.object().keys(Object.fromEntries(notificationKeys.map(key => [key, notificationentry])))
 });
 // An administrator can update a user who did not fill the address yet
 const restschema = pubschema.keys({
@@ -102,10 +99,16 @@ function create(user) {
   }
 }
 
+// A partial profile update (including one from an older client) must not erase other topics.
+function profileFields({ notifications, ...fields }) {
+  for (const [key, settings] of Object.entries(notifications || {})) fields['notifications.' + key] = settings;
+  return fields;
+}
+
 function update (username, user) {
   const result = pubschema.fork(['username', 'contact'], (s) => s.optional()).validate(user);
   if (result.error == null) {
-    return users.update({ username: username }, { $set: user });
+    return users.update({ username: username }, { $set: profileFields(result.value) });
   } else {
     return Promise.reject(result.error);
   }
@@ -115,7 +118,7 @@ function updateById (userid, user) {
   const result = restschema.validate(user);
   if (result.error == null) {
     // Even an administrator who is already logged in must lose a role at once
-    return users.update({ _id: userid }, { $set: user, ...(user.state !== 'active' && closeSessions) });
+    return users.update({ _id: userid }, { $set: profileFields(result.value), ...(user.state !== 'active' && closeSessions) });
   } else {
     return Promise.reject(result.error);
   }

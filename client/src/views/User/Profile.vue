@@ -11,18 +11,30 @@
             <v-select v-model="form.roles" :items="userroles" item-title="label" item-value="value" v-if="isAdminMode" :label="$t('user.roles')" multiple chips></v-select>
             <Contact v-if="form.username" :contact="form.contact" :sending="sending" :optional-address="isAdminMode" />
             <v-list-subheader>{{ $t('user.notifications.title') }}</v-list-subheader>
-            <v-container v-if="form.notifications">
-              <v-row>
-                <v-col class="text-start"></v-col>
-                <v-col class="text-start">{{ $t('user.notifications.enabled') }}</v-col>
-                <v-col class="text-start">{{ $t('user.notifications.email') }}</v-col>
-              </v-row>
-              <v-row v-for="notif in notifs" :key="notif">
-                <v-col>{{ $t('user.notifications.notif_' + notif) }}</v-col>
-                <v-col><v-checkbox v-model="form.notifications[notif].enabled" /></v-col>
-                <v-col><v-checkbox v-model="form.notifications[notif].email" :disabled="!form.notifications[notif].enabled" /></v-col>
-              </v-row>
-            </v-container>
+            <template v-if="form.notifications">
+              <p class="mb-3 text-body-small">{{ $t('user.notifications.help') }}</p>
+              <details v-for="(keys, group) in visibleNotifs" :key="group" :open="group === 'general'" class="mb-2">
+                <summary class="py-2 cursor-pointer font-weight-medium">{{ $t('user.notifications.' + group) }}</summary>
+                <p v-if="group === 'agency'" class="text-body-small mb-2">{{ $t('user.notifications.agencyHelp') }}</p>
+                <v-table density="compact">
+                  <thead><tr>
+                    <th scope="col" class="px-1 text-start">{{ $t('user.notifications.topic') }}</th>
+                    <th v-for="channel in ['enabled', 'email']" :key="channel" scope="col" class="text-center px-1 notification-channel">{{ $t('user.notifications.' + channel) }}</th>
+                  </tr></thead>
+                  <tbody>
+                    <tr v-for="key in keys" :key="key">
+                      <th scope="row" class="px-1 text-start">{{ $t('user.notifications.notif_' + key) }}</th>
+                      <td v-for="channel in ['enabled', 'email']" :key="channel" class="px-1 text-center">
+                        <span v-if="(key === 'support' && channel === 'email') || (group === 'agency' && channel === 'enabled')">—</span>
+                        <v-checkbox-btn v-else v-model="form.notifications[key][channel]" class="justify-center"
+                          :aria-label="[$t('user.notifications.notif_' + key), $t('user.notifications.' + channel)].join(' · ')"
+                          :disabled="sending || (channel === 'email' && !form.notifications[key].enabled)" />
+                      </td>
+                    </tr>
+                  </tbody>
+                </v-table>
+              </details>
+            </template>
         </v-card-text>
 
         <v-progress-linear indeterminate color="primary" v-if="sending"></v-progress-linear>
@@ -64,7 +76,13 @@ export default {
         }
       }
     },
-    notifs: ['document', 'message', 'other'],
+    notifs: {
+      general: ['document', 'message', 'signature', 'support', 'other'],
+      life: ['assembly', 'vote', 'event', 'poll', 'matter', 'comment'],
+      money: ['call', 'rent', 'aid', 'review', 'invoice', 'payment', 'paymentError'],
+      services: ['bank', 'plan', 'rates', 'calendar', 'drive', 'meter', 'mail'],
+      agency: ['agencyMessages', 'agencyDocuments', 'agencyReports', 'agencyVisits', 'agencyReminders']
+    },
     showSuccess: false,
     email: undefined, // The current one
     emailpending: undefined,
@@ -72,6 +90,11 @@ export default {
     userroles: [],
     userstates: []
   }),
+  computed: {
+    visibleNotifs () {
+      return Object.fromEntries(Object.entries(this.notifs).filter(([, keys]) => keys.every(key => this.form.notifications[key])))
+    }
+  },
   mounted: function () {
     this.userroles = [
       { label: this.$t('user.role_user'), value: 'ROLE_USER' },
@@ -130,3 +153,10 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.notification-channel {
+  width: 5rem;
+  min-width: 4rem;
+}
+</style>

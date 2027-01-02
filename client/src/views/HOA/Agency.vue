@@ -23,9 +23,9 @@
       <v-autocomplete v-model="condo" class="mt-3" :items="office.entities" item-value="id" item-title="name" clearable :label="tr('Dossier du portefeuille', 'Portfolio entity')" />
       <div v-if="alerts.length || onlyOpen" class="d-flex flex-wrap ga-2 mb-3">
         <v-chip v-if="onlyOpen" closable @click:close="onlyOpen = false">{{ tr('Tâches ouvertes', 'Open tasks') }}</v-chip>
-        <v-chip v-for="item in alerts" :key="item.kind" color="warning" :variant="alertKind === item.kind ? 'flat' : 'tonal'" @click="focus(item.kind)">{{ item.title }} · {{ item.count }}</v-chip>
+        <v-chip v-for="item in alerts" :key="item.kind" tag="button" type="button" :aria-pressed="alertKind === item.kind" color="warning" :variant="alertKind === item.kind ? 'flat' : 'tonal'" @click="focus(item.kind)">{{ item.title }} · {{ item.count }}</v-chip>
       </div>
-      <details class="my-3" v-if="active('letting') || active('management') || active('sales')">
+      <details class="my-3" v-if="active('letting') || (office.owner && active('management')) || active('sales') || byKind('prospect').length">
         <summary>{{ tr('Indicateurs du portefeuille', 'Portfolio metrics') }}</summary>
         <p v-if="office.owner && active('management')">
           {{ tr('Honoraires facturés TTC', 'Gross billed fees') }} {{ money(metrics.billed) }} ·
@@ -37,6 +37,11 @@
           {{ tr('Candidatures acceptées', 'Accepted applications') }} {{ metrics.accepted }}/{{ byKind('candidate').length }} ·
           {{ tr('Ancienneté moyenne des annonces ouvertes (jours)', 'Average open listing age (days)') }} {{ metrics.age }} ·
           {{ tr('Annonces en diffusion', 'Published listings') }} {{ metrics.published }}/{{ metrics.open }}
+        </p>
+        <p v-if="active('sales')">
+          {{ tr('Biens disponibles à la vente', 'Properties for sale') }} {{ metrics.available }} ·
+          {{ tr('Dans le flux de vente', 'In the sales feed') }} {{ metrics.inFeed }} ·
+          {{ tr('Mandats de vente expirés', 'Expired sales mandates') }} {{ metrics.expired }}
         </p>
         <p v-if="byKind('prospect').length">{{ tr('Prospects convertis', 'Converted leads') }} {{ byKind('prospect').filter(p => p.stage === 'won').length }}/{{ byKind('prospect').length }}</p>
       </details>
@@ -225,7 +230,7 @@ const priority = {
   task: r => r.stage === 'open' && r.date <= today(),
   mandate: r => r.end >= today() && r.end <= deadline,
   candidate: r => r.stage === 'new',
-  prospect: due, intervention: due, viewing: due, sale: due
+  prospect: due, intervention: due, viewing: due, sale: r => r.saleExpired || due(r)
 }
 function ongoing (r) {
   return !['won', 'lost', 'done', 'cancelled', 'deed'].includes(r.stage)
@@ -257,6 +262,7 @@ const rows = computed(() => data.value?.rows.filter(matches) || [])
 const byKind = k => rows.value.filter(r => r.kind === k)
 const metrics = computed(() => {
   const mandates = byKind('mandate')
+  const sales = byKind('sale')
   const listings = byKind('listing').filter(r => r.stage === 'open')
   const date = today()
   const current = new Map(mandates.filter(m => m.date <= date && m.end >= date).map(m => [m.property, m.basisPoints]))
@@ -264,6 +270,9 @@ const metrics = computed(() => {
   const days = listings.map(l => Math.max(0, Date.now() - Date.parse(l.at)) / 86400000).filter(Number.isFinite)
   return {
     active: current.size,
+    available: sales.filter(r => r.saleAvailable).length,
+    inFeed: sales.filter(r => r.salePublished).length,
+    expired: sales.filter(r => r.saleExpired).length,
     withoutLease: [...current.keys()].filter(property => !occupied.has(property)).length,
     billed: mandates.reduce((n, m) => n + (m.billed || 0), 0),
     margin: mandates.reduce((n, m) => n + (m.balance?.margin || 0), 0),
@@ -287,7 +296,7 @@ const workload = computed(() => {
 })
 const lookup = computed(() => new Map([...rows.value, ...properties.value].map(r => [r._id, r.label])))
 function describe (r) {
-  return [props.office.entities.find(e => e.id === r.condo)?.name, lookup.value.get(r.contact), lookup.value.get(r.listing), lookup.value.get(r.property),
+  return [r.saleExpired && tr('Mandat expiré', 'Expired mandate'), r.contract?.number, props.office.entities.find(e => e.id === r.condo)?.name, lookup.value.get(r.contact), lookup.value.get(r.listing), lookup.value.get(r.property),
     props.office.members.find(m => m.id === r.person)?.name, r.email, r.phone, r.rent && money(r.rent), !r.balance && when(r.date || r.at), r.time,
     r.duration && r.duration + ' min', r.accountLinked && tr('Compte Syncoop lié', 'Linked Syncoop account'),
     r.publicBooking && !r.emailVerified && tr('Email non vérifié', 'Unverified email'), r.origin, r.amount && money(r.amount), r.kind === 'message' && (r.incoming ? '←' : '→')].filter(Boolean).join(' · ')

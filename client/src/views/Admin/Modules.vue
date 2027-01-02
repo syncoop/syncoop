@@ -4,17 +4,25 @@
     <p class="mb-2">{{ $t('module.help') }}</p>
     <p class="mb-6">{{ $t('module.off_help') }} {{ $t('module.private_help') }}</p>
     <v-card v-for="kind in kinds" :key="kind" class="mb-6">
-      <v-card-title>{{ $t('module.kinds.' + kind) }}</v-card-title>
+      <v-card-title class="text-wrap">{{ $t('module.kinds.' + kind) }}</v-card-title>
       <v-card-subtitle v-if="modules.filter(item => item.kind === kind && item.active && item.single).length > 1" class="text-wrap">{{ $t('module.single') }}</v-card-subtitle>
       <v-list>
-        <v-list-item v-for="module in modules.filter(item => item.categories.includes(kind))" :key="module.id">
-          <v-list-item-title class="text-wrap">{{ module.name }}
+        <v-list-item v-for="module in modules.filter(item => item.categories.includes(kind))" :key="module.id" class="module-entry py-4">
+          <v-list-item-title class="text-wrap font-weight-medium">{{ module.name }}
             <v-chip size="small" class="ml-2" :color="module.active ? 'success' : (module.on ? 'warning' : undefined)">{{ $t('module.states.' + module.state) }}</v-chip>
             <v-chip v-if="module.private" size="small" class="ml-2" variant="outlined">{{ $t('module.private') }}</v-chip>
           </v-list-item-title>
-          <p v-if="module.description" class="text-body-medium">{{ getText(module.description, $i18n.locale) }}</p>
-          <p v-if="module.domains.length > 0" class="text-body-medium">{{ $t('module.receives', { data: getData(module), to: (module.company ? module.company + ' - ' : '') + module.domains.join(', ') }) }}</p>
-          <p v-if="module.account" class="text-body-medium">{{ $t('module.account') }}</p>
+          <p v-if="module.description" class="text-body-medium mt-1">{{ getText(module.description, $i18n.locale) }}</p>
+          <dl v-if="module.domains.length" class="module-data text-body-small mt-3">
+            <dt>{{ $t('module.sentData') }}</dt>
+            <dd>{{ getData(module) }}</dd>
+            <dt>{{ $t('module.recipient') }}</dt>
+            <dd><span v-if="module.company">{{ module.company }} · </span>{{ module.domains.join(', ') }}</dd>
+          </dl>
+          <p v-if="module.account" class="d-flex align-start ga-2 mt-2 text-body-small text-medium-emphasis">
+            <v-icon size="16" icon="mdi-information-outline" aria-hidden="true" />
+            {{ $t('module.account') }}
+          </p>
           <p v-if="module.broken" class="text-body-medium text-error">{{ $t('module.broken') }}</p>
           <p v-if="module.used" class="text-body-medium">{{ $t('module.used', { date: $datetime(module.used) }) }}</p>
           <p v-if="module.problem" class="text-body-medium text-error">{{ $t('module.problem', { date: $datetime(module.problem.date), reason: getProblem(module.problem.code) }) }}</p>
@@ -143,3 +151,43 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.module-entry + .module-entry {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+.module-data {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid rgba(var(--v-theme-primary), .4);
+  overflow-wrap: anywhere;
+}
+.module-data dt {
+  font-weight: 600;
+}
+.module-data dd {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .module-entry {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .module-entry :deep(.v-list-item__append) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+  .module-entry :deep(.v-btn) {
+    max-width: 100%;
+    height: auto;
+    min-height: 36px;
+    white-space: normal;
+  }
+  .module-entry :deep(.v-switch) {
+    flex: 0 0 auto;
+  }
+}
+</style>

@@ -1484,6 +1484,26 @@ async function useCondominium(user, call, hoa) {
     if (await db.collection('notifications').countDocuments({ user: owner, title: 'notif.signature_ended', read: false }) > 0 || await user.page.evaluate(() => document.body.innerText.includes('Tout marquer comme lu'))) {
       throw new Error('Some notifications are still unread');
     }
+    const page = user.page;
+    await page.setViewport({ width: 375, height: 812 });
+    try {
+      await user.go('/user/profile');
+      const email = 'input[aria-label="Retards de loyer · E-mail"]';
+      const toggleGroup = async () => {
+        await page.waitForSelector(email);
+        await page.$eval(email, input => input.closest('details').querySelector('summary').click());
+      };
+      await toggleGroup();
+      const previous = await page.$eval(email, input => input.checked);
+      await page.click(email);
+      await user.shot('notification-preferences');
+      await user.press('Mettre à jour');
+      await page.reload({ waitUntil: 'networkidle0' });
+      await toggleGroup();
+      if (await page.$eval(email, input => input.checked) === previous) throw new Error('Rent alert preference not saved');
+    } finally {
+      await page.setViewport({ width: 1400, height: 1000 });
+    }
   });
 
   await step('pages of a condominium', async () => {
@@ -2508,7 +2528,7 @@ try {
     const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
     const user = await openPage(JSON.stringify(session));
     const call = api(session.accessToken);
-    const hoa = await call('POST', '/hoa', { name: 'Agence test', address, processing, profile: 'professional', siren: '732829320', activities: ['management', 'letting'] });
+    const hoa = await call('POST', '/hoa', { name: 'Agence test', address, processing, profile: 'professional', siren: '732829320', activities: ['management', 'letting', 'sales'] });
     const base = '/hoa/' + hoa._id;
     const created = await call('POST', base + '/sci', { name: 'SCI du Parc', company: { regime: 'is', siren: '732829320', capital: 1000, manager: 'Camille Test', address }, exercise: { fromdate: YEAR + '-01-01' }, associates: [{ firstname: 'Camille', lastname: 'Test', email: 'manager@example.com', shares: 100 }] });
     const property = await call('POST', '/condominium/' + created._id + '/sci/property', { label: 'Appartement', type: 'dwelling' });
@@ -2528,8 +2548,18 @@ try {
     await user.press('Fermer');
     const endpoint = base + '/office/agency';
     const contact = (await call('GET', endpoint)).rows[0]._id;
+    const person = (await call('GET', base + '/office')).members.find(m => m.owner).id;
+    await call('POST', endpoint, [{ kind: 'sale', data: { condo: created._id, contact, person, label: 'Vente du Parc', amount: 20000000, date: '2099-01-01' } }]);
+    const sale = (await call('GET', endpoint)).rows.find(r => r.kind === 'sale');
+    await call('POST', endpoint + '/trade', { action: 'contract', record: sale._id, version: sale.version || 0, number: 'V-100', property: property._id, mandateType: 'simple', date: '2020-01-01', end: '2021-01-01' });
     await call('POST', endpoint, [{ kind: 'mandate', data: { condo: created._id, property: property._id, contact, label: 'G-100', date: '2020-01-01', end: '2099-12-31', basisPoints: 700, vatRate: 2000 } }]);
     await user.page.reload({ waitUntil: 'networkidle0' });
+    await user.press('Ventes à traiter · 1');
+    await user.expect('Mandat expiré');
+    await user.fill('Rechercher', 'V-100');
+    await user.press('Suivi commercial');
+    await user.expect('Le bien est exclu du flux de vente');
+    await user.press('Fermer');
     await user.press('Mandats locatifs · 1');
     await user.page.click('.v-expansion-panel-title');
     await user.press('Encaissement');
@@ -2565,7 +2595,6 @@ try {
     }
     await call('POST', endpoint, [{ kind: 'listing', data: { condo: created._id, property: property._id, label: 'Appartement du Parc', rent: 95000 } }]);
     const listing = async () => (await call('GET', endpoint)).rows.find(r => r.kind === 'listing');
-    const person = (await call('GET', base + '/office')).members.find(m => m.owner).id;
     await call('POST', endpoint, [{ kind: 'openSlot', data: { listing: (await listing())._id, person, date: day(7), time: '10:30' } }]);
     await call('PUT', '/modules/listingexport', { active: true });
     await call('PUT', '/modules/reso', { active: true });
@@ -2605,6 +2634,25 @@ try {
     await guest.press('Réserver ce créneau');
     await guest.expect('Créneau réservé');
     await guest.page.browserContext().close();
+    await user.go('/admin/modules');
+    await user.expect('HubSpot');
+    const catalogue = async name => {
+      await user.page.evaluate(() => {
+        const cards = [...document.querySelectorAll('.module-entry')];
+        const crm = cards.find(el => el.innerText.includes('HubSpot'));
+        if (!crm?.querySelector('dl') || crm.querySelectorAll('dt').length !== 2) throw new Error('Missing CRM data summary');
+        crm.scrollIntoView({ block: 'center', behavior: 'instant' });
+      });
+      await user.shot(name);
+      const overflow = await user.page.$$eval('.module-entry', cards => cards.filter(el => el.scrollWidth > el.clientWidth + 1)
+        .map(el => el.innerText.split('\n')[0] + ' ' + el.scrollWidth + '/' + el.clientWidth));
+      if (overflow.length) throw new Error('Module overflow: ' + overflow.join(', '));
+    };
+    await catalogue('catalogue');
+    await user.page.setViewport({ width: 375, height: 812 });
+    await user.page.reload({ waitUntil: 'networkidle0' });
+    await user.expect('HubSpot');
+    await catalogue('catalogue-mobile');
   } else if (only === 'tours') {
     const session = await api()('POST', '/auth/login', { username: 'admin', password: 'admin' });
     const user = await openPage(JSON.stringify(session));

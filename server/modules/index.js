@@ -24,6 +24,7 @@ import mistral from './mistral/index.js';
 import consoapi from './consoapi/index.js';
 import config from '../config.js';
 import { checkModule } from './contracts.js';
+import { describeModule } from './descriptions.js';
 import digiposte from './digiposte/index.js';
 import docage from './docage/index.js';
 import docusign from './docusign/index.js';
@@ -78,7 +79,7 @@ export const modules = [
   dossierfacile, hubspot, pipedrive, salesforce, reso, anthropicai, openai, mistral, listingexport, socialshare, facebook, instagram, linkedin,
   digiposte, cecurity, commune, georisques, dpe, cadastre, urbanisme, proximite, rentpeers, loyers, dvf, notairesinsee, buildingprices, rentalyield,
   ar24, mysendingbox, maileva, yousign, docage, docusign, brevo, ovhsms, googledrive, onedrive, webdav, caldav, grdf, enedis, consoapi, mollie, stripe, paypal, superpdp, b2brouter, qonto, claude, mistralinvoice, openaiinvoice, enablebanking, qontobank, registersearch, anah, geoplateforme, panoramax, streetview, ign, servicepublic, insee, timestamp, smtp, mcp, caldavserver
-].map(checkModule);
+].map(describeModule).map(checkModule);
 
 for (const module of modules) {
   if (known.has(module.id)) {

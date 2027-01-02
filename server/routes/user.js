@@ -1,4 +1,6 @@
 import { sendError } from './errors.js';
+import { withPreferences } from '../services/notificationPreferences.js';
+import { hasAgencyNotices } from '../services/agencyNotices.js';
 import { createLimiter, getSubject } from './limits.js';
 
 export default function (app, container) {
@@ -341,14 +343,14 @@ export default function (app, container) {
   });
 
   app.get('/user/profile', authService.authenticateAccessToken, (req, res) => {
-    users.getByUsernameOrEmail(req.user.username).then((user) => {
-      res.json(user);
+    users.getByUsernameOrEmail(req.user.username).then(async (user) => {
+      res.json(withPreferences(user, await hasAgencyNotices(req.user._id)));
     }).catch((error) => sendError(res, error));
   });
 
   app.get('/user/profile/:userid', authService.authenticateAccessToken, authService.checkIsAdmin, (req, res) => {
-    users.getById(req.params.userid).then((user) => {
-      res.json(user);
+    users.getById(req.params.userid).then(async (user) => {
+      res.json(withPreferences(user, await hasAgencyNotices(req.params.userid)));
     }).catch((error) => sendError(res, error));
   });
 

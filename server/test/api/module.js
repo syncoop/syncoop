@@ -14,6 +14,13 @@ describe('Modules', () => {
   const call = (method, path = '', body = undefined, token = admin.token) => api(method, '/modules' + path, { token, body });
   const find = async (id) => (await call('GET')).data.find((module) => module.id === id);
   const turn = (id, active) => call('PUT', '/' + id, { active });
+  it('explains every built-in module in French and English', async () => {
+    const catalogue = (await call('GET')).data;
+    expect(catalogue).not.to.be.empty;
+    for (const item of catalogue.filter(m => !m.private)) {
+      for (const language of ['fr', 'en']) expect(item.description?.[language], item.id).to.be.a('string').and.not.empty;
+    }
+  });
   const configure = (id, values, proof = { password: 'long-secret-1' }) => call('PUT', '/' + id + '/settings', { proof, values });
 
   before(async () => {

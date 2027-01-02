@@ -185,6 +185,8 @@ Pour les encaissements, créer les mandats au préalable. Saisir le montant tota
 
 ## Tenir le journal des mandants
 
+Quand plusieurs lignes du relevé correspondent au même mouvement du journal, choisissez manuellement la bonne ligne. Une suggestion ne valide aucun rapprochement. L’assistant utilise la version de ligne fournie par `agency_bank_review` pour confirmer ou annuler une opération via `agency_bank_match`. Après une modification concurrente, rechargez le relevé.
+
 Le journal auxiliaire ne génère aucun ordre bancaire. Dans **Mandats locatifs → Encaissement**, sélectionner le bail du bien pour enregistrer en une seule fois le mouvement mandant et le paiement du locataire dans les livres du bailleur. Vérifier la date de début et le locataire. Le bail reçoit le montant total, même en cas de règlement partiel. Les charges saisies servent au calcul des honoraires du mandat. Le compte locataire conserve ses règles habituelles d’affectation des paiements.
 
 **Si le loyer existe déjà**, utiliser **Rapprocher un loyer déjà enregistré** uniquement lorsque l’agence a reçu les fonds. Les paiements confirmés du bien, sans source affectée et compris dans la période du mandat, sont proposés. La sélection reprend la date et le montant. L’extourne du rapprochement conserve le paiement initial. Les paiements en ligne, les opérations pour le compte d’un associé et les reprises sont exclus.
@@ -292,6 +294,10 @@ Pour un partenaire compatible, choisir **Recevoir les prospects** sur la destina
 Utiliser l’identifiant Syncoop brut de l’annonce, sans préfixe de compte. Seul le message est facultatif. Une même référence externe pour la même destination et la même annonce renvoie de nouveau HTTP 204 sans recréer de fiche. L’annonce doit être ouverte et publiée sur cette destination. Le contact ne reçoit aucun accès. Le responsable retrouve un prospect en gestion locative, une tâche en mise en location seule. Un partenaire dont le format diffère doit adapter son envoi.
 
 ## Indicateurs et assistant
+
+Pour une candidature acceptée, `agency_lease_preview` vérifie le dossier, le bien et le loyer en centimes avant la préparation du bail. Cette consultation ne crée aucun bail et ne transmet pas les coordonnées du candidat.
+
+Les utilisateurs liés au portail ou à une réservation peuvent choisir les e-mails automatiques dans **Profil → Notifications de l’utilisateur → E-mails des agences**. Ils peuvent régler séparément les messages, les justificatifs, les comptes rendus, les confirmations et annulations de visite et les rappels. Seuls les envois activés par l’agence sont proposés à la distribution. Les codes de vérification restent indépendants.
 
 Les indicateurs respectent le filtre du portefeuille. Les honoraires facturés TTC excluent les essais et les échecs. La marge correspond aux honoraires du journal diminués des coûts saisis. La projection est la somme des loyers affichés des annonces ouvertes multipliés par les taux des mandats actifs, avant déduction des charges. Le compteur des mandats sans bail en cours compare les biens sous mandat actif aux dates des baux enregistrés. L’ancienneté des annonces ouvertes ne mesure pas la vacance réelle des logements.
 

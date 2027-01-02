@@ -96,7 +96,8 @@ export const tools = [
         version: r.version || 0, handoff: r.handoff, criteria: r.criteria, home: r.home, matches: r.matches,
         contract: r.contract, offers: r.offers, accepted: r.accepted, conditions: r.conditions, finance: r.finance, splits: r.splits,
         agreement: r.agreement && { date: r.agreement.date, end: r.agreement.end }, deed: r.deed?.date, archived: r.archived,
-        issuers: r.splits?.length ? issuers : undefined, salePublished: !!r.advert, balance: r.balance, billed: r.billed, amount: r.amount, commission: r.commission, revision: r.revision, charges: r.charges, stage: r.stage, operation: r.operation, original: r.original,
+        saleAvailable: r.saleAvailable, saleExpired: r.saleExpired, salePublished: r.salePublished, saleAdvertSaved: !!r.advert,
+        issuers: r.splits?.length ? issuers : undefined, balance: r.balance, billed: r.billed, amount: r.amount, commission: r.commission, revision: r.revision, charges: r.charges, stage: r.stage, operation: r.operation, original: r.original,
         transferable: r.transferable, retention: r.retention, basisPoints: r.basisPoints, vatRate: r.vatRate,
         sequence: r.sequence, feeNet: r.feeNet, feeVat: r.feeVat, lines: r.lines, reservation: r.reservation, closed: r.closed,
         applyUrl: r.applyUrl, application: r.application, intake: r.intake, bookingUrl: r.bookingUrl, signedDocuments: r.signed?.map(s => s.document), publications: r.publications?.map(({ provider, published, test, global }) => ({ provider, published, test, global })),
@@ -157,16 +158,25 @@ export const tools = [
     async run({ organisation, until, offset, limit }, api) {
       const { balance, funds, rows, movements } = await api.get(agencyPath(organisation) + '/bank/review/' + until);
       return { balance, funds, rowCount: rows.length, movementCount: movements.length,
-        rows: rows.slice(offset, offset + limit).map(({ id, date, amount, entry, reason, suggestion }) => ({ id, date, amount, entry, excluded: !!reason, suggestion })),
+        rows: rows.slice(offset, offset + limit).map(({ id, date, amount, entry, reason, suggestion, version }) => ({ id, date, amount, entry, excluded: !!reason, suggestion, version })),
         movements: movements.slice(offset, offset + limit).map(({ label, ...entry }) => entry) };
     }
   },
   {
     name: 'agency_bank_match', agency: true, scope: 'write', title: 'Reconcile a statement line',
-    description: 'Confirm one match, exclusion with reason or undo using previous entry or reason.',
+    description: 'Confirm one match, exclude with a reason or undo using the line version from agency_bank_review.',
     input: { organisation: objectid, line: objectid, action: z.enum(['link', 'exclude', 'unlink']), entry: objectid.optional(),
-      previous: z.string().optional(), reason: z.string().optional() },
+      previous: z.string().optional(), version: z.number().int().nonnegative().optional(), reason: z.string().optional() },
     run: ({ organisation, ...body }, api) => api.post(agencyPath(organisation) + '/bank/match', body)
+  },
+  {
+    name: 'agency_lease_preview', agency: true, title: 'Preview an accepted rental application',
+    description: 'Check the property and rent in EUR cents for an accepted candidate before preparing a lease. Does not create a lease or disclose tenant contact details.',
+    input: { organisation: objectid, candidate: objectid },
+    async run({ organisation, candidate }, api) {
+      const { condo, property, rent } = await api.get(agencyPath(organisation) + '/candidate/' + candidate);
+      return { entity: condo, property, rent: Math.round(rent * 100) };
+    }
   },
   {
     name: 'agency_applications', agency: true, scope: 'write', external: true, title: 'Manage rental applications',

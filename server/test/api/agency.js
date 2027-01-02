@@ -26,6 +26,24 @@ describe('Agency', () => {
     mandate = (await call()).data.rows.find(r => r.kind === 'mandate')._id;
   });
 
+  it('avoids conflicting bank suggestions and rejects stale exclusion reversals', async () => {
+    await post('receipt', { mandate, date: '2025-01-03', label: 'Rent', amount: 95000, charges: 0 });
+    const csv = 'Date;Libelle;Montant\n03/01/2025;A;950,00\n04/01/2025;B;950,00';
+    const confirm = (await call({ csv }, '/bank/import')).data.digest;
+    expect((await call({ csv, confirm }, '/bank/import')).data.inserted).to.equal(2);
+    const review = async () => (await call(undefined, '/bank/review/2025-01-31')).data.rows;
+    const rows = await review();
+    expect(rows.every(r => !r.suggestion)).to.equal(true);
+    const line = rows[0].id;
+    const change = data => call({ line, ...data }, '/bank/match');
+    expect((await change({ action: 'exclude', reason: 'Unrelated' })).status).to.equal(200);
+    const current = await review();
+    expect(current.find(r => r.id !== line).suggestion).to.be.a('string');
+    const version = current.find(r => r.id === line).version;
+    expect((await change({ action: 'unlink', version: version - 1 })).status).to.equal(400);
+    expect((await change({ action: 'unlink', version })).status).to.equal(200);
+  });
+
   it('reconciles an imported bank line only once', async () => {
     await post('receipt', { mandate, date: '2025-01-03', label: 'Rent', amount: 95000, charges: 0 });
     const upload = confirm => {
@@ -173,6 +191,18 @@ describe('Agency', () => {
       await processNotices(container);
       await processNotices(container);
       expect(sent).to.have.length(1);
+      const token = c.associate.token;
+      const profile = async () => (await api('GET', '/user/profile', { token })).data.notifications;
+      expect((await profile()).agencyReports.email).to.equal(true);
+      const optIn = email => api('POST', '/user/profile', { token, body: { notifications: { agencyMessages: { enabled: true, email } } } });
+      expect((await optIn(false)).status).to.equal(200);
+      await post('message', { contact, condo, label: 'Muted', note: 'Private' });
+      await processNotices(container);
+      expect(sent).to.have.length(1);
+      await optIn(true);
+      await post('message', { contact, condo, label: 'New', note: 'Private' });
+      await processNotices(container);
+      expect(sent).to.have.length(2);
     } finally { mail.sendAgencyNotice = original; }
   });
 
@@ -665,10 +695,25 @@ describe('Agency', () => {
       expect((await call(undefined, '/export/resorent/json')).data.value).to.eql([]);
       const link = (await call({ share: true }, '/export/salesexport')).data.path;
       expect((await api('GET', link)).data).to.include('<transaction>sale</transaction>');
+      const readSale = async () => {
+        const result = await tools.find(t => t.name === 'agency_records').run(
+          { organisation: c.hoa._id, kind: 'sale', offset: 0, limit: 10 },
+          { get: async path => (await api('GET', path, { token: c.admin.token })).data });
+        return result.items.find(r => r._id === sale);
+      };
+      expect(await readSale()).to.include({ saleAvailable: true, salePublished: true, saleExpired: false });
+      const setEnd = value => context.db.collection('agencyrecords').updateOne({ _id: new ObjectId(sale) }, { $set: { 'contract.end': value } });
+      await setEnd('2025-01-02');
+      expect(await readSale()).to.include({ saleAvailable: false, salePublished: false, saleExpired: true, saleAdvertSaved: true });
+      expect((await rows()).find(r => r._id === lead).matches).to.eql([]);
+      expect((await api('GET', link)).data).not.to.include(sale);
+      expect((await api('GET', reso)).data.value).to.eql([]);
+      await setEnd(end);
       await run('offer', { contact: buyer, date, end, amount: 19000000 });
       await run('counter', { index: 0, date, end, amount });
       await run('decide', { index: 0, date, result: 'accepted' }, 400);
       await run('decide', { index: 1, date, result: 'accepted' });
+      expect(await readSale()).to.include({ saleAvailable: false, salePublished: false, saleExpired: false, saleAdvertSaved: false });
       expect((await api('GET', link)).data).not.to.include(sale);
       expect((await api('GET', reso)).data.value).to.eql([]);
       expect((await rows()).find(r => r._id === lead).matches).to.eql([]);
@@ -1232,6 +1277,10 @@ describe('Agency', () => {
     const draft = (await call(undefined, '/candidate/' + record)).data;
     expect(draft).to.include({ condo, rent: 850, property: c.property._id });
     expect(draft.tenants[0].email).to.equal('a@example.org');
+    const previewTool = tools.find(t => t.name === 'agency_lease_preview');
+    expect(await previewTool.run({ organisation: c.hoa._id, candidate: record },
+      { get: async path => (await api('GET', path, { token: c.admin.token })).data }))
+      .to.eql({ entity: condo, rent: 85000, property: c.property._id });
   });
 
   it('previews receipts, supports opening balances and blocks unbalanced or stale batches', async () => {

@@ -1,4 +1,5 @@
 import { notifyCopies } from './notificationCopies.js';
+import { notificationPreference } from './notificationPreferences.js';
 import { id } from '../db/connection.js';
 import * as notifications from '../db/notifications.js';
 
@@ -17,17 +18,7 @@ export default class NotificationService {
     const users = this.container.get('user');
     return users.getById(notif.user).then((user) => {
       if (user) {
-        let unotif = {
-          enabled: true,
-          email: true
-        };
-        if (user.notifications) {
-          if (notif.category && user.notifications[notif.category]) {
-            unotif = user.notifications[notif.category];
-          } else {
-            unotif = user.notifications['other'];
-          }
-        }
+        const unotif = notificationPreference(user.notifications, notif);
         if (unotif.enabled) {
           notif.created = new Date();
           notif.read = false;

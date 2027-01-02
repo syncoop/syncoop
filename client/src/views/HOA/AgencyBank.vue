@@ -70,7 +70,7 @@ async function upload (file) {
 function match (r, action) {
   const reason = action === 'exclude' ? window.prompt(tr('Motif', 'Reason')) : undefined
   if (action === 'exclude' && !reason) return
-  run(() => api.bankMatch(props.hoa, { action, line: r.id, reason, entry: r.choice, previous: r.entry || r.reason }))
+  run(() => api.bankMatch(props.hoa, { action, line: r.id, reason, entry: r.choice, version: r.version }))
 }
 function download () {
   csv([['Date', 'Label', 'EUR', 'Reference', 'Journal', 'Exclusion'], ...data.value.rows.map(r => [r.date, r.label, r.amount / 100, r.reference, r.entry, r.reason])])

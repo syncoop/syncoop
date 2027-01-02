@@ -5,7 +5,8 @@
       <v-card-text>
         <p v-if="record.contract">{{ record.contract.number }} · {{ word(record.contract.mandateType) }} · {{ record.contract.date }} – {{ record.contract.end }}</p>
         <p v-if="record.kind === 'sale'">{{ name(record.stage) }} · {{ money(record.amount) }} · {{ tr('Commission TTC', 'Gross commission') }} {{ record.commission == null ? '—' : money(record.commission) }}</p>
-        <p v-if="record.advert">{{ tr('En diffusion', 'Published') }} · {{ record.advert.title }}</p>
+        <v-alert v-if="record.saleExpired" type="warning" class="my-2">{{ tr('Mandat expiré. Le bien est exclu du flux de vente et des suggestions aux prospects.', 'Expired mandate. This property is excluded from the sales feed and lead suggestions.') }}</v-alert>
+        <p v-if="record.advert">{{ record.salePublished ? tr('Dans le flux de vente', 'In the sales feed') : tr('Annonce enregistrée hors flux', 'Saved advert outside the feed') }} · {{ record.advert.title }}</p>
         <p v-if="record.criteria">{{ word(record.criteria.intent) }} · {{ money(record.criteria.amount) }}</p>
         <p v-if="home">{{ home.city }} · {{ home.area }} m² · {{ home.rooms }} {{ tr('pièces', 'rooms') }}</p>
         <p v-for="match in matches" :key="match._id">{{ tr('Bien compatible', 'Match') }} · {{ match.label }} · {{ money(match.amount ?? match.rent) }}</p>
@@ -100,7 +101,7 @@ const actions = computed(() => {
   }
   if (!r.advert && ['listing', 'sale'].includes(r.kind)) list.push('describe')
   if (r.kind !== 'sale') return list
-  if (r.contract && !r.accepted && r.contract.end >= today()) list.push('offer')
+  if (r.saleAvailable) list.push('offer')
   if (!office.owner) return list
   if (!r.contract) list.push('contract')
   else if (!r.agreement) list.push('terminate')
@@ -109,7 +110,7 @@ const actions = computed(() => {
   if (r.splits?.length) list.push('unshare')
   if (r.advert) list.push('withdraw')
   else if (list.includes('offer') && r.home && data.saleExport && r.commission != null) list.push('publish')
-  if (!r.accepted && r.offers?.some(o => o.state === 'pending')) list.push('counter', 'decide')
+  if (r.saleAvailable && r.offers?.some(o => o.state === 'pending')) list.push('counter', 'decide')
   if (r.accepted) {
     list.push('condition', 'finance', r.agreement ? 'deed' : 'agreement')
     if (r.conditions?.some(c => c.state === 'pending')) list.push('resolve')
@@ -136,7 +137,7 @@ function open (action) {
   const items = rows => rows.map(row => ({ value: row._id || row.id, label: row.label || row.name }))
   const contacts = rows.filter(row => row.kind === 'contact')
   const targets = rows.filter(row => r.criteria?.intent === 'buy'
-    ? row.kind === 'sale' && row.contract && !row.accepted && !row.archived && row.stage !== 'lost' && row.contract.end >= today()
+    ? row.saleAvailable
     : row.kind === 'listing' && row.stage === 'open')
   const shares = (r.splits || []).filter(s => action === 'unshare' || (due(s) > (s.paid || 0) && !!s.invoice === (action === 'payment')))
   const choices = {

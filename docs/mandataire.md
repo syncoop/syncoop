@@ -28,7 +28,15 @@ La prospection se limite à ces opérations immobilières. Pour les campagnes, l
 
 Un mandataire ayant accès à la vente peut envoyer sa facture au réseau depuis sa propre organisation professionnelle avec la facturation électronique configurée. L’envoi utilise la part TTC exacte et une TVA positive. Pour les autres bénéficiaires ou une facture externe, le réseau peut enregistrer la facture reçue. Aucune saisie de règlement ne déclenche de virement.
 
+### Repérer un mandat expiré
+
+Dans **Ventes**, recherchez le numéro du mandat ou utilisez **Ventes à traiter**. Un mandat expiré sur une vente encore ouverte apparaît dans cette liste même si la prochaine relance est prévue plus tard. Le suivi commercial conserve l’annonce pour permettre son retrait. Le bien disparaît du flux de vente et des suggestions aux acheteurs.
+
+Les **Indicateurs du portefeuille** comptent les biens disponibles, les annonces incluses dans le flux et les mandats expirés sur les dossiers accessibles. La présence dans le flux ne confirme pas la publication sur un portail partenaire.
+
 ## Assistant MCP
+
+Pour les ventes, `agency_records` distingue la disponibilité du bien (`saleAvailable`), l’expiration du mandat sur un dossier ouvert (`saleExpired`), la conservation de l’annonce (`saleAdvertSaved`) et sa présence dans le flux (`salePublished`).
 
 Utiliser `agency_directory` et `agency_records` pour retrouver les identifiants. Le propriétaire configure le profil avec `agency_agent_portfolio`. Pour chaque opération, `agency_trade` attend la version de la fiche, les montants en centimes et les taux en points de base. Relire la fiche après modification. Les indices commencent à zéro.
 

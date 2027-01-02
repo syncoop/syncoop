@@ -18,8 +18,13 @@ export function liveSale(row, date = today()) {
     !['agreement', 'deed', 'lost'].includes(row.stage);
 }
 
+export function saleInFeed(row) {
+  return row.advert?.transaction === 'sale' && !!liveSale(row) &&
+    row.advert.amount === row.amount && row.advert.commission === row.commission;
+}
+
 export function matchProspects(rows) {
-  const targets = rows.filter(r => r.home && ((r.kind === 'listing' && r.stage === 'open') || liveSale(r)));
+  const targets = rows.filter(r => r.home && ((r.kind === 'listing' && r.stage === 'open') || r.saleAvailable));
   for (const row of rows.filter(r => r.kind === 'prospect' && ['buy', 'rent'].includes(r.criteria?.intent))) {
     const c = row.criteria;
     row.matches = targets.filter(t => t.condo.equals(row.condo) && (c.intent === 'rent' ? t.kind === 'listing' && t.rent <= c.amount : t.kind === 'sale' && t.amount <= c.amount) &&

@@ -1,9 +1,15 @@
 import db, { id } from '../db/connection.js';
 import { statement, futureSlot } from './agency.js';
 import { subscribed } from './subscriptions.js';
+import { agencyEmails } from './notificationPreferences.js';
 
 const records = db.get('agencyrecords');
 const day = 86400000;
+
+export async function hasAgencyNotices(user) {
+  const reader = String(user);
+  return !!await records.findOne({ $or: [{ reader }, { bookedBy: reader }] }, { projection: { _id: 1 } });
+}
 
 async function notify(container, hoa, entity, row, { settings, noticeStart }) {
   const { brand, greeting, activities, notices } = settings;
@@ -20,19 +26,26 @@ async function notify(container, hoa, entity, row, { settings, noticeStart }) {
   }
   for (const [type, text] of events) {
     const event = visit ? type + row.stage : type;
-    if (!notices.includes(type) || !(row.at >= noticeStart?.[type]) || row.sent?.[event]) continue;
+    if (!notices.includes(type) || !(row.at >= noticeStart?.[type]) || row.sent?.[event] || row.skipped?.[event]) continue;
     const link = { hoa: hoa._id, condo: entity._id };
     const contact = row.contact && await records.findOne({ ...link, kind: 'contact', _id: id(row.contact) });
-    const account = contact?.reader && await container.get('user').getById(id(contact.reader));
+    const reader = row.bookedBy || contact?.reader;
+    const account = reader && await container.get('user').getById(id(reader));
     const email = visit && row.emailVerified ? row.email : account?.state === 'active' && account.contact.email;
     if (!email) continue;
+    const preference = account?.notifications?.[agencyEmails[type]];
+    if (preference && (!preference.enabled || !preference.email)) {
+      // Do not deliver old reminders when the recipient opts back in.
+      await records.update({ _id: row._id, at: row.at }, { $set: { ['skipped.' + event]: true } });
+      continue;
+    }
     const files = [];
     if (row.report) {
       const pdf = await statement({ hoa, entities: [entity], reader: row.contact }, null, { key: row.report, month: row.month });
       files.push({ filename: 'gestion-' + row.month + '.pdf', content: pdf.content });
     }
     const field = 'sent.' + event;
-    const claim = { _id: row._id, at: row.at, [field]: { $exists: false }, ...(type === 'documents' && { upload: { $exists: false } }) };
+    const claim = { _id: row._id, at: row.at, [field]: { $exists: false }, ['skipped.' + event]: { $exists: false }, ...(type === 'documents' && { upload: { $exists: false } }) };
     if (!(await records.update(claim, { $set: { [field]: new Date() } })).matched) continue;
     const detail = visit ? text + ' · ' + row.date + ' · ' + row.time : text;
     const message = [detail, settings.templates?.[type]].filter(Boolean).join(' ');

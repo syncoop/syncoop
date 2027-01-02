@@ -10,7 +10,7 @@ import { leases, operations } from '../db/sci.js';
 import { change, runAlone } from './lock.js';
 import { getMonthEnd, getToday } from './scirules.js';
 import { providers, useListingProvider, publicationAccounts, configureDestination, delivery, rentalListing } from './agencyProviders.js';
-import { trade, matchProspects, visitReport, liveSale, issueSplit } from './agencyTrade.js';
+import { trade, matchProspects, visitReport, liveSale, saleInFeed, issueSplit } from './agencyTrade.js';
 import { sales } from './agencySales.js';
 import { transferFile, transferRequest } from './agencyTransfers.js';
 import Joi from 'joi';
@@ -88,10 +88,9 @@ export async function workspace(ctx, summary = false) {
   const query = scope(ctx, true);
   let { activities } = await configuration(ctx);
   if (ctx.agent) activities = activities.filter(a => a !== 'syndic');
-  const projection = summary ? { kind: 1, stage: 1, end: 1, retention: 1 } : { secret: 0, clauses: 0, exports: 0 };
+  const projection = summary ? { kind: 1, stage: 1, end: 1, retention: 1 } : { secret: 0, clauses: 0, exports: 0, skipped: 0 };
   const rows = (await records.find(query, { projection })).filter(r => (!ctx.agent || commercialActivity(activities)) &&
     (r.kind === 'prospect' ? commercialActivity(activities) : !activity[r.kind] || activities.includes(activity[r.kind])));
-  if (!summary) matchProspects(rows);
   for (const row of rows) {
     if (!ctx.owner && row.kind === 'sale') {
       row.splits = row.splits?.filter(s => s.role === 'agent' && s.beneficiary === String(ctx.actor));
@@ -132,7 +131,16 @@ export async function workspace(ctx, summary = false) {
   }, { projection: { condo: 1, property: 1, startdate: 1, enddate: 1, 'tenants.email': 1 } }) : [];
   const enabled = Object.fromEntries(Object.entries(stages).filter(([kind]) => !activity[kind] || activities.includes(activity[kind])));
   const channels = ctx.owner && activities.includes('letting') ? await providers(ctx) : [];
-  const salesFeed = ctx.owner && activities.includes('sales') && await salesProvider(ctx);
+  const sales = rows.filter(r => r.kind === 'sale');
+  const salesEnabled = activities.includes('sales') && (ctx.owner || sales.some(r => r.advert)) && await salesProvider(ctx);
+  const salesFeed = ctx.owner && salesEnabled;
+  for (const sale of sales) {
+    sale.saleAvailable = !!liveSale(sale);
+    sale.salePublished = !!salesEnabled && saleInFeed(sale);
+    sale.saleExpired = !!sale.contract && sale.contract.end < today() && !sale.accepted &&
+      !sale.archived && !['lost', 'deed'].includes(sale.stage);
+  }
+  matchProspects(rows);
   const formats = ctx.owner && (salesFeed || channels.some(c => c.id === 'listingexport')) ?
     await ctx.container.get('module').getActive('listingformat') : [];
   const extraFeeds = [];
@@ -372,7 +380,7 @@ export async function exportListings(ctx, body, { provider, format = 'xml' }) {
     const render = await salesProvider(ctx);
     ensure(render && ['xml', 'json'].includes(format));
     const offers = await records.find({ ...scope(ctx), kind: 'sale', 'advert.transaction': 'sale' });
-    const data = offers.filter(r => liveSale(r) && !r.accepted && r.advert.amount === r.amount && r.advert.commission === r.commission);
+    const data = offers.filter(saleInFeed);
     return { type: 'application/' + format, content: Buffer.from(render(data.map(r => r.advert), format)) };
   }
   ensure(ctx.owner && (await configuration(ctx)).activities.includes('letting'));

@@ -70,13 +70,18 @@ export async function bankReview(ctx, body, { until }) {
   const movements = entries.filter(e => e.lines.bank).map(e => ({ id: String(e._id), mandate: e.mandate, date: e.date,
     label: e.label, kind: e.kind, amount: e.lines.bank, matched: matched.has(String(e._id)) }));
   const byAmount = Map.groupBy(movements.filter(m => !m.matched && m.kind !== 'opening'), m => m.amount);
-  const rows = imported.map(({ _id, label, date, amount, reference, entry, reason }) => {
+  const rows = imported.map(({ _id, label, date, amount, reference, entry, reason, history }) => {
     const eligible = entry || reason ? [] : byAmount.get(amount) || [];
     const exact = eligible.filter(m => normalize(m.label) && [reference, label].some(v => normalize(v) === normalize(m.label)));
     const nearby = eligible.filter(m => Math.abs(Date.parse(m.date) - Date.parse(date)) <= 3 * 86400000);
     const best = exact.length ? exact : nearby;
-    return { id: String(_id), label, date, amount, reference, entry, reason, suggestion: best.length === 1 ? best[0].id : undefined };
+    return { id: String(_id), label, date, amount, reference, entry, reason, version: history?.length || 0,
+      suggestion: best.length === 1 ? best[0].id : undefined };
   });
+  // Two statement lines can each have the same single candidate. Leave that choice to the manager.
+  for (const [entry, candidates] of Map.groupBy(rows, r => r.suggestion)) {
+    if (entry && candidates.length > 1) for (const row of candidates) delete row.suggestion;
+  }
   return { until, rows, movements, balance, funds: balance.available + balance.pending + balance.fees - balance.collected };
 }
 
@@ -87,9 +92,10 @@ export async function bankMatch(ctx, body) {
     await configs.update({ _id: hoa }, { $inc: { version: 1 } });
     const row = await lines.findOne({ hoa, _id: id(body.line) });
     ensure(row);
+    if (body.version !== undefined) ensure(body.version === (row.history?.length || 0), 'Ligne modifiée, actualisez le relevé.');
     const changes = {};
     if (body.action === 'unlink') {
-      ensure((row.entry || row.reason) && body.previous === (row.entry || row.reason));
+      ensure((row.entry || row.reason) && (body.version !== undefined || body.previous === (row.entry || row.reason)));
       changes.$unset = { entry: '', reason: '' };
     } else {
       ensure(!row.entry && !row.reason);
